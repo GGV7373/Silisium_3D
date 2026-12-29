@@ -198,6 +198,8 @@ in a group, so you change them under **Texture**.
 **Neon flicker** is a slider under **Texture**. It makes parts of a glowing shape go dark, like a
 broken sign. Which parts depends on where the shape is, so move it a little to change them.
 
+**Flash** is a star from every side, so it does not have to be turned toward the camera.
+
 ### Make your own effect
 
 1. Under **Effects**, press **Own effect**.

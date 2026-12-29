@@ -94,6 +94,12 @@ for (const [k, f] of Object.entries(D.FX)) {
         `${n}: bundle`,
       );
 }
+// the flash is as large from every side
+{
+  const a = D.particles(D.fxObj("flash"), I, [1, 1, 1]).filter((p) => p[3] < 0.5),
+    wide = [0, 1, 2].map((k) => Math.max(...a.map((p) => p[k])) - Math.min(...a.map((p) => p[k])));
+  assert(wide.every((v) => Math.abs(v - wide[0]) < 1e-6), `flash is flat: ${wide}`);
+}
 // every own effect stays inside its box
 for (const m in D.MOVES)
   for (const d in D.DOTS) {

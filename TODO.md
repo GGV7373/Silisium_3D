@@ -7,7 +7,7 @@
 
 - [x] ⭐ **Render settings in the scene file**: bloom, size and quality are saved with the scene, so it looks the same for everyone (small)
 - [x] ⭐ **Haze strength**: it is only on or off, and can swallow things far away, such as the ringed planet. A slider, and a "no haze" choice for each shape (small)
-- [ ] **Flash that faces the camera**: the star is flat, so it looks thin from the side (small)
+- [x] **Flash that faces the camera**: the star is flat, so it looks thin from the side (small)
 - [ ] **Change the pose afterwards**: today the model has to be deleted and imported again (large)
 
 ## Better pictures
@@ -42,7 +42,7 @@
 
 - [x] ⭐ **Save my own materials**: make a surface once and use it in every scene (small)
 - [ ] **More patterns**: brick, tiles, rust, carbon and circuit board (medium)
-- [ ] **Fade between two colors**: from top to bottom (small)
+- [x] **Fade between two colors**: from top to bottom (small)
 - [x] **Copy a surface**: from one shape to another (small)
 
 ## Worlds

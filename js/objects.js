@@ -9,6 +9,7 @@ const TX = {
   wood: "Wood",
   check: "Checker",
   stripes: "Stripes",
+  fade: "Fade", // color at the top, color 2 at the bottom
   granite: "Granite",
   clouds: "Clouds",
   water: "Water",

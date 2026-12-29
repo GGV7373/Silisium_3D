@@ -118,12 +118,20 @@ const FX = {
     make(add, n, q, A, B) {
       add(0, 0, 0, 1, B, 0.35, GLOW);
       add(0, 0, 0, 0.42, A, 1, GLOW);
-      for (let i = 0; i < n; i++) {
-        const a = (i * 2 * PI) / n,
-          l = i % 2 ? 0.55 : 1;
+      // three stars across each other, so it is a star from every side, also in mirrors.
+      // Where two of them share an arm it is only drawn once.
+      const arms = new Map();
+      for (let j = 0; j < 3; j++)
+        for (let i = 0; i < n; i++) {
+          const a = (i * 2 * PI) / n,
+            l = i % 2 ? 0.55 : 1,
+            p = [Si(a) * l, C(a) * l, 0];
+          arms.set(p.map((_, k) => Math.round(p[(k + j) % 3] * 1e6)).join(), p.map((_, k) => p[(k + j) % 3]));
+        }
+      for (const p of arms.values()) {
         for (let k = 0; k < 34; k++) {
           const t = k / 34;
-          add(Si(a) * l * t, C(a) * l * t, 0, 0.075 * (1 - t) + 0.012, mixC(A, B, t), 0.45, GLOW);
+          add(...p.map((v) => v * t), 0.075 * (1 - t) + 0.012, mixC(A, B, t), 0.45, GLOW);
         }
       }
     },

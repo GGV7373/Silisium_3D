@@ -233,6 +233,8 @@ vec3 tex() {
   else if (tx == 10)
     t = clamp(1.15 - abs(fbm(q.x * 1.8 + q.z + 20., q.y * 1.8 - q.z * 1.3 + 20., 4) - .47) * 14.,
               0., 1.);
+  if (tx == 12)
+    t = clamp(.5 - L.y * .5 * k, 0., 1.);
   return mix(ca, cb, t);
 }
 // bumps: see height() and bump() in raytracer.js
@@ -696,6 +698,7 @@ void main() {
                     fire: 9,
                     lava: 10,
                     own: px ? 11 : 0,
+                    fade: 12,
                   }[M.tex],
           );
           g.uniform1i(u.ty, TT.indexOf(o.type));

@@ -767,6 +767,9 @@ function tex(M, o) {
     case "stripes":
       t = Math.floor(y * 4 + 100.001) & 1;
       break;
+    case "fade":
+      t = cl(0.5 - ly * 0.5 * k, 0, 1);
+      break;
     case "granite":
       t = cl(
         (noise(x * 13 + z * 7, y * 13 + z * 5) * 0.6 +
