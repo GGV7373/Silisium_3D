@@ -23,7 +23,8 @@ again or to see the keyboard shortcuts.
 
 ## Documentation
 
-- [User guide](docs/guide.md): from your first picture to shortcuts, exact control and
+- [Tutorial](docs/tutorial.md): build your first scene in seven steps, with pictures. Start here
+- [User guide](docs/guide.md): everything you can do, from your first picture to shortcuts, exact control and
   fixes for common problems
 - [Developer guide](docs/developers.md): add your own materials, objects and effects,
   how the code works, and the scene file format

@@ -1,6 +1,6 @@
 # User guide
 
-- **New to 3D?** Read [Your first picture](#your-first-picture) and try the
+- **New to 3D?** Follow the [tutorial with pictures](tutorial.md), then try the
   [recipes](#recipes). That is all you need to begin.
 - **Used 3D programs before?** Go to [Shortcuts](#shortcuts),
   [Exact control](#exact-control) and [Image settings](#image-settings).
