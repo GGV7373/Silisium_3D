@@ -19,7 +19,7 @@ function render() {
   fit();
   glc.className = "now off";
   const me = ++job,
-    { sharp, scale, aa, deep, cols, dither, bloom } = OUT,
+    { sharp, scale, aa, deep, cols, dither, bloom, retro } = OUT,
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
     cen = new Map(),
@@ -72,6 +72,7 @@ function render() {
   }
   function finish() {
     if (bloom) addBloom(im, hot, bloom);
+    if (retro != "none") addRetro(im, retro);
     if (cols) quant(im, cols, dither);
     cx.putImageData(im, 0, 0);
     const z = document.createElement("canvas");
@@ -173,6 +174,76 @@ function addBloom(im, hot, power) {
           (sum[(j1 * w + i) * 3 + c] * (1 - fx) + sum[(j1 * w + i1) * 3 + c] * fx) * fy;
         d[k + c] = 255 - (255 - d[k + c]) * (1 - Math.min(g, 1));
       }
+    }
+  }
+}
+// Scan lines, film grain or VHS on the finished picture. Everything is measured from
+// the size of the picture, and the noise is the same every time.
+function addRetro(im, kind) {
+  const { width: W, height: H, data: d } = im,
+    lines = Math.max(2, Math.round(H / 240)),
+    dark = (y) => y % lines >= lines / 2;
+  let seed = 7;
+  const q = () =>
+    ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+  if (kind == "scan") {
+    for (let y = 0; y < H; y++) {
+      const k = dark(y) ? 0.62 : 1.08;
+      for (let i = y * W * 4; i < (y + 1) * W * 4; i++) if (i % 4 != 3) d[i] *= k;
+    }
+    return;
+  }
+  if (kind == "grain") {
+    const s = Math.max(1, Math.round(H / 480)),
+      row = new Float32Array(Math.ceil(W / s));
+    for (let y = 0; y < H; y++) {
+      if (y % s == 0) for (let x = 0; x < row.length; x++) row[x] = (q() + q() - 1) * 26;
+      for (let x = 0; x < W; x++)
+        for (let c = 0; c < 3; c++) d[(y * W + x) * 4 + c] += row[(x / s) | 0];
+    }
+    return;
+  }
+  // VHS: sharp enough brightness, but smeared colors that sit too far right, lines
+  // that wobble, and a torn strip at the bottom
+  const smear = Math.max(1, Math.round(W / 80)),
+    Y = new Float32Array(W),
+    A = new Float32Array(W + 1), // running sums of the two color channels
+    B = new Float32Array(W + 1),
+    torn = H * 0.965;
+  let wob = 0;
+  for (let y = 0; y < H; y++) {
+    const o = y * W * 4,
+      tear = y > torn;
+    for (let x = 0; x < W; x++) {
+      const i = o + x * 4;
+      Y[x] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      A[x + 1] = A[x] + d[i] - Y[x];
+      B[x + 1] = B[x] + d[i + 2] - Y[x];
+    }
+    if (y % lines == 0)
+      wob = Math.round(
+        (Si((y / H) * 19) * 0.8 + (q() - 0.5) * (tear ? 26 : 1.6)) * (W / 640) +
+          (tear ? ((y - torn) / (H - torn)) * W * 0.05 : 0),
+      );
+    const k = dark(y) ? 0.9 : 1.02;
+    // white streaks where the tape is worn
+    let streak = 0;
+    for (let x = 0; x < W; x++) {
+      const at = cl(x + wob, 0, W - 1),
+        l = Math.max(at - smear * 2, 0),
+        r = Math.max(Math.min(at + 1, W), l + 1),
+        a = ((A[r] - A[l]) / (r - l)) * 0.95,
+        b = ((B[r] - B[l]) / (r - l)) * 0.95;
+      if (q() < (tear ? 0.02 : 0.00002) * (640 / W)) streak = Math.round(W * 0.03 * q());
+      const v =
+          ((Y[at] + Y[Math.max(at - 1, 0)]) / 2) * k * 0.94 +
+          10 +
+          (q() - 0.5) * 14 +
+          (streak-- > 0 ? 110 : 0),
+        i = o + x * 4;
+      d[i] = v + a;
+      d[i + 1] = v - (0.299 * a + 0.114 * b) / 0.587;
+      d[i + 2] = v + b;
     }
   }
 }

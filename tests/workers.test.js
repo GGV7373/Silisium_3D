@@ -10,7 +10,7 @@ const src = files
   .join("\n");
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, objC, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -105,6 +105,22 @@ for (const floor in D.FL)
   assert(Math.abs(far - hz) < Math.abs(plain - hz) * 0.5, "no haze");
   assert.equal(D.W0().haze, false);
 }
+// every retro filter changes the picture, the same way each time, at any size
+for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
+  for (const [width, height] of [[64, 48], [7, 5], [320, 1000]]) {
+    const run = () => {
+      const im = { width, height, data: new Uint8ClampedArray(width * height * 4) };
+      im.data.forEach((_, i) => (im.data[i] = i % 4 == 3 ? 255 : 60 + ((i * 7) % 120)));
+      const old = im.data.slice();
+      D.addRetro(im, kind);
+      assert.notDeepEqual(im.data, old, `${kind} does nothing`);
+      assert(im.data.every((v, i) => i % 4 != 3 || v == 255), `${kind}: see-through`);
+      const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+      assert(Math.abs(mean(im.data) - mean(old)) < 25, `${kind}: wrong brightness`);
+      return im.data;
+    };
+    assert.deepEqual(run(), run(), `${kind} must look the same every time`);
+  }
 // bloom spreads light evenly from a shining spot, and only from there
 {
   const im = { width: 41, height: 31, data: new Uint8ClampedArray(41 * 31 * 4) },

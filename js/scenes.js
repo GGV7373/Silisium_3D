@@ -122,6 +122,7 @@ let S,
     cols: 256, // 0 = all colors
     dither: 1,
     bloom: 0, // soft halo around bright things
+    retro: "none", // old screen, film or video tape
     type: "image/png",
   };
 const SIZES = {
@@ -141,6 +142,7 @@ const OPT = {
   cols: { 256: "256, like in 1990", 64: "64", 16: "16", 0: "All" },
   dither: { 1: "On", 0: "Off" },
   bloom: { 0: "Off", 1: "Soft", 2: "Strong" },
+  retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
   type: { "image/png": "PNG, best quality", "image/jpeg": "JPEG, small file" },
 };
 // keeps the valid settings from an earlier visit

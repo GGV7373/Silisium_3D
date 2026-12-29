@@ -11,7 +11,7 @@
 - [x] **Haze on shapes**: a switch in the World tab, so old scenes look the same (small)
 - [x] **Smoke and fire** (large)
 - [x] **Dust** (small)
-- [x] **Soft shadows**: a slider in the World tab, 0 = sharp like before (medium)
+- [ ] **Soft shadows** (medium)
 
 ## Materials
 
@@ -24,8 +24,8 @@
 
 - [x] ⭐ **Use all processor cores** (medium)
 - [ ] **Depth of field and motion blur** (medium)
-- [ ] **Retro filters**: scan lines, film grain, VHS (small)
-- [ ] **Saved cameras**: switch between the wide and shoulder shots (small)
+- [x] **Retro filters**: scan lines, film grain, VHS (small)
+- [x] **Saved cameras**: switch between the wide and shoulder shots (small)
 - [ ] **Camera flight to video** (large)
 
 ## What it can take in
@@ -34,7 +34,7 @@
 - [ ] **OBJ with colors**: they all arrive as marble now (medium)
 - [x] **Glow from GLB files** (small)
 - [ ] **Add a scene to a scene**: opening one replaces yours (small)
-- [ ] **Poses from GLB files**: pick Fight, Fire or Salut on import (large)
+- [ ] **Poses from GLB files**: can select different poses when importing (large)
 
 ## Building tools
 

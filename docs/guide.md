@@ -132,6 +132,9 @@ on **Haze on shapes** under **World**, so they fade toward the horizon.
 **A modern look.** Under **File**, set **Colors** to **All**. Under **More render
 settings**, set **Smooth edges** to **Extra smooth**.
 
+**A worn video tape.** Under **File**, set **Retro filter** to **VHS tape** and **Bloom** to
+**Soft**, then press **Render**.
+
 **An old game look.** Under **File**, set **Detail** to **Chunky pixels** and **Colors** to
 **16**.
 
@@ -194,6 +197,9 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
   **Lock proportions** changes all three sizes together.
 - **Camera.** **World > Camera** has **Lens**, where low values zoom in like a telephoto
   lens and high values are wide-angle, and **Aim height**.
+- **Saved cameras.** Press **Save this camera** under **World > Camera** to keep the
+  current view, and give it a name. **Show** goes back to it. They are saved with the
+  scene, up to 20 of them.
 
 ## Image settings
 
@@ -206,12 +212,13 @@ These are in the **File** tab.
 | Detail       | **Sharp** draws every pixel. **Chunky pixels** draws a small picture and enlarges it, which is also much faster |
 | Colors       | 256, 64 or 16 colors chosen to fit the picture, or all of them           |
 | Bloom        | A halo around glowing and very bright things                             |
+| Retro filter | Scan lines like an old screen, film grain, or a worn VHS tape            |
 | File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
 | Smooth edges | Extra rays along the edges. **Off** is fastest                           |
 | Reflections  | How many times light bounces. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Bloom, limited colors and dithering are only added when you press **Render**.
+Bloom, retro filters, limited colors and dithering are only added when you press **Render**.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
@@ -226,7 +233,6 @@ all cost time. Test with **Tiny** size and go up at the end.
 
 - Only the 8 strongest lamps shine, and their light reaches about 20 units.
 - Lamps light up smoke and other effects, but shapes do not cast lamp shadows on them.
-- Shadows have hard edges.
 - Models get one color per triangle, so fine details in photo textures are lost.
 - A scene file can hold 1,000 shapes. A house with six pieces counts as six.
 

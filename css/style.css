@@ -509,6 +509,17 @@ p {
 details {
   border-top: 2px solid var(--lo);
 }
+.row.view {
+  flex-wrap: nowrap;
+  margin-bottom: 8px;
+}
+.row.view input {
+  flex: 1;
+  min-width: 0;
+}
+.row.view button {
+  flex: none;
+}
 summary {
   padding: 11px 0;
   min-height: 44px;

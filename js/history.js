@@ -80,6 +80,7 @@ const ms = new Set(),
 const newG = () => Math.max(0, ...S.o.map((o) => o.g || 0)) + 1;
 function load(s) {
   S = s;
+  S.cams ||= [];
   S.id = ++loads;
   ms.clear();
   solo = false;

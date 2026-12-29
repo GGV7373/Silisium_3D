@@ -409,6 +409,56 @@ function lightUI(h, N) {
     },
   );
 }
+// saved cameras: a name, a button to go there and one to delete
+function viewsUI(D) {
+  const done = () => {
+    commit();
+    panel();
+  };
+  D.append(h2("Saved cameras"));
+  S.cams.forEach((v, i) => {
+    const n = el("input", { type: "text", value: v.n, maxLength: 30 });
+    n.setAttribute("aria-label", "Name of camera " + (i + 1));
+    n.oninput = () => {
+      v.n = n.value;
+      later();
+    };
+    const go = el("button", {
+        textContent: "Show",
+        onclick() {
+          if (busy) return;
+          const { n, ...c } = copy(v);
+          S.cam = c;
+          done();
+          touch();
+          say(n + " is the camera now.");
+        },
+      }),
+      del = el("button", {
+        textContent: "Delete",
+        onclick() {
+          S.cams.splice(i, 1);
+          done();
+          say(v.n + " deleted. Undo brings it back.");
+        },
+      });
+    go.setAttribute("aria-label", "Show " + v.n);
+    del.setAttribute("aria-label", "Delete " + v.n);
+    D.append(el("div", { className: "row view" }, n, go, del));
+  });
+  D.append(
+    el("button", {
+      textContent: "Save this camera",
+      disabled: S.cams.length >= MAX_CAMS,
+      onclick() {
+        const n = "Camera " + (S.cams.length + 1);
+        S.cams.push({ n, ...copy(S.cam) });
+        done();
+        say(n + " saved. You can give it a name of your own.");
+      },
+    }),
+  );
+}
 function materialUI(T, M, al) {
   pick(
     T,
@@ -800,6 +850,7 @@ function panel() {
     () => S.cam.t[1],
     (v) => (S.cam.t[1] = v),
   );
+  viewsUI(D);
   const n = el("input", {
     type: "text",
     id: "nm",
@@ -853,6 +904,7 @@ function panel() {
   );
   out(X, "Colors", "cols");
   out(X, "Bloom", "bloom");
+  out(X, "Retro filter", "retro");
   // changing the file type keeps the finished picture
   out(X, "File type", "type", OPT.type, true);
   D = sec(X, "Quality", "More render settings");

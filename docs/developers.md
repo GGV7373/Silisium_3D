@@ -25,7 +25,7 @@ node tests/workers.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB import: colors, glow, placement and error messages                    |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, haze and bloom      |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, shadows, haze, bloom and retro filters |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -152,7 +152,7 @@ pages opened from a folder.
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows and preview timing                         |
 | `workers.js`    | Spreads the final render over the processor cores                    |
-| `render.js`     | The Render button, bloom and limited colors                          |
+| `render.js`     | The Render button, bloom, retro filters, colors                        |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The four tabs                                                        |
 | `toolbar.js`    | The buttons under the picture                                        |
@@ -168,7 +168,7 @@ working, so search before you name something.
 
 | Name      | Meaning                                                                     |
 | --------- | --------------------------------------------------------------------------- |
-| `S`       | The scene being edited: `name`, `w` (world), `cam` and `o` (shapes)         |
+| `S`       | The scene being edited: `name`, `w` (world), `cam`, `cams` (saved) and `o` (shapes) |
 | `K`       | The scene made ready for drawing by `comp(S)`                               |
 | `OUT`     | The image settings                                                          |
 | `MESH`    | Imported models, by id                                                      |
@@ -191,8 +191,8 @@ edit S  →  change()  →  touch()    new preview on the next frame
 replaces that with a ray-traced preview. Without WebGL2, a coarse ray-traced picture is
 used right away.
 
-`render()` hands out strips of the picture to the workers, then adds bloom, then limits
-the colors. If workers fail, it draws on the page itself.
+`render()` hands out strips of the picture to the workers, then adds bloom and
+the retro filter, then limits the colors. If workers fail, it draws on the page itself.
 
 When you change `S` in code, call `change()` afterwards. For something that is one
 finished step, call `commit()` and `touch()` instead. Call `panel()` too if the sliders
@@ -262,7 +262,8 @@ in everything you leave out. This is a complete file:
 }
 ```
 
-Only the list `S.o` is required, and it may hold up to 1,000 shapes.
+Only the list `S.o` is required, and it may hold up to 1,000 shapes. Saved cameras go in
+`S.cams`: up to 20, each like `cam` with a name in `n`.
 
 | Field of a shape | Meaning                                                              |
 | ---------------- | -------------------------------------------------------------------- |

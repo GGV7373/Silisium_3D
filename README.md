@@ -42,6 +42,8 @@ again or to see the keyboard shortcuts.
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, chosen in the File tab and
   added when you press **Render**
+- **Retro filters** for the finished picture: scan lines, film grain and VHS tape
+- **Saved cameras**, so you can switch between several shots of one scene
 - **Haze on shapes** in the World tab makes far shapes fade like the floor does
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores

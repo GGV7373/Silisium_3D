@@ -39,9 +39,19 @@ function cleanFx(q) {
     v: Math.round(num(q.v, 1, 999, 1)),
   };
 }
+const MAX_CAMS = 20; // saved cameras in a scene
+const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
+function cleanCam(q) {
+  const c = CAM();
+  for (const k of ["yaw", "pitch", "dist", "fov"])
+    c[k] = num(q?.[k], -1e4, 1e4, c[k]);
+  c.dist = cl(c.dist, 1.5, 50);
+  c.fov = cl(c.fov, 0.2, 3);
+  c.t = v3(q?.t, -100, 100, 1);
+  return c;
+}
 function clean(q) {
-  const w = W0(),
-    c = CAM();
+  const w = W0();
   for (const k in w) {
     const v = q.w?.[k];
     if (typeof v != typeof w[k]) continue;
@@ -62,16 +72,14 @@ function clean(q) {
   }
   w.planet = cl(w.planet, 0, 0.6);
   w.ft = Math.max(w.ft, 0.1);
-  for (const k of ["yaw", "pitch", "dist", "fov"])
-    c[k] = num(q.cam?.[k], -1e4, 1e4, c[k]);
-  c.dist = cl(c.dist, 1.5, 50);
-  c.fov = cl(c.fov, 0.2, 3);
-  const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
-  c.t = v3(q.cam?.t, -100, 100, 1);
   return {
     name: String(q.name || "scene").slice(0, 60),
     w,
-    cam: c,
+    cam: cleanCam(q.cam),
+    cams: (Array.isArray(q.cams) ? q.cams : []).slice(0, MAX_CAMS).map((v) => ({
+      n: String(v?.n ?? "Camera").slice(0, 30),
+      ...cleanCam(v),
+    })),
     o: q.o
       .slice(0, 1000)
       .filter(
