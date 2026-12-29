@@ -1129,9 +1129,7 @@ function ui() {
     g = n.length > 1 && n[0].g && n.every((o) => o.g == n[0].g);
   $("group").textContent = g ? "Ungroup" : "Group";
   $("group").disabled = n.length < 2;
-  $("hide").textContent = n.length && n.every((o) => o.off) ? "Show" : "Hide";
-  // in a hidden layer it is the layer that has to be shown
-  $("hide").disabled = !n.length || n.every((o) => layerOf(o).off);
+  $("hide").disabled = !n.length;
   $("multi").setAttribute("aria-pressed", multi);
   document
     .querySelectorAll("#vb [data-l]")

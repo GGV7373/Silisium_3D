@@ -470,6 +470,11 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  // reordering layers must not move shapes that came without a layer
+  P.load(P.clean({ layers: [{ id: 1, n: "A" }, { id: 2, n: "B", off: true }], o: [{ type: "box" }, { type: "box", l: 2 }] }));
+  P.S().layers.reverse();
+  assert.deepEqual(P.S().o.map((o) => o.l), [1, 2], "a shape has no layer");
+  assert.deepEqual(P.canPick().map((o) => o.id), [1], "reordering hides the wrong shapes");
   // a locked layer is seen, but cannot be selected or added to
   P.load(
     P.clean({

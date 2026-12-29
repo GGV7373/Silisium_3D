@@ -57,7 +57,7 @@ function step(a, b) {
     S.lay = lay;
   }
   mark();
-  if (!cur() || locked(cur())) sel = null;
+  if (!cur() || !pickable(cur())) sel = null;
   if (sel == null) solo = false;
   ms.clear();
   store();
@@ -88,8 +88,9 @@ const layerOf = (o) => S.layers.find((l) => l.id == o.l) || S.layers[0],
   seen = (o) => !o.off && !layerOf(o).off,
   inView = () => S.o.filter(seen),
   locked = (o) => !!layerOf(o).lock,
-  // what a press in the views can hit
-  canPick = () => inView().filter((o) => !locked(o));
+  // only what is seen and not locked can be selected
+  pickable = (o) => seen(o) && !locked(o),
+  canPick = () => S.o.filter(pickable);
 // puts new shapes in the chosen layer, where they can be seen
 function toLayer(a) {
   const l = layNow();
@@ -104,6 +105,8 @@ function load(s) {
   S = s;
   S.cams ||= [];
   if (!S.layers?.length) S.layers = [{ id: 1, n: "Layer 1" }];
+  // or a shape without a layer would follow whichever is first when they are reordered
+  for (const o of S.o) o.l = layerOf(o).id;
   S.id = ++loads;
   ms.clear();
   solo = false;

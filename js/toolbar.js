@@ -304,7 +304,7 @@ const del = () => {
     const o = cur();
     if (!o) return;
     const n = selO();
-    if (!hasRoom(n.length)) return;
+    if (!canAdd(n.length)) return;
     const B = bnds(n),
       w = Math.ceil((B[1][0] - B[0][0] + 0.2) * 4) / 4,
       G2 = {};
@@ -319,6 +319,7 @@ const del = () => {
       } else if (k.g) k.g = G2[k.g] || (G2[k.g] = ng++);
       return k;
     });
+    toLayer(c);
     S.o.push(...c);
     solo = false;
     ms.clear();

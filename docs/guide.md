@@ -120,7 +120,8 @@ starts with one.
 **Hidden things always come back when you render**, in pictures and in videos. They are only
 hidden while you work. Their light and shadows are hidden too, so the preview may look different.
 
-- **The eye** beside a layer or a shape hides it or shows it again. The button **Hide** and the
+- **The eye** beside a layer or a shape hides it or shows it again. Hidden shapes cannot be
+  selected. The button **Hide** and the
   key **H** hide what you have selected
 - **The padlock** beside a layer locks it. You still see its shapes, but cannot select, move or
   delete them by mistake, and presses go through to what is behind. Lock a finished background
@@ -130,6 +131,8 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 - **Press a layer** to open it and make it the one that new things go in
 - **Layer** in the settings of a shape moves it to another layer. You see it when at least
   two are unlocked
+- **Duplicate** puts the copy in the marked layer
+- **Move layer up** and **Move layer down** change the order of the list. The picture stays the same
 - **Delete layer** keeps the shapes and moves them to the layer next to it
 
 ## Surfaces
@@ -282,7 +285,7 @@ saved cameras stay as they are. One **Undo** removes everything that was added.
 | R                       | Render. Then press Enter to start right away            |
 | Esc                     | Stop rendering, or go back to the scene                 |
 | F                       | Center on the selection, or on the whole scene          |
-| H                       | Hide the selection until you render, or show it again    |
+| H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
 | W A S D                 | Move the camera. Hold Shift to go faster                |
 | E, Q                    | Camera up, down                                         |

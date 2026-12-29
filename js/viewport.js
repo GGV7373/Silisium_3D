@@ -499,8 +499,7 @@ function overlay() {
   ox.clearRect(0, 0, w, h);
   if (shown || busy) return;
   const n = new Set(selO()),
-    // a hidden shape that is selected in the list still gets its outline
-    all = S.o.filter((o) => n.has(o) || seen(o));
+    all = inView();
   if (layout != "p") {
     const pts = new Map(all.map((o) => [o, wpts(o, lines(o))]));
     for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v, pts);

@@ -436,9 +436,6 @@ input[type="color"] {
 #list .off button {
   color: #6b6558;
 }
-#list .off button[aria-pressed="true"] {
-  color: #fff;
-}
 #list .lay {
   background: var(--pan);
   border-top: 1px solid var(--lo);

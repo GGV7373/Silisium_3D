@@ -39,11 +39,10 @@ const unpick = () => {
 };
 function hide(a, off) {
   for (const q of a) off ? (q.off = true) : delete q.off;
-  if (off && selO().some((o) => !seen(o))) unpick();
   layersDone();
 }
 function layersDone() {
-  if (selO().some(locked)) unpick();
+  if (!selO().every(pickable)) unpick();
   commit();
   panel();
   touch();
@@ -89,7 +88,7 @@ function list() {
         ...(open ? a : []).map(([o, t]) => {
           const s = el("button", { textContent: t });
           s.setAttribute("aria-pressed", on(o));
-          s.disabled = locked(o);
+          s.disabled = !pickable(o);
           s.onclick = () => {
             select(o.id);
             if (!multi) {
@@ -117,6 +116,8 @@ function list() {
   $("laydel").disabled = S.layers.length < 2 || !!now.lock;
   $("laynew").disabled = S.layers.length >= MAX_LAYERS;
   $("layonly").disabled = S.layers.every((l) => !l.off == (l == now));
+  $("layup").disabled = now == S.layers[0];
+  $("laydown").disabled = now == S.layers.at(-1);
   $("laylock").disabled = S.layers.length < 2;
   $("laylock").textContent = S.layers.length > 1 && alone() ? "Unlock all" : "Lock the others";
   $("layall").disabled = ![...S.layers, ...S.o].some((q) => q.off);
@@ -129,7 +130,9 @@ function layerUI(F, n) {
   for (const l of open) opt[l.id] = l.n;
   pick(F, "Layer", opt, () => layerOf(n[0]).id, (v) => {
     for (const o of n) o.l = +v;
-    say("Moved to " + opt[v] + (layerOf(n[0]).off ? ", which is hidden." : "."));
+    const off = !seen(n[0]);
+    if (off) unpick();
+    say("Moved to " + opt[v] + (off ? ", which is hidden." : "."));
   });
 }
 $("laynew").onclick = () => {
@@ -160,6 +163,19 @@ $("layall").onclick = () => {
   hide([...S.layers, ...S.o], false);
   say("Everything is shown.");
 };
+// move the chosen layer d places down the list
+const shiftLayer = (d) => {
+  const l = layNow(),
+    i = S.layers.indexOf(l);
+  if (!S.layers[i + d]) return;
+  S.layers.splice(i, 1);
+  S.layers.splice(i + d, 0, l);
+  S.lay = l.id;
+  layersDone();
+  $("list").querySelector('[aria-current="true"]').scrollIntoView({ block: "nearest" });
+};
+$("layup").onclick = () => shiftLayer(-1);
+$("laydown").onclick = () => shiftLayer(1);
 $("laylock").onclick = () => {
   const now = layNow(),
     all = alone();
@@ -175,8 +191,7 @@ $("layn").oninput = (e) => {
 };
 $("hide").onclick = () => {
   const n = selO();
-  if (!n.length || $("hide").disabled) return;
-  const off = !n.every((o) => o.off);
-  hide(solo ? wholeOf(n[0]) : n, off);
-  say(off ? "Hidden while you work. It comes back when you render." : "Shown again.");
+  if (!n.length) return;
+  hide(solo ? wholeOf(n[0]) : n, true);
+  say("Hidden while you work. It comes back when you render. Press the eye in the list to show it.");
 };
