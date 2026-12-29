@@ -78,7 +78,7 @@ const hasRoom = (n) => {
 // the same for new shapes, which also need an open layer to go in
 const canAdd = (n) => {
   if (!layNow().lock) return hasRoom(n);
-  say(layNow().n + " is locked, so nothing was added. Unlock it or press another layer under Shape.");
+  say(layNow().n + " is locked, so nothing was added. Unlock it or press another one under Layers.");
   return false;
 };
 // layers with a name and an id of their own
@@ -171,6 +171,7 @@ function clean(q) {
           ...(Number.isInteger(o.l) ? { l: o.l } : {}),
           ...(o.off === true ? { off: true } : {}),
           ...(o.clear === true ? { clear: true } : {}),
+          ...(o.unseen === true ? { unseen: true } : {}),
           p: v3(o.p, -200, 200, 0),
           s: v3(o.s, 1e-5, 50, 1),
           ry: num(o.ry, -360, 360, 0),
@@ -256,7 +257,7 @@ function meshes(m, S) {
     if (o.type == "mesh")
       o.mesh = Object.hasOwn(map, o.mesh) ? map[o.mesh] : null;
 }
-// Puts the shapes of scene q to the right of the ones that are here, and selects
+// Puts the shapes of scene q to the right of the ones that are here, or in the place they had, and selects
 // them. The world, camera and name of the open scene stay.
 function addScene(q, name) {
   const a = q.o;
@@ -273,7 +274,8 @@ function addScene(q, name) {
     delete o.at; // that scene had other cameras
     if (o.g) o.g += G;
   }
-  if (S.o.length) {
+  const stay = $("stay").checked;
+  if (S.o.length && !stay) {
     const x = box(S.o)[1][0] - box(a)[0][0] + 1;
     // clean() keeps shapes within 200 units, so stay in place if there is no room
     if (bnds(a)[1][0] + x < 200) move(a, x, 0, 0);
@@ -282,7 +284,7 @@ function addScene(q, name) {
   for (const o of a.slice(1)) ms.add(o.id);
   panel();
   overlay();
-  say(name + " added beside your shapes and selected. Drag to move it, or press Center to see it.");
+  say(name + (stay ? " added in its original place and selected." : " added beside your shapes and selected. Drag to move it, or press Center to see it."));
 }
 function picture(f, o) {
   if (!o && !canAdd(1)) return;
@@ -432,6 +434,7 @@ $("open").onchange = (e) => {
   if (f) take(f);
 };
 // Back to factory settings with nothing in the world. Undo brings back the scene only.
+$("addto").onchange = (e) => ($("stay").disabled = !e.target.checked);
 $("blank").onclick = () => {
   if (busy) return;
   OUT = cleanOut();
@@ -440,7 +443,8 @@ $("blank").onclick = () => {
   if (wire) wb.click();
   if (!snap) sb.click();
   multi = false;
-  $("addto").checked = false;
+  $("addto").checked = $("stay").checked = false;
+  $("stay").disabled = true;
   load({
     name: "my scene",
     w: W0({ sky: "day", floor: "none", clouds: 0, stars: false, mount: 0, planet: 0 }),

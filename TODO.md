@@ -111,3 +111,16 @@
 - [x] **Data rain**: falling green signs (medium)
 - [x] **Floating shapes**: tiny chrome balls, cones and cubes hanging in the air (small)
 - [x] **Underwater**: bubbles, light rays and drifting specks in one button (medium)
+
+## Easier to use
+
+- [x] ⭐ **Layers in their own tab**: Position and Size are at the top of Shape (medium)
+- [x] ⭐ **Larger 3D view**: the other three stand beside it, and the arrow buttons are below (medium)
+- [x] ⭐ **One box around a group**, and **Only selected** for the side views (small)
+- [x] **Find effects**: a search, and the kinds Action, Sci-fi, Nature, Magic and Show (small)
+- [x] **Shorter Texture tab**: what is used less often is folded away (small)
+- [x] **Keep the original place** when adding a scene (small)
+- [x] **Lens flare only from the sun** (small)
+- [x] **Invisible lamps**: they shine, but are not in the finished picture (small)
+- [x] **Better Water splash**: a wall of water instead of thin blades (small)
+- [ ] **New pictures in the tutorial**: they show the old layout (small)

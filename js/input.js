@@ -106,9 +106,12 @@ const paneOf = (e) => {
   )
     return null;
   if (layout != "q") return layout;
-  const R = e.clientX > r.left + r.width / 2,
-    B = e.clientY > r.top + r.height / 2;
-  return B ? (R ? "p" : "f") : R ? "s" : "t";
+  return (
+    ["p", "t", "f", "s"].find((v) => {
+      const q = elOf(v).getBoundingClientRect();
+      return e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom;
+    }) || null
+  );
 };
 const elOf = (v) => (v == "p" ? ov : OC[v]),
   uv = (e, v) => {
@@ -149,7 +152,9 @@ function aimRay(e, v, on = canPick()) {
       : [200, y, x, -1, 0, 0];
 }
 function at(e, v) {
-  const r = aimRay(e, v);
+  const n = selO(),
+    // what the side views do not show cannot be pressed either
+    r = aimRay(e, v, v != "p" && onlySel && n.length ? canPick().filter((o) => n.includes(o)) : canPick());
   hit(...r);
   return hI < 0 ? hitFx(...r, hT) : K.o[hI].id;
 }
@@ -218,7 +223,7 @@ function endPlace(ok) {
 }
 view.addEventListener("pointerleave", () => placing && !pt.size && placeTo(null));
 // using anything outside the picture stops it
-addEventListener("pointerdown", (e) => placing && !view.contains(e.target) && endPlace(false), true);
+addEventListener("pointerdown", (e) => placing && !view.contains(e.target) && !$("fly").contains(e.target) && endPlace(false), true);
 const ppu = (v) => OC[v].clientHeight / 2 / OV.s;
 function snapTo(ax, v, refs, thr) {
   let best = thr,

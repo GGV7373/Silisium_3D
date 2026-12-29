@@ -230,19 +230,27 @@ function mineSet() {
     ? a
     : [el("p", { textContent: "Nothing here yet. Add an effect, change it, and press Save to My effects under Shape." })];
 }
+// the buttons of effects know their kind, for the menu beside the search
+const ofKind = (k, b) => ((b.dataset.kind = k), b);
 // the pages of buttons under the picture
 const SETS = {
   Basic: basic,
   "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
   Effects: [
-    ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].map(fxB),
-    ...Object.keys(PARTS).filter((n) => PARTS[n].air).map(partB),
-    holeB,
+    ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].map((k) => ofKind(FX[k].kind, fxB(k))),
+    ...Object.keys(PARTS).filter((n) => PARTS[n].air).map((n) => ofKind("Show", partB(n))),
+    ofKind(FX.hole.kind, holeB),
   ],
   "My effects": mineSet,
 };
 function showSet(k) {
-  $("add").replaceChildren(...(SETS[k].call ? SETS[k]() : SETS[k]));
+  const a = SETS[k].call ? SETS[k]() : SETS[k],
+    fx = k == "Effects",
+    kind = fx && $("kind").value;
+  $("add").replaceChildren(...a.filter((b) => !kind || !b.dataset.kind || b.dataset.kind == kind));
+  $("look").value = "";
+  $("kind").hidden = !fx;
+  $("bar").classList.toggle("long", fx);
   $("add").scrollLeft = 0;
   for (const b of $("sets").children)
     b.setAttribute("aria-pressed", b.textContent == k);
@@ -252,6 +260,18 @@ $("sets").append(
     el("button", { textContent: k, onclick: () => showSet(k) }),
   ),
 );
+$("kind").append(...["", ...KINDS].map((k) => el("option", { value: k, textContent: k || "All kinds" })));
+$("kind").onchange = () => showSet("Effects");
+// the search looks through all the pages
+$("look").oninput = () => {
+  const t = $("look").value.trim().toLowerCase(),
+    now = [...$("sets").children].find((b) => b.getAttribute("aria-pressed") == "true")?.textContent;
+  if (!t) return showSet(now || "Basic");
+  const a = Object.values(SETS)
+    .flatMap((q) => (q.call ? q().filter((b) => b.className == "mine") : q))
+    .filter((b) => b.textContent.toLowerCase().includes(t));
+  $("add").replaceChildren(...(a.length ? a : [el("p", { textContent: "Nothing is called that. Try a shorter word." })]));
+};
 showSet("Basic");
 // free place on the floor for something with these bounds
 const spot = (
@@ -517,8 +537,17 @@ wb.onclick = () => {
   wb.setAttribute("aria-pressed", wire);
   touch();
 };
+const onlyB = el("button", { textContent: "Only selected", title: "Show only the selection in the top, front and side views" });
+onlyB.setAttribute("aria-pressed", false);
+onlyB.onclick = () => {
+  onlySel = !onlySel;
+  onlyB.setAttribute("aria-pressed", onlySel);
+  overlay();
+  say(onlySel ? "The side views show only what is selected." : "The side views show everything.");
+};
 const tools = el("div", { id: "tools" });
 tools.append(
+  onlyB,
   wb,
   turnB,
   sb,

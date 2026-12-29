@@ -24,13 +24,13 @@ The world is the sky and the floor. A dark one makes the neon stand out later.
 
 ![The World tab with Night Grid marked](tutorial/1-world.png)
 
-You see the same scene four times: from the top, side and front, and in 3D.
+You see the same scene four times: in 3D, and from the top, front and side.
 
 ## 2. Put a ball on a podium
 
 1. Press **Podium** in the row under the picture.
 2. Press **Sphere**. It is now yellow, which means it is selected.
-3. In the panel on the right, scroll down to **Size** and type **2** beside **Width**.
+3. In the panel on the right, find **Size** and type **2** beside **Width**.
 4. Just above, under **Place on**, choose **Podium 1**.
 
 ![The ball on the podium, with the buttons and settings marked](tutorial/2-ball.png)
@@ -63,7 +63,7 @@ Now they stand equally far from the ball.
 
 1. Press **Ring**. Under **Place on**, choose **Sphere 1**.
 2. Open the **Texture** tab and press **Neon**.
-3. Scroll down to **Light** and type **1**.
+3. Scroll down, open **Light from this shape** and type **1** beside **Light**.
 
 ![The neon ring lights up the columns](tutorial/5-light.png)
 

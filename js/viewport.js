@@ -19,27 +19,39 @@ const OC = {
   },
   AX = { t: [0, 2], f: [0, 1], s: [2, 1] },
   OV = { c: [0, 2, 2], s: 4.6 };
+// Four views are a large 3D view and a column with the other three. The column also takes
+// the room that is left beside it.
 function fit() {
   const [W, H] = wh(),
     a = W / H,
     ph = innerWidth < 700,
-    mw = $("stage").clientWidth - (ph ? 32 : 24),
-    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - 350);
-  const w = Math.floor(Math.min(mw, mh * a));
-  view.style.width = w + "px";
-  view.style.height = w / a + "px";
-  const L = busy || shown ? "p" : layout;
-  $("fly").hidden = busy || shown || !persp();
+    L = busy || shown ? "p" : layout,
+    q = L == "q",
+    edge = 6, // both borders
+    mw = $("stage").clientWidth - (ph ? 32 : 24) - edge,
+    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - 370),
+    w = Math.floor(Math.min(q ? (mw - 2) * 0.75 : mw, mh * a)), // the 3D view
+    h = Math.round(w / a),
+    col = q ? Math.floor(cl(mw - 2 - w, w / 3, Math.max(w / 3, h * 0.62))) : 0;
+  view.style.width = w + (q ? col + 2 : 0) + edge + "px";
+  view.style.height = h + edge + "px";
+  view.style.setProperty("--c", col + "px");
+  // the buttons for walking cover the picture only on phones, which have no room below it
+  const fly = $("fly"),
+    home = ph ? view : $("under");
+  if (fly.parentNode != home) home.append(fly);
+  fly.hidden = busy || shown || !persp();
   view.className = L + ((busy || shown) && OUT.sharp ? " sharp" : "");
-  const d = Math.min(devicePixelRatio || 1, 2),
-    k = L == "q" ? 0.5 : 1,
-    cw = Math.round(w * d * k),
-    ch = Math.round((w / a) * d * k);
-  for (const c of [ov, $("gl"), ...Object.values(OC)])
+  const d = Math.min(devicePixelRatio || 1, 2);
+  for (const c of [ov, $("gl"), ...Object.values(OC)]) {
+    const side = q && c != ov && c != $("gl"),
+      cw = Math.round((side ? col : w) * d),
+      ch = Math.round((side ? (h - 4) / 3 : h) * d);
     if (c.width != cw || c.height != ch) {
       c.width = cw;
       c.height = ch;
     }
+  }
 }
 const say = (t) => ($("stat").textContent = t);
 const say0 = () => {
@@ -49,7 +61,9 @@ const say0 = () => {
       ? (n.length > 1
           ? n.length + " parts selected. "
           : nameOf(n[0]) + " selected. ") +
-          "Drag to move. The yellow squares in the side views change the size."
+          (layout == "p" || !canSize(n)
+            ? "Drag to move. Change the size under Shape."
+            : "Drag to move. The yellow squares in the side views change the size.")
       : "Click a shape to select it. Drag the background to look around, or use W A S D to move.",
   );
 };
@@ -99,9 +113,8 @@ function refine() {
   K = comp({ w: S.w, o: inView() });
   if (GLS?.ok) GLS.sharp();
   const [W, H] = wh(),
-    q = layout == "q" ? 1.6 : 1,
-    w = Math.round(W / q),
-    h = Math.round(H / q),
+    w = W,
+    h = H,
     im = new ImageData(w, h),
     c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
     k = K;
@@ -296,7 +309,8 @@ const bnds = (a) => {
   ];
 };
 const no = (v) => String(+v.toFixed(2));
-let guide = [];
+let guide = [],
+  onlySel = false; // the side views show only what is selected
 const o2 = (v, p) => {
   const c = OC[v],
     k = c.height / 2 / OV.s,
@@ -576,7 +590,8 @@ function overlay() {
   const n = new Set(selO()),
     all = inView();
   if (layout != "p") {
-    const pts = new Map(all.map((o) => [o, wpts(o, lines(o))]));
+    const some = onlySel && n.size ? all.filter((o) => n.has(o)) : all,
+      pts = new Map(some.map((o) => [o, wpts(o, lines(o))]));
     for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v, pts);
   }
   if (!persp()) return;
@@ -614,14 +629,25 @@ function overlay() {
       line(b);
     }
   }
+  // one box around each group, or a model with many parts would be covered by yellow lines
+  const boxed = new Set();
+  if (!wire && !solo)
+    for (const u of units([...n].filter((o) => n.size > 1 && all.includes(o)))) {
+      const [lo, hi] = bnds(u),
+        at = LN.box.map((l) => l.map((p) => p.map((v, i) => (v < 0 ? lo[i] : hi[i]))));
+      ox.lineWidth = (w / (ov.clientWidth || w)) * 1.5;
+      ox.strokeStyle = "#ffe45c";
+      at.forEach(line);
+      u.forEach((o) => boxed.add(o));
+    }
   for (const o of all) {
     const on = n.has(o);
-    if (!wire && !on) continue;
+    if ((!wire && !on) || boxed.has(o)) continue;
     ox.lineWidth = on ? (w / (ov.clientWidth || w)) * 1.5 : 1;
     ox.strokeStyle = on ? "#ffe45c" : "#6fe0d2";
     for (const l of wpts(
       o,
-      !wire && !isBent(o) && (n.size > 1 || !LN[o.type]) ? LN.box : lines(o),
+      !wire && !isBent(o) && !LN[o.type] ? LN.box : lines(o),
     ))
       line(l);
   }

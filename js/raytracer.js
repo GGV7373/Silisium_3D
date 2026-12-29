@@ -167,7 +167,7 @@ function lampC(o) {
     sum = (c) => c[0] + c[1] + c[2],
     two = !ONE_COLOR.includes(M.tex) && sum(b) > sum(a),
     c = o.lc ? hex(o.lc) : o.type == "fx" ? mixC(a, b, 0.5) : two ? b : a;
-  return { p: o.p, c: c.map((v) => v * o.light * 4), k: (REACH / (o.reach || REACH)) ** 2 };
+  return { p: o.p, unseen: !!o.unseen, c: c.map((v) => v * o.light * 4), k: (REACH / (o.reach || REACH)) ** 2 };
 }
 const dirOf = (az, al) => {
   az *= PI / 180;
@@ -284,7 +284,8 @@ function skyOf(w) {
     m2: str(mid.map((v) => v * 0.6)),
   };
 }
-function comp(S) {
+// `final` is for finished pictures: lamps can be invisible there, but still shine
+function comp(S, final) {
   const w = S.w,
     k = skyOf(w),
     lut = new Float32Array(257 * 3),
@@ -323,7 +324,7 @@ function comp(S) {
     .map(lampC);
   return {
     lamps,
-    ...solids(S.o),
+    ...solids(final ? S.o.filter((o) => !(o.unseen && o.light > 0)) : S.o),
     fx: S.o
       .filter((o) => o.type == "fx")
       .flatMap((o) => fxOf(o, light, lamps)),

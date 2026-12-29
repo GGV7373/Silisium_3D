@@ -104,6 +104,7 @@ In `FX` in [js/effects.js](../js/effects.js). This is one of the simplest there:
 ```js
 embers: {
   n: "Embers",
+  kind: "Nature", // one of KINDS
   icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/>', // on a 28 x 28 grid
   size: [2, 3, 2],
   a: "#ffd23c",
@@ -176,7 +177,7 @@ pages opened from a folder.
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
-| `panel.js`      | The four tabs and the image settings                                 |
+| `panel.js`      | The tabs and the image settings                                      |
 | `layers.js`     | The list of layers and shapes, hiding and locking                    |
 | `toolbar.js`    | The buttons under the picture                                        |
 | `files.js`      | Opening, saving and checking files                                   |
@@ -344,6 +345,7 @@ layer that new shapes go in.
 | `edge`           | How thick a tube is, or how round the edges of a round box are, 0.02 to 1 |
 | `turn`           | For a turned shape: `p`, up to 24 points `[out, up]` that fill 0 to 1 and -1 to 1, and `smooth` |
 | `light`          | Lamp strength, 0 to 16                                               |
+| `unseen`         | `true` for a lamp that shines but is not in finished pictures         |
 | `lc`, `reach`    | Lamp color, if not that of the shape, and how far it shines, 1 to 200 |
 | `glb`            | The file and pose a model came from. See Poses |
 | `at`             | Where it stands at each saved camera, for videos: `{ "0": { p, rx, ry, rz, twist, curve } }` by the number of the camera |

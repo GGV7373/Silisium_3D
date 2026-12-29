@@ -45,9 +45,9 @@ async function render(film, area) {
   const setScene = (f) => {
     if (!moving || sceneNow == f) return;
     sceneNow = f;
-    K = comp({ ...S, o: shapesAt(S.o, f / (OUT.leg * FPS), S.cams.length) });
+    K = comp({ ...S, o: shapesAt(S.o, f / (OUT.leg * FPS), S.cams.length) }, true);
   };
-  K = comp(S);
+  K = comp(S, true);
   setScene(0);
   K.bare = z.bare = bare;
   z.width = w * px;
@@ -172,7 +172,7 @@ async function render(film, area) {
     if (bloom) addBloom(im, im.hot, bloom);
     if (glint || flare) setScene(f);
     if (glint) addGlints(im, im.hot, cs[f], glint);
-    if (flare) addFlare(im, cs[f], flare);
+    if (flare) addFlare(im, cs[f], flare > 2 ? flare - 2 : flare, flare > 2);
     // the filters are for a whole screen, so they would show around the shapes
     if (bare) unmix(im.data);
     else if (retro != "none") addRetro(im, retro, f);
@@ -394,9 +394,9 @@ function around({ width: W, height: H }, X, Y, r, f) {
 }
 // Lens flare from the sun and the lamps that camera c can see: a glow with rays, and
 // circles on the line through the middle of the picture.
-function addFlare(im, c, power) {
+function addFlare(im, c, power, onlySun) {
   const { width: W, height: H, data: d } = im,
-    lights = K.lamps.map((l) => ({ ...l, far: Math.hypot(...l.p.map((v, i) => v - c.e[i])) })),
+    lights = (onlySun ? [] : K.lamps.filter((l) => !l.unseen)).map((l) => ({ ...l, far: Math.hypot(...l.p.map((v, i) => v - c.e[i])) })),
     [sx, sy, sz] = K.sun,
     turn = (Math.atan2(sx, sz) / (2 * PI) + 1) % 1;
   // not behind the mountains or the planet

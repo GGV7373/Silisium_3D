@@ -32,11 +32,8 @@
           ><canvas class="ot" data-v="t" aria-label="Top"></canvas
           ><canvas class="of" data-v="f" aria-label="Front"></canvas
           ><canvas class="os" data-v="s" aria-label="Side"></canvas
-          ><span class="tag" style="left: 4px; top: 4px">Top</span
-          ><span class="tag" style="left: calc(50% + 6px); top: 4px">Side</span
-          ><span class="tag" style="left: 4px; top: calc(50% + 6px)"
-            >Front</span
-          >
+          ><span class="tag tt">Top</span><span class="tag tf">Front</span
+          ><span class="tag ts">Side</span>
           <div id="fly" role="group" aria-label="Move the camera">
             <button data-k="q" title="Camera down (Q)">Down</button
             ><button data-k="w" title="Forward (W)" aria-label="Forward">
@@ -47,7 +44,7 @@
             ><button data-k="d" title="Right (D)" aria-label="Right">→</button>
           </div>
         </div>
-        <div id="stat" role="status">Select a shape to begin.</div>
+        <div id="under"><div id="stat" role="status">Select a shape to begin.</div></div>
         <div id="done" class="row" hidden>
           <button id="savepng" class="hot">Save image</button>
           <button id="back">Back to scene</button>
@@ -57,17 +54,34 @@
         <div id="bar">
           <strong>Add</strong>
           <div id="sets" role="group" aria-label="Kind of shapes to add"></div>
+          <div id="find">
+            <select id="kind" aria-label="Kind of effects"></select>
+            <input type="search" id="look" placeholder="Search" aria-label="Search for a shape or an effect" />
+          </div>
         </div>
         <div id="add" aria-label="Add shape"></div>
       </section>
       <section id="panel">
         <div id="tabs" role="tablist">
           <button role="tab" data-t="form">Shape</button
+          ><button role="tab" data-t="layers">Layers</button
           ><button role="tab" data-t="tex">Texture</button
           ><button role="tab" data-t="world">World</button
           ><button role="tab" data-t="file">File</button>
         </div>
         <div data-p="form">
+          <h2 id="selh">Nothing selected</h2>
+          <div id="acts">
+            <button id="multi" aria-pressed="false">Select multiple</button
+            ><button id="group">Group</button
+            ><button id="dup">Duplicate</button
+            ><button id="hide">Hide</button
+            ><button id="drop">Place on floor</button
+            ><button id="del">Delete</button>
+          </div>
+          <div id="ff"></div>
+        </div>
+        <div data-p="layers" hidden>
           <h2>Shapes in the scene</h2>
           <p>
             New shapes and effects go in the marked layer. Hidden things come back
@@ -87,30 +101,23 @@
             ><button id="laydown">Move layer down</button
             ><button id="laylock">Lock the others</button>
           </div>
-          <h2>Selected</h2>
-          <div id="acts">
-            <button id="multi" aria-pressed="false">Select multiple</button
-            ><button id="group">Group</button
-            ><button id="dup">Duplicate</button
-            ><button id="hide">Hide</button
-            ><button id="drop">Place on floor</button
-            ><button id="del">Delete</button>
-          </div>
-          <div id="ff"></div>
+          <div id="flay"></div>
         </div>
         <div data-p="tex" hidden>
           <h2>Surface</h2>
           <div id="mats"></div>
-          <h2>My materials</h2>
-          <p>Save the surface of the selected shape, and use it in every scene.</p>
-          <div id="mymats"></div>
-          <div class="f w">
-            <label for="matn">Name</label
-            ><input type="text" id="matn" maxlength="30" />
-          </div>
-          <button id="matsave">Save to My materials</button>
           <h2>Fine-tune</h2>
           <div id="ft"></div>
+          <details>
+            <summary>My materials</summary>
+            <p>Save the surface of the selected shape, and use it in every scene.</p>
+            <div id="mymats"></div>
+            <div class="f w">
+              <label for="matn">Name</label
+              ><input type="text" id="matn" maxlength="30" />
+            </div>
+            <button id="matsave">Save to My materials</button>
+          </details>
           <h2>Custom image as texture</h2>
           <p>Choose an image, or drag it straight onto a shape in the scene.</p>
           <label class="file"
@@ -139,6 +146,10 @@
           <label class="ck"
             ><input type="checkbox" id="addto" />Add to my scene instead of
             replacing it</label
+          >
+          <label class="ck"
+            ><input type="checkbox" id="stay" disabled />Keep the original place
+            when adding</label
           >
           <h2>Start over</h2>
           <p>
@@ -204,7 +215,7 @@
       <h2>In the 3D view</h2>
       <p>
         Drag the background to look around. Scroll or pinch to zoom. Walk with W
-        A S D or the buttons in the corner. Drag with the right mouse button to
+        A S D or the arrow buttons. Drag with the right mouse button to
         turn on the spot. Drag with the middle button, Shift or two fingers to
         slide.
       </p>

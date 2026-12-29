@@ -8,7 +8,7 @@ const src = ["utils", "worlds", "objects", "effects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
-  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, fxObj, particles, bundles, PN };",
+  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, KINDS, fxObj, particles, bundles, PN };",
 )();
 const has = (o, k, msg) =>
   assert(Object.hasOwn(o, k), `${msg}: unknown "${k}"`);
@@ -75,6 +75,7 @@ for (const [k, f] of Object.entries(D.FX)) {
     o = D.fxObj(k),
     all = () => D.particles(o, I, [1, 1, 1]);
   assert(f.n && f.icon, `${n}: needs a name and an icon`);
+  assert(k == "own" || D.KINDS.includes(f.kind), `${n}: needs a kind`);
   color(f.a, n);
   color(f.b, n);
   nums(f.size, n);

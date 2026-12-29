@@ -226,6 +226,59 @@
     ms.add(S.o[1].id);
     press("Electric arcs", $("add"));
     check(Math.abs(S.o[2]?.s[0] - 2) < 1e-6, "the arcs do not reach both shapes");
+    // the four views: a press in each one finds the shape there
+    two();
+    $("vb").querySelector('[data-l="q"]').click();
+    for (const v of ["t", "f", "s", "p"]) {
+      sel = null;
+      const [a, b] = AX[v] || [],
+        r = v != "p" && OC[v].getBoundingClientRect(),
+        k = r && r.height / 2 / OV.s,
+        q = v == "p" ? null : [r.left + r.width / 2 + ([-2, 1, 0][a] - OV.c[a]) * k, r.top + r.height / 2 - ([-2, 1, 0][b] - OV.c[b]) * k];
+      if (q) {
+        check(paneOf({ clientX: q[0], clientY: q[1] }) == v, "the wrong view is under the pointer: " + v);
+        click(q);
+      } else {
+        const g = ov.getBoundingClientRect(),
+          [x, y] = proj(cc(), [-2, 1, 0]);
+        click([g.left + ((x + 1) / 2) * g.width, g.top + ((1 - y) / 2) * g.height]);
+      }
+      check(cur() && (v == "s" || cur() == S.o[0]), "a click selects nothing in view " + v);
+    }
+    // only what is selected can be pressed in the side views
+    sel = S.o[1].id;
+    onlyB.click();
+    {
+      const r = OC.f.getBoundingClientRect(),
+        k = r.height / 2 / OV.s;
+      click([r.left + r.width / 2 + (-2 - OV.c[0]) * k, r.top + r.height / 2 - (1 - OV.c[1]) * k]);
+      check(cur() != S.o[0], "a shape that is not shown was selected");
+    }
+    onlyB.click();
+    press("3D", $("vb"));
+    // the search and the kinds of effects
+    $("look").value = "colu";
+    $("look").oninput();
+    check($("add").children.length == 1 && $("add").textContent == "Column", "the search does not find Column");
+    press("Effects", $("sets"));
+    const every = $("add").children.length;
+    $("kind").value = "Magic";
+    $("kind").onchange();
+    check($("add").children.length > 3 && $("add").children.length < every / 2, "the kinds of effects do not work");
+    $("kind").value = "";
+    $("kind").onchange();
+    check($("add").children.length == every && !$("look").value, "the effects do not come back");
+    // adding a scene in its original place
+    two();
+    $("stay").checked = true;
+    addScene(clean({ o: [O("box", [3, 1, 4], [1, 1, 1], "Gold")] }), "Test");
+    check(S.o.length == 3 && S.o[2].p[0] == 3 && S.o[2].p[2] == 4, "the scene is not in its original place");
+    $("stay").checked = false;
+    // a lamp that shines but is not in the finished picture
+    two();
+    Object.assign(S.o[1], { light: 1, unseen: true });
+    check(comp(S).o.length == 2 && comp(S, true).o.length == 1 && comp(S, true).lamps.length == 1, "the lamp is not invisible");
+    check(clean(copy(S)).o[1].unseen === true, "an invisible lamp is lost when saving");
     // mirror, line up, rows and circles
     two();
     sel = S.o[0].id;

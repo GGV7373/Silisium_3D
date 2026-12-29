@@ -38,12 +38,15 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 
 ## The screen
 
-- **The picture** shows the scene from the top, side and front, and in 3D. The buttons
-  below it switch between all four views and just one.
+- **The picture** shows the scene in 3D, with the top, front and side beside it. The buttons
+  below it switch between all four views and just one. **Only selected** hides everything else in
+  the top, front and side views.
 - **The row under the picture** adds things. It has four pages: **Basic**,
-  **Small world**, **Effects** and **My effects**.
-- **The panel** has four tabs:
-  - **Shape**: position, size and angle, and a list of [layers](#layers-and-hiding) with everything in the scene
+  **Small world**, **Effects** and **My effects**. **Search** looks through all of them, and
+  beside it you can choose one kind of effects. On a phone, both are under **Effects**.
+- **The panel** has five tabs:
+  - **Shape**: position, size and angle of what you selected
+  - **Layers**: a list of [layers](#layers-and-hiding) with everything in the scene
   - **Texture**: surfaces and light
   - **World**: sky, planet, sun, floor and camera
   - **File**: saving and opening scenes, and ready-made scenes
@@ -57,14 +60,14 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 | Zoom               | Scroll                              | Pinch               |
 | Slide sideways     | Drag with the middle button or Shift | Drag with two fingers |
 | Turn on the spot   | Drag with the right button          |                     |
-| Walk               | W A S D, or the corner buttons      | The corner buttons  |
+| Walk               | W A S D, or the arrow buttons       | The arrow buttons   |
 | Center on a shape  | Double-click it, or press F         | Press **Center**    |
 
 Moving the camera is not an undo step, so Undo never throws away your view.
 
 ## Working with shapes
 
-**Select.** Click a shape in the picture or in the list under **Shape**. To select
+**Select.** Click a shape in the picture or in the list under **Layers**. To select
 several, hold Ctrl and click, or turn on **Select multiple**.
 
 **Move.** In the 3D view, drag a shape to slide it along the floor. Drag one of its
@@ -134,7 +137,7 @@ houses are already groups. To change one piece, press it under **Parts**. The bu
 
 ## Layers and hiding
 
-Layers keep a crowded scene in order. They are in the list under **Shape**, and every scene
+Layers keep a crowded scene in order. They are in the list under **Layers**, and every scene
 starts with one.
 
 **Add to a crowded scene.**
@@ -156,7 +159,7 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 - **Lock the others** locks every layer except the marked one. Press it again, now **Unlock all**,
   to open them
 - **Press a layer** to open it and make it the one that new things go in
-- **Layer** in the settings of a shape moves it to another layer. You see it when at least
+- **Layer** at the bottom of the tab moves what you selected to another layer. You see it when at least
   two are unlocked
 - **Duplicate** and **Scatter** put the copies in the marked layer
 - **Move layer up** and **Move layer down** change the order of the list. The picture stays the same
@@ -193,13 +196,14 @@ Press a ready-made surface under **Texture**, then adjust it:
 | ------------ | ---------------------------------------------------------------- |
 | Density      | Makes the pattern finer. Shown for everything except Solid without a Bump |
 | Reflection   | How much of a mirror the shape is. Chrome has 0.86               |
-| Blur         | Makes the reflection blurry, like brushed metal. 0 is a mirror. Only shows if there is some Reflection |
+| Blurry reflection | Makes the reflection blurry, like brushed metal. 0 is a mirror. Only shows if there is some Reflection |
 | Bump         | Scratches, bark or scales. **Density** makes them finer and **Bump height** makes them deeper. The outline of the shape stays smooth |
 | Transparency | Lets you see through it. Glass has 0.85                          |
 | Bend light   | How strongly see-through shapes bend what is behind them. 1 is none, water 1.33, glass 1.5, crystal 2.2 |
 | Gloss        | The strength of the bright highlight                             |
 | Glow         | Makes the shape look lit from inside, but does not light others  |
 | Light        | Turns the shape into a lamp that lights up what is around it     |
+| Invisible in the render | The lamp still shines, but you only see the shape while you work |
 
 **Copy surface from**, at the bottom, gives the selection the same surface as another shape.
 
@@ -283,13 +287,14 @@ there and save them again.
 
 1. Choose the world **Night Grid**. Under **World > Sun**, set **Height** to 3.
 2. Add a sphere and choose **Neon** under **Texture**.
-3. Turn up **Light** until the floor around it is lit.
+3. Open **Light from this shape** and turn up **Light** until the floor around it is lit. Turn on
+   **Invisible in the render** if you only want the light, not the ball.
 4. Press **Render**, set **Bloom** to **Soft** and press **Start render**.
 
 **A campfire that burns.**
 
 1. Under **Small world**, add **Campfire**.
-2. Turn up **Light** under **Texture**. The glowing pieces share the light.
+2. Under **Texture**, open **Light from this shape** and turn up **Light**. The glowing pieces share the light.
 3. Keep it selected and add **Sparks** from **Effects**.
 
 **A battle.**
@@ -320,7 +325,7 @@ settings**, set **Smooth edges** to **Extra smooth**.
 **Soft**, then press **Start render**.
 
 **Lens flare.** Press **Render** and turn on **Lens flare**. It needs the sun or a lamp in view, and
-nothing in front of it. The sun is often behind you, so change its **Direction** under
+nothing in front of it. Choose **only from the sun** if many lamps make too many circles. The sun is often behind you, so change its **Direction** under
 **World > Sun** until it is in the picture.
 
 **A creature that attacks.** Save at least two cameras. Put the creature where it should start,
@@ -412,7 +417,8 @@ brings the old scene back, but not your render settings.
 
 ### Putting scenes together
 
-Turn on **Add to my scene instead of replacing it** under **File**, then open a scene file
+Turn on **Add to my scene instead of replacing it** under **File**, and **Keep the original place when
+adding** if the parts belong together, then open a scene file
 or press a ready-made scene. Its shapes are placed to the right of yours and selected, so
 you can drag them into place. Press **Center** to see them. Your own world, camera,
 saved cameras and render settings stay as they are. One **Undo** removes everything that was added.
@@ -526,7 +532,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 
 | Problem                                    | Try this                                                  |
 | ------------------------------------------ | --------------------------------------------------------- |
-| I cannot see my shape                      | Select it in the list under **Shape** and press F         |
+| I cannot see my shape                      | Select it in the list under **Layers** and press F        |
 | There are no yellow squares                | They only show for one shape that is not tilted, rolled, bent, twisted or turned to a slanted angle. Use the sliders under **Size** |
 | The bloom does not show                    | Start a render. It also needs something that glows or is very bright |
 | My lamp does nothing                       | Use **Light**, not **Glow**. In a bright world, lower the sun |

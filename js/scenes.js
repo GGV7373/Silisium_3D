@@ -164,7 +164,7 @@ const OPT = {
   dither: { 1: "On", 0: "Off" },
   back: { world: "The world", clear: "Transparent" },
   bloom: { 0: "Off", 1: "Soft", 2: "Strong" },
-  flare: { 0: "Off", 1: "Soft", 2: "Strong" },
+  flare: { 0: "Off", 1: "Soft", 2: "Strong", 3: "Soft, only from the sun", 4: "Strong, only from the sun" },
   glint: { 0: "Off", 1: "Soft", 2: "Strong" },
   retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
   leg: { 1: "1 second", 2: "2 seconds", 3: "3 seconds", 5: "5 seconds", 10: "10 seconds" },

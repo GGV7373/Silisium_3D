@@ -981,47 +981,12 @@ function materialUI(T, M, al, own) {
   );
   slider(
     T,
-    "Blur",
-    0,
-    1,
-    0.01,
-    () => M.blur || 0,
-    al((M, v) => (M.blur = cl(v, 0, 1))),
-  );
-  pick(
-    T,
-    "Bump",
-    BUMPS,
-    () => M.bump || "none",
-    al((M, v) => (M.bump = v)),
-  );
-  if (BUMPS[M.bump] && M.bump != "none")
-    slider(
-      T,
-      "Bump height",
-      0,
-      1,
-      0.01,
-      () => M.rise ?? 0.5,
-      al((M, v) => (M.rise = cl(v, 0, 1))),
-    );
-  slider(
-    T,
     "Transparency",
     0,
     0.98,
     0.01,
     () => M.glass,
     al((M, v) => (M.glass = cl(v, 0, 1))),
-  );
-  slider(
-    T,
-    "Bend light",
-    1,
-    2.5,
-    0.01,
-    () => M.bend || BEND,
-    al((M, v) => (M.bend = cl(v, 1, 3))),
   );
   slider(
     T,
@@ -1041,8 +1006,45 @@ function materialUI(T, M, al, own) {
     () => M.glow || 0,
     al((M, v) => (M.glow = cl(v, 0, 1))),
   );
+  // used less often
+  const D = sec(T, "Surface", "More surface settings");
   slider(
-    T,
+    D,
+    "Blurry reflection",
+    0,
+    1,
+    0.01,
+    () => M.blur || 0,
+    al((M, v) => (M.blur = cl(v, 0, 1))),
+  );
+  pick(
+    D,
+    "Bump",
+    BUMPS,
+    () => M.bump || "none",
+    al((M, v) => (M.bump = v)),
+  );
+  if (BUMPS[M.bump] && M.bump != "none")
+    slider(
+      D,
+      "Bump height",
+      0,
+      1,
+      0.01,
+      () => M.rise ?? 0.5,
+      al((M, v) => (M.rise = cl(v, 0, 1))),
+    );
+  slider(
+    D,
+    "Bend light",
+    1,
+    2.5,
+    0.01,
+    () => M.bend || BEND,
+    al((M, v) => (M.bend = cl(v, 1, 3))),
+  );
+  slider(
+    D,
     "Neon flicker",
     0,
     1,
@@ -1068,7 +1070,15 @@ function panel() {
     e.sy = [];
     e.sync = null;
   }
-  layerUI(F, N);
+  $("selh").textContent = !N.length
+    ? "Nothing selected"
+    : units(N).length > 1
+      ? N.length + " parts selected"
+      : N.length > 1
+        ? N[0].gn || "Group"
+        : nameOf(N[0]);
+  $("flay").replaceChildren();
+  layerUI($("flay"), N);
   if (N.length > 1) groupUI(F, N);
   if (N.length && N.every((q) => q.type == "fx"))
     F.append(
@@ -1220,7 +1230,23 @@ function panel() {
         }),
       );
     else materialUI(T, M, al, N.some((q) => q.mesh && MESH[q.mesh].pic));
-    if (solid || N.length > 1) lightUI(T, N);
+    if (solid || N.length > 1) {
+      const L = sec(T, "Light", "Light from this shape");
+      L.open ||= N.some((q) => q.light > 0);
+      lightUI(L, N);
+      if (solid)
+        check(
+          L,
+          "Invisible in the render",
+          () => !!solid.unseen,
+          (v) => {
+            for (const q of N)
+              if (v) q.unseen = true;
+              else delete q.unseen;
+            if (v && !N.some((q) => q.light > 0)) say("Raise Light too. Only shapes that shine can be invisible.");
+          },
+        );
+    }
     if (solid) {
       check(
         T,
@@ -1242,7 +1268,7 @@ function panel() {
   } else {
     F.append(
       el("p", {
-        textContent: "Click a shape in the image or the list to edit it.",
+        textContent: "Click a shape in the picture, or in the list under Layers, to edit it.",
       }),
     );
     T.append(none());
@@ -1566,6 +1592,7 @@ function ui() {
     g = n.length > 1 && n[0].g && n.every((o) => o.g == n[0].g);
   $("group").textContent = g ? "Ungroup" : "Group";
   $("group").disabled = n.length < 2;
+  onlyB.hidden = layout == "p";
   $("hide").disabled = !n.length;
   $("multi").setAttribute("aria-pressed", multi);
   document

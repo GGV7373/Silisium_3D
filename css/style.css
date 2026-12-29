@@ -27,7 +27,7 @@ body {
 }
 button,
 select,
-input[type="text"] {
+input:is([type="text"], [type="search"]) {
   font:
     500 16px/1.2 "IBM Plex Sans",
     system-ui,
@@ -54,7 +54,7 @@ button:disabled {
   cursor: default;
 }
 select,
-input[type="text"] {
+input:is([type="text"], [type="search"]) {
   width: 100%;
   background: var(--well);
   border-color: var(--lo) var(--hi) var(--hi) var(--lo);
@@ -167,29 +167,41 @@ main {
 #view.s .os {
   display: block !important;
 }
+/* four views: a large 3D view, and a column --c wide with the others */
 #view.q canvas {
-  width: calc(50% - 1px);
-  height: calc(50% - 1px);
   display: block !important;
 }
-#view.q :is(.of, #cv, #gl, #ov) {
-  top: calc(50% + 1px);
+#view.q :is(#cv, #gl, #ov) {
+  width: calc(100% - var(--c) - 2px);
 }
-#view.q :is(.os, #cv, #gl, #ov) {
-  left: calc(50% + 1px);
+#view.q :is(.ot, .of, .os) {
+  left: calc(100% - var(--c));
+  width: var(--c);
+  height: calc((100% - 4px) / 3);
+}
+#view.q .of {
+  top: calc((100% + 2px) / 3);
 }
 #view.q .os {
-  top: 0;
+  top: calc((100% + 2px) * 2 / 3);
 }
 #view.q .tag {
   display: block !important;
   position: absolute;
+  left: calc(100% - var(--c) + 4px);
+  top: 4px;
   font-size: 14px;
   line-height: 1;
   color: #fff;
   background: #0009;
   padding: 4px 6px;
   pointer-events: none;
+}
+#view.q .tf {
+  top: calc((100% + 2px) / 3 + 4px);
+}
+#view.q .ts {
+  top: calc((100% + 2px) * 2 / 3 + 4px);
 }
 #view.drop::after {
   content: "Drop an image, 3D model or scene";
@@ -236,6 +248,36 @@ main {
 #fly button[aria-label] {
   font-size: 18px;
 }
+/* beside the text under the picture, where there is room */
+#under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+#under #fly {
+  position: static;
+  flex: none;
+  grid-template-columns: repeat(6, 42px);
+  opacity: 1;
+}
+#under #fly button {
+  min-height: 32px;
+}
+/* in one row the arrows stand together */
+#under #fly [data-k="a"] {
+  order: -2;
+}
+#under #fly :is([data-k="w"], [data-k="s"], [data-k="d"]) {
+  order: -1;
+}
+#under #fly [data-k="e"] {
+  order: 1;
+}
+#under #fly [data-k="q"] {
+  order: 2;
+}
 #vb {
   display: flex;
   gap: 16px;
@@ -261,6 +303,16 @@ main {
 }
 #fs {
   width: 310px;
+}
+#find {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+#find :is(select, input) {
+  width: 150px;
+  min-height: 40px;
+  padding: 6px 10px;
 }
 #sets button {
   min-height: 40px;
@@ -290,7 +342,6 @@ main {
 #stat {
   font-size: 14px;
   min-height: 21px;
-  margin-top: 6px;
 }
 /* shapes on one row, objects and Own file on the next */
 #add {
@@ -365,6 +416,31 @@ main {
     flex-wrap: nowrap;
     width: 100%;
   }
+  #bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #bar strong {
+    display: none;
+  }
+  #sets {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  /* the search takes space from the picture, so only the long page has it */
+  #find {
+    display: none;
+  }
+  #bar.long #find {
+    display: flex;
+    width: 100%;
+  }
+  #find :is(select, input) {
+    flex: 1;
+  }
+  #sets button {
+    padding: 6px 9px;
+  }
   #add {
     display: flex;
   }
@@ -385,12 +461,12 @@ main {
 }
 #tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-bottom: 14px;
 }
 #tabs button {
-  padding: 8px 2px;
-  font-size: 15px;
+  padding: 8px 0;
+  font-size: 14px;
 }
 h2 {
   font-size: 17px;
