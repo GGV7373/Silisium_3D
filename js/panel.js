@@ -299,9 +299,43 @@ const EDGE = {
   "2,0.5": "Middles, in depth",
   "2,1": "Backs",
 };
+// how many of the triangles to keep, in %; kept while the page is open
+let keepTri = 50;
+function simpleUI(F, N) {
+  const n = N.filter((o) => o.type == "mesh"),
+    count = () => n.reduce((s, o) => s + MESH[o.mesh].n, 0);
+  if (!n.length || count() < 50) return;
+  const D = sec(F, "Simplify");
+  D.append(el("p", { textContent: `${count().toLocaleString("en")} triangles now. Fewer make the file smaller and the view faster.` }));
+  slider(D, "Keep, in %", 1, 95, 1, () => keepTri, (v) => (keepTri = cl(v, 1, 95)));
+  D.append(
+    el("button", {
+      textContent: "Simplify",
+      async onclick() {
+        if (busy) return;
+        say("Working …");
+        await new Promise((r) => setTimeout(r, 30));
+        const old = count(),
+          now = simplify(n, keepTri / 100);
+        commit();
+        panel();
+        touch();
+        say(
+          `${now.toLocaleString("en")} triangles instead of ${old.toLocaleString("en")}.` +
+            (now > (old * keepTri) / 100 + 9 * n.length ? " Fewer would tear it apart." : "") +
+            " Undo brings them back.",
+        );
+      },
+    }),
+  );
+}
 function alignUI(F, n) {
   const a = units(n);
   if (a.length < 2) return;
+  F.append(
+    el("button", { textContent: "Cut the first with the others", onclick: cutSelected }),
+    el("p", { textContent: "Makes a hole in the shape you selected first, where the others are. They disappear." }),
+  );
   pick(F, "Line up", { "": "Choose …", ...EDGE }, () => "", (v) => {
     if (!v) return;
     const [k, e] = v.split(",").map(Number),
@@ -651,6 +685,7 @@ function groupUI(F, n) {
   scatterUI(F, n);
   mirrorUI(F, n);
   arrangeUI(F, n);
+  simpleUI(F, n);
   F.append(
     h2("Parts"),
     el(
@@ -1108,6 +1143,7 @@ function panel() {
       scatterUI(F, N);
       mirrorUI(F, N);
       arrangeUI(F, N);
+      simpleUI(F, N);
     }
     const M = (solid || o).mat,
       al = (f) => (v) => {

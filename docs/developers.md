@@ -167,6 +167,7 @@ pages opened from a folder.
 | `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
 | `build.js`      | Shapes as triangles, bend and twist, terrain, and scatter            |
 | `text.js`       | 3D text: finds the edges of drawn letters and makes a model of them  |
+| `cut.js`        | Cutting shapes with each other, and models with fewer triangles      |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows and preview timing                         |
 | `workers.js`    | Spreads the final render over the processor cores                    |

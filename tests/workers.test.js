@@ -4,14 +4,14 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "text", "workers", "render", "film", "history"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "text", "cut", "workers", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -555,6 +555,104 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       assert(Math.abs(-f[2] - out[0]) < 1e-9 && Math.abs(-f[8] - out[1]) < 1e-9, "faces the wrong way");
     });
   }
+}
+// cutting and simplifying
+{
+  const vol = (o) => {
+      const P = (D.made(o) || D.MESH[o.mesh]).P;
+      let v = 0;
+      for (let i = 0; i < P.length; i += 9) {
+        const [a, b, c] = [0, 3, 6].map((k) => P.slice(i + k, i + k + 3));
+        v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      }
+      return v * o.s[0] * o.s[1] * o.s[2];
+    },
+    w = D.W0({ floor: "none" }),
+    // every ray must come out as often as it goes in, where the shape should be
+    through = (o, a, d) => {
+      const K = D.comp({ w, o: [o] }),
+        l = [];
+      let at = 0;
+      for (let h; (h = D.hit(K, a.map((v, i) => v + d[i] * at), d)); ) l.push((at += h.t + 1e-6));
+      return l;
+    },
+    box = D.O("box", [1, 2, 3], [1, 1, 1], "Marble", 30, 10),
+    put = (type, p, s, turn) => ({ ...D.O(type, p, s, "Gold", turn) });
+  assert.equal(D.cutShape(box, [put("box", [9, 9, 9], [1, 1, 1])]), box, "cut by something far away");
+  assert.equal(D.cutShape(box, [put("sphere", [1, 2, 3], [3, 3, 3])]), null, "something is left");
+  // a tunnel: a square one straight through, and round ones by every kind of shape
+  const flat = D.O("box", [0, 0, 0], [1, 1, 1], "Marble"),
+    tunnel = D.cutShape(flat, [put("box", [0, 0, 0], [0.5, 0.5, 2])]);
+  assert(Math.abs(vol(tunnel) - 6) < 1e-3, `tunnel: ${vol(tunnel)}`);
+  assert.deepEqual(through(tunnel, [0.1, 0.1, -5], [0, 0, 1]), []);
+  assert.equal(through(tunnel, [-5, 0.1, 0.1], [1, 0, 0]).length, 4);
+  // sides that lie in each other: a notch that is flush with the top
+  const notch = D.cutShape(flat, [put("box", [0, 0.5, 0], [0.5, 0.5, 1])]);
+  assert(Math.abs(vol(notch) - 6) < 1e-3, `notch: ${vol(notch)}`);
+  assert(Math.abs(through(notch, [0.1, 5, 0.1], [0, -1, 0])[0] - 5) < 1e-3, "the notch has a lid");
+  // side by side, with a side in common, nothing happens
+  assert.equal(D.cutShape(flat, [put("box", [2, 0, 0], [1, 1, 1])]), flat);
+  // what is cut away and what is left are the whole, for all shapes, turned
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh"].includes(t))) {
+    const by = put(type, [1.7, 2.6, 2.5], [0.7, 0.8, 0.6], 50),
+      left = D.cutShape(box, [by]);
+    assert.equal(left.type, "mesh");
+    let off = 0,
+      n = 0;
+    for (let i = 0; i < 300; i++) {
+      const a = [1 + Math.sin(i * 7.1) * 1.5, 2 + Math.sin(i * 3.7) * 1.5, -9],
+        d = [0, 0, 1],
+        len = (l) => l.reduce((s, v, k) => s + (k % 2 ? v : -v), 0),
+        A = through(box, a, d),
+        // a ring is found step by step, so a ray cannot start on it; a model of one is the same
+        B = through(type == "torus" ? { ...by, twist: 1e-3 } : by, a, d),
+        L = through(left, a, d);
+      if ((A.length | B.length | L.length) & 1) continue; // along an edge
+      if (!A.length) continue;
+      // both together
+      let both = 0;
+      for (let x = 0; x < A.length; x += 2) for (let y = 0; y < B.length; y += 2) both += Math.max(0, Math.min(A[x + 1], B[y + 1]) - Math.max(A[x], B[y]));
+      n++;
+      if (Math.abs(len(L) - (len(A) - both)) > 0.02) off++;
+    }
+    assert(n > 60 && off <= n * 0.02, `cut with ${type}: ${off} of ${n} rays are wrong`);
+  }
+  // a cut ball still looks round: the way out is that of a ball, also beside the cut
+  const ball = D.O("sphere", [0, 0, 0], [1, 1, 1], "Chrome"),
+    K = D.comp({ w, o: [D.cutShape(ball, [put("box", [1, 1, 0], [0.8, 0.8, 0.3], 20)])] });
+  let worst = 0;
+  for (let i = 0; i < 400; i++) {
+    const h = D.hit(K, [Math.sin(i * 7.1) * 0.7, Math.sin(i * 3.7) * 0.7, -5], [0, 0, 1]);
+    if (!h || Math.abs(Math.hypot(Math.sin(i * 7.1) * 0.7, Math.sin(i * 3.7) * 0.7, h.t - 5) - 1) > 0.004) continue;
+    worst = Math.max(worst, 1 - (h.n[0] * Math.sin(i * 7.1) * 0.7 + h.n[1] * Math.sin(i * 3.7) * 0.7 + h.n[2] * (h.t - 5)));
+  }
+  assert(worst < 0.004, `a cut ball is not round: ${worst}`);
+  // a model with a texture keeps it
+  const own = { ...D.O("mesh", [0, 0, 0], [1, 1, 1], { ...D.MATS.Plastic, tex: "own" }), mesh: skinned },
+    cut = D.cutShape(own, [put("box", [0.6, 0, 0], [0.5, 0.3, 5])]);
+  assert(cut != own && D.MESH[cut.mesh].uv.length == D.MESH[cut.mesh].n * 6, "the texture is lost");
+  // fewer triangles: the same place and nearly the same shape
+  const many = { ...D.O("mesh", [1, 2, 3], [1, 1, 1], "Gold", 40), mesh: D.addMesh(D.made(D.O("turn", [0, 0, 0], [1, 1, 1], "Gold")).P) },
+    few = structuredClone(many),
+    n = D.simplify([few], 0.2);
+  assert(n <= D.MESH[many.mesh].n * 0.2 + 1 && n > D.MESH[many.mesh].n * 0.18, `${n} triangles`);
+  assert(Math.abs(vol(few) / vol(many) - 1) < 0.02, `the volume changed: ${vol(few)}, ${vol(many)}`);
+  assert(few.p.every((v, i) => Math.abs(v - many.p[i]) < 0.02) && few.s.every((v, i) => Math.abs(v - many.s[i]) < 0.02), "it moved");
+  // a flat sheet keeps its outline, and its texture stays in place
+  const sheet = [],
+    at = [];
+  for (let i = 0; i < 10; i++)
+    for (let j = 0; j < 10; j++)
+      for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+        sheet.push(i + a, j + b, 0);
+        at.push((i + a) / 10, (j + b) / 10);
+      }
+  const s = D.fewer(sheet, at, 40);
+  assert(s.v.length / 9 < 60, "the sheet has too many triangles");
+  let size = 0;
+  for (let i = 0; i < s.v.length; i += 9) size += Math.abs((s.v[i + 3] - s.v[i]) * (s.v[i + 7] - s.v[i + 1]) - (s.v[i + 6] - s.v[i]) * (s.v[i + 4] - s.v[i + 1])) / 2;
+  assert(Math.abs(size - 100) < 1e-6, "the sheet has a hole");
+  for (let i = 0; i < s.uv.length / 2; i++) assert(Math.abs(s.uv[i * 2] - s.v[i * 3] / 10) < 1e-6 && Math.abs(s.uv[i * 2 + 1] - s.v[i * 3 + 1] / 10) < 1e-6, "the texture moved");
 }
 // letters: a ring and a dot have the right volume, a hole, and all sides face outward
 {

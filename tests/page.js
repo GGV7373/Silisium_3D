@@ -250,6 +250,22 @@
       }
       check(turns >= 8 && turns % 2 == 0, "the letters are not separate: " + turns);
     }
+    // cutting a hole, and making the result simpler
+    fresh([O("box", [0, 1, 0], [1, 1, 1], "Marble"), O("sphere", [0, 1, -1], [0.7, 0.7, 0.7], "Gold")]);
+    sel = S.o[0].id;
+    ms.add(S.o[1].id);
+    panel();
+    press("Cut the first with the others");
+    check(S.o.length == 1 && S.o[0].type == "mesh" && S.o[0].mat.tex == "marble" && un.length == 1, "the box is not cut");
+    {
+      const n = MESH[S.o[0].mesh].n;
+      keepTri = 30;
+      press("Simplify");
+      check(await until(() => MESH[S.o[0].mesh].n < n * 0.4), "Simplify does nothing");
+      $("undo").click();
+      $("undo").click();
+      check(S.o.length == 2 && S.o[0].type == "box", "undo does not bring the shapes back");
+    }
     // a scene that is too large for localStorage goes to IndexedDB, and back again
     two();
     S.junk = "x".repeat(12e6);

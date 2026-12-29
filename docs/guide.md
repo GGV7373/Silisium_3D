@@ -93,6 +93,15 @@ piece under **Parts** first.
 give them any other surface. **Length** makes them thicker. To change the word, delete it and add a
 new one.
 
+**Holes and windows.** Put one shape through another. Select the one that should get the hole, hold
+Ctrl and select the other, and press **Cut the first with the others** under **Shape**. The other
+one disappears and leaves its shape behind. The first one can be a group, such as **Room**. Models
+work best if they are closed. After a cut the shape is a model, so its own settings, such as the
+rounding of a box, cannot be changed any more.
+
+**Fewer triangles.** Select a model and open **Simplify** at the bottom of **Shape**. Choose how much
+to keep and press **Simplify**. Undo and try again if it lost too much.
+
 **Turned shapes.** Press **Turned shape** under **Basic**, and choose a vase, a goblet, a chess
 piece or a bowl under **Start from**. Then drag the points of the outline, which is spun around the
 line in the middle. Press beside the outline to add a point. For something hollow, draw up along
@@ -497,6 +506,6 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 | An effect ignores the Texture tab          | Its colors are in the **Shape** tab                       |
 | "The scene is too large for the browser to remember" | Use **Save scene**. The disk is full, or the window is private |
 | "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
-| The model has too many triangles           | Simplify it in another program, such as with Decimate in Blender |
+| The model has too many triangles           | The limit for a file is 200,000. Simplify it in another program first, such as with Decimate in Blender |
 | "This browser cannot make videos"          | Use a new version of Chrome, Edge or Firefox on a computer |
 | The preview is coarse                      | The browser lacks WebGL2 or has it turned off. The final render is not affected |
