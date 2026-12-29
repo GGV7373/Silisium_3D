@@ -12,17 +12,19 @@ const GLS = (() => {
 precision highp float;layout(location=0)in vec3 P;layout(location=1)in vec3 N;uniform vec3 e,f,R,U,pos,siz,sun;uniform vec2 hv;uniform mat3 M;uniform int mode;out vec3 L,W,Nn;out vec3 Ln;
 void main(){L=P;Ln=N;W=M*(P*siz)+pos;Nn=M*(N/siz);vec3 w=W;if(mode==1)w.y=-w.y;if(mode==2){w-=sun*(max(w.y,0.)/max(sun.y,.05));w.y=.002;}vec3 q=w-e;float d=dot(q,f);gl_Position=vec4(dot(q,R)/hv.x,dot(q,U)/hv.y,d*1.0005-.06,d);}`;
   const CM = `#version 300 es
-precision highp float;precision highp int;uniform sampler2D uG,uS,uI;uniform vec3 e,f,R,U,sun,amb,sc,fa,fb,hz;uniform vec2 hv;uniform float fr,ft,ro;uniform int fl;out vec4 O;
+precision highp float;precision highp int;uniform sampler2D uG,uS,uI;uniform vec3 e,f,R,U,sun,amb,sc,fa,fb,hz;uniform vec2 hv;uniform float fr,ft,ro;uniform int fl,lnum;uniform vec3 lpos[${LAMPS}],lcol[${LAMPS}];out vec4 O;
 float gg(int a,int b){return texelFetch(uG,ivec2(a&255,b&255),0).r;}
 float ns(float x,float y){float X=floor(x),Y=floor(y);int a=int(X),b=int(Y);float u=x-X,v=y-Y;u=u*u*(3.-2.*u);v=v*v*(3.-2.*v);return mix(mix(gg(a,b),gg(a+1,b),u),mix(gg(a,b+1),gg(a+1,b+1),u),v);}
 float fbm(float x,float y,int n){float s=0.,a=.5;for(int i=0;i<n;i++){s+=a*ns(x+float(i)*17.,y+float(i)*9.);x*=2.;y*=2.;a*=.5;}return s;}
 vec3 sky(vec3 d){float u=atan(d.x,d.z)/6.2831853+.5,v=sqrt(max(asin(clamp(d.y,-1.,1.)),0.)/1.5707963);return textureLod(uS,vec2(u,v),0.).rgb;}
 float ck(vec2 q,vec2 w){w=max(w,vec2(.002));vec2 i=2.*(abs(fract((q-.5*w)*.5)-.5)-abs(fract((q+.5*w)*.5)-.5))/w;return .5-.5*i.x*i.y;}
+// light from lamps at p, without shadows; h gets the highlights. See trace() in raytracer.js
+vec3 lmp(vec3 p,vec3 n,vec3 d,float gs,out vec3 h){vec3 s=vec3(0);h=s;for(int i=0;i<lnum;i++){vec3 v=lpos[i]-p;float q=dot(v,v),a=max(1./(1.+q)-.0025,0.);v/=max(sqrt(q),1e-4);float l=dot(n,v);if(l<=0.)continue;s+=lcol[i]*l*a;h+=lcol[i]*a*gs*pow(max(dot(n,normalize(v-d)),0.),90.);}return s;}
 vec3 flo(vec3 p,vec3 d,float T,vec2 w){vec2 q=p.xz/ft;float t=0.;vec3 n=vec3(0,1,0);float rf=fr,gs=.3;
 if(fl==0)t=ck(q,w);else if(fl==2)t=(1.-clamp(abs(sin((q.x+q.y)*1.4+9.*fbm(q.x*.7+20.,q.y*.7+20.,5)))*2.4,0.,1.))*.75;
 else if(fl==3){float k=.03+T*.0022;vec2 a=fract(q);a=min(a,1.-a);vec2 z=smoothstep(vec2(k)-w,vec2(k)+w,a);t=min(z.x,z.y);}
 else if(fl==1){float E=.35/(1.+T*.05);n=normalize(vec3((ns(q.x*1.6+3.,q.y*3.2)-.5)*E+(ns(q.x*4.,q.y*8.+7.)-.5)*E*.5,1.,(ns(q.x*1.6+60.,q.y*3.2+30.)-.5)*E));t=.6;gs=.9;rf=fr+(1.-fr)*pow(1.-abs(d.y),4.)*.7;}
-if(fl!=1)t=mix(.5,t,exp(-T/28.));vec3 c=mix(fa,fb,t)*(amb+sc*max(dot(n,sun),0.));vec3 r=reflect(d,n);r.y=abs(r.y);c=mix(c,sky(r),rf*ro);c+=pow(max(dot(n,normalize(sun-d)),0.),90.)*gs;return mix(c,hz,1.-exp(-pow(T/60.,1.5)));}
+if(fl!=1)t=mix(.5,t,exp(-T/28.));vec3 lh,ll=lmp(p,n,d,gs,lh),c=mix(fa,fb,t)*(amb+sc*max(dot(n,sun),0.)+ll);vec3 r=reflect(d,n);r.y=abs(r.y);c=mix(c,sky(r),rf*ro);c+=pow(max(dot(n,normalize(sun-d)),0.),90.)*gs+lh;return mix(c,hz,1.-exp(-pow(T/60.,1.5)));}
 vec3 env(vec3 p,vec3 d){float T=-p.y/min(d.y,-1e-4);vec3 h=p+d*T;vec2 w=min(fwidth(h.xz/ft),vec2(3.));return d.y<-1e-4&&fl!=5&&p.y>0.?flo(h,d,T,w):sky(d);}
 vec3 gm(vec3 c){return pow(clamp(c,0.,1.),vec3(.92));}
 `;
@@ -40,10 +42,10 @@ else if(tx==8){t=clamp(1.-abs(ns(q.x*4.+q.z*2.+9.,q.y*5.+7.)+ns(q.x*7.-q.z*3.+40
 else if(tx==9)t=clamp(L.y*.55+.5+(fbm(q.x*5.+q.z*3.+20.,q.y*2.2-q.z+20.,4)-.47)*2.2,0.,1.);
 else if(tx==10)t=clamp(1.15-abs(fbm(q.x*1.8+q.z+20.,q.y*1.8-q.z*1.3+20.,4)-.47)*14.,0.,1.);
 return mix(ca,cb,t);}
-void main(){if(fl!=5&&e.y>0.&&W.y<-.001)discard;if(mode==2){float a=1.-gla*.8;vec3 s=amb/(amb+sc*max(sun.y,0.));O=vec4(mix(vec3(1),s,a),1);return;}
-vec3 d=normalize(W-es),n=normalize(Nn);if(dot(n,d)>0.)n=-n;vec3 c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.));b=mix(b,c*1.15,glw);
+void main(){if(fl!=5&&e.y>0.&&W.y<-.001)discard;if(mode==2){float a=1.-gla*.8;vec3 lh,ll=lmp(vec3(W.xz-sun.xz*(max(W.y,0.)/max(sun.y,.05)),0).xzy,vec3(0,1,0),vec3(0,-1,0),0.,lh),s=(amb+ll)/(amb+ll+sc*max(sun.y,0.));O=vec4(mix(vec3(1),s,a),1);return;}
+vec3 d=normalize(W-es),n=normalize(Nn);if(dot(n,d)>0.)n=-n;vec3 lh,ll=lmp(W,n,d,glo,lh),c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.)+ll);b=mix(b,c*1.15,glw);
 vec3 rd=reflect(d,n),er=env(W+n*.002,rd),eg=env(W,refract(d,n,.8));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
-b=mix(b,er*(refl>.3&&gla<.02?c:vec3(1)),rf*ro);b+=pow(max(dot(n,normalize(sun-d)),0.),90.)*glo*step(0.,dot(n,sun));O=vec4(gm(b),mode==1?fr:1.);}`;
+b=mix(b,er*(refl>.3&&gla<.02?c:vec3(1)),rf*ro);b+=pow(max(dot(n,normalize(sun-d)),0.),90.)*glo*step(0.,dot(n,sun))+lh;O=vec4(gm(b),mode==1?fr:1.);}`;
   const VB = `#version 300 es
 void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`,
     FB =
@@ -356,7 +358,13 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
       g.viewport(0, 0, c.width, c.height);
       g.clearColor(0, 0, 0, 1);
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
-      const fi = FI.indexOf(K.fl);
+      const fi = FI.indexOf(K.fl),
+        lpos = new Float32Array(LAMPS * 3),
+        lcol = new Float32Array(LAMPS * 3);
+      K.lamps.forEach((l, i) => {
+        lpos.set(l.p, i * 3);
+        lcol.set(l.c, i * 3);
+      });
       const com = ({ p, u }) => {
         g.useProgram(p);
         const v = (n, a) => u[n] && g.uniform3fv(u[n], a);
@@ -370,6 +378,9 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
         v("fa", K.fa);
         v("fb", K.fb);
         v("hz", K.hz);
+        v("lpos[0]", lpos);
+        v("lcol[0]", lcol);
+        g.uniform1i(u.lnum, K.lamps.length);
         g.uniform2f(u.hv, cm.h, cm.v);
         g.uniform1f(u.fr, K.fr);
         g.uniform1f(u.ft, K.ft);

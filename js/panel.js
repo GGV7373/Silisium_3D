@@ -391,6 +391,24 @@ function effectUI(F, f) {
   s("Strength", "s", 0.1, 3, 0.05);
   s("Variation", "v", 1, 50, 1);
 }
+// The light of a group is shared by its glowing parts, or by all if none glow.
+function lightUI(h, N) {
+  slider(
+    h,
+    "Light",
+    0,
+    4,
+    0.05,
+    () => N.reduce((s, o) => s + (o.light || 0), 0),
+    (v) => {
+      const solid = N.filter((o) => o.type != "fx"),
+        on = [solid.filter((o) => o.mat.glow), solid, N]
+          .find((a) => a.length)
+          .slice(0, LAMPS);
+      for (const o of N) o.light = on.includes(o) ? Math.max(v, 0) / on.length : 0;
+    },
+  );
+}
 function materialUI(T, M, al) {
   pick(
     T,
@@ -496,7 +514,10 @@ function panel() {
             },
           }),
         );
-      if (o.type == "fx") effectUI(F, o.fx);
+      if (o.type == "fx") {
+        effectUI(F, o.fx);
+        lightUI(F, N);
+      }
       F.append(h2("Position"));
       slider(
         F,
@@ -598,6 +619,7 @@ function panel() {
         }),
       );
     else materialUI(T, M, al);
+    if (solid || N.length > 1) lightUI(T, N);
   } else {
     F.append(
       el("p", {

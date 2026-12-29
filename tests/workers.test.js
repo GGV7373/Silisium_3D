@@ -10,7 +10,7 @@ const src = files
   .join("\n");
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, objC };",
+    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, objC, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -32,6 +32,8 @@ Object.keys(D.TY)
     o.push(q);
   });
 for (const k in D.FX) o.push(D.fxObj(k));
+o[0].light = 1;
+o.find((q) => q.type == "fx").light = 2;
 const W = 48,
   H = 36,
   c = D.cam(D.CAM({ pitch: 12 }), W / H);
@@ -49,4 +51,19 @@ for (const floor in D.FL)
     assert(new Set(whole).size > 20, "the picture is empty");
     assert.deepEqual(out, whole, `floor ${floor}, sharp ${sharp}`);
   }
+// a lamp lights the floor, a box in between gives shade, and light 0 changes nothing
+{
+  const lamp = D.O("sphere", [0, 2, 0], [0.2, 0.2, 0.2], "Plastic"),
+    box = D.O("box", [0, 1, 0], [0.5, 0.1, 0.5], "Plastic"),
+    w = D.W0({ floor: "plain", frefl: 0, salt: 5 }),
+    // brightness of the floor at x = 0.3, seen from below the box
+    floor = (light, o) => {
+      lamp.light = light;
+      return D.at(D.comp({ w, o }), [0.3, 0.5, 0], [0, -1, 0]);
+    };
+  const dark = floor(0, [lamp]);
+  assert(floor(1, [lamp]) > dark + 0.1, "the lamp gives no light");
+  assert.equal(floor(1, [lamp, box]), floor(0, [lamp, box]), "the box gives no shade");
+  assert.equal(floor(undefined, [lamp]), dark, "scenes from before lamps changed");
+}
 console.log("Workers draw the same picture as the page.");

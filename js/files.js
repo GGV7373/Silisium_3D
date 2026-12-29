@@ -100,6 +100,7 @@ function clean(q) {
           ry: num(o.ry, -360, 360, 0),
           rx: num(o.rx, -360, 360, 0),
           rz: num(o.rz, -360, 360, 0),
+          light: num(o.light, 0, 16, 0),
           mat: Object.assign(
             {
               tex: TX[M.tex] ? M.tex : "plain",

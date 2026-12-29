@@ -5,7 +5,8 @@
 ## Light and effects
 
 - [x] ⭐ **Glow material**: for the muzzle flash, tracers, eyes and crystals (small)
-- [ ] ⭐ **Lamps**: today there's only the sun, so the flash can't light up his helmet or the bug (medium)
+- [x] ⭐ **Lamps**: the Light slider on shapes and effects (medium)
+- [ ] **Lamp light on smoke**: lamps light shapes and the floor, but not particles (small)
 - [ ] ⭐ **Bloom**: a soft halo around bright things (small)
 - [ ] **Haze on shapes**: today only the floor fades with distance, so far rocks look too close (small)
 - [x] **Smoke and fire** (large)

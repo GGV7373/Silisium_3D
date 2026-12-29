@@ -32,6 +32,7 @@ again or to see the keyboard shortcuts.
   which also show up in mirrors
 - Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
   your own images
+- Lamps: any shape or effect can light up what is around it, with the **Light** slider
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows, reflections and refraction, drawn on all processor cores
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
@@ -62,7 +63,7 @@ There is no framework and no build step. `index.html` loads the files in `js/` i
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 
-Texture patterns, floor types and particles exist twice: in `js/raytracer.js` for the final
+Texture patterns, floor types, lamps and particles exist twice: in `js/raytracer.js` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
 
 ## Publishing

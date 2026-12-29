@@ -55,6 +55,10 @@ function objC(o) {
     ],
     s = o.s.slice();
   if (o.type == "torus") s[1] /= 0.28;
+  const mt = matC(o.mat),
+    lit = o.light > 0;
+  // a lamp looks lit itself
+  if (lit) mt.glow = Math.max(mt.glow, Math.min(o.light, 1));
   return {
     id: o.id,
     type: o.type,
@@ -63,8 +67,23 @@ function objC(o) {
     R,
     s,
     br: (o.type == "sphere" ? Math.max(...s) : Math.hypot(...s) * 1.001) ** 2,
-    m: matC(o.mat),
+    m: mt,
+    lit,
   };
+}
+// ---------- lamps ----------
+// Any shape or effect with light above 0 is a lamp that shines from its center.
+// ponytail: only the 8 strongest count, since each costs a shadow ray per hit.
+// webgl.js uses the same number.
+const LAMPS = 8;
+function lampC(o) {
+  const M = o.type == "fx" ? o.fx : o.mat,
+    a = hex(M.a),
+    b = hex(M.b),
+    sum = (c) => c[0] + c[1] + c[2],
+    two = M.tex != "plain" && M.tex != "image" && sum(b) > sum(a),
+    c = o.type == "fx" ? mixC(a, b, 0.5) : two ? b : a;
+  return { p: o.p, c: c.map((v) => v * o.light * 4) };
 }
 const dirOf = (az, al) => {
   az *= PI / 180;
@@ -104,6 +123,11 @@ function comp(S) {
     ];
   const light = k.amb.map((v, i) => Math.min(1, v + 0.65 * k.sun[i]));
   return {
+    lamps: S.o
+      .filter((o) => o.light > 0 && (o.type != "mesh" || MESH[o.mesh]))
+      .sort((p, q) => q.light - p.light)
+      .slice(0, LAMPS)
+      .map(lampC),
     o: S.o
       .filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh]))
       .map(objC),
@@ -402,13 +426,15 @@ function hit(ox, oy, oz, dx, dy, dz) {
   }
   return hI != -1;
 }
-function shade(ox, oy, oz) {
+// How much light gets through in direction d, from 0 to 1. Lamps are `far` away and
+// do not block lamp light, or they would shade themselves.
+function shade(ox, oy, oz, d, far, lamp) {
   if (!K.shad) return 1;
-  const d = K.sun;
   let L = 1;
   for (let i = 0; i < K.o.length; i++) {
-    const o = K.o[i],
-      R = o.R,
+    const o = K.o[i];
+    if (lamp && o.lit) continue;
+    const R = o.R,
       s = o.s,
       x = ox - o.p[0],
       y = oy - o.p[1],
@@ -426,7 +452,7 @@ function shade(ox, oy, oz) {
         (R[0] * d[0] + R[3] * d[1] + R[6] * d[2]) / s[0],
         (R[1] * d[0] + R[4] * d[1] + R[7] * d[2]) / s[1],
         (R[2] * d[0] + R[5] * d[1] + R[8] * d[2]) / s[2],
-      ) < 1e8
+      ) < far
     ) {
       L *= o.m.glass * 0.8;
       if (L < 0.02) return 0;
@@ -757,12 +783,46 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   const e = 1e-3,
     s = K.sun,
     ndl = n1 * s[0] + n2 * s[1] + n3 * s[2],
-    L = ndl > 0 ? shade(x + n1 * e, y + n2 * e, z + n3 * e) : 0,
+    L = ndl > 0 ? shade(x + n1 * e, y + n2 * e, z + n3 * e, s, 1e8, false) : 0,
     am = 0.75 + 0.25 * n2,
     df = ndl > 0 ? ndl * L : 0;
-  r *= K.amb[0] * am + K.sc[0] * df;
-  g *= K.amb[1] * am + K.sc[1] * df;
-  b *= K.amb[2] * am + K.sc[2] * df;
+  // light and highlights from lamps
+  let ar = 0,
+    ag = 0,
+    ab = 0,
+    hr = 0,
+    hg = 0,
+    hb = 0;
+  for (const { p, c } of K.lamps) {
+    let a = p[0] - x,
+      u = p[1] - y,
+      v = p[2] - z;
+    const q = a * a + u * u + v * v,
+      far = Math.sqrt(q) || 1;
+    a /= far;
+    u /= far;
+    v /= far;
+    const nl = n1 * a + n2 * u + n3 * v,
+      f = 1 / (1 + q) - 0.0025; // reaches 20 units
+    if (nl <= 0 || f <= 0) continue;
+    const w = f * shade(x + n1 * e, y + n2 * e, z + n3 * e, [a, u, v], far, true);
+    if (!w) continue;
+    ar += c[0] * nl * w;
+    ag += c[1] * nl * w;
+    ab += c[2] * nl * w;
+    const h =
+      (n1 * (a - dx) + n2 * (u - dy) + n3 * (v - dz)) /
+      (Math.hypot(a - dx, u - dy, v - dz) || 1);
+    if (h > 0) {
+      const k = Math.pow(h, 90) * gs * w;
+      hr += c[0] * k;
+      hg += c[1] * k;
+      hb += c[2] * k;
+    }
+  }
+  r *= K.amb[0] * am + K.sc[0] * df + ar;
+  g *= K.amb[1] * am + K.sc[1] * df + ag;
+  b *= K.amb[2] * am + K.sc[2] * df + ab;
   if (glow) {
     r += (cr * 1.15 - r) * glow;
     g += (cg * 1.15 - g) * glow;
@@ -815,6 +875,9 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       b = b * (1 - refl) + b0 * refl * (t ? cb : 1);
     }
   }
+  r += hr;
+  g += hg;
+  b += hb;
   if (L > 0 && gs > 0) {
     let a = s[0] - dx,
       c = s[1] - dy,
