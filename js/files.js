@@ -181,10 +181,23 @@ function clean(q) {
           light: num(o.light, 0, 16, 0),
           ...(hx6(o.lc) ? { lc: o.lc } : {}),
           ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
+          ...cleanAt(o.at),
           mat: cleanMat(o.mat || {}),
         };
       }),
   };
+}
+// where a shape stands at each saved camera
+function cleanAt(at) {
+  const out = {};
+  for (let i = 0; i < MAX_CAMS; i++) {
+    const q = Object.hasOwn(Object(at), i) && at[i];
+    if (!q || !Array.isArray(q.p)) continue;
+    out[i] = { p: v3(q.p, -200, 200, 0) };
+    for (const k of ["rx", "ry", "rz", "curve"]) out[i][k] = num(q[k], -360, 360, 0);
+    out[i].twist = num(q.twist, -1080, 1080, 0);
+  }
+  return Object.keys(out).length ? { at: out } : {};
 }
 function cleanTurn(t) {
   const p = (Array.isArray(t?.p) ? t.p : [])
@@ -238,6 +251,7 @@ function addScene(q, name) {
     };
   for (const o of a) {
     o.id = nid++;
+    delete o.at; // that scene had other cameras
     if (o.g) o.g += G;
   }
   if (S.o.length) {

@@ -39,7 +39,16 @@ async function render(film, area) {
     shots = new Map(), // the frames being drawn
     z = document.createElement("canvas"),
     t0 = performance.now();
+  // the scene of frame f, if shapes move
+  const moving = film && S.o.some(moves);
+  let sceneNow = -1;
+  const setScene = (f) => {
+    if (!moving || sceneNow == f) return;
+    sceneNow = f;
+    K = comp({ ...S, o: shapesAt(S.o, f / (OUT.leg * FPS), S.cams.length) });
+  };
   K = comp(S);
+  setScene(0);
   K.bare = z.bare = bare;
   z.width = w * px;
   z.height = h * px;
@@ -121,8 +130,15 @@ async function render(film, area) {
     }
     drawn(f, n);
   };
-  const jobData = { G, K: forWorker(K), MD: deep, W, H, cs, sharp, aa, from: Y0, to: all };
-  if (!crewRender(jobData, strip, alone)) alone();
+  const meshes = moving ? [...new Set(K.o.map((o) => o.mesh).filter(Boolean))] : [],
+    sceneAt = (f) => {
+      setScene(f);
+      return pack(K, meshes);
+    },
+    jobData = { G, MD: deep, W, H, cs, sharp, aa, from: Y0, to: all };
+  if (moving) jobData.meshes = meshes.map(slimMesh);
+  else jobData.K = forWorker(K);
+  if (!crewRender(jobData, strip, alone, moving && sceneAt)) alone();
   // the same on one core, if workers cannot be used
   function alone() {
     shots.clear();
@@ -137,6 +153,7 @@ async function render(film, area) {
       { im } = shot(f);
     let n = 0;
     MD = deep;
+    setScene(f);
     while (y0 + n < Y1 && performance.now() - t < 24) {
       const l = y0 + n++;
       sharp ? crisp(im, W, H, cs[f], l, cen, aa) : rows(im, W, H, cs[f], l, l + 1, aa);
@@ -153,6 +170,7 @@ async function render(film, area) {
   }
   function finish(im, f) {
     if (bloom) addBloom(im, im.hot, bloom);
+    if (glint || flare) setScene(f);
     if (glint) addGlints(im, im.hot, cs[f], glint);
     if (flare) addFlare(im, cs[f], flare);
     // the filters are for a whole screen, so they would show around the shapes

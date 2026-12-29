@@ -204,6 +204,7 @@ function scatterUI(F, n) {
       toLayer(out.flat());
       for (const o of out.flat()) {
         Object.assign(o, { id: nid++, g, gn: "Scattered" });
+        delete o.at;
         S.o.push(o);
       }
       say(
@@ -223,6 +224,7 @@ function addCopies(sets, first = []) {
     const map = {};
     for (const q of c) {
       q.id = nid++;
+      delete q.at; // or all the copies would meet
       if (solo) {
         delete q.g;
         delete q.gn;
@@ -299,6 +301,45 @@ const EDGE = {
   "2,0.5": "Middles, in depth",
   "2,1": "Backs",
 };
+// where shapes stand at each saved camera, so they move in a video
+function moveUI(F, n) {
+  const D = sec(F, "Movement", "Movement in videos");
+  if (S.cams.length < 2)
+    return D.append(el("p", { textContent: "Save two cameras or more under World, Camera. Then you can choose where this stands at each of them." }));
+  D.append(
+    el("p", { textContent: "Put it where it should be when the video reaches a camera, and press that camera. It moves from one place to the next." }),
+    el(
+      "div",
+      { className: "row" },
+      ...S.cams.map((c, i) => {
+        const on = n.some((o) => o.at?.[i]),
+          b = el("button", {
+            textContent: (on ? "✓ " : "") + c.n,
+            onclick() {
+              for (const o of n) o.at = { ...o.at, [i]: stance(o) };
+              commit();
+              panel();
+              say(moves(n[0]) ? "Saved. Press Preview flight under World, Camera to see it move." : "Saved. Now move it, and press another camera.");
+            },
+          });
+        b.setAttribute("aria-label", "Stands here at " + c.n + (on ? ", saved" : ""));
+        return b;
+      }),
+    ),
+  );
+  if (n.some((o) => o.at))
+    D.append(
+      el("button", {
+        textContent: "Stand still",
+        onclick() {
+          for (const o of n) delete o.at;
+          commit();
+          panel();
+          say("It does not move any more.");
+        },
+      }),
+    );
+}
 // how many of the triangles to keep, in %; kept while the page is open
 let keepTri = 50;
 function simpleUI(F, N) {
@@ -686,6 +727,7 @@ function groupUI(F, n) {
   mirrorUI(F, n);
   arrangeUI(F, n);
   simpleUI(F, n);
+  moveUI(F, n);
   F.append(
     h2("Parts"),
     el(
@@ -813,6 +855,8 @@ function viewsUI(D) {
           if (busy) return;
           const { n, ...c } = copy(v);
           S.cam = c;
+          // shapes that move go to their place at this camera
+          S.o = shapesAt(S.o, i, S.cams.length);
           done();
           touch();
           say(n + " is the camera now.");
@@ -822,6 +866,11 @@ function viewsUI(D) {
         textContent: "Delete",
         onclick() {
           S.cams.splice(i, 1);
+          for (const o of S.o)
+            if (o.at) {
+              o.at = Object.fromEntries(Object.entries(o.at).flatMap(([k, q]) => (+k == i ? [] : [[+k > i ? k - 1 : k, q]])));
+              if (!Object.keys(o.at).length) delete o.at;
+            }
           done();
           say(v.n + " deleted. Undo brings it back.");
         },
@@ -1144,6 +1193,7 @@ function panel() {
       mirrorUI(F, N);
       arrangeUI(F, N);
       simpleUI(F, N);
+      moveUI(F, N);
     }
     const M = (solid || o).mat,
       al = (f) => (v) => {
@@ -1216,6 +1266,7 @@ function panel() {
     () => w.haze,
     (v) => (w.haze = cl(v, 0, 3)),
   );
+  slider(Q, "Light rays", 0, 1, 0.05, () => w.rays, (v) => (w.rays = cl(v, 0, 1)));
   let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
     D,

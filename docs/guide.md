@@ -305,6 +305,15 @@ settings**, set **Smooth edges** to **Extra smooth**.
 nothing in front of it. The sun is often behind you, so change its **Direction** under
 **World > Sun** until it is in the picture.
 
+**A creature that attacks.** Save at least two cameras. Put the creature where it should start,
+open **Movement in videos** under **Shape** and press the first camera. Move or turn it, and press the
+next camera. **Preview flight** shows how it moves. A group turns as one piece, and its pieces can also move by
+themselves. A shape cannot change size on the way, and motion blur only follows the camera.
+
+**Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in
+front of it: a window, columns or a tree. You see them best in a dark room with
+the camera inside, and only in the finished picture and in the preview when you stop moving. They make the render slower.
+
 **A ring of columns.** Under **Basic**, add **Column**. Under **Shape**, open **Rows and circles**,
 choose **A circle**, set **How many** to 12 and press **Make the circle**. They are all selected, so
 press **Group** to keep them together.

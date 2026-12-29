@@ -311,6 +311,28 @@
     const [sky, box] = [[4, 4], [100, 120]].map(([x, y]) => q.getImageData(x, y, 1, 1).data[3]);
     check(sky < 40 && box == 255, `the background is not transparent: ${sky}, ${box}`);
     $("back").click();
+    // a video where a shape moves with the camera
+    two();
+    S.cams = [0, 1].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));
+    sel = S.o[1].id;
+    panel();
+    press("Cam 1", $("ff"));
+    S.o[1].p[1] = 4;
+    press("Cam 2", $("ff"));
+    check(Object.keys(S.o[1].at || {}).length == 2, "the places are not saved");
+    press("Show", $("fw"));
+    check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.o[0].p[1] == 1, "Show does not put the shape in its place");
+    Object.assign(OUT, { back: "world", leg: 1, aa: 1, bloom: 0, glint: 0, flare: 1, retro: "none", deep: 1 });
+    playFlight();
+    await wait(500);
+    check(S.o[1].p[1] > 1.1 && S.cam.yaw > 0, "the shape does not move in the preview");
+    stopFlight();
+    check(Math.abs(S.o[1].p[1] - 1) < 1e-6, "the shape does not go back after the preview");
+    render(true);
+    if (await until(() => !busy, 60000) && $("res")?.tagName == "VIDEO") {
+      check(await until(() => $("res").duration > 0.9), "the video is empty");
+      $("back").click();
+    } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     log.push("Buttons, mouse, keyboard, panel and render checked.");
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);

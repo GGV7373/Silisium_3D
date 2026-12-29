@@ -344,6 +344,7 @@ function comp(S) {
     shad: w.shad,
     soft: cl(w.soft, 0, 1),
     haze: cl(w.haze, 0, 3),
+    rays: cl(w.rays, 0, 1),
   };
 }
 // ---------- sky ----------
@@ -1146,6 +1147,30 @@ function smear(ox, oy, oz, d, N, blur, n, dep) {
   g0 = g / n;
   b0 = b / n;
 }
+// Light rays: mist that the sun shines on, seen along a ray that ends at distance T. What
+// stands in front of the sun leaves dark parts in it.
+function beams(ox, oy, oz, dx, dy, dz, T) {
+  const s = K.sun,
+    far = Math.min(T, 25),
+    n = 32,
+    step = far / n,
+    // starts at another place for each ray, or there would be stripes
+    h = Si(dx * 1289.898 + dy * 7823.3 + dz * 3771.9) * 43758.5453,
+    any = h - Math.floor(h),
+    // brighter when looking toward the sun
+    look = 0.6 + 0.6 * Math.pow(Math.max(dx * s[0] + dy * s[1] + dz * s[2], 0), 6);
+  let lit = 0;
+  for (let i = 0; i < n; i++) {
+    const t = (i + any) * step;
+    lit += shade(ox + dx * t, oy + dy * t, oz + dz * t, s, 1e8, false);
+  }
+  // much light in the way soon fills the picture, so more of it adds less and less
+  const a = 0.7 * (1 - Math.exp(-K.rays * 0.5 * lit * step)),
+    see = 1 - a * 0.75;
+  r0 = r0 * see + K.sc[0] * a * look;
+  g0 = g0 * see + K.sc[1] * a * look;
+  b0 = b0 * see + K.sc[2] * a * look;
+}
 // how much of a wet street is under water at u, v: 0 to 1
 const puddle = (u, v) => cl((fbm(u * 0.45 + 20, v * 0.45 + 20, 4) - 0.44) * 9, 0, 1);
 function trace(ox, oy, oz, dx, dy, dz, dep) {
@@ -1157,7 +1182,9 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     else sky(dx, dy, dz);
     al = bare ? 0 : 1;
     gw = 0;
-    if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, hT);
+    const T = hT;
+    if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, T);
+    if (K.rays && !dep && !bare) beams(ox, oy, oz, dx, dy, dz, T);
     return;
   }
   const T = hT,
@@ -1469,6 +1496,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   gw = glow;
   al = 1;
   if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, T);
+  if (K.rays && !dep && !K.bare) beams(ox, oy, oz, dx, dy, dz, T);
 }
 const toB = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (Math.pow(v, 0.92) * 255) | 0);
 // Puts a color in the picture. If it is not solid, a is below 1 and the color is already

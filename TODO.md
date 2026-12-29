@@ -26,7 +26,7 @@
 
 ## Fun extras
 
-- [ ] **Moving shapes in videos**: the camera can fly, but a creature cannot attack yet (large)
+- [x] **Moving shapes in videos**: the camera can fly, but a creature cannot attack yet (large)
 - [x] **Simplify model**: a slider that lowers the number of triangles (large)
 
 ## Building
@@ -49,7 +49,7 @@
 
 - [x] **Indoor rooms**: walls, a ceiling and a window for the light. Now everything is outdoors (medium)
 - [x] **More floors**: sand, grass, snow, and a wet street with neon reflections (medium)
-- [ ] **Real light rays**: through mist or a window (large)
+- [x] **Real light rays**: through mist or a window (large)
 
 ## Models
 

@@ -31,6 +31,7 @@ const workerCode = () => {
       across,
       dice,
       puddle,
+      beams,
       ray,
       between,
       eye,
@@ -45,7 +46,8 @@ const workerCode = () => {
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
     `const work = ${work};`,
-    "let J; onmessage = (e) => { if (e.data.K) { J = e.data; G = J.G; return; } const { data: d, hot } = work(J, e.data.y0, e.data.y1); postMessage({ y0: e.data.y0, d, hot }, [d.buffer, hot.buffer]); };",
+    `const unpack = ${unpack};`,
+    "let J; onmessage = (e) => { if (e.data.G) { J = e.data; G = J.G; return; } if (e.data.K) J.K = unpack(e.data.K, J.meshes); const { data: d, hot } = work(J, e.data.y0, e.data.y1); postMessage({ y0: e.data.y0, d, hot }, [d.buffer, hot.buffer]); };",
   ].join("\n");
 };
 // Draws lines y0 to y1 of job J; runs inside the worker. J.cs has a camera for each
@@ -64,17 +66,28 @@ function work(J, y0, y1) {
   else rows(im, W, H, c, y0, y1, aa);
   return im;
 }
-// only what the ray tracer needs from the scene, since every worker gets a copy
+// only what the ray tracer needs from a model, since every worker gets a copy
+const slimMesh = ({ bb, nd, id2, P, N, uv, pic }) => ({ bb, nd, id2, P, N, uv, pic: pic && { px: pic.px } });
 function forWorker(K) {
   const m = new Map(),
     slim = (M) => {
-      if (!m.has(M)) {
-        const { bb, nd, id2, P, N, uv, pic } = M;
-        m.set(M, { bb, nd, id2, P, N, uv, pic: pic && { px: pic.px } });
-      }
+      if (!m.has(M)) m.set(M, slimMesh(M));
       return m.get(M);
     };
   return { ...K, o: K.o.map((o) => (o.mesh ? { ...o, mesh: slim(o.mesh) } : o)) };
+}
+// The scene as it is in one frame of a video. The models that never change are in `meshes`
+// already, so only their number is sent.
+const unpack = (K, meshes) => ({ ...K, o: K.o.map((o) => (typeof o.mesh == "number" ? { ...o, mesh: meshes[o.mesh] } : o)) });
+function pack(K, meshes) {
+  return {
+    ...K,
+    o: K.o.map((o) => {
+      if (!o.mesh) return o;
+      const i = meshes.indexOf(o.mesh);
+      return { ...o, mesh: i < 0 ? slimMesh(o.mesh) : i };
+    }),
+  };
 }
 let crew = [],
   noCrew = false;
@@ -83,8 +96,9 @@ function stopCrew() {
   crew = [];
 }
 // Hands out the picture, or only lines job.from to job.to, in strips. strip(y0, pixels, shine) is called for each finished
-// one, fail() if workers cannot be used. Returns false if it could not start.
-function crewRender(job, strip, fail) {
+// one, fail() if workers cannot be used. Returns false if it could not start. If shapes move
+// in a video, sceneAt(frame) gives the scene of a frame, and job.K is not used.
+function crewRender(job, strip, fail, sceneAt) {
   stopCrew();
   // one core is left for the page itself
   const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16);
@@ -111,7 +125,13 @@ function crewRender(job, strip, fail) {
       const step = cl(Math.ceil((all - y) / n / 3), 8, 32);
       // a strip never holds lines of two frames
       const y1 = Math.min(y + step, y - (y % H) + H, all);
-      w.postMessage({ y0: y, y1 });
+      const f = Math.floor(y / H),
+        m = { y0: y, y1 };
+      if (sceneAt && w.frame != f) {
+        w.frame = f;
+        m.K = sceneAt(f);
+      }
+      w.postMessage(m);
       y = y1;
     };
     for (const w of crew) {

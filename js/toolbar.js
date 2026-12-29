@@ -461,6 +461,7 @@ const del = () => {
     const c = n.map((q) => {
       const k = copy(q);
       k.id = nid++;
+      delete k.at; // or it would go to the same places
       k.p[0] += w;
       if (solo) {
         delete k.g;

@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, shapesAt, stance, pack, slimMesh, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -556,6 +556,70 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     });
   }
 }
+// light rays: none behind a wall, some beside it, and off changes nothing
+{
+  const look = (rays, x) => D.rgb(D.comp({ w: D.W0({ sky: "night", floor: "none", saz: 90, salt: 3, clouds: 0, stars: false, planet: 0, mount: 0, rays }), o: [D.O("box", [2, 0, 5], [0.1, 9, 2], "Marble")] }), [x, 0, 0], [0, 0, 1])[0];
+  assert.equal(look(0, 1), look(0, 3));
+  assert(look(0.1, 3) > look(0, 3) + 0.05, "no light rays");
+  assert(look(0.1, 3) > look(0.1, 1) + 0.005, "no shadow in the light rays");
+}
+// shapes that move between the cameras
+{
+  const part = (p, ry = 0) => ({ ...D.O("box", p, [0.2, 0.3, 0.4], "Marble", ry), g: 1 }),
+    a = [part([0, 0, 0]), part([2, 0, 0])],
+    still = D.O("sphere", [5, 5, 5], [1, 1, 1], "Gold"),
+    // the group turns half around its middle and goes 10 up, and one piece also moves by itself
+    put = (o, i, p, ry) => ((o.p = p), (o.ry = ry), (o.at = { ...o.at, [i]: D.stance(o) }));
+  put(a[0], 0, [0, 0, 0], 0);
+  put(a[1], 0, [2, 0, 0], 0);
+  put(a[0], 2, [2, 10, 0], 180);
+  put(a[1], 2, [0, 10, 0], 180);
+  const at = (u) => D.shapesAt([...a, still], u, 3),
+    near = (p, q, text) => assert(p.every((v, i) => Math.abs(v - q[i]) < 1e-6), `${text}: ${p}, not ${q}`);
+  near(at(0)[0].p, [0, 0, 0], "start");
+  near(at(2)[0].p, [2, 10, 0], "end");
+  near(at(2)[1].p, [0, 10, 0], "end");
+  for (let u = 0; u <= 2; u += 0.125) {
+    const [p, q, s] = at(u);
+    assert.equal(s, still);
+    assert(Math.abs(Math.hypot(...p.p.map((v, i) => v - q.p[i])) - 2) < 1e-6, "the group is squeezed at " + u);
+    near([(p.p[0] + q.p[0]) / 2], [1], "the middle");
+  }
+  near([at(1)[0].p[1]], [5], "half way");
+  // a stop in between is reached, also by a piece with stops of its own
+  put(a[0], 1, [0, 3, 1], 20);
+  near(at(1)[0].p, [0, 3, 1], "stop");
+  near([at(1)[0].ry], [20], "stop");
+  near(at(2)[1].p, [0, 10, 0], "the other piece");
+  // every frame looks the same in a worker, which gets the models only once
+  const W = 24,
+    H = 18,
+    crowd = [{ ...D.O("mesh", [0, 0, 0], [1, 1, 1], "Gold"), mesh }, D.O("dome", [2, 1, 0], [1, 1, 1], "Marble"), { ...D.O("box", [-2, 1, 0], [0.4, 1, 0.4], "Marble"), twist: 40 }];
+  for (const o of crowd) {
+    o.at = { 0: D.stance(o) };
+    o.p = [o.p[0], 2, 1];
+    o.twist = 90;
+    o.at[1] = D.stance(o);
+  }
+  const frame = (u) => D.comp({ w: D.W0(), o: D.shapesAt(crowd, u, 2) }),
+    meshes = [...new Set(frame(0).o.map((o) => o.mesh))],
+    cs = [0, 1, 2].map(() => D.cam(D.CAM(), W / H)),
+    job = { G: D.G, MD: 2, W, H, cs, sharp: true, aa: 2 };
+  let got;
+  const send = worker((m) => (got = m));
+  send(structuredClone({ ...job, meshes: meshes.map(D.slimMesh) }));
+  const seen = new Set();
+  for (const f of [0, 1, 2]) {
+    const K = frame(f / 2);
+    send(structuredClone({ y0: f * H, y1: f * H + 9, K: D.pack(K, meshes) }));
+    const one = got.d;
+    send({ y0: f * H + 9, y1: (f + 1) * H });
+    const right = D.work({ ...job, K }, f * H, (f + 1) * H).data;
+    assert.deepEqual([...one, ...got.d], [...right], "frame " + f);
+    seen.add(right.join());
+  }
+  assert.equal(seen.size, 3, "nothing moves");
+}
 // cutting and simplifying
 {
   const vol = (o) => {
@@ -901,6 +965,11 @@ for (const sharp of [true, false]) {
     assert.deepEqual(b.turn, { p: [[0.5, -1.5], [0, 1], [1.5, 0]], smooth: false });
     assert(c.turn.p.length > 2 && !("edge" in d) && !("turn" in d));
   }
+  // places at the cameras
+  assert.deepEqual(P.clean({ o: [{ type: "box", at: { 1: { p: [1, 999, "x"], ry: 40 }, 77: { p: [1, 1, 1] }, 2: 5 } }] }).o[0].at, {
+    1: { p: [1, 200, 0], rx: 0, ry: 40, rz: 0, twist: 0, curve: 0 },
+  });
+  assert(!("at" in P.clean({ o: [{ type: "box", at: "no" }] }).o[0]));
   // own effects keep their settings, and bad ones are replaced
   {
     const own = (fx) => P.clean({ o: [{ type: "fx", fx: { k: "own", ...fx } }] }).o[0].fx,

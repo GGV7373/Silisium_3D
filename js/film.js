@@ -49,6 +49,97 @@ function filmShots(cams, leg, move, a) {
   }
   return out;
 }
+// ---------- shapes that move ----------
+// A shape that moves has `at`: where it stands at each saved camera, by the number of the
+// camera. Those without a place use the ones before and after.
+const STANCE = ["p", "rx", "ry", "rz", "twist", "curve"],
+  stance = (o) => copy(Object.fromEntries(STANCE.map((k) => [k, o[k] || 0]))),
+  moves = (o) => !!o.at && Object.keys(o.at).length > 1;
+// quaternions, [x, y, z, w], from a rotation as in rotOf() and back
+function quatOf(R) {
+  const [a, b, c, d, e, f, g, h, i] = R,
+    q =
+      a + e + i > 0
+        ? [h - f, c - g, d - b, 1 + a + e + i]
+        : a > e && a > i
+          ? [1 + a - e - i, b + d, c + g, h - f]
+          : e > i
+            ? [b + d, 1 + e - a - i, f + h, c - g]
+            : [c + g, f + h, 1 + i - a - e, d - b],
+    l = Math.hypot(...q);
+  return q.map((v) => v / l);
+}
+const matOf = ([x, y, z, w]) => [
+    1 - 2 * (y * y + z * z),
+    2 * (x * y - z * w),
+    2 * (x * z + y * w),
+    2 * (x * y + z * w),
+    1 - 2 * (x * x + z * z),
+    2 * (y * z - x * w),
+    2 * (x * z - y * w),
+    2 * (y * z + x * w),
+    1 - 2 * (x * x + y * y),
+  ],
+  mul3 = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j])),
+  flip3 = (A) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => A[j * 3 + i])),
+  turn3 = (A, v) => [0, 1, 2].map((i) => A[i * 3] * v[0] + A[i * 3 + 1] * v[1] + A[i * 3 + 2] * v[2]);
+// a part t of the shortest turn R, from 0 to 1
+function partTurn(R, t) {
+  let [x, y, z, w] = quatOf(R);
+  const s = Math.hypot(x, y, z),
+    a = Math.atan2(s, Math.abs(w)) * t,
+    k = s < 1e-9 ? 0 : (Si(a) / s) * (w < 0 ? -1 : 1);
+  return matOf([x * k, y * k, z * k, C(a)]);
+}
+// The shapes n at time u, where camera i is reached at u = i. Groups turn as one.
+function shapesAt(n, u, cams) {
+  if (!n.some(moves)) return n;
+  const sets = Object.groupBy(n, (o) => (moves(o) ? (o.g ? "g" + o.g : "o" + o.id) : "still")),
+    to = new Map();
+  for (const k in sets) {
+    if (k == "still") continue;
+    const a = sets[k],
+      // the cameras where one of them has a place
+      stops = [...new Set(a.flatMap((o) => Object.keys(o.at).map(Number)))].filter((i) => i < cams).sort((p, q) => p - q);
+    if (!stops.length) continue;
+    const j = Math.max(0, stops.findLastIndex((i) => i <= u)),
+      i0 = stops[j],
+      i1 = stops[Math.min(j + 1, stops.length - 1)],
+      x = i1 > i0 ? cl((u - i0) / (i1 - i0), 0, 1) : 0,
+      // starts and stops gently, and keeps its speed at the stops between
+      m0 = j ? 1 : 0,
+      m1 = j + 1 < stops.length - 1 ? 1 : 0,
+      t = x * x * (3 - 2 * x) + m0 * x * (1 - x) * (1 - x) - m1 * x * x * (1 - x),
+      // a piece without a place at that camera stands where it did at the one before
+      place = (o, i) => o.at[Object.keys(o.at).map(Number).filter((q) => q <= i).sort((p, q) => q - p)[0] ?? Object.keys(o.at)[0]],
+      A = a.map((o) => place(o, i0)),
+      B = a.map((o) => place(o, i1)),
+      mid = (l) => [0, 1, 2].map((k) => l.reduce((s, q) => s + q.p[k], 0) / l.length),
+      ca = mid(A),
+      cb = mid(B),
+      RA = A.map(rotOf),
+      RB = B.map(rotOf),
+      // the turn of the first piece is the turn of them all
+      all = mul3(RB[0], flip3(RA[0])),
+      now = partTurn(all, t);
+    a.forEach((o, i) => {
+      const off = A[i].p.map((v, k) => v - ca[k]),
+        far = turn3(all, off),
+        here = turn3(now, off),
+        own = partTurn(mul3(flip3(mul3(all, RA[i])), RB[i]), t),
+        lean = (k) => A[i][k] + (B[i][k] - A[i][k]) * t;
+      to.set(o, {
+        ...o,
+        // the way of the middle, the turn around it, and what this piece does by itself
+        p: here.map((v, k) => ca[k] + (cb[k] - ca[k]) * t + v + (B[i].p[k] - cb[k] - far[k]) * t),
+        ...anglesOf(mul3(mul3(now, RA[i]), own)),
+        twist: lean("twist"),
+        curve: lean("curve"),
+      });
+    });
+  }
+  return n.map((o) => to.get(o) || o);
+}
 // Shows the flight in the 3D view. Any click or key stops it, see input.js.
 let stopFlight = () => {};
 function playFlight() {
@@ -63,12 +154,14 @@ function playFlight() {
   }
   const a = filmCams(),
     old = S.cam,
+    shapes = S.o,
     t0 = performance.now();
   let id = 0;
   stopFlight = () => {
     cancelAnimationFrame(id);
     stopFlight = () => {};
     S.cam = old;
+    S.o = shapes;
     touch();
     say0();
   };
@@ -77,6 +170,7 @@ function playFlight() {
     const i = Math.floor(((performance.now() - t0) / 1000) * FPS);
     if (i >= a.length) return stopFlight();
     S.cam = a[i];
+    S.o = shapesAt(shapes, i / (OUT.leg * FPS), S.cams.length);
     touch();
     id = requestAnimationFrame(go);
   })();
