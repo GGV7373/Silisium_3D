@@ -251,7 +251,11 @@ function bnd(o) {
   } else
     for (const l of wpts(
       o,
-      o.rx || o.ry % 90 ? (o.type == "mesh" ? lines(o) : LN[o.type]) : LN.box,
+      o.rx || o.rz || o.ry % 90
+        ? o.type == "mesh"
+          ? lines(o)
+          : LN[o.type]
+        : LN.box,
     ))
       for (const p of l)
         for (let i = 0; i < 3; i++) {
@@ -278,7 +282,8 @@ const o2 = (v, p) => {
     c.height / 2 - (p[b] - OV.c[b]) * k,
   ];
 };
-const canSize = (n) => n.length == 1 && !n[0].rx && n[0].ry % 90 == 0,
+const canSize = (n) =>
+    n.length == 1 && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
   HN = [
     [-1, -1],
     [0, -1],

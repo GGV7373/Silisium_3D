@@ -3,8 +3,17 @@
 let un = [],
   re = [],
   last = "",
+  lastKey = "",
+  loads = 0,
   ht = 0;
-const pack = () => JSON.stringify(S);
+// Orbiting and zooming are saved, but are not undo steps.
+const ORBIT = ["yaw", "pitch", "dist"];
+const editKey = () =>
+  JSON.stringify(S, (k, v) => (ORBIT.includes(k) ? undefined : v));
+function mark() {
+  last = JSON.stringify(S);
+  lastKey = editKey();
+}
 let big = false;
 function store() {
   try {
@@ -23,14 +32,13 @@ function store() {
 }
 function commit() {
   clearTimeout(ht);
-  const n = pack();
-  if (n != last) {
+  if (editKey() != lastKey) {
     un.push(last);
     if (un.length > 60) un.shift();
     re = [];
-    last = n;
-    store();
   }
+  mark();
+  store();
   ui();
 }
 const later = () => {
@@ -41,8 +49,11 @@ function step(a, b) {
   commit();
   if (!a.length) return;
   b.push(last);
-  last = a.pop();
-  S = JSON.parse(last);
+  const { cam, id } = S;
+  S = JSON.parse(a.pop());
+  // Keep the current view, unless this step switches to another scene.
+  if (S.id == id) for (const k of ORBIT) S.cam[k] = cam[k];
+  mark();
   if (!cur()) {
     sel = null;
     solo = false;
@@ -69,6 +80,7 @@ const ms = new Set(),
 const newG = () => Math.max(0, ...S.o.map((o) => o.g || 0)) + 1;
 function load(s) {
   S = s;
+  S.id = ++loads;
   ms.clear();
   solo = false;
   nid = Math.max(0, ...S.o.map((o) => o.id)) + 1;

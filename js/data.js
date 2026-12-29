@@ -136,6 +136,7 @@ const O = (type, p, s, mat, ry, rx) => ({
   s,
   ry: ry || 0,
   rx: rx || 0,
+  rz: 0,
   mat: Object.assign({}, MATS[mat] || mat),
 });
 const W0 = (o) =>

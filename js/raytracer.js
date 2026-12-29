@@ -33,11 +33,25 @@ function matC(M) {
 function objC(o) {
   const a = (o.ry * PI) / 180,
     b = (o.rx * PI) / 180,
+    c = (o.rz * PI) / 180,
     ca = C(a),
     sa = Si(a),
     cb = C(b),
-    sb = Si(b);
-  const R = [ca, sa * sb, sa * cb, 0, cb, -sb, -sa, ca * sb, ca * cb],
+    sb = Si(b),
+    cc = C(c),
+    sc = Si(c);
+  // turn * tilt * roll
+  const R = [
+      ca * cc + sa * sb * sc,
+      sa * sb * cc - ca * sc,
+      sa * cb,
+      cb * sc,
+      cb * cc,
+      -sb,
+      ca * sb * sc - sa * cc,
+      sa * sc + ca * sb * cc,
+      ca * cb,
+    ],
     s = o.s.slice();
   if (o.type == "torus") s[1] /= 0.28;
   return {

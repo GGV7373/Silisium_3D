@@ -2,46 +2,18 @@
 const fn = () =>
   (S.name || "silisium").replace(/[^\p{L}\p{N} ._-]/gu, "").trim() ||
   "silisium";
-let dl = null;
-const dlp = Promise.resolve(self.claude?.use?.("downloads"))
-  .then((d) => (dl = d || null))
-  .catch(() => {});
-async function save(name, data) {
-  if (!self.claude?.use) {
-    const u = URL.createObjectURL(
-        data instanceof Blob
-          ? data
-          : new Blob([data], { type: "application/json" }),
-      ),
-      a = el("a", { href: u, download: name });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 10000);
-    return say(name + " downloaded.");
-  }
-  if (!dl) {
-    say("Preparing to save …");
-    await Promise.race([dlp, new Promise((r) => setTimeout(r, 4000))]);
-  }
-  if (!dl)
-    return say(
-      name.endsWith("png")
-        ? "Cannot save directly here. Long-press or right-click the image to save it."
-        : "Saving is not available in this view.",
-    );
-  try {
-    await dl.save({ filename: name, data });
-    say(name + " saved.");
-  } catch (e) {
-    say(
-      e?.code == "declined"
-        ? "Saving was cancelled."
-        : name.endsWith("png")
-          ? "Could not save. Long-press or right-click the image instead."
-          : "Could not save the file.",
-    );
-  }
+function save(name, data) {
+  const u = URL.createObjectURL(
+      data instanceof Blob
+        ? data
+        : new Blob([data], { type: "application/json" }),
+    ),
+    a = el("a", { href: u, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 10000);
+  say(name + " downloaded.");
 }
 $("savepng").onclick = () => blob && save(fn() + ".png", blob);
 $("savejson").onclick = () =>
@@ -104,6 +76,7 @@ function clean(q) {
           s: v3(o.s, 0.02, 50, 1),
           ry: num(o.ry, -360, 360, 0),
           rx: num(o.rx, -360, 360, 0),
+          rz: num(o.rz, -360, 360, 0),
           mat: Object.assign(
             {
               tex: TX[M.tex] ? M.tex : "plain",

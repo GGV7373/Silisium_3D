@@ -1,15 +1,14 @@
 "use strict";
 // ---------- start ----------
-function start(d) {
+function start() {
   try {
     const v = localStorage.getItem("silisium-v");
     if (VN[v]) layout = v;
   } catch {}
-  let s = d?.S ? d : null;
-  if (!s)
-    try {
-      s = JSON.parse(localStorage.getItem("silisium"));
-    } catch {}
+  let s = null;
+  try {
+    s = JSON.parse(localStorage.getItem("silisium"));
+  } catch {}
   try {
     if (s) meshes(s.mesh, s.S);
     load(s?.S?.o ? clean(s.S) : DEMO["Chrome Ball"]());
@@ -18,7 +17,7 @@ function start(d) {
   }
   if (s?.OUT && SIZES[s.OUT.size])
     OUT = { size: s.OUT.size, cols: +s.OUT.cols || 0 };
-  last = pack();
+  mark();
   fit();
   panel();
   mats();
@@ -33,6 +32,4 @@ function start(d) {
     overlay();
   });
 }
-const hot = self.claude?.hot;
-hot?.snapshot?.(() => ({ S, OUT, mesh: usedMesh() }));
-hot?.ready ? hot.ready(start) : start(hot?.data);
+start();

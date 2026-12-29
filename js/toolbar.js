@@ -23,16 +23,11 @@ $("add").append(
       b.onclick = () => {
         if (busy) return;
         const s =
-            t == "torus"
-              ? [0.9, 0.25, 0.9]
-              : t == "cyl" || t == "cone" || t == "pyr"
-                ? [0.6, 0.9, 0.6]
-                : [0.7, 0.7, 0.7],
-          y = (S.cam.yaw * PI) / 180,
-          d = S.cam.dist * 0.62,
-          e = S.cam.t[0] - Si(y) * S.cam.dist,
-          f = S.cam.t[2] - C(y) * S.cam.dist,
-          k = ((S.o.length % 3) - 1) * 0.9;
+          t == "torus"
+            ? [0.9, 0.25, 0.9]
+            : t == "cyl" || t == "cone" || t == "pyr"
+              ? [0.6, 0.9, 0.6]
+              : [0.7, 0.7, 0.7];
         const [X, Z] = spot(),
           o = O(
             t,

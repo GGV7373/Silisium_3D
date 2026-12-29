@@ -220,7 +220,7 @@ function groupUI(F, n) {
           return q[1][1] - q[0][1];
         }),
         m = Math.max(...h),
-        T = n.filter((o, i) => h[i] > m - 1e-3 && !o.rx),
+        T = n.filter((o, i) => h[i] > m - 1e-3 && !o.rx && !o.rz),
         d = Math.max(v - (b[1][1] - b[0][1]), 0.05 - m);
       if (!T.length || m < (b[1][1] - b[0][1]) * 0.4) {
         const f = v / (b[1][1] - b[0][1]);
@@ -445,6 +445,15 @@ function panel() {
         () => o.rx,
         (v) => (o.rx = v),
       );
+      slider(
+        F,
+        "Roll",
+        -180,
+        180,
+        1,
+        () => o.rz,
+        (v) => (o.rz = v),
+      );
     }
     const M = o.mat,
       al = (f) => (v) => {
@@ -571,7 +580,6 @@ function panel() {
     1,
     () => w.paz,
     (v) => (w.paz = v),
-    "°",
   );
   slider(
     Q,
@@ -581,7 +589,6 @@ function panel() {
     1,
     () => w.palt,
     (v) => (w.palt = v),
-    "°",
   );
   color(
     Q,
@@ -598,7 +605,6 @@ function panel() {
     1,
     () => w.saz,
     (v) => (w.saz = v),
-    "°",
   );
   slider(
     Q,
@@ -608,7 +614,6 @@ function panel() {
     1,
     () => w.salt,
     (v) => (w.salt = v),
-    "°",
   );
   Q.append(h2("Floor"));
   pick(
@@ -768,6 +773,7 @@ function mats() {
             s: [1, 1, 1],
             ry: 0,
             rx: 0,
+            rz: 0,
             mat: M,
           },
         ],
