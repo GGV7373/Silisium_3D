@@ -159,6 +159,7 @@ function comp(S) {
     ft: w.ft,
     refl: w.refl,
     shad: w.shad,
+    haze: w.haze,
   };
 }
 // ---------- sky ----------
@@ -896,11 +897,12 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       b += q;
     }
   }
-  if (I == -2) {
+  if (I == -2 || K.haze) {
     const f = 1 - Math.exp(-Math.pow(T / 60, 1.5));
     r += (K.hz[0] - r) * f;
     g += (K.hz[1] - g) * f;
     b += (K.hz[2] - b) * f;
+    glow *= 1 - f;
   }
   r0 = r;
   g0 = g;

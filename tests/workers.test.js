@@ -72,6 +72,18 @@ for (const floor in D.FL)
   assert.equal(floor(1, [lamp, box]), floor(0, [lamp, box]), "the box gives no shade");
   assert.equal(floor(undefined, [lamp]), dark, "scenes from before lamps changed");
 }
+// haze pulls far shapes toward the horizon color, and is off in old scenes
+{
+  const o = [D.O("box", [0, 0, 60], [9, 9, 1], "Plastic")],
+    see = (haze) => {
+      const K = D.comp({ w: D.W0({ floor: "none", haze }), o });
+      return [D.at(K, [0, 1, 0], [0, 0, 1]), K.hz[0] + K.hz[1] + K.hz[2]];
+    },
+    [far, hz] = see(true),
+    [plain] = see(false);
+  assert(Math.abs(far - hz) < Math.abs(plain - hz) * 0.5, "no haze");
+  assert.equal(D.W0().haze, false);
+}
 // bloom spreads light evenly from a shining spot, and only from there
 {
   const im = { width: 41, height: 31, data: new Uint8ClampedArray(41 * 31 * 4) },

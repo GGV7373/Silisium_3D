@@ -643,6 +643,12 @@ function panel() {
     () => w.shad,
     (v) => (w.shad = v),
   );
+  check(
+    Q,
+    "Haze on shapes",
+    () => w.haze,
+    (v) => (w.haze = v),
+  );
   let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
     D,
@@ -929,8 +935,12 @@ function worlds() {
       const b = el("button", {}, thumb(96, 64, W0(w), ball("Chrome"), c), n);
       b.onclick = () => {
         if (busy) return;
-        // a new world keeps the reflection and shadow switches
-        S.w = Object.assign(W0(w), { refl: S.w.refl, shad: S.w.shad });
+        // a new world keeps the reflection, shadow and haze switches
+        S.w = Object.assign(W0(w), {
+          refl: S.w.refl,
+          shad: S.w.shad,
+          haze: S.w.haze,
+        });
         commit();
         panel();
         touch();

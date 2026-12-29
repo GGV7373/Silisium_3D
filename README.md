@@ -35,6 +35,7 @@ again or to see the keyboard shortcuts.
 - Lamps: any shape or effect can light up what is around it, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, chosen in the File tab and
   added when you press **Render**
+- **Haze on shapes** in the World tab makes far shapes fade like the floor does
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows, reflections and refraction, drawn on all processor cores
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
@@ -47,7 +48,7 @@ Drag a file onto the picture, or press **Own file**.
 
 | File           | What you get                                                    |
 | -------------- | --------------------------------------------------------------- |
-| `.glb`         | A 3D model with its colors                                      |
+| `.glb`         | A 3D model with its colors and glow                             |
 | `.obj`, `.stl` | A 3D model in marble; choose another material under **Texture** |
 | Images         | A texture on the shape you drop it on, or a standing picture    |
 | `.json`        | A scene saved from Silisium 3D                                  |

@@ -105,6 +105,7 @@ async function glbImages({ J, bin }) {
       p.baseColorTexture,
       p.metallicRoughnessTexture,
       old?.diffuseTexture,
+      m.emissiveTexture,
     ])
       if (t) need.add(t.index);
   }
@@ -144,7 +145,7 @@ async function glbImages({ J, bin }) {
 }
 
 // all triangles: corner positions, and one surface per triangle as
-// [red, green, blue, reflection, transparency, gloss]
+// [red, green, blue, reflection, transparency, gloss, glow]
 function glbTriangles(G, images) {
   const { J } = G,
     pos = [],
@@ -284,28 +285,47 @@ function glbPaint(J, p, at, images) {
       };
     },
     color = sampler(old ? old.diffuseTexture : pbr.baseColorTexture),
-    mr = old ? null : sampler(pbr.metallicRoughnessTexture);
-  return (f, vc) => {
-    const c = base.map((v, k) => v * (vc ? vc[k] : 1));
-    if (color) {
+    mr = old ? null : sampler(pbr.metallicRoughnessTexture),
+    glowTex = sampler(m.emissiveTexture),
+    power = m.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1,
+    // without its texture there is no telling which parts should glow
+    shine = (m.emissiveTexture && !glowTex ? [0, 0, 0] : m.emissiveFactor || [0, 0, 0])
+      .map((v) => v * power),
+    // average color of the texture over a triangle
+    mean = (tex, f) => {
       const t = [0, 0, 0, 0];
       for (const w of SPOTS) {
-        const q = color(f, w);
+        const q = tex(f, w);
         for (let k = 0; k < 4; k++)
           t[k] += (k < 3 ? toLin(q[k] / 255) : q[k] / 255) / SPOTS.length;
       }
+      return t;
+    };
+  return (f, vc) => {
+    const c = base.map((v, k) => v * (vc ? vc[k] : 1));
+    if (color) {
+      const t = mean(color, f);
       for (let k = 0; k < 4; k++) c[k] *= t[k];
     }
     if (m.alphaMode == "MASK" && c[3] < (m.alphaCutoff ?? 0.5)) return null;
     if (m.alphaMode == "BLEND" && c[3] < 0.02) return null;
     const q = mr?.(f, SPOTS[0]),
       me = metal * (q ? q[2] / 255 : 1),
-      smooth = 1 - cl(rough * (q ? q[1] / 255 : 1), 0, 1);
+      smooth = 1 - cl(rough * (q ? q[1] / 255 : 1), 0, 1),
+      t = glowTex && Math.max(...shine) > 0 ? mean(glowTex, f) : [1, 1, 1],
+      e = shine.map((v, k) => v * t[k]),
+      top = Math.max(...e),
+      // a shape has one color, so it turns into the glow color as the glow grows
+      glow = top > 0 ? cl(toSRGB(top), 0, 1) : 0;
     return [
-      ...c.slice(0, 3).map((v) => cl(toSRGB(Math.max(v, 0)), 0, 1)),
+      ...c.slice(0, 3).map((v, k) => {
+        const s = cl(toSRGB(Math.max(v, 0)), 0, 1);
+        return glow ? s + (toSRGB(e[k] / top) - s) * glow : s;
+      }),
       (0.05 + 0.8 * me) * smooth,
       Math.min(0.9, Math.max(through, m.alphaMode == "BLEND" ? 1 - c[3] : 0)),
       smooth,
+      glow,
     ];
   };
 }
@@ -409,6 +429,7 @@ async function readGLB(buf, name) {
             glass: +m[4].toFixed(2),
             gloss: +m[5].toFixed(2),
             k: 1,
+            glow: +m[6].toFixed(2),
           },
         );
       o.mesh = id;

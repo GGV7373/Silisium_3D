@@ -66,6 +66,34 @@ const mesh = (material) => ({
   near(b.p[0], 0.8);
   near(a.p[1], 0.4);
   near(a.s[0], 0.4);
+  assert.equal(a.mat.glow, 0);
+  // a dark lamp that shines orange, and one whose glow texture cannot be read
+  const glowing = (more) => ({
+    ...model,
+    materials: [
+      paint([0, 0, 0, 1], { emissiveFactor: [1, 0.2, 0], ...more }),
+      model.materials[1],
+    ],
+  });
+  const lampOf = async (more) =>
+    (await readGLB(glb(glowing(more), tri), "x")).find((o) => o.mat.a != "#0000ff").mat;
+  const lamp = await lampOf();
+  assert.equal(lamp.glow, 1);
+  assert.equal(lamp.a, "#ff7c00");
+  const strength = (v) => ({
+    extensions: { KHR_materials_emissive_strength: { emissiveStrength: v } },
+  });
+  assert.equal((await lampOf(strength(5))).a, "#ff7c00");
+  assert.equal((await lampOf(strength(0.2))).glow, 0.48);
+  const lost = {
+    textures: [{ source: 0 }],
+    images: [{ uri: "https://example.com/x.png" }],
+  };
+  const dark = await readGLB(
+    glb({ ...glowing({ emissiveTexture: { index: 0 } }), ...lost }, tri),
+    "x",
+  );
+  assert(dark.every((o) => o.mat.glow == 0));
   await assert.rejects(readGLB(new ArrayBuffer(40), "x"), /not a GLB/);
   await assert.rejects(readGLB(glb(model, tri.slice(3)), "x"), /damaged/);
   const packed = {
