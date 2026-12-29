@@ -177,7 +177,7 @@ function playFlight() {
 }
 // Turns pictures into a video. add(canvas) must get the frames in order.
 async function encoder(width, height, fail) {
-  const wrong = "This browser cannot make videos. Try a new version of Chrome, Edge or Firefox.";
+  const wrong = "This browser cannot make videos. Try a new version of Chrome, Edge or Firefox. The Linux program needs the package gst-plugins-good.";
   if (!window.VideoEncoder) throw Error(wrong);
   let conf = null;
   for (const codec of ["vp09.00.61.08", "vp09.00.10.08", "vp8"]) {

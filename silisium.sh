@@ -1,10 +1,11 @@
 #!/bin/sh
 # Opens Silisium 3D in a window of its own on Linux, with the graphics card turned on.
 #   ./silisium.sh              open it
+#   ./silisium.sh --browser    open it in Firefox, Chrome or Chromium instead
 #   ./silisium.sh --install    add it to the app menu
 #   ./silisium.sh --uninstall  remove it from the menu; your scenes are kept
-# It uses Firefox, Chrome or Chromium with a profile of its own, so your scenes there are
-# separate from the ones in your normal browser.
+# It is a small program, silisium.py, if Python with GTK 3 and WebKitGTK 4.1 is installed.
+# Otherwise it is a browser with a profile of its own. Each of them keeps its own scenes.
 set -eu
 here=$(dirname "$(readlink -f "$0")")
 share=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -32,6 +33,14 @@ END
   echo "Removed from the app menu. Your scenes are still in $data"
   exit ;;
 esac
+
+if [ "${1:-}" != --browser ] && python3 -c '
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.1")
+from gi.repository import Gtk, WebKit2' 2>/dev/null; then
+  exec python3 "$here/silisium.py" "$data"
+fi
 
 # spaces and such in the path must be written as %20 in an address
 page="file://$(printf %s "$here/index.html" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')"
