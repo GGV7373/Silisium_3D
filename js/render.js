@@ -26,7 +26,7 @@ async function render(film) {
     { sharp, scale, aa, deep, cols, dither, bloom, retro } = OUT,
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
-    cs = (film ? filmCams() : [S.cam]).map((c) => cam(c, W / H)),
+    cs = film ? filmShots(S.cams, OUT.leg, OUT.move, W / H) : [cam(S.cam, W / H)],
     all = H * cs.length, // the frames of a video are numbered as one tall picture
     shots = new Map(), // the frames being drawn
     z = document.createElement("canvas"),

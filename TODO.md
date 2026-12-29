@@ -24,7 +24,7 @@
 
 - [x] ⭐ **Use all processor cores** (medium)
 - [x] **Depth of field**: Background blur and Focus distance, under Camera in the World tab (medium)
-- [ ] **Motion blur** (medium)
+- [x] **Motion blur**: for videos, below Time between cameras in the World tab (medium)
 - [x] **Retro filters**: scan lines, film grain, VHS (small)
 - [x] **Saved cameras**: switch between the wide and shoulder shots (small)
 - [x] **Camera flight to video**: Preview flight and Make video, under Camera in the World tab (large)

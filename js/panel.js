@@ -565,6 +565,17 @@ function viewsUI(D) {
     },
     true,
   );
+  pick(
+    D,
+    "Motion blur",
+    OPT.move,
+    () => OUT.move,
+    (v) => {
+      OUT.move = +v;
+      store();
+    },
+    true,
+  );
   D.append(
     el(
       "div",

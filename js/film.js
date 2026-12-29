@@ -37,6 +37,18 @@ function flight(cams, n) {
   return out;
 }
 const filmCams = () => flight(S.cams, OUT.leg * FPS);
+// The same for a render: each camera has the one it moves to while the shutter is open.
+function filmShots(cams, leg, move, a) {
+  const half = flight(cams, leg * FPS * 2), // two steps for each frame
+    out = [];
+  for (let i = 0; i < half.length; i += 2) {
+    const c = cam(half[i], a),
+      to = cam(half[Math.min(i + move / 50, half.length - 1)], a);
+    // a camera that stands still needs no extra rays
+    out.push(JSON.stringify(c) == JSON.stringify(to) ? c : { ...c, to });
+  }
+  return out;
+}
 // Shows the flight in the 3D view. Any click or key stops it, see input.js.
 let stopFlight = () => {};
 function playFlight() {

@@ -27,6 +27,7 @@ const workerCode = () => {
       trace,
       toB,
       ray,
+      between,
       eye,
       rows,
       crisp,

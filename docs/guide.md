@@ -184,6 +184,10 @@ settings**, set **Smooth edges** to **Extra smooth**.
 4. Press **Make video**, choose **Tiny** size for a first try and press **Start render**.
 5. Press **Save video**. You get a `.webm` file, which plays in browsers and most video players.
 
+Set **Motion blur** to **Standard** for the soft movement of a real film camera. **Strong**
+smears twice as far. It only shows in the finished video, not in the preview, and a fast
+flight can take about six times as long to render. Fast movement blurs the most, and pictures are never affected.
+
 The flight goes through the cameras in the order they are listed. There are 24 frames for each
 second, and each one takes about as long as a picture. The status line shows how much time is left. You can use
 other tabs meanwhile, but keep the page open.

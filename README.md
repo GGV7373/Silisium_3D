@@ -48,7 +48,7 @@ again or to see the keyboard shortcuts.
   when you press **Render**
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
-- **Camera flight**: a video that flies from one saved camera to the next
+- **Camera flight**: a video that flies from one saved camera to the next, with motion blur if you like
 - **Haze on shapes** in the World tab makes far shapes fade like the floor does
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores

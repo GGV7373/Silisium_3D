@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, ray(c, u, 0)); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -100,6 +100,34 @@ for (const floor in D.FL)
   assert(a.every((f) => f.dist >= 3 - 1e-9 && f.dist <= 9 + 1e-9), "goes past a camera");
   assert(a.slice(1).every((f, i) => Math.abs(f.yaw - a[i].yaw) < 20), "turns the long way");
   assert(a[1].yaw - a[0].yaw < a[5].yaw - a[4].yaw, "does not start gently");
+}
+// motion blur: soft edges while the camera turns, off by default, and workers can do it
+{
+  const cams = [0, 60].map((yaw) => D.CAM({ yaw, pitch: 0, dist: 6, t: [0, 1, 0] })),
+    K = D.comp({
+      w: D.W0({ floor: "none", shad: false, clouds: 0, planet: 0, mount: 0, stars: false }),
+      o: [D.O("box", [0, 1, 6], [1, 9, 1], { ...D.MATS.Neon, a: "#000000", glow: 1, refl: 0, gloss: 0 })],
+    }),
+    line = (move, f = 12) => {
+      const c = D.filmShots(cams, 1, move, 1)[f];
+      return Array.from({ length: 161 }, (_, i) => D.see(K, c, i / 80 - 1));
+    },
+    // pixels between the dark box and the bright sky
+    soft = (a) => a.filter((v) => v > 0.1 && v < 1.5).length;
+  assert.equal(D.OUT.move, 0);
+  assert.equal(D.filmShots(cams, 1, 0, 1).length, 25);
+  assert(D.filmShots(cams, 1, 0, 1).every((c) => !c.to), "blur when it is off");
+  assert(D.filmShots([cams[0], cams[0]], 1, 100, 1).every((c) => !c.to), "standing still must not blur");
+  assert.equal(soft(line(0)), 0);
+  assert(soft(line(50)) > 2 && soft(line(100)) > soft(line(50)), "no motion blur");
+  assert.deepEqual(line(100), line(100), "must look the same every time");
+  const cs = D.filmShots(cams, 1, 100, W / H).slice(12, 13),
+    job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, cs, sharp: true, aa: 2 };
+  let got;
+  const send = worker((m) => (got = m.d));
+  send(structuredClone(job));
+  send({ y0: 0, y1: H });
+  assert.deepEqual(got, D.work(job, 0, H).data, "workers blur differently");
 }
 // the video file: every length fits, and the index points at the groups of frames
 {

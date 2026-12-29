@@ -1237,15 +1237,25 @@ const ray = (c, u, v) => {
   const l = 1 / Math.hypot(x, y, z);
   return [x * l, y * l, z * l];
 };
-// Traces ray q from the camera. With a lens it is the average of rays from a small
-// disc that meet where the picture is in focus, so everything else gets blurry.
-function eye(c, q) {
-  const [x, y, z] = c.e;
-  if (!c.lens) return trace(x, y, z, q[0], q[1], q[2], 0);
-  const n = c.n || 24,
-    far = c.focus / (q[0] * c.f[0] + q[1] * c.f[1] + q[2] * c.f[2]),
-    h = Si(q[0] * 1289.898 + q[1] * 7823.3 + q[2] * 3771.9) * 43758.5453,
-    turn = (h - Math.floor(h)) * 2 * PI;
+// camera c on its way to c.to, where t goes from 0 to 1
+function between(c, t) {
+  const mid = (a, b) => (typeof a == "number" ? a + (b - a) * t : a.map((v, i) => mid(v, b[i]))),
+    o = {};
+  for (const k in c.to) o[k] = mid(c[k], c.to[k]);
+  return o;
+}
+// Traces what camera c sees at u, v. With a lens it is the average of rays from a small
+// disc that meet where the picture is in focus, so everything else gets blurry. If the
+// camera moves to c.to while the picture is taken, the rays are spread over that time.
+function eye(c, u0, v0, n = c.n || (c.lens ? 24 : 12)) {
+  let k = c,
+    q = ray(c, u0, v0);
+  // made once for each frame, since making one for every ray is slow
+  if (c.to) c.way ||= Array.from({ length: 64 }, (_, i) => between(c, (i + 0.5) / 64));
+  if (!c.lens && !c.to) return trace(...c.e, ...q, 0);
+  const h = Si(q[0] * 1289.898 + q[1] * 7823.3 + q[2] * 3771.9) * 43758.5453,
+    any = h - Math.floor(h),
+    turn = any * 2 * PI;
   let r = 0,
     g = 0,
     b = 0,
@@ -1257,14 +1267,21 @@ function eye(c, q) {
     // ponytail: if the middle and 7 rays around the rim are about as bright, the rest
     // are skipped, so something very thin and blurry can get lost
     if (i == 8 && hi - lo < 0.04) break;
-    const j = i && n - i,
-      s = Math.sqrt((j + 0.5) / n) * c.lens * 0.3,
+    if (c.to) {
+      // steps of 17 put the first 8 rays evenly over the time, for 12 and 24 rays
+      k = c.way[Math.floor(((((i * 17) % n) + any) / n) * 64)];
+      q = ray(k, u0, v0);
+    }
+    const [x, y, z] = k.e,
+      far = k.focus / (q[0] * k.f[0] + q[1] * k.f[1] + q[2] * k.f[2]),
+      j = i && n - i,
+      s = Math.sqrt((j + 0.5) / n) * k.lens * 0.3,
       a = j * 2.39996 + turn,
       u = C(a) * s,
       v = Si(a) * s,
-      X = x + c.R[0] * u + c.U[0] * v,
-      Y = Math.max(y + c.U[1] * v, 0.02), // stay above the floor
-      Z = z + c.R[2] * u + c.U[2] * v,
+      X = x + k.R[0] * u + k.U[0] * v,
+      Y = Math.max(y + k.U[1] * v, 0.02), // stay above the floor
+      Z = z + k.R[2] * u + k.U[2] * v,
       A = x + q[0] * far - X,
       B = y + q[1] * far - Y,
       D = z + q[2] * far - Z,
@@ -1307,12 +1324,11 @@ function rows(im, W, H, c, y0, y1, aa) {
         w = 0;
       for (let j = 0; j < aa; j++)
         for (let i = 0; i < aa; i++) {
-          const q = ray(
+          eye(
             c,
             ((x + (i + 0.5) / aa) / W) * 2 - 1,
             1 - ((y + (j + 0.5) / aa) / H) * 2,
           );
-          eye(c, q);
           w += shine();
           r += cl(r0, 0, 1);
           g += cl(g0, 0, 1);
@@ -1332,9 +1348,8 @@ function rows(im, W, H, c, y0, y1, aa) {
 function crisp(im, W, H, c, y, cen, aa) {
   let w0 = 0;
   const sub = SUB[aa],
-    shoot = (x, y) => {
-      const q = ray(c, (x / W) * 2 - 1, 1 - (y / H) * 2);
-      eye(c, q);
+    shoot = (x, y, n) => {
+      eye(c, (x / W) * 2 - 1, 1 - (y / H) * 2, n);
       w0 = shine();
       r0 = cl(r0, 0, 1);
       g0 = cl(g0, 0, 1);
@@ -1380,7 +1395,8 @@ function crisp(im, W, H, c, y, cen, aa) {
       w = me[i + 3];
     if (edge) {
       for (const [u, v] of sub) {
-        shoot(x + u, y + v);
+        // motion blur has smoothed the edge already, so fewer rays will do
+        shoot(x + u, y + v, c.to && 4);
         r += r0;
         g += g0;
         l += b0;

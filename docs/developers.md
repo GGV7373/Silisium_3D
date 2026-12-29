@@ -25,7 +25,7 @@ node tests/workers.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, placement and error messages                  |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, retro filters and the camera flight |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, retro filters the camera flight and motion blur |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -199,7 +199,8 @@ the retro filter, then limits the colors. If workers fail, it draws on the page 
 
 For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
 workers see the frames as one tall picture, so no core has to wait between them. Finished frames
-go to the browser's `VideoEncoder` in order, and `webm()` puts the result in a file.
+go to the browser's `VideoEncoder` in order, and `webm()` puts the result in a file. With motion blur, `filmShots()` gives each camera a `to`,
+and `eye()` spreads its rays between the two.
 
 When you change `S` in code, call `change()` afterwards. For something that is one
 finished step, call `commit()` and `touch()` instead. Call `panel()` too if the sliders
