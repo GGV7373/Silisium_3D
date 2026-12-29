@@ -875,8 +875,10 @@ const proj = (c, p) => {
         (x * c.U[0] + y * c.U[1] + z * c.U[2]) / d / c.v,
       ];
 };
+// `top` is the first line that im holds, when it is only a strip of the picture
 function rows(im, W, H, c, y0, y1, aa) {
-  const d = im.data;
+  const d = im.data,
+    top = im.top || 0;
   for (let y = y0; y < y1; y++)
     for (let x = 0; x < W; x++) {
       let r = 0,
@@ -895,7 +897,7 @@ function rows(im, W, H, c, y0, y1, aa) {
           b += cl(b0, 0, 1);
         }
       const n = 1 / (aa * aa),
-        k = (y * W + x) * 4;
+        k = ((y - top) * W + x) * 4;
       d[k] = toB(r * n);
       d[k + 1] = toB(g * n);
       d[k + 2] = toB(b * n);
@@ -930,7 +932,8 @@ function crisp(im, W, H, c, y, cen, aa) {
     up = line(y - 1),
     me = line(y),
     dn = line(y + 1),
-    d = im.data;
+    d = im.data,
+    top = im.top || 0;
   cen.delete(y - 1);
   for (let x = 0; x < W; x++) {
     const i = x * 3,
@@ -960,7 +963,7 @@ function crisp(im, W, H, c, y, cen, aa) {
       g /= n;
       l /= n;
     }
-    const k = (y * W + x) * 4;
+    const k = ((y - top) * W + x) * 4;
     d[k] = toB(r);
     d[k + 1] = toB(g);
     d[k + 2] = toB(l);

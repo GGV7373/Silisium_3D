@@ -21,7 +21,7 @@
 
 ## Render options
 
-- [ ] ⭐ **Use all processor cores**: it uses one today, and big pictures took 2–3 minutes each (medium)
+- [x] ⭐ **Use all processor cores** (medium)
 - [ ] **Depth of field and motion blur** (medium)
 - [ ] **Retro filters**: scan lines, film grain, VHS (small)
 - [ ] **Saved cameras**: switch between the wide and shoulder shots (small)
@@ -29,7 +29,7 @@
 
 ## What it can take in
 
-- [ ] **More triangles**: the limit is 80,000 per model (small, but do "Use all processor cores" first)
+- [ ] **More triangles**: the limit is 80,000 per model (small, ready to start now that rendering uses all cores)
 - [ ] **OBJ with colors**: they all arrive as marble now (medium)
 - [ ] **Glow from GLB files**: ignored today (small, ready to start now that glow exists)
 - [ ] **Add a scene to a scene**: opening one replaces yours (small)

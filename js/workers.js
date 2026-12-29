@@ -1,0 +1,114 @@
+"use strict";
+// ---------- workers: the final render on all processor cores ----------
+// Browsers refuse to load worker files when the page is opened from a folder, so
+// the worker is put together from the functions that are already on this page.
+// If the ray tracer starts to use a new function or variable, add its name here.
+// tests/workers.test.js fails if one is missing.
+const workerCode = () => {
+  const fns = {
+      cl,
+      noise,
+      fbm,
+      sky,
+      tsd,
+      loc,
+      meshHit,
+      hit,
+      shade,
+      tex,
+      haze,
+      trace,
+      toB,
+      ray,
+      rows,
+      crisp,
+    },
+    data = { TS, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
+  return [
+    '"use strict";',
+    "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128);",
+    "let G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hx, hy, hz, lx, ly, lz, qx, qy, qz, tr, tg, tb;",
+    ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
+    ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
+    `const work = ${work};`,
+    "let J; onmessage = (e) => { if (e.data.K) { J = e.data; G = J.G; return; } const d = work(J, e.data.y0, e.data.y1); postMessage({ y0: e.data.y0, d }, [d.buffer]); };",
+  ].join("\n");
+};
+// draws lines y0 to y1 of job J; runs inside the worker
+function work(J, y0, y1) {
+  const { W, H, c, sharp, aa } = J,
+    d = new Uint8ClampedArray(W * (y1 - y0) * 4),
+    im = { data: d, top: y0 },
+    cen = new Map();
+  ({ K, MD } = J);
+  if (sharp) for (let y = y0; y < y1; y++) crisp(im, W, H, c, y, cen, aa);
+  else rows(im, W, H, c, y0, y1, aa);
+  return d;
+}
+// only what the ray tracer needs from the scene, since every worker gets a copy
+function forWorker(K) {
+  const m = new Map(),
+    slim = (M) => {
+      if (!m.has(M)) {
+        const { bb, nd, id2, P, N } = M;
+        m.set(M, { bb, nd, id2, P, N });
+      }
+      return m.get(M);
+    };
+  return { ...K, o: K.o.map((o) => (o.mesh ? { ...o, mesh: slim(o.mesh) } : o)) };
+}
+let crew = [],
+  noCrew = false;
+function stopCrew() {
+  for (const w of crew) w.terminate();
+  crew = [];
+}
+// Hands out the picture in strips. strip(y0, pixels) is called for each finished
+// one, fail() if workers cannot be used. Returns false if it could not start.
+function crewRender(job, strip, fail) {
+  stopCrew();
+  // one core is left for the page itself
+  const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16);
+  if (noCrew || n < 2) return false;
+  const H = job.H,
+    step = cl(Math.ceil(H / n / 6), 8, 32);
+  let y = 0,
+    left = H;
+  const bad = (e) => {
+    console.warn("Rendering on one core instead.", e?.message || e);
+    noCrew = true;
+    stopCrew();
+  };
+  try {
+    const url = URL.createObjectURL(
+      new Blob([workerCode()], { type: "text/javascript" }),
+    );
+    for (let i = 0; i < n; i++) crew.push(new Worker(url));
+    URL.revokeObjectURL(url);
+    const next = (w) => {
+      if (y >= H) return;
+      w.postMessage({ y0: y, y1: Math.min(H, y + step) });
+      y += step;
+    };
+    for (const w of crew) {
+      w.onmessage = ({ data: { y0, d } }) => {
+        left -= d.length / job.W / 4;
+        next(w);
+        if (!left) stopCrew();
+        strip(y0, d);
+      };
+      w.onerror = (e) => {
+        e.preventDefault();
+        if (noCrew) return;
+        bad(e);
+        fail();
+      };
+      w.postMessage(job);
+    }
+    crew.forEach(next);
+    return true;
+  } catch (e) {
+    bad(e);
+    return false;
+  }
+}

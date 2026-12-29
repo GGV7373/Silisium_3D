@@ -4,6 +4,7 @@ let pic = null; // canvas with the finished image
 function render() {
   if (busy) {
     job++;
+    stopCrew();
     busy = false;
     fit();
     ui();
@@ -32,8 +33,23 @@ function render() {
   cx.fillRect(0, 0, W, H);
   overlay();
   ui();
-  let y = 0;
-  (function go() {
+  let y = 0,
+    ready = 0;
+  const strip = (y0, d) => {
+    if (me != job) return;
+    im.data.set(d, y0 * W * 4);
+    const n = d.length / W / 4;
+    ready += n;
+    if (ready == H) return finish();
+    cx.putImageData(im, 0, 0, 0, y0, W, n);
+    cx.fillStyle = "#fff";
+    if (!im.data[(y0 + n) * W * 4 + 3]) cx.fillRect(0, y0 + n, W, 1);
+    say("Rendering line " + ready + " of " + H);
+  };
+  const jobData = { G, K: forWorker(K), MD: deep, W, H, c, sharp, aa };
+  if (!crewRender(jobData, strip, go)) go();
+  // the same on one core, if workers cannot be used
+  function go() {
     if (me != job) return;
     const t = performance.now(),
       y0 = y;
@@ -50,6 +66,9 @@ function render() {
       setTimeout(go);
       return;
     }
+    finish();
+  }
+  function finish() {
     if (cols) quant(im, cols, dither);
     cx.putImageData(im, 0, 0);
     const z = document.createElement("canvas");
@@ -85,7 +104,7 @@ function render() {
       };
       f.readAsDataURL(b);
     }, "image/png");
-  })();
+  }
 }
 function leave() {
   shown = false;
