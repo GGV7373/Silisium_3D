@@ -126,6 +126,7 @@ function clean(q) {
               k: num(M.k, 0.05, 20, 1),
               glow: num(M.glow, 0, 1, 0),
               bend: num(M.bend, 1, 3, BEND),
+              blur: num(M.blur, 0, 1, 0),
             },
             /^data:image\//.test(M.src) ? { src: M.src } : {},
           ),
@@ -238,7 +239,10 @@ function picture(f, o) {
   };
   i.src = u;
 }
-async function take(f, on) {
+// an OBJ model comes with other files, so it goes first
+const mainFile = (a) => a.find((f) => /\.obj$/i.test(f.name)) || a[0];
+// `all` has every file that came with f, such as the colors of an OBJ model
+async function take(f, on, all = [f]) {
   if (busy) return say("Wait until the render is finished.");
   if (shown) leave();
   const x = f.name.split(".").pop().toLowerCase();
@@ -261,14 +265,23 @@ async function take(f, on) {
       say("Reading " + f.name + " …");
       await new Promise((r) => setTimeout(r, 30));
       const name = f.name.replace(/\.\w+$/, "").slice(0, 30);
-      let a;
-      if (x == "glb") a = await readGLB(await f.arrayBuffer(), name);
+      let a,
+        note = "",
+        T = null;
+      if (x == "obj") {
+        const text = await f.text(),
+          lost = [];
+        T = readOBJ(text, await readMTL(all, lost));
+        if (!T.surf.length) throw Error("No faces found in the file.");
+        if (lost.length)
+          note = " Could not read " + lost.slice(0, 3).join(", ") + (lost.length > 3 ? " and more" : "") + ".";
+        else if (/^\s*mtllib\s/m.test(text) && !all.some((q) => /\.mtl$/i.test(q.name)))
+          note = " For its colors, choose the .obj, .mtl and image files together.";
+      }
+      if (T && !T.plain) a = partsOf(T, name);
+      else if (x == "glb") a = await readGLB(await f.arrayBuffer(), name);
       else {
-        const id = addMesh(
-            x == "obj"
-              ? readOBJ(await f.text())
-              : readSTL(await f.arrayBuffer()),
-          ),
+        const id = addMesh(T ? T.pos : readSTL(await f.arrayBuffer())),
           s = MESH[id].dim.map((q) => q * 1.2),
           o = O("mesh", [0, s[1], 0], s, "Marble");
         o.mesh = id;
@@ -284,9 +297,11 @@ async function take(f, on) {
           " added, " +
           a.reduce((n, o) => n + MESH[o.mesh].n, 0).toLocaleString("en") +
           " triangles" +
-          (a.length > 1 ? " in " + a.length + " colors." : "."),
+          (a.length > 1 ? " in " + a.length + " parts." : ".") +
+          note,
       );
     }
+    if (x == "mtl") throw Error("Choose the .obj file together with the .mtl file.");
     if (x == "gltf")
       throw Error(
         "Export the model as .glb instead, so it is one single file.",
@@ -329,8 +344,8 @@ addEventListener("dragleave", (e) => {
 addEventListener("drop", (e) => {
   e.preventDefault();
   view.classList.remove("drop");
-  const f = e.dataTransfer.files[0];
-  if (!f) return;
+  const a = [...e.dataTransfer.files];
+  if (!a.length) return;
   const v = paneOf(e);
-  take(f, v ? at(e, v) : null);
+  take(mainFile(a), v ? at(e, v) : null, a);
 });

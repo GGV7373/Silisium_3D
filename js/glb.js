@@ -94,6 +94,26 @@ function nodeMatrix(n) {
   ];
 }
 
+// the pixels of a picture, at most 1024 wide, or null if it cannot be read
+async function pixelsOf(url) {
+  const e = new Image();
+  e.src = url;
+  try {
+    await e.decode();
+    const k = Math.min(1, 1024 / Math.max(e.width, e.height)),
+      c = el("canvas", {
+        width: Math.max(1, Math.round(e.width * k)),
+        height: Math.max(1, Math.round(e.height * k)),
+      }),
+      x = c.getContext("2d");
+    x.drawImage(e, 0, 0, c.width, c.height);
+    return x.getImageData(0, 0, c.width, c.height);
+  } catch {
+    return null; // the plain material color is used
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 // pixels of every texture that is used; files on other servers are not fetched
 async function glbImages({ J, bin }) {
   const need = new Set(),
@@ -123,23 +143,8 @@ async function glbImages({ J, bin }) {
         }),
       );
     } else if (!/^data:image\//.test(url)) continue;
-    const e = new Image();
-    e.src = url;
-    try {
-      await e.decode();
-      const k = Math.min(1, 1024 / Math.max(e.width, e.height)),
-        c = el("canvas", {
-          width: Math.max(1, Math.round(e.width * k)),
-          height: Math.max(1, Math.round(e.height * k)),
-        }),
-        x = c.getContext("2d");
-      x.drawImage(e, 0, 0, c.width, c.height);
-      out[i] = x.getImageData(0, 0, c.width, c.height);
-    } catch {
-      // unreadable texture: the plain material color is used
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const px = await pixelsOf(url);
+    if (px) out[i] = px;
   }
   return out;
 }
@@ -441,63 +446,66 @@ function glbGroups({ pos, uv, surf }) {
   return out.map((g) => ({ ...g, m: g.sum.map((v) => v / g.area) }));
 }
 
-// the whole model as shapes, 2.4 units across and standing on the floor
+// The triangles as shapes, one for each part, 2.4 units across and standing on the floor
+function partsOf(T, name) {
+  const box = (v) => {
+      const lo = [1 / 0, 1 / 0, 1 / 0],
+        hi = [-1 / 0, -1 / 0, -1 / 0];
+      v.forEach((q, i) => {
+        lo[i % 3] = Math.min(lo[i % 3], q);
+        hi[i % 3] = Math.max(hi[i % 3], q);
+      });
+      return [lo, hi];
+    },
+    [lo, hi] = box(T.pos),
+    k = 2.4 / (Math.max(...hi.map((h, i) => h - lo[i])) || 1),
+    from = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2],
+    h2x = (c) =>
+      "#" +
+      c
+        .map((v) =>
+          Math.round(v * 255)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join(""),
+    parts = glbGroups(T),
+    g = newG(),
+    urls = {};
+  for (const { skin: s } of parts) if (s) urls[s.key] = s;
+  // every worker gets a copy of the pixels, so many textures must be smaller
+  const size = Object.keys(urls).length > 3 ? 512 : 1024;
+  for (const k in urls) urls[k] = skinURL(urls[k], size);
+  return parts.map(({ v, uv, m, skin }) => {
+    const [a, b] = box(v),
+      id = skin ? addMesh(v, uv, urls[skin.key]) : addMesh(v),
+      r = Math.max(...b.map((q, i) => q - a[i])) / 2 || 1,
+      o = O(
+        "mesh",
+        a.map((q, i) => ((q + b[i]) / 2 - from[i]) * k),
+        MESH[id].dim.map((d) => d * r * k),
+        {
+          tex: skin ? "own" : "plain",
+          a: h2x(m.slice(0, 3)),
+          b: "#808080",
+          refl: +m[3].toFixed(2),
+          glass: +m[4].toFixed(2),
+          gloss: +m[5].toFixed(2),
+          k: 1,
+          glow: +m[6].toFixed(2),
+        },
+      );
+    o.mesh = id;
+    o.n = name;
+    return parts.length > 1 ? Object.assign(o, { g, gn: name }) : o;
+  });
+}
 async function readGLB(buf, name) {
   try {
     const G = openGLB(buf),
       T = glbTriangles(G, await glbImages(G));
     if (!T.surf.length) throw Error("No faces found in the file.");
-    const box = (v) => {
-        const lo = [1 / 0, 1 / 0, 1 / 0],
-          hi = [-1 / 0, -1 / 0, -1 / 0];
-        v.forEach((q, i) => {
-          lo[i % 3] = Math.min(lo[i % 3], q);
-          hi[i % 3] = Math.max(hi[i % 3], q);
-        });
-        return [lo, hi];
-      },
-      [lo, hi] = box(T.pos),
-      k = 2.4 / (Math.max(...hi.map((h, i) => h - lo[i])) || 1),
-      from = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2],
-      h2x = (c) =>
-        "#" +
-        c
-          .map((v) =>
-            Math.round(v * 255)
-              .toString(16)
-              .padStart(2, "0"),
-          )
-          .join(""),
-      parts = glbGroups(T),
-      g = newG(),
-      urls = {};
-    for (const { skin: s } of parts) if (s) urls[s.key] = s;
-    // every worker gets a copy of the pixels, so many textures must be smaller
-    const size = Object.keys(urls).length > 3 ? 512 : 1024;
-    for (const k in urls) urls[k] = skinURL(urls[k], size);
-    return parts.map(({ v, uv, m, skin }) => {
-      const [a, b] = box(v),
-        id = skin ? addMesh(v, uv, urls[skin.key]) : addMesh(v),
-        r = Math.max(...b.map((q, i) => q - a[i])) / 2 || 1,
-        o = O(
-          "mesh",
-          a.map((q, i) => ((q + b[i]) / 2 - from[i]) * k),
-          MESH[id].dim.map((d) => d * r * k),
-          {
-            tex: skin ? "own" : "plain",
-            a: h2x(m.slice(0, 3)),
-            b: "#808080",
-            refl: +m[3].toFixed(2),
-            glass: +m[4].toFixed(2),
-            gloss: +m[5].toFixed(2),
-            k: 1,
-            glow: +m[6].toFixed(2),
-          },
-        );
-      o.mesh = id;
-      o.n = name;
-      return parts.length > 1 ? Object.assign(o, { g, gn: name }) : o;
-    });
+    return partsOf(T, name);
   } catch (e) {
     throw e instanceof TypeError ||
       e instanceof RangeError ||

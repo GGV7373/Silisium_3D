@@ -24,8 +24,8 @@ node tests/workers.test.js
 | Test              | What it checks                                                            |
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
-| `glb.test.js`     | GLB import: colors, textures, glow, placement and error messages                  |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
+| `glb.test.js`     | GLB and OBJ import: colors, textures, glow, placement and error messages                  |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -40,7 +40,7 @@ Each of these is one entry in a list, and gets its own button. Run
 ### A material
 
 In `MATS` in [js/objects.js](../js/objects.js). The values are pattern, color, color 2,
-reflection, transparency, gloss, density, glow and how much it bends light. The last three
+reflection, transparency, gloss, density, glow, how much it bends light and blur. The last four
 can be left out.
 
 ```js
@@ -208,7 +208,8 @@ special. Only the settings are saved, and the last 100 models are kept in `MADE`
 
 ### Textures on models
 
-`readGLB()` makes one part per texture. The picture and its coordinates belong to the model in
+`readGLB()`, and `readOBJ()` with `readMTL()`, give `partsOf()` a list of triangles and their
+surfaces. It makes one part per texture. The picture and its coordinates belong to the model in
 `MESH`, not to the material, so undo steps stay small and copies share it. `meshHit()` finds the
 place in the picture and goes on through clear pixels, and `texel()` reads the color. In
 `webgl.js` this is pattern number 11.
@@ -289,7 +290,7 @@ Only the list `S.o` is required, and it may hold up to 1,000 shapes. Saved camer
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation) and `n` (hills, 0.5 to 12)               |
 | `light`          | Lamp strength, 0 to 16                                               |
-| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow` and `bend` (1 to 3). An image has `tex: "image"` and `src` with a `data:image/` address |
+| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) and `blur` (of reflections, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |

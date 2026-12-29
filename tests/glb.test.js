@@ -7,8 +7,8 @@ const fs = require("fs"),
 const src = ["utils", "worlds", "objects", "scenes", "mesh", "glb"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
-const { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH } = new Function(
-  src + "\nconst newG = () => 1; return { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH };",
+const { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf } = new Function(
+  src + "\nconst newG = () => 1; return { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf };",
 )();
 // a stand-in for the browser's own; the pictures are never read here
 global.Image = class {};
@@ -135,6 +135,42 @@ const mesh = (material) => ({
     const uv = [5.25, -3, 6.5, -2.5, 5.25, -2],
       M = MESH[addMesh(tri, uv, "data:image/png;base64,")];
     M.uv.forEach((v, i) => assert(Math.abs(v - (uv[i] - (i % 2 ? -3 : 5))) < 1e-4, "repeat"));
+  }
+  // OBJ: materials, colors on the points, and marble if there are none
+  {
+    const file = (name, text) => ({ name, text: async () => text }),
+      box = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\n",
+      lost = [],
+      mats = await readMTL(
+        [
+          file("a.MTL", "newmtl my red\r\nKd 1 0 0\nd 0.5\nNs 250\nnewmtl lamp\nKd 0 0 0\nKe 0 2 1\n"),
+          file("b.mtl", "newmtl pic\nKd 0 0 0\nmap_Kd -s 1 1 1 -bm 0.5 C:\\tex\\my wood.png\n"),
+        ],
+        lost,
+      );
+    assert.deepEqual(lost, ["my wood.png"]);
+    assert.deepEqual(mats.get("my red").s.map((v) => +v.toFixed(3)), [1, 0, 0, 0.025, 0.5, 0.5, 0]);
+    assert.deepEqual(mats.get("lamp").s.slice(0, 3), [0, 1, 0.5]);
+    assert.equal(mats.get("lamp").s[6], 1);
+    const T = readOBJ(box + "usemtl my red\nf 1 2 3\nusemtl lamp\nf -3 -2 -1\nusemtl other\nf 1 2 3\n", mats),
+      o = partsOf(T, "x");
+    assert.equal(T.plain, false);
+    assert.deepEqual(o.map((q) => q.mat.a).sort(), ["#00ff80", "#cccccc", "#ff0000"]);
+    assert.equal(readOBJ(box + "usemtl my red\nf 1 2 3\n").plain, true);
+    // the picture is counted from the top, and the corners stay together
+    const im = { width: 1, height: 1, data: new Uint8ClampedArray(4) },
+      P = readOBJ(box + "usemtl p\nf 1/1 2/2 3/3\nf 1 2 3\n", new Map([["p", { s: [1, 1, 1, 0, 0, 0, 0], skin: { key: "p", im } }]]));
+    for (let i = 0; i < 3; i++) {
+      assert.equal(P.uv[i * 2], P.pos[i * 3]);
+      assert.equal(P.uv[i * 2 + 1], 1 - P.pos[i * 3 + 1]);
+    }
+    assert.equal(P.surf[1].skin, null, "a face without texture points");
+    for (const k of [1, 255]) {
+      const c = readOBJ([1, 2, 3].map((x) => `v ${x} ${x % 2} 0 0 ${k} 0\n`).join("") + "f 1 2 3");
+      assert.deepEqual(c.surf[0].s.slice(0, 3), [0, 1, 0]);
+      assert.equal(c.plain, false);
+    }
+    assert.throws(() => readOBJ("v 0 0 0\nf 1 2 3"), /do not exist/);
   }
   await assert.rejects(readGLB(new ArrayBuffer(40), "x"), /not a GLB/);
   await assert.rejects(readGLB(glb(model, tri.slice(3)), "x"), /damaged/);

@@ -177,12 +177,12 @@ function center() {
   panel();
   change();
 }
-const own = el("input", { type: "file", id: "own", hidden: true });
+const own = el("input", { type: "file", id: "own", hidden: true, multiple: true });
 document.body.append(own);
 own.onchange = (e) => {
-  const f = e.target.files[0];
+  const a = [...e.target.files];
   e.target.value = "";
-  if (f) take(f, sel);
+  if (a.length) take(mainFile(a), sel, a);
 };
 const VN = { q: "Four views", p: "3D", t: "Top", f: "Front", s: "Side" };
 const views = el("div", { id: "views" });

@@ -17,7 +17,7 @@
 
 - [x] **Real textures on models**: GLB models keep theirs, also with holes for leaves (large)
 - [ ] **Bump**: scratches, bark and scales without more triangles (medium)
-- [ ] **Blurry reflections**: brushed metal instead of only mirror (medium)
+- [x] **Blurry reflections**: the Blur slider in the Texture tab, and Brushed steel (medium)
 - [x] **Glass strength**: the Bend light slider in the Texture tab (small)
 
 ## Render options
@@ -31,7 +31,7 @@
 ## What it can take in
 
 - [x] **More triangles**: the limit is now 200,000 per model (small)
-- [ ] **OBJ with colors**: they all arrive as marble now (medium)
+- [x] **OBJ with colors**: choose the .obj, .mtl and image files together (medium)
 - [x] **Glow from GLB files** (small)
 - [x] **Add a scene to a scene**: a switch in the File tab (small)
 - [ ] **Poses from GLB files**: can select different poses when importing (large)

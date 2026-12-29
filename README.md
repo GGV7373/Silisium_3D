@@ -39,7 +39,7 @@ again or to see the keyboard shortcuts.
 - A **Small world** of low-poly houses, trees, mountains, a volcano and more
 - Particle **Effects** such as smoke, dust, sparks, a flash, lightning, lasers and snow,
   which also show up in mirrors
-- Chrome, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or
+- Chrome, brushed steel, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or
   your own images
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, one of the choices you get
@@ -61,13 +61,14 @@ Drag a file onto the picture, or press **Own file**.
 | File           | What you get                                                    |
 | -------------- | --------------------------------------------------------------- |
 | `.glb`         | A 3D model with its textures, colors and glow                   |
-| `.obj`, `.stl` | A 3D model in marble; choose another material under **Texture** |
+| `.obj`         | A 3D model. Add its `.mtl` and image files at the same time to get colors and textures |
+| `.stl`         | A 3D model in marble; choose another material under **Texture** |
 | Images         | A texture on the shape you drop it on, or a standing picture    |
 | `.json`        | A scene saved from Silisium 3D                                  |
 
 Models can have up to 200,000 triangles and be up to 60 MB.
 
-A GLB model is split into parts, one for each texture and main color, usually 16 at most. To change one
+A GLB or OBJ model with colors is split into parts, one for each texture and main color, usually 16 at most. To change one
 color, select the model, press its part under **Parts** and pick a new color under
 **Texture**. Animations are not
 played. Export GLB files without Draco or Meshopt compression.

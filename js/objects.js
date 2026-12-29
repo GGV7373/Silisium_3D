@@ -33,8 +33,8 @@ const TY = {
 };
 // how much see-through materials bend light: 1 = not at all, water 1.33, diamond 2.4
 const BEND = 1.35;
-// pattern, color, color 2, reflection, transparency, gloss, density, glow, bend
-const m = (tex, a, b, refl, glass, gloss, k, glow, bend) => ({
+// pattern, color, color 2, reflection, transparency, gloss, density, glow, bend, blur
+const m = (tex, a, b, refl, glass, gloss, k, glow, bend, blur) => ({
   tex,
   a,
   b,
@@ -44,6 +44,7 @@ const m = (tex, a, b, refl, glass, gloss, k, glow, bend) => ({
   k: k || 1,
   glow: glow || 0,
   bend: bend || BEND,
+  blur: blur || 0, // of reflections: 0 is a mirror
 });
 // one matte color for a piece of an object
 const paint = (a, glow) => m("plain", a, "#808080", 0.02, 0, 0.2, 1, glow);
@@ -51,6 +52,7 @@ const MATS = {
   Chrome: m("plain", "#e6edff", "#808080", 0.86, 0, 1),
   Gold: m("plain", "#ffbd33", "#a06010", 0.38, 0, 0.9),
   Copper: m("plain", "#e0784a", "#70301a", 0.35, 0, 0.9),
+  "Brushed steel": m("plain", "#c3cad6", "#808080", 0.7, 0, 0.8, 1, 0, 0, 0.35),
   Glass: m("plain", "#d8f4f4", "#808080", 0.12, 0.85, 1, 1, 0, 1.5),
   Crystal: m("plain", "#eaf6ff", "#808080", 0.2, 0.88, 1.2, 1, 0, 2.2),
   Marble: m("marble", "#eee1dc", "#6e5a68", 0.06, 0, 0.3),

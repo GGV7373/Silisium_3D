@@ -16,21 +16,27 @@ precision highp float;precision highp int;uniform sampler2D uG,uS,uI;uniform vec
 float gg(int a,int b){return texelFetch(uG,ivec2(a&255,b&255),0).r;}
 float ns(float x,float y){float X=floor(x),Y=floor(y);int a=int(X),b=int(Y);float u=x-X,v=y-Y;u=u*u*(3.-2.*u);v=v*v*(3.-2.*v);return mix(mix(gg(a,b),gg(a+1,b),u),mix(gg(a,b+1),gg(a+1,b+1),u),v);}
 float fbm(float x,float y,int n){float s=0.,a=.5;for(int i=0;i<n;i++){s+=a*ns(x+float(i)*17.,y+float(i)*9.);x*=2.;y*=2.;a*=.5;}return s;}
-vec3 sky(vec3 d){float u=atan(d.x,d.z)/6.2831853+.5,v=sqrt(max(asin(clamp(d.y,-1.,1.)),0.)/1.5707963);return textureLod(uS,vec2(u,v),0.).rgb;}
+// l: how blurry, as a level of the smaller versions of the sky
+vec3 sky(vec3 d,float l){float u=atan(d.x,d.z)/6.2831853+.5,v=sqrt(max(asin(clamp(d.y,-1.,1.)),0.)/1.5707963);return textureLod(uS,vec2(u,v),l).rgb;}
+vec3 sky(vec3 d){return sky(d,0.);}
+float pw=90.; // size of highlights: high is small
 float ck(vec2 q,vec2 w){w=max(w,vec2(.002));vec2 i=2.*(abs(fract((q-.5*w)*.5)-.5)-abs(fract((q+.5*w)*.5)-.5))/w;return .5-.5*i.x*i.y;}
 // light from lamps at p, without shadows; h gets the highlights. See trace() in raytracer.js
-vec3 lmp(vec3 p,vec3 n,vec3 d,float gs,out vec3 h){vec3 s=vec3(0);h=s;for(int i=0;i<lnum;i++){vec3 v=lpos[i]-p;float q=dot(v,v),a=max(1./(1.+q)-.0025,0.);v/=max(sqrt(q),1e-4);float l=dot(n,v);if(l<=0.)continue;s+=lcol[i]*l*a;h+=lcol[i]*a*gs*pow(max(dot(n,normalize(v-d)),0.),90.);}return s;}
+vec3 lmp(vec3 p,vec3 n,vec3 d,float gs,out vec3 h){vec3 s=vec3(0);h=s;for(int i=0;i<lnum;i++){vec3 v=lpos[i]-p;float q=dot(v,v),a=max(1./(1.+q)-.0025,0.);v/=max(sqrt(q),1e-4);float l=dot(n,v);if(l<=0.)continue;s+=lcol[i]*l*a;h+=lcol[i]*a*gs*pow(max(dot(n,normalize(v-d)),0.),pw);}return s;}
 vec3 flo(vec3 p,vec3 d,float T,vec2 w){vec2 q=p.xz/ft;float t=0.;vec3 n=vec3(0,1,0);float rf=fr,gs=.3;
 if(fl==0)t=ck(q,w);else if(fl==2)t=(1.-clamp(abs(sin((q.x+q.y)*1.4+9.*fbm(q.x*.7+20.,q.y*.7+20.,5)))*2.4,0.,1.))*.75;
 else if(fl==3){float k=.03+T*.0022;vec2 a=fract(q);a=min(a,1.-a);vec2 z=smoothstep(vec2(k)-w,vec2(k)+w,a);t=min(z.x,z.y);}
 else if(fl==1){float E=.35/(1.+T*.05);n=normalize(vec3((ns(q.x*1.6+3.,q.y*3.2)-.5)*E+(ns(q.x*4.,q.y*8.+7.)-.5)*E*.5,1.,(ns(q.x*1.6+60.,q.y*3.2+30.)-.5)*E));t=.6;gs=.9;rf=fr+(1.-fr)*pow(1.-abs(d.y),4.)*.7;}
 if(fl!=1)t=mix(.5,t,exp(-T/28.));vec3 lh,ll=lmp(p,n,d,gs,lh),c=mix(fa,fb,t)*(amb+sc*max(dot(n,sun),0.)+ll);vec3 r=reflect(d,n);r.y=abs(r.y);c=mix(c,sky(r),rf*ro);c+=pow(max(dot(n,normalize(sun-d)),0.),90.)*gs+lh;return mix(c,hz,1.-exp(-pow(T/60.,1.5)));}
 vec3 env(vec3 p,vec3 d){float T=-p.y/min(d.y,-1e-4);vec3 h=p+d*T;vec2 w=min(fwidth(h.xz/ft),vec2(3.));return d.y<-1e-4&&fl!=5&&p.y>0.?flo(h,d,T,w):sky(d);}
+// env(), but blurry like smear() in raytracer.js: soft floor and sky that fade into each other
+vec3 enb(vec3 p,vec3 d,float b){float s=b*.5,l=log2(1.+s*.32*float(textureSize(uS,0).x));vec3 k=sky(normalize(vec3(d.x,max(d.y,0.),d.z)),l);if(fl==5||p.y<=0.)return k;
+vec3 q=normalize(vec3(d.x,min(d.y,-.05-s*.2),d.z));float T=-p.y/q.y;return mix(flo(p+q*T,q,T,min(vec2(T*s*2./ft+.01),vec2(3.))),k,smoothstep(-s*.7-.001,s*.7+.001,d.y));}
 vec3 gm(vec3 c){return pow(clamp(c,0.,1.),vec3(.92));}
 `;
   const FO =
     CM +
-    `in vec3 L,W,Nn,Ln;in vec2 uv;uniform vec3 ca,cb,siz,es;uniform float refl,gla,glo,k,glw,far,bnd;uniform int tx,ty,mode;
+    `in vec3 L,W,Nn,Ln;in vec2 uv;uniform vec3 ca,cb,siz,es;uniform float refl,blr,gla,glo,k,glw,far,bnd;uniform int tx,ty,mode;
 vec3 tex(){if(tx==11){vec4 c=texture(uI,uv);return c.rgb/max(c.a,.01)*ca;}float t=0.;vec3 q=L*siz*k;if(tx==1){t=(1.-clamp(abs(sin((q.x+q.z)*3.+q.y*2.2+9.*fbm(q.x*1.5+q.z+20.,q.y*1.5+20.,5)))*2.4,0.,1.))*.75;}
 else if(tx==2){float r=length(vec2(q.x,q.z+.35))*7.+2.2*fbm(q.x+9.,q.y*.7+q.z+9.,3);t=fract(r);t=t<.8?t/.8:(1.-t)*5.;t=t*.8+.2*ns(q.x*28.,q.y*2.5+q.z*3.);}
 else if(tx==3){if(ty==0||ty==6){float l=length(L);t=float((int(floor((atan(L.x,L.z)/3.14159265+1.)*6.*k))+int(floor(acos(clamp(L.y/l,-1.,1.))/3.14159265*6.*k)))&1);}else{ivec3 i=ivec3(floor(q*2.+50.001));t=float((i.x+i.y+i.z)&1);}}
@@ -43,9 +49,9 @@ else if(tx==9)t=clamp(L.y*.55+.5+(fbm(q.x*5.+q.z*3.+20.,q.y*2.2-q.z+20.,4)-.47)*
 else if(tx==10)t=clamp(1.15-abs(fbm(q.x*1.8+q.z+20.,q.y*1.8-q.z*1.3+20.,4)-.47)*14.,0.,1.);
 return mix(ca,cb,t);}
 void main(){if(fl!=5&&e.y>0.&&W.y<-.001)discard;if(tx==11&&texture(uI,uv).a<.5)discard;if(mode==2){float a=1.-gla*.8;vec3 lh,ll=lmp(vec3(W.xz-sun.xz*(max(W.y,0.)/max(sun.y,.05)),0).xzy,vec3(0,1,0),vec3(0,-1,0),0.,lh),s=(amb+ll)/(amb+ll+sc*max(sun.y,0.));O=vec4(mix(vec3(1),s,a),1);return;}
-vec3 d=normalize(W-es),n=normalize(Nn);if(dot(n,d)>0.)n=-n;vec3 lh,ll=lmp(W,n,d,glo,lh),c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.)+ll);b=mix(b,c*1.15,glw);
-vec3 rd=reflect(d,n),er=env(W+n*.002,rd),eg=env(W,refract(d,n,min(1.08/bnd,1.)));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
-b=mix(b,er*(refl>.3&&gla<.02?c:vec3(1)),rf*ro);b+=pow(max(dot(n,normalize(sun-d)),0.),90.)*glo*step(0.,dot(n,sun))+lh;b=mix(b,hz,far*(1.-exp(-pow(length(W-es)/60.,1.5))));O=vec4(gm(b),mode==1?fr:1.);}`;
+vec3 d=normalize(W-es),n=normalize(Nn);if(dot(n,d)>0.)n=-n;float gs=glo*(1.-.6*blr),sh=90./(1.+8.*blr);pw=sh;vec3 lh,ll=lmp(W,n,d,gs,lh);pw=90.;vec3 c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.)+ll);b=mix(b,c*1.15,glw);
+vec3 rd=reflect(d,n),er=blr>0.?enb(W+n*.002,rd,blr):env(W+n*.002,rd),eg=env(W,refract(d,n,min(1.08/bnd,1.)));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
+b=mix(b,er*(refl>.3&&gla<.02?c:vec3(1)),rf*ro);b+=pow(max(dot(n,normalize(sun-d)),0.),sh)*gs*step(0.,dot(n,sun))+lh;b=mix(b,hz,far*(1.-exp(-pow(length(W-es)/60.,1.5))));O=vec4(gm(b),mode==1?fr:1.);}`;
   const VB = `#version 300 es
 void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`,
     FB =
@@ -212,6 +218,9 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
     }
     g.activeTexture(g.TEXTURE1);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, d);
+    // smaller versions for blurry reflections
+    g.generateMipmap(g.TEXTURE_2D);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
   }
   const api = {
     ok: true,
@@ -324,6 +333,7 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
           g.uniform3fv(u.ca, M.a);
           g.uniform3fv(u.cb, M.b);
           g.uniform1f(u.refl, M.refl);
+          g.uniform1f(u.blr, M.blur);
           g.uniform1f(u.gla, M.glass);
           g.uniform1f(u.glo, M.gloss);
           g.uniform1f(u.k, M.k);

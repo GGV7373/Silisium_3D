@@ -29,6 +29,7 @@ function matC(M) {
     k: M.k,
     glow: M.glow || 0,
     bend: M.bend || BEND,
+    blur: M.blur || 0,
     img: M.tex == "image" && M.src ? image(M.src) : null,
   };
 }
@@ -532,12 +533,10 @@ function shade(ox, oy, oz, d, far, lamp) {
   }
   return L;
 }
-// shade(), but with soft edges: several rays toward a round light instead of one.
-// `size` is the radius of the light seen from here, 1 = as wide as it is far away.
-function shadow(ox, oy, oz, d, far, lamp, size) {
-  if (!K.shad || !K.soft) return shade(ox, oy, oz, d, far, lamp);
-  size *= K.soft;
-  // two directions across the ray
+// Two directions across d, and an angle to turn them by that differs at every point:
+// fine grain instead of stripes. It comes from the position, so every worker gets the
+// same picture.
+function fan(ox, oy, oz, d) {
   const flat = Math.abs(d[1]) < 0.9,
     l = flat ? Math.hypot(d[0], d[2]) : Math.hypot(d[1], d[2]),
     U = flat ? [d[2] / l, 0, -d[0] / l] : [0, -d[2] / l, d[1] / l],
@@ -546,10 +545,15 @@ function shadow(ox, oy, oz, d, far, lamp, size) {
       d[2] * U[0] - d[0] * U[2],
       d[0] * U[1] - d[1] * U[0],
     ],
-    // turned differently at every point: fine grain instead of stripes. It comes
-    // from the position, so every worker gets the same picture.
-    h = Si(ox * 12.9898 + oy * 78.233 + oz * 37.719) * 43758.5453,
-    turn = (h - Math.floor(h)) * 2 * PI;
+    h = Si(ox * 12.9898 + oy * 78.233 + oz * 37.719) * 43758.5453;
+  return [U, V, (h - Math.floor(h)) * 2 * PI];
+}
+// shade(), but with soft edges: several rays toward a round light instead of one.
+// `size` is the radius of the light seen from here, 1 = as wide as it is far away.
+function shadow(ox, oy, oz, d, far, lamp, size) {
+  if (!K.shad || !K.soft) return shade(ox, oy, oz, d, far, lamp);
+  size *= K.soft;
+  const [U, V, turn] = fan(ox, oy, oz, d);
   let sum = 0,
     first = 0,
     same = true;
@@ -841,6 +845,35 @@ let MD = 5,
 // How much the last ray should shine in the bloom, from 0 to 1: glowing surfaces,
 // and everything brighter than white, such as sparks and highlights.
 const shine = () => cl(Math.max(gw, (Math.max(r0, g0, b0) - 1) * 6), 0, 1);
+// trace(), but the average of n rays spread around direction d, for blurry reflections.
+// N is the surface normal: rays that would go into the surface are turned back out.
+function smear(ox, oy, oz, d, N, blur, n, dep) {
+  const [U, V, turn] = fan(ox, oy, oz, d);
+  let r = 0,
+    g = 0,
+    b = 0;
+  for (let i = 0; i < n; i++) {
+    const s = Math.sqrt((i + 0.5) / n) * blur * 0.5,
+      a = i * 2.39996 + turn,
+      u = C(a) * s,
+      v = Si(a) * s;
+    let x = d[0] + U[0] * u + V[0] * v,
+      y = d[1] + U[1] * u + V[1] * v,
+      z = d[2] + U[2] * u + V[2] * v;
+    const q = 2 * Math.min(x * N[0] + y * N[1] + z * N[2], 0);
+    x -= q * N[0];
+    y -= q * N[1];
+    z -= q * N[2];
+    const l = Math.hypot(x, y, z);
+    trace(ox, oy, oz, x / l, y / l, z / l, dep);
+    r += r0;
+    g += g0;
+    b += b0;
+  }
+  r0 = r / n;
+  g0 = g / n;
+  b0 = b / n;
+}
 function trace(ox, oy, oz, dx, dy, dz, dep) {
   if (!hit(ox, oy, oz, dx, dy, dz)) {
     sky(dx, dy, dz);
@@ -860,6 +893,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     gl = 0,
     glow = 0,
     bend = 1,
+    blur = 0,
     gs,
     r,
     g,
@@ -922,6 +956,8 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     gs = M.gloss;
     glow = M.glow;
     bend = M.bend;
+    blur = M.blur;
+    gs *= 1 - 0.6 * blur;
   }
   const cr = r,
     cg = g,
@@ -935,6 +971,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     dn = -dn;
   }
   const e = 1e-3,
+    sharp = 90 / (1 + 8 * blur), // a blurry surface has wide, weak highlights
     s = K.sun,
     ndl = n1 * s[0] + n2 * s[1] + n3 * s[2],
     L = ndl > 0 ? shadow(x + n1 * e, y + n2 * e, z + n3 * e, s, 1e8, false, 0.3) : 0,
@@ -978,7 +1015,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       (n1 * (a - dx) + n2 * (u - dy) + n3 * (v - dz)) /
       (Math.hypot(a - dx, u - dy, v - dz) || 1);
     if (h > 0) {
-      const k = Math.pow(h, 90) * gs * w;
+      const k = Math.pow(h, sharp) * gs * w;
       hr += c[0] * k;
       hg += c[1] * k;
       hb += c[2] * k;
@@ -1024,15 +1061,16 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       if (ins) refl = 0;
     }
     if (K.refl && refl > 0.02) {
-      trace(
-        x + n1 * e,
-        y + n2 * e,
-        z + n3 * e,
-        dx - 2 * dn * n1,
-        dy - 2 * dn * n2,
-        dz - 2 * dn * n3,
-        dep + 1,
-      );
+      const X = x + n1 * e,
+        Y = y + n2 * e,
+        Z = z + n3 * e,
+        a = dx - 2 * dn * n1,
+        c = dy - 2 * dn * n2,
+        d = dz - 2 * dn * n3;
+      // fewer rays where they are hard to see: weak reflections, and inside others
+      if (blur)
+        smear(X, Y, Z, [a, c, d], [n1, n2, n3], blur, dep > 1 ? 1 : dep || refl < 0.15 ? 4 : 16, dep + 1);
+      else trace(X, Y, Z, a, c, d, dep + 1);
       const t = I >= 0 && refl > 0.3 && gl < 0.02;
       r = r * (1 - refl) + r0 * refl * (t ? cr : 1);
       g = g * (1 - refl) + g0 * refl * (t ? cg : 1);
@@ -1049,7 +1087,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     const l = 1 / Math.hypot(a, c, d),
       h = (n1 * a + n2 * c + n3 * d) * l;
     if (h > 0) {
-      const q = Math.pow(h, 90) * gs * L;
+      const q = Math.pow(h, sharp) * gs * L;
       r += q;
       g += q;
       b += q;

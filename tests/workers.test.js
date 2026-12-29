@@ -34,7 +34,7 @@ D.MESH[skinned].pic.px = {
 // every pattern, shape and effect, on every floor
 const o = [];
 Object.keys(D.TX).forEach((t, i) =>
-  o.push(D.O("sphere", [i - 5, 0.5, 2], [0.5, 0.5, 0.5], { ...D.MATS.Glass, tex: t, glow: i % 2 ? 0.3 : 0 })),
+  o.push(D.O("sphere", [i - 5, 0.5, 2], [0.5, 0.5, 0.5], { ...D.MATS.Glass, tex: t, blur: i % 3 ? 0 : 0.4, glow: i % 2 ? 0.3 : 0 })),
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
@@ -168,6 +168,23 @@ for (const floor in D.FL)
       }
     }
   assert.equal(D.aimAt([D.O("box", [1, 1, 1], [1, 1, 1], "Gold")], [1, 1, 1], [1, 1, 1], "top"), false);
+}
+// blurry reflections: soft edges in the mirror, the same brightness, and 0 is a mirror
+{
+  const line = (blur) => {
+      const mat = { ...D.MATS.Chrome, a: "#ffffff", refl: 1, gloss: 0, blur },
+        o = [D.O("box", [0, 0, 0], [9, 0.1, 9], mat), D.O("box", [-5, 4, 6], [5, 4, 0.1], D.MATS.Neon)],
+        K = D.comp({ w: D.W0({ floor: "none", shad: false }), o });
+      return Array.from({ length: 81 }, (_, i) => D.at(K, [(i - 40) / 20, 2, -2], [0, -0.7071, 0.7071]));
+    },
+    jump = (a) => Math.max(...a.slice(1).map((v, i) => Math.abs(v - a[i]))),
+    mean = (a) => a.reduce((s, v) => s + v, 0) / a.length,
+    clear = line(0),
+    soft = line(0.4);
+  assert.deepEqual(line(undefined), clear, "old scenes changed");
+  assert(jump(soft) < jump(clear) * 0.6, "not blurry");
+  assert(Math.abs(mean(soft) - mean(clear)) < 0.15 * mean(clear), "wrong brightness");
+  assert.deepEqual(line(0.4), soft, "must look the same every time");
 }
 // the picture of a model: the right corner of it in the right place, holes let rays through,
 // also when bent, and parts that share a picture save it once

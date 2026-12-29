@@ -113,6 +113,7 @@ Press a ready-made surface under **Texture**, then adjust it:
 | ------------ | ---------------------------------------------------------------- |
 | Density      | Makes the pattern finer. Shown for everything except Solid       |
 | Reflection   | How much of a mirror the shape is. Chrome has 0.86               |
+| Blur         | Makes the reflection blurry, like brushed metal. 0 is a mirror. Only shows if there is some Reflection |
 | Transparency | Lets you see through it. Glass has 0.85                          |
 | Bend light   | How strongly see-through shapes bend what is behind them. 1 is none, water 1.33, glass 1.5, crystal 2.2 |
 | Gloss        | The strength of the bright highlight                             |
@@ -184,12 +185,18 @@ Drag a file onto the picture, or press **Own file**.
 | File           | Good to know                                                         |
 | -------------- | -------------------------------------------------------------------- |
 | `.glb`         | Keeps textures, colors and glow. Split into parts by texture and color, usually 16 at most. Export without Draco or Meshopt compression |
-| `.obj`, `.stl` | Arrives in marble. OBJ colors are not read                           |
+| `.obj`         | Needs its `.mtl` and image files to get colors, see below            |
+| `.stl`         | Arrives in marble                                                    |
 | Images         | Become a texture, or a standing picture                              |
 | `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
 A model can have up to 200,000 triangles and be up to 60 MB. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
+
+**OBJ models** keep their colors in other files. Select the `.obj`, the `.mtl` and all the
+images, and drag them in together, or choose them together under **Own file**. Drag the files
+themselves, not the folder. Colors saved on the points in the `.obj` are read too. Without any
+colors the model arrives in marble. `.tga` images cannot be read, so save them as PNG first.
 
 A textured model has the pattern **From model** under **Texture**. **Color** tints it, and
 white leaves it as it is. If you give the model another surface, choose **From model** again
@@ -278,7 +285,7 @@ judge the light.
 
 ### What makes a render slow
 
-Large sizes, **Extra smooth** edges, glass, facing mirrors, many lamps and dense effects
+Large sizes, **Extra smooth** edges, glass, blurry reflections, facing mirrors, many lamps and dense effects
 all cost time. Test with **Tiny** size and go up at the end.
 
 ### Limits

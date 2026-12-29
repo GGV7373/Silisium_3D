@@ -598,6 +598,15 @@ function materialUI(T, M, al, own) {
   );
   slider(
     T,
+    "Blur",
+    0,
+    1,
+    0.01,
+    () => M.blur || 0,
+    al((M, v) => (M.blur = cl(v, 0, 1))),
+  );
+  slider(
+    T,
     "Transparency",
     0,
     0.98,

@@ -322,24 +322,132 @@ function addMesh(v, uv, src) {
   meshOf("m" + id, new Uint8Array(q.buffer), dim, 1, skin);
   return "m" + id;
 }
-function readOBJ(t) {
+// The materials in the .mtl files among `files`, by name, as { s, skin } like in glb.js.
+// Their pictures must be among `files` too; the names of the missing go in `lost`.
+async function readMTL(files, lost) {
+  const raw = new Map(),
+    out = new Map(),
+    pics = new Map(),
+    find = (n) => files.find((f) => f.name.toLowerCase() == n.toLowerCase()),
+    pic = async (n) => {
+      if (!n) return null;
+      if (!pics.has(n)) {
+        const f = find(n),
+          px = f ? await pixelsOf(URL.createObjectURL(f)) : null;
+        if (!px) lost.push(n);
+        pics.set(n, px);
+      }
+      return pics.get(n);
+    };
+  let M;
+  for (const f of files.filter((f) => /\.mtl$/i.test(f.name)))
+    for (const l of (await f.text()).split("\n")) {
+      const [, k, v] = l.trim().match(/^(\S+)\s+(.*)$/) || [];
+      if (k == "newmtl") raw.set(v, (M = {}));
+      else if (M && /^map_(kd|d)$/i.test(k))
+        // options such as "-s 1 1 1" come before the name, and folders do not matter
+        M[k.toLowerCase()] = v
+          .replace(/^(-[a-z]+(\s+(-?[\d.]+(e-?\d+)?|on|off))*\s+)+/i, "")
+          .split(/[\\/]/)
+          .pop();
+      else if (M && k) M[k] = v.split(/\s+/).map(Number);
+    }
+  for (const [name, M] of raw) {
+    const one = (k, d) => (Number.isFinite(M[k]?.[0]) ? M[k][0] : d),
+      rgb = (k, d) =>
+        [0, 1, 2].map((i) => (Number.isFinite(M[k]?.[i]) ? Math.max(M[k][i], 0) : one(k, d))),
+      im = await pic(M.map_kd),
+      clear = im && M.map_d && M.map_d != M.map_kd ? await pic(M.map_d) : null,
+      glow = rgb("Ke", 0),
+      top = Math.max(...glow),
+      g = Math.min(top, 1),
+      // many programs write a color that is not meant to change the picture
+      color = im ? [1, 1, 1] : rgb("Kd", 0.8).map((v) => Math.min(v, 1)),
+      metal = cl(one("Pm", [3, 5, 8].includes(one("illum")) ? Math.max(...rgb("Ks", 0)) : 0), 0, 1),
+      smooth = cl(M.Pr ? 1 - one("Pr", 1) : Math.sqrt(Math.max(one("Ns", 0), 0) / 1000), 0, 1);
+    let skin = null;
+    if (im) {
+      // a separate picture of the holes becomes the see-through part of the first one
+      if (clear)
+        for (let i = 0; i < im.data.length; i += 4) {
+          const p = i / 4,
+            x = (((p % im.width) * clear.width) / im.width) | 0,
+            y = ((((p / im.width) | 0) * clear.height) / im.height) | 0;
+          im.data[i + 3] = clear.data[(y * clear.width + x) * 4];
+        }
+      skin = { key: name, im, limit: clear || hasHoles(im.data) ? 0.5 : 0 };
+    }
+    out.set(name, {
+      s: [
+        ...color.map((v, i) => (g && !im ? v + (glow[i] / top - v) * g : v)),
+        (0.05 + 0.8 * metal) * smooth,
+        cl(1 - one("d", 1 - one("Tr", 0)), 0, 0.9),
+        smooth,
+        g,
+      ],
+      skin,
+    });
+  }
+  return out;
+}
+// Triangles of an OBJ file like glbTriangles() gives them, with colors from the
+// materials `mats` and from the points. `plain` is true if there are no colors at all.
+function readOBJ(t, mats = new Map()) {
   const V = [],
-    o = [];
+    T = [],
+    col = [],
+    pos = [],
+    uv = [],
+    surf = [],
+    none = { s: [0.8, 0.8, 0.8, 0, 0, 0.2, 0], skin: null },
+    at = (a, q, what) => {
+      const i = parseInt(q),
+        p = a[i < 0 ? a.length + i : i - 1];
+      if (!p) throw Error("The OBJ file refers to " + what + " that do not exist.");
+      return p;
+    };
+  let mat = null,
+    plain = true,
+    most = 1; // some programs write colors from 0 to 255
   for (const l of t.split("\n")) {
     const w = l.trim().split(/\s+/);
-    if (w[0] == "v") V.push([+w[1], +w[2], -w[3]]);
+    if (w[0] == "v") {
+      const p = [+w[1], +w[2], -w[3]],
+        c = w.slice(4, 7).map(Number);
+      V.push(p);
+      if (c.length == 3 && c.every(Number.isFinite)) {
+        p.c = c;
+        most = Math.max(most, ...c);
+      }
+    } else if (w[0] == "vt") T.push([+w[1], 1 - (+w[2] || 0)]);
+    else if (w[0] == "usemtl") mat = mats.get(l.trim().slice(6).trim()) || null;
     else if (w[0] == "f") {
       const f = w.slice(1).map((q) => {
-        const i = parseInt(q);
-        return V[i < 0 ? V.length + i : i - 1];
+        const [a, b] = q.split("/");
+        return { p: at(V, a, "points"), t: b && mat?.skin ? at(T, b, "texture points") : null };
       });
-      if (f.some((p) => !p))
-        throw Error("The OBJ file refers to points that do not exist.");
-      for (let i = 2; i < f.length; i++) o.push(...f[0], ...f[i], ...f[i - 1]);
-      if (o.length > 9 * MAX_TRI) break;
+      for (let i = 2; i < f.length; i++) {
+        const k = [f[0], f[i], f[i - 1]],
+          m = mat || none,
+          skin = m.skin && k.every((q) => q.t) ? m.skin : null,
+          tint = k.every((q) => q.p.c);
+        for (const q of k) {
+          pos.push(...q.p);
+          uv.push(...(skin ? q.t : [0, 0]));
+        }
+        if (mat || tint) plain = false;
+        // the colors of the points replace the gray of a missing material
+        col.push(tint ? [0, 1, 2].map((c) => k.reduce((s, q) => s + q.p.c[c], 0) / 3) : null);
+        surf.push({ s: !mat && tint ? [1, 1, 1, ...none.s.slice(3)] : m.s, skin });
+      }
+      if (surf.length > MAX_TRI)
+        throw Error("The model has more than " + TRI_TXT + " triangles, so simplify it first.");
     }
   }
-  return o;
+  surf.forEach((q, i) => {
+    if (col[i]) q.s = q.s.map((v, c) => (c < 3 ? v * cl(col[i][c] / (most > 1.001 ? 255 : 1), 0, 1) : v));
+  });
+  return { pos, uv, surf, plain };
 }
 function readSTL(b) {
   const d = new DataView(b),
