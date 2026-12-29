@@ -1,11 +1,96 @@
 "use strict";
 // ---------- pointer and keyboard ----------
+// ---------- camera ----------
+// move the camera and what it looks at, but never below the floor
+function shift(d) {
+  const c = S.cam,
+    low = Math.min(c.t[1], 0.1 - Si((c.pitch * PI) / 180) * c.dist);
+  c.t = c.t.map((v, i) => cl(v + d[i], i == 1 ? low : -90, 90));
+}
+// slide so the scene follows the pointer
+function slide(dx, dy) {
+  const c = cc(),
+    r = ov.getBoundingClientRect(),
+    X = (-dx / r.width) * 2 * c.h * S.cam.dist,
+    Y = (dy / r.height) * 2 * c.v * S.cam.dist;
+  shift([0, 1, 2].map((i) => X * c.R[i] + Y * c.U[i]));
+}
+// turn on the spot, instead of around the scene
+function look(dx, dy) {
+  const e = cc().e,
+    c = S.cam;
+  c.yaw = ((c.yaw + dx * 0.25 + 540) % 360) - 180;
+  c.pitch = cl(c.pitch + dy * 0.25, -60, 85);
+  const f = cc().f;
+  c.t = e.map((v, i) => v + f[i] * c.dist);
+}
+// key: [right, up, forward]
+const FLY = {
+    w: [0, 0, 1],
+    s: [0, 0, -1],
+    a: [-1, 0, 0],
+    d: [1, 0, 0],
+    e: [0, 1, 0],
+    q: [0, -1, 0],
+  },
+  held = new Set();
+let flyT = 0,
+  flyFast = false;
+function walk(sec) {
+  const y = (S.cam.yaw * PI) / 180,
+    q = cl(S.cam.dist * 0.45, 1.5, 9) * (flyFast ? 3 : 1) * sec,
+    m = [0, 0, 0];
+  for (const k of held) FLY[k].forEach((v, i) => (m[i] += v * q));
+  shift([m[0] * C(y) + m[2] * Si(y), m[1], m[2] * C(y) - m[0] * Si(y)]);
+  change();
+}
+function hold(k) {
+  if (busy || shown || !persp()) return;
+  held.add(k);
+  if (flyT) return;
+  flyT = performance.now();
+  requestAnimationFrame(function go(t) {
+    if (!held.size || busy || shown) {
+      held.clear();
+      flyT = 0;
+      $("secCamera")?.sync?.();
+      return;
+    }
+    walk(cl((t - flyT) / 1000, 0, 0.1));
+    flyT = t;
+    requestAnimationFrame(go);
+  });
+}
+for (const b of $("fly").children) {
+  const k = b.dataset.k;
+  b.onpointerdown = (e) => {
+    e.stopPropagation();
+    b.setPointerCapture(e.pointerId);
+    hold(k);
+  };
+  b.onpointerup = b.onpointercancel = () => held.delete(k);
+  // Enter or Space on a focused button takes one step
+  b.onclick = (e) => {
+    if (e.detail) return;
+    held.add(k);
+    walk(0.2);
+    held.delete(k);
+  };
+}
+addEventListener("keyup", (e) => {
+  held.delete(e.key.toLowerCase());
+  flyFast = e.shiftKey;
+});
+addEventListener("blur", () => held.clear());
+// ---------- pointers ----------
 const pt = new Map();
 let sx = 0,
   sy = 0,
   mv = false,
   pd = 0,
   pane = null,
+  grab = null, // unselected shape under the pointer
+  mid = [0, 0],
   dr = null;
 const paneOf = (e) => {
   const r = view.getBoundingClientRect();
@@ -29,6 +114,10 @@ const elOf = (v) => (v == "p" ? ov : OC[v]),
       1 - ((e.clientY - r.top) / r.height) * 2,
     ];
   };
+const midOf = ([a, b]) => [
+  (a.clientX + b.clientX) / 2,
+  (a.clientY + b.clientY) / 2,
+];
 const cc = () => {
   const [W, H] = wh();
   return cam(S.cam, W / H);
@@ -130,6 +219,7 @@ view.addEventListener("pointerdown", (e) => {
     }
     const [a, b] = [...pt.values()];
     pd = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    mid = midOf([a, b]);
     mode = "zoom";
     return;
   }
@@ -138,6 +228,18 @@ view.addEventListener("pointerdown", (e) => {
   const n = selO(),
     h = at(e, v);
   mode = v == "p" ? "orbit" : "pan";
+  grab = null;
+  if (e.button) {
+    if (v == "p") mode = e.button == 2 ? "look" : "slide";
+    return;
+  }
+  const ar = v == "p" && !e.ctrlKey && arrowAt(e);
+  if (ar) {
+    begin();
+    dr.ar = { ...ar, x: e.clientX, y: e.clientY };
+    mode = "axis";
+    return;
+  }
   if (n.length && !multi && !e.ctrlKey) {
     begin();
     if (v != "p") {
@@ -172,6 +274,10 @@ view.addEventListener("pointerdown", (e) => {
         mode = "move";
     } else if (n.some((o) => o.id == h)) mode = "move";
   }
+  if (mode == "orbit") {
+    if (e.shiftKey) mode = "slide";
+    else if (!multi && !e.ctrlKey) grab = h;
+  }
 });
 view.addEventListener("pointermove", (e) => {
   if (!pt.has(e.pointerId)) return;
@@ -183,6 +289,16 @@ view.addEventListener("pointermove", (e) => {
     if (pane == "p") S.cam.dist = cl((S.cam.dist * pd) / d, 2, 40);
     else OV.s = cl((OV.s * pd) / d, 0.5, 30);
     pd = d;
+    // two fingers also slide the view
+    const q = midOf([a, b]),
+      mx = q[0] - mid[0],
+      my = q[1] - mid[1];
+    mid = q;
+    if (pane == "p") slide(mx, my);
+    else {
+      OV.c[AX[pane][0]] -= mx / ppu(pane);
+      OV.c[AX[pane][1]] += my / ppu(pane);
+    }
     mv = true;
     touch();
     return;
@@ -195,10 +311,40 @@ view.addEventListener("pointermove", (e) => {
   sy = e.clientY;
   guide = [];
   const free = e.altKey;
+  if (grab != null) {
+    // dragging a shape that is not selected selects and moves it
+    select(grab);
+    grab = null;
+    begin();
+    mode = "move";
+  }
   if (mode == "orbit") {
     S.cam.yaw = ((S.cam.yaw + dx * 0.35 + 540) % 360) - 180;
-    S.cam.pitch = cl(S.cam.pitch + dy * 0.3, -8, 85);
+    S.cam.pitch = cl(
+      S.cam.pitch + dy * 0.3,
+      Math.min(-8, S.cam.pitch),
+      85,
+    );
     touch();
+  } else if (mode == "look") {
+    look(dx, dy);
+    touch();
+  } else if (mode == "slide") {
+    slide(dx, dy);
+    touch();
+  } else if (mode == "axis") {
+    const { i, u, x, y } = dr.ar,
+      d = [0, 0, 0];
+    d[i] = snapMove(
+      i,
+      ((e.clientX - x) * u[0] + (e.clientY - y) * u[1]) /
+        (u[0] ** 2 + u[1] ** 2),
+      0.12,
+      free,
+    );
+    put(d);
+    touch();
+    $("ff").sync?.();
   } else if (mode == "pan") {
     const k = ppu(pane),
       [a, b] = AX[pane];
@@ -282,7 +428,7 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!mv && mode != "zoom" && e.type == "pointerup")
+  if (!mv && !e.button && !["zoom", "axis"].includes(mode) && e.type == "pointerup")
     select(at(e, pane), e.ctrlKey || e.metaKey);
   const m = mode;
   if (!pt.size) {
@@ -291,14 +437,23 @@ const up = (e) => {
   } else mode = "zoom";
   if (mv) {
     commit();
-    if (m == "move" || m == "size") {
-      panel();
-    }
+    if (["move", "size", "axis"].includes(m)) panel();
+    else $("secCamera")?.sync?.();
     touch();
   }
 };
 view.addEventListener("pointerup", up);
 view.addEventListener("pointercancel", up);
+// the right and middle buttons steer the camera; a finished image keeps its menu
+view.addEventListener("contextmenu", (e) => {
+  if (!shown) e.preventDefault();
+});
+view.addEventListener("mousedown", (e) => {
+  if (e.button == 1) e.preventDefault();
+});
+view.addEventListener("dblclick", (e) => {
+  if (!busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
+});
 view.addEventListener(
   "wheel",
   (e) => {
@@ -322,6 +477,8 @@ addEventListener("keydown", (e) => {
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
+  flyFast = e.shiftKey;
+  if (plain && Object.hasOwn(FLY, k)) return hold(k);
   if (plain && k == "r") return render();
   if (plain && k == "f") return center();
   if (plain && k == "?") return $("help").showModal();
@@ -346,14 +503,17 @@ addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
     const q = e.altKey ? 0.05 : 0.25,
-      n = selO();
-    k == "arrowleft"
-      ? move(n, -q, 0, 0)
-      : k == "arrowright"
-        ? move(n, q, 0, 0)
-        : e.shiftKey
-          ? move(n, 0, k == "arrowup" ? q : -q, 0)
-          : move(n, 0, 0, k == "arrowup" ? q : -q);
+      n = selO(),
+      s = k == "arrowup" || k == "arrowright" ? q : -q,
+      // in the 3D view, arrows follow the way the camera looks
+      a = layout == "p" ? (Math.round(S.cam.yaw / 90) * PI) / 2 : 0,
+      c = Math.round(C(a)) * s,
+      f = Math.round(Si(a)) * s;
+    k == "arrowleft" || k == "arrowright"
+      ? move(n, c, 0, -f)
+      : e.shiftKey
+        ? move(n, 0, s, 0)
+        : move(n, f, 0, c);
     change();
     $("ff").sync?.();
   }

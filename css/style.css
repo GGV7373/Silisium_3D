@@ -206,6 +206,25 @@ main {
   text-align: center;
   pointer-events: none;
 }
+#fly {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  gap: 2px;
+  opacity: 0.85;
+}
+#fly button {
+  min-height: 36px;
+  padding: 0;
+  font-size: 13px;
+  touch-action: none;
+}
+#fly button[aria-label] {
+  font-size: 18px;
+}
 #vb {
   display: flex;
   gap: 16px;

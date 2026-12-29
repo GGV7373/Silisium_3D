@@ -29,6 +29,7 @@ function fit() {
   view.style.width = w + "px";
   view.style.height = w / a + "px";
   const L = busy || shown ? "p" : layout;
+  $("fly").hidden = busy || shown || !persp();
   view.className = L + ((busy || shown) && OUT.sharp ? " sharp" : "");
   const d = Math.min(devicePixelRatio || 1, 2),
     k = L == "q" ? 0.5 : 1,
@@ -49,7 +50,7 @@ const say0 = () => {
           ? n.length + " parts selected. "
           : TY[n[0].type] + " selected. ") +
           "Drag to move. The yellow squares in the side views change the size."
-      : "Click a shape to select it. Drag the background to move the view.",
+      : "Click a shape to select it. Drag the background to look around, or use W A S D to move.",
   );
 };
 function draw(q, md) {
@@ -380,6 +381,94 @@ function ortho(v) {
     }
   }
 }
+// ---------- move arrows in the 3D view ----------
+const ARROWS = ["#ff5a4a", "#7be05a", "#5ab4ff"];
+// the arrows of the selection, in pixels on the page: start, tip and pixels per unit
+function arrows() {
+  const n = selO();
+  if (!n.length || !persp()) return [];
+  const [W, H] = wh(),
+    c = cam(S.cam, W / H),
+    B = bnds(n),
+    m = [0, 1, 2].map((i) => (B[0][i] + B[1][i]) / 2),
+    D = m.reduce((s, v, i) => s + (v - c.e[i]) * c.f[i], 0),
+    w = ov.clientWidth,
+    h = ov.clientHeight,
+    px = (p) => {
+      const q = proj(c, p);
+      return q && [((q[0] + 1) / 2) * w, ((1 - q[1]) / 2) * h];
+    },
+    a = px(m);
+  if (!a || D < 0.5) return [];
+  const L = (cl(h * 0.2, 55, 90) / h) * 2 * c.v * D,
+    out = [];
+  for (let i = 0; i < 3; i++) {
+    const p = m.slice();
+    p[i] += L;
+    const b = px(p);
+    // an arrow that points almost straight at the camera cannot be dragged
+    if (b && Math.hypot(b[0] - a[0], b[1] - a[1]) > 14)
+      out.push({ i, a, b, u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] });
+  }
+  return out;
+}
+function arrowAt(e) {
+  const r = ov.getBoundingClientRect(),
+    x = e.clientX - r.left,
+    y = e.clientY - r.top;
+  let best = e.pointerType == "touch" ? 20 : 10,
+    out = null;
+  for (const q of arrows()) {
+    // the inner part is left free for dragging the shape itself
+    const vx = q.b[0] - q.a[0],
+      vy = q.b[1] - q.a[1],
+      t = cl(
+        ((x - q.a[0]) * vx + (y - q.a[1]) * vy) / (vx * vx + vy * vy),
+        0.45,
+        1.1,
+      ),
+      d = Math.hypot(x - q.a[0] - t * vx, y - q.a[1] - t * vy);
+    if (d < best) {
+      best = d;
+      out = q;
+    }
+  }
+  return out;
+}
+function drawArrows() {
+  const k = ov.width / (ov.clientWidth || ov.width);
+  ox.save();
+  ox.scale(k, k);
+  ox.lineCap = "round";
+  for (const { i, a, b } of arrows()) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      x = (b[0] - a[0]) / l,
+      y = (b[1] - a[1]) / l,
+      s = 7;
+    for (const [col, w] of [
+      ["#000a", 6],
+      [ARROWS[i], 3],
+    ]) {
+      ox.strokeStyle = ox.fillStyle = col;
+      ox.lineWidth = w;
+      ox.beginPath();
+      ox.moveTo(...a);
+      ox.lineTo(...b);
+      ox.stroke();
+      ox.beginPath();
+      ox.moveTo(b[0] + x * s * 1.6, b[1] + y * s * 1.6);
+      ox.lineTo(b[0] - y * s, b[1] + x * s);
+      ox.lineTo(b[0] + y * s, b[1] - x * s);
+      ox.closePath();
+      if (w == 6) {
+        ox.lineWidth = 3;
+        ox.stroke();
+      }
+      ox.fill();
+    }
+  }
+  ox.restore();
+}
 function overlay() {
   const w = ov.width,
     h = ov.height,
@@ -436,4 +525,5 @@ function overlay() {
     ))
       line(l);
   }
+  drawArrows();
 }

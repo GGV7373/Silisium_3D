@@ -37,6 +37,15 @@
           ><span class="tag" style="left: 4px; top: calc(50% + 6px)"
             >Front</span
           >
+          <div id="fly" role="group" aria-label="Move the camera">
+            <button data-k="q" title="Camera down (Q)">Down</button
+            ><button data-k="w" title="Forward (W)" aria-label="Forward">
+              ↑</button
+            ><button data-k="e" title="Camera up (E)">Up</button
+            ><button data-k="a" title="Left (A)" aria-label="Left">←</button
+            ><button data-k="s" title="Back (S)" aria-label="Back">↓</button
+            ><button data-k="d" title="Right (D)" aria-label="Right">→</button>
+          </div>
         </div>
         <div id="vb" aria-label="View"></div>
         <div id="bar">
@@ -114,8 +123,15 @@
       </ol>
       <h2>In the 3D view</h2>
       <p>
-        Drag the background to look around. Scroll or pinch to zoom. Hold Shift
-        while dragging a shape to lift it.
+        Drag the background to look around. Scroll or pinch to zoom. Walk with W
+        A S D or the buttons in the corner. Drag with the right mouse button to
+        turn on the spot. Drag with the middle button, Shift or two fingers to
+        slide.
+      </p>
+      <p>
+        Drag a shape to move it along the floor. Drag one of its three arrows to
+        move it in just that direction; the green one lifts it. Double-click a
+        shape to center on it.
       </p>
       <h2>Your own files</h2>
       <p>
@@ -130,6 +146,10 @@
         <dd>Stop, or go back to the scene</dd>
         <dt>F</dt>
         <dd>Center the views on the selection</dd>
+        <dt>W A S D</dt>
+        <dd>Move the camera. Shift is faster</dd>
+        <dt>E, Q</dt>
+        <dd>Camera up, down</dd>
         <dt>1 to 5</dt>
         <dd>Four views, 3D, top, front, side</dd>
         <dt>Arrows</dt>

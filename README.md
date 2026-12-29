@@ -26,6 +26,7 @@ again or to see the keyboard shortcuts.
 - Shapes, ready-made objects such as columns and temples, and your own 3D
   models
 - Top, side, front and 3D views, with snapping, grouping and undo
+- A camera you can walk, fly and turn, and arrows for moving shapes in 3D
 - A **Small world** of low-poly houses, trees, mountains, a volcano and more
 - Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
   your own images

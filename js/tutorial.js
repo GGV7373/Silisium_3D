@@ -39,7 +39,7 @@ const TOUR = [
   },
   {
     t: "Look around",
-    text: "Drag the sky or the floor in the color picture. Scroll, or pinch with two fingers, to zoom.",
+    text: "Drag the sky or the floor in the color picture. Scroll, or pinch with two fingers, to zoom. Walk with W A S D or the buttons in the corner.",
     at: "#view",
     prep: fourViews,
     watch: () => S.cam,
