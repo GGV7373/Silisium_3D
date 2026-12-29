@@ -358,12 +358,14 @@ input[type="color"] {
   background: var(--pet);
   color: #fff;
 }
-#worlds {
+#worlds,
+#demos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 6px;
 }
-#worlds canvas {
+#worlds canvas,
+#demos canvas {
   width: 100%;
   image-rendering: pixelated;
 }
@@ -373,7 +375,8 @@ input[type="color"] {
   gap: 6px;
 }
 #mats button,
-#worlds button {
+#worlds button,
+#demos button {
   padding: 4px;
   font-size: 14px;
   display: grid;

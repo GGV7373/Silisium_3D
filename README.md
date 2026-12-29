@@ -8,6 +8,10 @@ spheres, checkerboard floors, marble columns, big planets and sunsets.
 
 ![A chrome sphere, marble columns and a large planet at sunset](docs/render.png)
 
+This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
+**File**, choose **Chrome Ball** and press **Render**. Then move things around and
+make it your own.
+
 ## Start
 
 Download or clone the project and open `index.html` in a browser. There is

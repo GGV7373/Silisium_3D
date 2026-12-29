@@ -259,20 +259,6 @@ $("drop").onclick = () => {
   panel();
   change();
 };
-$("demos").append(
-  ...Object.keys(DEMO).map((n) =>
-    el("button", {
-      textContent: n,
-      onclick() {
-        load(DEMO[n]());
-        commit();
-        panel();
-        touch();
-        say(n + " opened. Undo brings back the previous scene.");
-      },
-    }),
-  ),
-);
 const wb = el("button", { textContent: "Wireframe", id: "wire" });
 wb.setAttribute("aria-pressed", false);
 wb.onclick = () => {

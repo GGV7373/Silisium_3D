@@ -26,6 +26,7 @@ function start() {
   panel();
   mats();
   worlds();
+  demos();
   touch();
   say0();
   new ResizeObserver(() => {

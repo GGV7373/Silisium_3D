@@ -778,14 +778,15 @@ function select(i, add) {
   overlay();
   if (!shown && !busy) say0();
 }
-// small ray-traced picture of one sphere, for the material and world buttons
-function thumb(W, H, w, mat, c) {
+const ball = (mat) => [O("sphere", [0, 1, 0], [1, 1, 1], mat)];
+// small ray-traced picture for the material, world and scene buttons
+function thumb(W, H, w, o, c) {
   const old = K,
     om = MD,
     e = el("canvas", { width: W, height: H }),
     x = e.getContext("2d"),
     im = x.createImageData(W, H);
-  K = comp({ w, o: [O("sphere", [0, 1, 0], [1, 1, 1], mat)] });
+  K = comp({ w, o });
   MD = 3;
   rows(im, W, H, cam(c, W / H), 0, H, 2);
   x.putImageData(im, 0, 0);
@@ -798,7 +799,7 @@ function mats() {
     c = { yaw: 0, pitch: 8, dist: 3.2, t: [0, 1, 0], fov: 0.68 };
   $("mats").replaceChildren(
     ...Object.entries(MATS).map(([n, M]) => {
-      const b = el("button", {}, thumb(56, 56, w, M, c), n);
+      const b = el("button", {}, thumb(56, 56, w, ball(M), c), n);
       b.onclick = () => {
         if (!cur()) return say("Select a shape first.");
         for (const q of selO()) q.mat = Object.assign({}, M);
@@ -813,7 +814,7 @@ function worlds() {
   const c = { yaw: 0, pitch: 4, dist: 7, t: [0.6, 1.7, 0], fov: 1 };
   $("worlds").replaceChildren(
     ...Object.entries(WORLDS).map(([n, w]) => {
-      const b = el("button", {}, thumb(96, 64, W0(w), "Chrome", c), n);
+      const b = el("button", {}, thumb(96, 64, W0(w), ball("Chrome"), c), n);
       b.onclick = () => {
         if (busy) return;
         S.w = W0(w);
@@ -821,6 +822,23 @@ function worlds() {
         panel();
         touch();
         say(n + " is the new world. Your shapes are unchanged.");
+      };
+      return b;
+    }),
+  );
+}
+function demos() {
+  $("demos").replaceChildren(
+    ...Object.entries(DEMO).map(([n, make]) => {
+      const s = make(),
+        b = el("button", {}, thumb(128, 96, s.w, s.o, s.cam), n);
+      b.onclick = () => {
+        if (busy) return;
+        load(make());
+        commit();
+        panel();
+        touch();
+        say(n + " opened. Undo brings back the previous scene.");
       };
       return b;
     }),
