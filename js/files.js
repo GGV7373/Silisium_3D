@@ -123,25 +123,15 @@ function picture(f, o) {
   const u = URL.createObjectURL(f),
     i = new Image();
   i.onload = () => {
-    const c = el("canvas", { width: 128, height: 128 }),
+    const c = el("canvas", { width: TS, height: TS }),
       x = c.getContext("2d");
     let n;
     if (o) {
       n = S.o.filter((q) => q.id == o.id || (!solo && o.g && q.g == o.g));
       const s = Math.min(i.width, i.height);
-      x.drawImage(
-        i,
-        (i.width - s) / 2,
-        (i.height - s) / 2,
-        s,
-        s,
-        0,
-        0,
-        128,
-        128,
-      );
+      x.drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, TS, TS);
     } else {
-      x.drawImage(i, 0, 0, 128, 128);
+      x.drawImage(i, 0, 0, TS, TS);
       const [X, Z] = spot(),
         a = i.width / i.height,
         h = a > 1 ? 1.2 / a : 1.2,

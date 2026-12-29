@@ -1,4 +1,6 @@
 "use strict";
+// custom images are stored as TS x TS pixels; must be a power of two
+const TS = 256;
 const $ = (i) => document.getElementById(i),
   C = Math.cos,
   Si = Math.sin,

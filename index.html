@@ -18,7 +18,8 @@
     <header>
       <h1>Silisium 3D</h1>
       <div class="row">
-        <button id="undo">Undo</button><button id="redo">Redo</button
+        <button id="helpb">Help</button><button id="undo">Undo</button
+        ><button id="redo">Redo</button
         ><button id="render" class="hot">Render</button>
       </div>
     </header>
@@ -74,7 +75,9 @@
           /></label>
         </div>
         <div data-p="world" hidden>
-          <h2>Sky</h2>
+          <h2>Choose a world</h2>
+          <div id="worlds"></div>
+          <h2>Adjust it</h2>
           <div id="fw"></div>
         </div>
         <div data-p="file" hidden>
@@ -96,9 +99,47 @@
         </div>
       </section>
     </main>
+    <dialog id="help" aria-labelledby="helph">
+      <h2 id="helph">How to use Silisium 3D</h2>
+      <ol>
+        <li>Press a shape or object under the picture to add it.</li>
+        <li>Drag it to move it. Drag the yellow squares to resize it.</li>
+        <li>Pick a surface under Texture and a world under World.</li>
+        <li>Press Render, then Save image.</li>
+      </ol>
+      <h2>In the 3D view</h2>
+      <p>
+        Drag the background to look around. Scroll or pinch to zoom. Hold Shift
+        while dragging a shape to lift it.
+      </p>
+      <h2>Keyboard</h2>
+      <dl>
+        <dt>R</dt>
+        <dd>Render</dd>
+        <dt>Esc</dt>
+        <dd>Stop, or go back to the scene</dd>
+        <dt>F</dt>
+        <dd>Center the views on the selection</dd>
+        <dt>1 to 5</dt>
+        <dd>Four views, 3D, top, front, side</dd>
+        <dt>Arrows</dt>
+        <dd>Move. Shift lifts, Alt moves in small steps</dd>
+        <dt>Ctrl+click</dt>
+        <dd>Select several</dd>
+        <dt>Ctrl+D</dt>
+        <dd>Duplicate</dd>
+        <dt>Ctrl+Z, Ctrl+Y</dt>
+        <dd>Undo, redo</dd>
+        <dt>Delete</dt>
+        <dd>Delete</dd>
+      </dl>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
     <!-- Order matters: classic scripts sharing one scope, so the page also works from file:// -->
     <script src="js/utils.js"></script>
-    <script src="js/data.js"></script>
+    <script src="js/worlds.js"></script>
+    <script src="js/objects.js"></script>
+    <script src="js/scenes.js"></script>
     <script src="js/mesh.js"></script>
     <script src="js/raytracer.js"></script>
     <script src="js/webgl.js"></script>

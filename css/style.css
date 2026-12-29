@@ -140,6 +140,9 @@ main {
 #view img {
   image-rendering: pixelated;
 }
+#view.sharp :is(#cv, img) {
+  image-rendering: auto;
+}
 #gl {
   transition: opacity 0.25s;
 }
@@ -355,12 +358,22 @@ input[type="color"] {
   background: var(--pet);
   color: #fff;
 }
+#worlds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+}
+#worlds canvas {
+  width: 100%;
+  image-rendering: pixelated;
+}
 #mats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 6px;
 }
-#mats button {
+#mats button,
+#worlds button {
   padding: 4px;
   font-size: 14px;
   display: grid;
@@ -415,4 +428,48 @@ p {
   #panel {
     border: 0;
   }
+}
+details {
+  border-top: 2px solid var(--lo);
+}
+summary {
+  padding: 11px 0;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- help ---------- */
+#help {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 16px 20px;
+  color: var(--ink);
+  background: var(--pan);
+  border: 3px solid;
+  border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+}
+#help::backdrop {
+  background: #0009;
+}
+#help h2:first-child {
+  margin-top: 0;
+}
+#help ol {
+  margin: 0;
+  padding-left: 22px;
+}
+#help dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+#help dt {
+  font-weight: 600;
+}
+#help dd {
+  margin: 0;
 }

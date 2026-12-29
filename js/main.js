@@ -16,11 +16,16 @@ function start() {
     load(DEMO["Chrome Ball"]());
   }
   if (s?.OUT && SIZES[s.OUT.size])
-    OUT = { size: s.OUT.size, cols: +s.OUT.cols || 0 };
+    OUT = {
+      size: s.OUT.size,
+      cols: +s.OUT.cols || 0,
+      sharp: s.OUT.sharp !== false,
+    };
   mark();
   fit();
   panel();
   mats();
+  worlds();
   touch();
   say0();
   new ResizeObserver(() => {

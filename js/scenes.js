@@ -1,0 +1,92 @@
+"use strict";
+// ---------- ready-made scenes and image settings ----------
+const CAM = (o) =>
+  Object.assign({ yaw: -1, pitch: 3, dist: 10.4, t: [0, 1.55, 2], fov: 1 }, o);
+const col = (x, z) =>
+  [
+    O("box", [x, 0.15, z], [0.62, 0.15, 0.62], "Marble"),
+    O("cyl", [x, 2.3, z], [0.4, 2, 0.4], "Marble"),
+    O("box", [x, 4.45, z], [0.6, 0.15, 0.6], "Marble"),
+  ].map((o, _, a) =>
+    Object.assign(o, { g: Math.round(z * 2) + 1, gn: "Column" }),
+  );
+// ADD A READY-MADE SCENE: add one entry here. It gets its own button.
+// O(type, [x, y, z] of the center, [half width, half height, half length], material, turn, tilt)
+const DEMO = {
+  "Chrome Ball": () => ({
+    name: "chrome-ball",
+    w: W0(),
+    cam: CAM(),
+    o: [
+      O("sphere", [-0.3, 1.65, 1.2], [1.35, 1.35, 1.35], "Chrome"),
+      O("cyl", [-0.3, 0.15, 1.2], [0.75, 0.15, 0.75], "Marble"),
+      ...[1.5, 5, 8.5].flatMap((z) => col(-4.1, z)),
+      ...[0.6, 1, 0.8, 1.5, 2.3].map((h, i) =>
+        O(
+          "box",
+          [3.1 + i * 0.85, h / 2, 3.2 + i * 0.2],
+          [0.24, h / 2, 0.24],
+          "Gold",
+          17,
+        ),
+      ),
+      O(
+        "octa",
+        [1.75, 0.95, -2.2],
+        [0.62, 0.68, 0.62],
+        m("plain", "#0dbfb8", "#808080", 0.3, 0, 1),
+        30,
+      ),
+      O("sphere", [-2.2, 0.42, -1.5], [0.42, 0.42, 0.42], "Plastic"),
+      O("sphere", [-1.25, 0.25, -2.4], [0.25, 0.25, 0.25], "Gold"),
+    ],
+  }),
+  "Glass Island": () => ({
+    name: "glass-island",
+    w: W0(WORLDS["Tropical Sea"]),
+    cam: CAM({ yaw: 14, pitch: 6 }),
+    o: [
+      O("cyl", [0, 0.1, 2], [3, 0.18, 3], "Granite"),
+      O("pyr", [0, 1.58, 2], [1.5, 1.3, 1.5], "Glass", 35),
+      O("torus", [-3.6, 1.5, 4], [1.4, 0.35, 1.4], "Copper", 20, 90),
+      O("sphere", [2.9, 0.55, -0.6], [0.55, 0.55, 0.55], "Stripes", 20, 20),
+      O("cone", [4.4, 1.4, 4], [0.7, 1.4, 0.7], "Checker"),
+    ],
+  }),
+  "Night Office": () => ({
+    name: "night-office",
+    w: W0(WORLDS["Night Grid"]),
+    cam: CAM({ yaw: -16, pitch: 7, dist: 12 }),
+    o: [
+      ...[1, 1.6, 1.3, 2.2, 3.1].map((h, i) =>
+        O(
+          "box",
+          [-2.6 + i * 1.3, h / 2, 2],
+          [0.4, h / 2, 0.4],
+          i == 4 ? "Gold" : "Copper",
+        ),
+      ),
+      O("torus", [2.6, 4.2, 2], [0.7, 0.2, 0.7], "Gold", 30, 90),
+      O("box", [0, 0.45, -2], [0.45, 0.45, 0.45], "Black marble", 30),
+      O("sphere", [-2.6, 0.5, -1.6], [0.5, 0.5, 0.5], "Glass"),
+    ],
+  }),
+  "Empty Scene": () => ({
+    name: "my scene",
+    w: W0(),
+    cam: CAM({ t: [0, 1, 0] }),
+    o: [O("sphere", [0, 1, 0], [1, 1, 1], "Chrome")],
+  }),
+};
+let S,
+  sel = null,
+  tab = "form",
+  // sharp: draw every pixel of the finished image, instead of 2 x 2 blocks
+  OUT = { size: "640x480", cols: 256, sharp: true };
+const SIZES = {
+  "640x480": "Landscape, 640 × 480",
+  "512x512": "Square, 512 × 512",
+  "390x844": "Phone, 390 × 844",
+  "320x240": "Small, 320 × 240",
+};
+const wh = () => OUT.size.split("x").map(Number);

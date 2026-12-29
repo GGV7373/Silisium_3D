@@ -10,87 +10,72 @@ const IC = {
   torus:
     '<ellipse cx="14" cy="14" rx="12" ry="8"/><ellipse cx="14" cy="13" rx="5" ry="2.5"/>',
 };
+const ib = (n, icon, f) => {
+  const b = el("button", { onclick: f });
+  b.innerHTML =
+    '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">' +
+    icon +
+    "</svg>";
+  b.append(n);
+  return b;
+};
+// put new objects in the scene and select them
+function insert(a) {
+  S.o.push(...a);
+  ms.clear();
+  solo = false;
+  sel = a[0].id;
+  focus();
+  tab = "form";
+  commit();
+  panel();
+  touch();
+}
 $("add").append(
-  ...Object.keys(TY)
-    .filter((t) => t != "mesh")
-    .map((t) => {
-      const b = el("button", {});
-      b.innerHTML =
-        '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">' +
-        IC[t] +
-        "</svg>" +
-        TY[t];
-      b.onclick = () => {
-        if (busy) return;
-        const s =
+  ...Object.keys(IC).map((t) =>
+    ib(TY[t], IC[t], () => {
+      if (busy) return;
+      const s =
           t == "torus"
             ? [0.9, 0.25, 0.9]
             : t == "cyl" || t == "cone" || t == "pyr"
               ? [0.6, 0.9, 0.6]
-              : [0.7, 0.7, 0.7];
-        const [X, Z] = spot(),
-          o = O(
-            t,
-            [X, s[1], Z],
-            s,
-            ["Plastic", "Gold", "Marble", "Checker", "Chrome"][S.o.length % 5],
-          );
-        S.o.push(o);
-        ms.clear();
-        solo = false;
-        sel = o.id;
-        focus();
-        tab = "form";
-        commit();
-        panel();
-        touch();
-        say0();
-      };
-      return b;
+              : [0.7, 0.7, 0.7],
+        [X, Z] = spot(),
+        mat = ["Plastic", "Gold", "Marble", "Checker", "Chrome"][
+          S.o.length % 5
+        ];
+      insert([O(t, [X, s[1], Z], s, mat)]);
+      say0();
     }),
+  ),
+  ...Object.keys(PARTS).map((n) =>
+    ib(n, PARTS[n].icon, () => {
+      if (busy) return;
+      const a = build(n, newG()),
+        [X, Z] = spot(bnds(a));
+      move(a, X, 0, Z);
+      insert(a);
+      say(
+        n +
+          " added. " +
+          (PARTS[n].stretch
+            ? "Drag Height to stretch the middle while the top and bottom keep their shape."
+            : "All the parts are grouped."),
+      );
+    }),
+  ),
+  ib("Own file", '<path d="M6 3h11l5 5v17H6zM14 21v-9M10 15l4-4 4 4"/>', () =>
+    $("own").click(),
+  ),
 );
-const PART = {
-  Column: (x, z) => [
-    ["box", 0, 0.13, 0.62, 0.13, 0.62],
-    ["cyl", 0, 0.33, 0.52, 0.07, 0.52],
-    ["cyl", 0, 2.3, 0.4, 1.9, 0.4],
-    ["cyl", 0, 4.27, 0.52, 0.07, 0.52],
-    ["box", 0, 4.47, 0.62, 0.13, 0.62],
+// free place on the floor for something with these bounds
+const spot = (
+  [lo, hi] = [
+    [-0.75, 0, -0.75],
+    [0.75, 0, 0.75],
   ],
-  Portal: () =>
-    [-1.5, 1.5]
-      .flatMap((x) => [
-        ["box", x, 0.13, 0.5, 0.13, 0.5],
-        ["cyl", x, 2.06, 0.32, 1.8, 0.32],
-        ["box", x, 3.99, 0.5, 0.13, 0.5],
-      ])
-      .concat([["box", 0, 4.42, 2.1, 0.3, 0.55]]),
-  Stairs: () =>
-    [0, 1, 2, 3, 4].map((i) => [
-      "box",
-      0,
-      0.15 + i * 0.15,
-      1.2,
-      0.15 + i * 0.15,
-      0.25,
-      i * 0.5,
-    ]),
-  Podium: () => [
-    ["cyl", 0, 0.12, 1.6, 0.12, 1.6],
-    ["cyl", 0, 0.36, 1.25, 0.12, 1.25],
-    ["cyl", 0, 0.6, 0.9, 0.12, 0.9],
-  ],
-};
-const PI2 = {
-  Column: '<path d="M7 3h14v3H7zM7 22h14v3H7zM10 6v16M18 6v16M14 6v16"/>',
-  Portal:
-    '<path d="M3 4h22v4H3zM6 8v16M10 8v16M18 8v16M22 8v16M4 24h8M16 24h8"/>',
-  Stairs: '<path d="M3 24h22V6h-5v4h-5v5h-5v4H3z"/>',
-  Podium:
-    '<ellipse cx="14" cy="8" rx="6" ry="2"/><path d="M8 8v5M20 8v5M5 13h18v5M5 13v5M2 18h24v6H2z"/>',
-  "Own file": '<path d="M6 3h11l5 5v17H6zM14 21v-9M10 15l4-4 4 4"/>',
-};
-const spot = () => {
+) => {
   const y = (S.cam.yaw * PI) / 180,
     d = S.cam.dist * 0.8 - S.cam.dist,
     b = S.o.map(bnd);
@@ -102,10 +87,10 @@ const spot = () => {
     if (
       !b.some(
         (q) =>
-          q[0][0] < x + 0.75 &&
-          q[1][0] > x - 0.75 &&
-          q[0][2] < z + 0.75 &&
-          q[1][2] > z - 0.75,
+          q[0][0] < x + hi[0] &&
+          q[1][0] > x + lo[0] &&
+          q[0][2] < z + hi[2] &&
+          q[1][2] > z + lo[2],
       )
     )
       return [x, z];
@@ -126,52 +111,20 @@ function focus() {
     for (let i = 0; i < 3; i++) OV.c[i] = (B[0][i] + B[1][i]) / 2;
   }
 }
-const ib = (n, f) => {
-  const b = el("button", { onclick: f });
-  b.innerHTML =
-    '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">' +
-    PI2[n] +
-    "</svg>" +
-    n;
-  return b;
-};
-$("add").append(
-  ...Object.keys(PART).map((n) =>
-    ib(n, () => {
-      if (busy) return;
-      const g = newG(),
-        [X, Z] = spot(),
-        a = PART[n]().map(([t, x, y, a, b, c, z = 0]) =>
-          Object.assign(
-            O(
-              t,
-              [X + x, y, Z + z],
-              [a, b, c],
-              n == "Stairs" ? "Granite" : "Marble",
-            ),
-            { g, gn: n },
-          ),
-        );
-      S.o.push(...a);
-      ms.clear();
-      solo = false;
-      sel = a[0].id;
-      focus();
-      tab = "form";
-      commit();
-      panel();
-      touch();
-      say(
-        n +
-          " added. " +
-          (n == "Column" || n == "Portal"
-            ? "Drag Height to stretch the middle while the top and bottom keep their shape."
-            : "All the parts are grouped."),
-      );
-    }),
-  ),
-  ib("Own file", () => $("own").click()),
-);
+// aim every view at the selection, or at the whole scene
+function center() {
+  if (busy || !S.o.length) return;
+  if (shown) leave();
+  const n = selO(),
+    B = bnds(n.length ? n : S.o),
+    h = Math.max(...[0, 1, 2].map((i) => B[1][i] - B[0][i]));
+  OV.c = [0, 1, 2].map((i) => (B[0][i] + B[1][i]) / 2);
+  OV.s = cl(h * 0.75, 0.5, 30);
+  S.cam.t = OV.c.slice();
+  S.cam.dist = cl((h * 1.1) / S.cam.fov + h / 2, 2, 40);
+  panel();
+  change();
+}
 const own = el("input", { type: "file", id: "own", hidden: true });
 document.body.append(own);
 own.onchange = (e) => {
@@ -328,4 +281,9 @@ wb.onclick = () => {
   wb.setAttribute("aria-pressed", wire);
   touch();
 };
-$("vb").append(wb, sb);
+$("vb").append(
+  wb,
+  sb,
+  el("button", { textContent: "Center", id: "center", onclick: center }),
+);
+$("helpb").onclick = () => $("help").showModal();

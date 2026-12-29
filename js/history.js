@@ -6,8 +6,8 @@ let un = [],
   lastKey = "",
   loads = 0,
   ht = 0;
-// Orbiting and zooming are saved, but are not undo steps.
-const ORBIT = ["yaw", "pitch", "dist"];
+// Moving the camera is saved, but is not an undo step.
+const ORBIT = ["yaw", "pitch", "dist", "t"];
 const editKey = () =>
   JSON.stringify(S, (k, v) => (ORBIT.includes(k) ? undefined : v));
 function mark() {

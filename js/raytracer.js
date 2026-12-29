@@ -8,10 +8,10 @@ function image(src) {
   const e = new Image();
   e.onload = () => {
     const c = document.createElement("canvas");
-    c.width = c.height = 128;
+    c.width = c.height = TS;
     const x = c.getContext("2d");
-    x.drawImage(e, 0, 0, 128, 128);
-    i.d = x.getImageData(0, 0, 128, 128).data;
+    x.drawImage(e, 0, 0, TS, TS);
+    i.d = x.getImageData(0, 0, TS, TS).data;
     touch();
     mats();
   };
@@ -176,7 +176,9 @@ function sky(x, y, z) {
     b += (K.cloud[2] - b) * a;
   }
   if (y > -0.03 && y < 0.2) {
-    const h = K.mt[(((Math.atan2(x, z) / (2 * PI) + 1) % 1) * 2048) | 0];
+    const u = ((Math.atan2(x, z) / (2 * PI) + 1) % 1) * 2048,
+      i = u | 0,
+      h = K.mt[i] + (K.mt[i + 1] - K.mt[i]) * (u - i);
     if (y < h) {
       const t = cl(y / 0.09, 0, 1);
       r = K.m1[0] + (K.m2[0] - K.m1[0]) * t;
@@ -519,7 +521,7 @@ function tex(M, o) {
         v = (v - 0.5) * k + 0.5;
         u -= Math.floor(u);
         v -= Math.floor(v);
-        const i = (((v * 128) & 127) * 128 + ((u * 128) & 127)) * 4;
+        const i = (((v * TS) & (TS - 1)) * TS + ((u * TS) & (TS - 1))) * 4;
         tr = M.img[i] / 255;
         tg = M.img[i + 1] / 255;
         tb = M.img[i + 2] / 255;
@@ -761,3 +763,72 @@ function rows(im, W, H, c, y0, y1, aa) {
       d[k + 3] = 255;
     }
 }
+// Sharp final image: one ray per pixel, then four more only where neighbors
+// differ (edges, tiles, reflections). `cen` keeps the first rays between lines.
+function crisp(im, W, H, c, y, cen) {
+  const shoot = (x, y) => {
+      const q = ray(c, (x / W) * 2 - 1, 1 - (y / H) * 2);
+      trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
+      r0 = cl(r0, 0, 1);
+      g0 = cl(g0, 0, 1);
+      b0 = cl(b0, 0, 1);
+    },
+    line = (y) => {
+      y = cl(y, 0, H - 1);
+      let l = cen.get(y);
+      if (!l) {
+        cen.set(y, (l = new Float32Array(W * 3)));
+        for (let x = 0; x < W; x++) {
+          shoot(x + 0.5, y + 0.5);
+          l[x * 3] = r0;
+          l[x * 3 + 1] = g0;
+          l[x * 3 + 2] = b0;
+        }
+      }
+      return l;
+    },
+    up = line(y - 1),
+    me = line(y),
+    dn = line(y + 1),
+    d = im.data;
+  cen.delete(y - 1);
+  for (let x = 0; x < W; x++) {
+    const i = x * 3,
+      a = x ? i - 3 : i,
+      b = x < W - 1 ? i + 3 : i;
+    let edge = false;
+    for (let k = 0; k < 3 && !edge; k++) {
+      const v = me[i + k];
+      edge =
+        Math.abs(v - me[a + k]) > 0.05 ||
+        Math.abs(v - me[b + k]) > 0.05 ||
+        Math.abs(v - up[i + k]) > 0.05 ||
+        Math.abs(v - dn[i + k]) > 0.05;
+    }
+    let r = me[i],
+      g = me[i + 1],
+      l = me[i + 2];
+    if (edge) {
+      for (const [u, v] of SUB) {
+        shoot(x + u, y + v);
+        r += r0;
+        g += g0;
+        l += b0;
+      }
+      r /= 5;
+      g /= 5;
+      l /= 5;
+    }
+    const k = (y * W + x) * 4;
+    d[k] = toB(r);
+    d[k + 1] = toB(g);
+    d[k + 2] = toB(l);
+    d[k + 3] = 255;
+  }
+}
+const SUB = [
+  [0.375, 0.125],
+  [0.875, 0.375],
+  [0.625, 0.875],
+  [0.125, 0.625],
+];

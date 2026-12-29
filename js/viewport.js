@@ -29,7 +29,7 @@ function fit() {
   view.style.width = w + "px";
   view.style.height = w / a + "px";
   const L = busy || shown ? "p" : layout;
-  view.className = L;
+  view.className = L + ((busy || shown) && OUT.sharp ? " sharp" : "");
   const d = Math.min(devicePixelRatio || 1, 2),
     k = L == "q" ? 0.5 : 1,
     cw = Math.round(w * d * k),

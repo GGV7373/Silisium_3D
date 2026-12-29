@@ -316,8 +316,17 @@ view.addEventListener(
   { passive: false },
 );
 addEventListener("keydown", (e) => {
+  if ($("help").open) return;
+  const k = e.key.toLowerCase(),
+    plain = !(e.ctrlKey || e.metaKey || e.altKey);
+  if (k == "escape" && busy) return render();
+  if (k == "escape" && shown) return $("back").click();
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
-  const k = e.key.toLowerCase();
+  if (plain && k == "r") return render();
+  if (plain && k == "f") return center();
+  if (plain && k == "?") return $("help").showModal();
+  if (plain && k >= "1" && k <= "5")
+    return document.querySelectorAll("#vb [data-l]")[k - 1].click();
   if ((e.ctrlKey || e.metaKey) && k == "z") {
     e.preventDefault();
     e.shiftKey ? step(re, un) : step(un, re);

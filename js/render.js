@@ -18,7 +18,10 @@ function render() {
   fit();
   glc.className = "now off";
   const me = ++job,
-    [W, H] = wh(),
+    sharp = OUT.sharp,
+    [W, H] = wh().map((v) => (sharp ? v * 2 : v)),
+    px = sharp ? 1 : 2,
+    cen = new Map(),
     im = new ImageData(W, H),
     c = cam(S.cam, W / H),
     t0 = performance.now();
@@ -36,7 +39,7 @@ function render() {
       y0 = y;
     MD = 5;
     while (y < H && performance.now() - t < 24) {
-      rows(im, W, H, c, y, y + 1, 2);
+      sharp ? crisp(im, W, H, c, y, cen) : rows(im, W, H, c, y, y + 1, 2);
       y++;
     }
     cx.putImageData(im, 0, 0, 0, y0, W, y - y0);
@@ -50,11 +53,11 @@ function render() {
     if (OUT.cols) quant(im, OUT.cols);
     cx.putImageData(im, 0, 0);
     const z = document.createElement("canvas");
-    z.width = W * 2;
-    z.height = H * 2;
+    z.width = W * px;
+    z.height = H * px;
     const q = z.getContext("2d");
     q.imageSmoothingEnabled = false;
-    q.drawImage(cv, 0, 0, W * 2, H * 2);
+    q.drawImage(cv, 0, 0, W * px, H * px);
     z.toBlob((b) => {
       blob = b;
       const f = new FileReader();
@@ -72,9 +75,9 @@ function render() {
           "Finished in " +
             ((performance.now() - t0) / 1000).toFixed(1) +
             " seconds. " +
-            W * 2 +
+            W * px +
             " × " +
-            H * 2 +
+            H * px +
             ", " +
             (OUT.cols || "all") +
             " colors.",

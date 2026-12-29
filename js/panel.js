@@ -99,6 +99,18 @@ function check(h, l, get, set) {
   };
   h.append(el("label", { className: "ck" }, i, l));
 }
+// folding section; remembers what is open when the panel is rebuilt
+const openS = new Set();
+function sec(h, key, title = key) {
+  const d = el(
+    "details",
+    { id: "sec" + key, open: openS.has(key) },
+    el("summary", { textContent: title }),
+  );
+  d.ontoggle = () => (d.open ? openS.add(key) : openS.delete(key));
+  h.append(d);
+  return d;
+}
 const h2 = (t) => el("h2", { textContent: t }),
   none = () => el("p", { textContent: "Select a shape first." });
 function rowsL() {
@@ -260,7 +272,7 @@ function groupUI(F, n) {
     );
   if (
     n.every((o) => o.type != "cyl" && o.type != "cone") ||
-    n[0].gn == "Portal"
+    PARTS[n[0].gn]?.wide
   ) {
     wid("Width", 0);
     wid("Length", 2);
@@ -531,15 +543,16 @@ function panel() {
   const names = Object.fromEntries(
     Object.entries(SKIES).map(([k, v]) => [k, v.n]),
   );
+  let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
-    Q,
+    D,
     "Type",
     names,
     () => w.sky,
     (v) => (w.sky = v),
   );
   slider(
-    Q,
+    D,
     "Clouds",
     0,
     1,
@@ -548,7 +561,7 @@ function panel() {
     (v) => (w.clouds = v),
   );
   slider(
-    Q,
+    D,
     "Mountains",
     0,
     1.5,
@@ -557,14 +570,14 @@ function panel() {
     (v) => (w.mount = v),
   );
   check(
-    Q,
+    D,
     "Stars",
     () => w.stars,
     (v) => (w.stars = v),
   );
-  Q.append(h2("Planet"));
+  D = sec(Q, "Planet");
   slider(
-    Q,
+    D,
     "Size",
     0,
     0.5,
@@ -573,7 +586,7 @@ function panel() {
     (v) => (w.planet = v),
   );
   slider(
-    Q,
+    D,
     "Direction",
     -180,
     180,
@@ -582,7 +595,7 @@ function panel() {
     (v) => (w.paz = v),
   );
   slider(
-    Q,
+    D,
     "Height",
     0,
     60,
@@ -591,14 +604,14 @@ function panel() {
     (v) => (w.palt = v),
   );
   color(
-    Q,
+    D,
     "Color",
     () => w.pcol,
     (v) => (w.pcol = v),
   );
-  Q.append(h2("Sun"));
+  D = sec(Q, "Sun");
   slider(
-    Q,
+    D,
     "Direction",
     -180,
     180,
@@ -607,7 +620,7 @@ function panel() {
     (v) => (w.saz = v),
   );
   slider(
-    Q,
+    D,
     "Height",
     3,
     88,
@@ -615,28 +628,28 @@ function panel() {
     () => w.salt,
     (v) => (w.salt = v),
   );
-  Q.append(h2("Floor"));
+  D = sec(Q, "Floor");
   pick(
-    Q,
+    D,
     "Type",
     FL,
     () => w.floor,
     (v) => (w.floor = v),
   );
   color(
-    Q,
+    D,
     "Color",
     () => w.fa,
     (v) => (w.fa = v),
   );
   color(
-    Q,
+    D,
     "Color 2",
     () => w.fb,
     (v) => (w.fb = v),
   );
   slider(
-    Q,
+    D,
     "Reflection",
     0,
     1,
@@ -645,7 +658,7 @@ function panel() {
     (v) => (w.frefl = v),
   );
   slider(
-    Q,
+    D,
     "Tile size",
     0.3,
     4,
@@ -653,9 +666,9 @@ function panel() {
     () => w.ft,
     (v) => (w.ft = v),
   );
-  Q.append(h2("Camera"));
+  D = sec(Q, "Camera");
   slider(
-    Q,
+    D,
     "Lens",
     0.4,
     2,
@@ -664,7 +677,7 @@ function panel() {
     (v) => (S.cam.fov = v),
   );
   slider(
-    Q,
+    D,
     "Aim height",
     0,
     6,
@@ -698,6 +711,16 @@ function panel() {
     (v) => {
       OUT.size = v;
       fit();
+      store();
+    },
+  );
+  pick(
+    X,
+    "Detail",
+    { 1: "Sharp", "": "Chunky pixels" },
+    () => (OUT.sharp ? "1" : ""),
+    (v) => {
+      OUT.sharp = !!v;
       store();
     },
   );
@@ -755,44 +778,29 @@ function select(i, add) {
   overlay();
   if (!shown && !busy) say0();
 }
-function mats() {
+// small ray-traced picture of one sphere, for the material and world buttons
+function thumb(W, H, w, mat, c) {
   const old = K,
-    om = MD;
+    om = MD,
+    e = el("canvas", { width: W, height: H }),
+    x = e.getContext("2d"),
+    im = x.createImageData(W, H);
+  K = comp({ w, o: [O("sphere", [0, 1, 0], [1, 1, 1], mat)] });
+  MD = 3;
+  rows(im, W, H, cam(c, W / H), 0, H, 2);
+  x.putImageData(im, 0, 0);
+  K = old;
+  MD = om;
+  return e;
+}
+function mats() {
+  const w = W0({ planet: 0, stars: false, mount: 0.4, ft: 0.8 }),
+    c = { yaw: 0, pitch: 8, dist: 3.2, t: [0, 1, 0], fov: 0.68 };
   $("mats").replaceChildren(
     ...Object.entries(MATS).map(([n, M]) => {
-      const c = el("canvas", { width: 56, height: 56 }),
-        x = c.getContext("2d"),
-        im = x.createImageData(56, 56);
-      K = comp({
-        w: W0({ planet: 0, stars: false, mount: 0.4, floor: "check", ft: 0.8 }),
-        o: [
-          {
-            id: 1,
-            type: "sphere",
-            p: [0, 1, 0],
-            s: [1, 1, 1],
-            ry: 0,
-            rx: 0,
-            rz: 0,
-            mat: M,
-          },
-        ],
-      });
-      MD = 3;
-      rows(
-        im,
-        56,
-        56,
-        cam({ yaw: 0, pitch: 8, dist: 3.2, t: [0, 1, 0], fov: 0.68 }, 1),
-        0,
-        56,
-        1,
-      );
-      x.putImageData(im, 0, 0);
-      const b = el("button", {}, c, n);
+      const b = el("button", {}, thumb(56, 56, w, M, c), n);
       b.onclick = () => {
-        const o = cur();
-        if (!o) return say("Select a shape first.");
+        if (!cur()) return say("Select a shape first.");
         for (const q of selO()) q.mat = Object.assign({}, M);
         panel();
         change();
@@ -800,6 +808,21 @@ function mats() {
       return b;
     }),
   );
-  K = old;
-  MD = om;
+}
+function worlds() {
+  const c = { yaw: 0, pitch: 4, dist: 7, t: [0.6, 1.7, 0], fov: 1 };
+  $("worlds").replaceChildren(
+    ...Object.entries(WORLDS).map(([n, w]) => {
+      const b = el("button", {}, thumb(96, 64, W0(w), "Chrome", c), n);
+      b.onclick = () => {
+        if (busy) return;
+        S.w = W0(w);
+        commit();
+        panel();
+        touch();
+        say(n + " is the new world. Your shapes are unchanged.");
+      };
+      return b;
+    }),
+  );
 }
