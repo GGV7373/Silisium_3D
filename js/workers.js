@@ -77,7 +77,7 @@ function stopCrew() {
   for (const w of crew) w.terminate();
   crew = [];
 }
-// Hands out the picture in strips. strip(y0, pixels, shine) is called for each finished
+// Hands out the picture, or only lines job.from to job.to, in strips. strip(y0, pixels, shine) is called for each finished
 // one, fail() if workers cannot be used. Returns false if it could not start.
 function crewRender(job, strip, fail) {
   stopCrew();
@@ -85,9 +85,9 @@ function crewRender(job, strip, fail) {
   const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16);
   if (noCrew || n < 2) return false;
   const H = job.H,
-    all = H * job.cs.length;
-  let y = 0,
-    left = all;
+    all = job.to;
+  let y = job.from,
+    left = all - y;
   const bad = (e) => {
     console.warn("Rendering on one core instead.", e?.message || e);
     noCrew = true;
@@ -105,7 +105,7 @@ function crewRender(job, strip, fail) {
       // ones at the end, so all cores finish together
       const step = cl(Math.ceil((all - y) / n / 3), 8, 32);
       // a strip never holds lines of two frames
-      const y1 = Math.min(y + step, y - (y % H) + H);
+      const y1 = Math.min(y + step, y - (y % H) + H, all);
       w.postMessage({ y0: y, y1 });
       y = y1;
     };

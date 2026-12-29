@@ -351,10 +351,21 @@ When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
 judge the light.
 
+### Render just one part
+
+To test one thing, such as a helmet, you do not have to wait for the whole picture.
+
+1. Press **Render** and then **Only a part**.
+2. Drag a box around it in the 3D view. The part is drawn as soon as you let go.
+
+It has the same size and quality as in the whole picture. Press Esc, or click once, to cancel.
+**Save image** saves only the part. Bloom from things outside the box is missing, and limited
+colors are chosen for the part alone, so they can differ a little.
+
 ### What makes a render slow
 
 Large sizes, **Extra smooth** edges, glass, blurry reflections, background blur, facing mirrors, many lamps and dense effects
-all cost time. Test with **Tiny** size and go up at the end.
+all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 
 ### Limits
 

@@ -13,8 +13,9 @@ function stopRender(why) {
   touch();
   say(why);
 }
-// `film` makes a video through the saved cameras instead of one picture
-async function render(film) {
+// `film` makes a video through the saved cameras instead of one picture. `area` draws only
+// a part: its left, top, right and bottom edge, from 0 to 1.
+async function render(film, area) {
   if (busy) return stopRender("Render cancelled.");
   leave();
   clearTimeout(fine);
@@ -27,17 +28,33 @@ async function render(film) {
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
     cs = film ? filmShots(S.cams, OUT.leg, OUT.move, W / H) : [cam(S.cam, W / H)],
-    all = H * cs.length, // the frames of a video are numbered as one tall picture
+    [X0, Y0, X1, Y1] = (area || [0, 0, 1, 1]).map((v, i) =>
+      (i < 2 ? Math.floor : Math.ceil)(v * (i % 2 ? H : W)),
+    ),
+    w = X1 - X0,
+    h = Y1 - Y0,
+    all = H * (cs.length - 1) + Y1, // the frames of a video are numbered as one tall picture
+    lines = all - Y0,
     shots = new Map(), // the frames being drawn
     z = document.createElement("canvas"),
     t0 = performance.now();
   K = comp(S);
-  z.width = W * px;
-  z.height = H * px;
+  z.width = w * px;
+  z.height = h * px;
   cv.width = W;
   cv.height = H;
   cx.fillStyle = "#000";
   cx.fillRect(0, 0, W, H);
+  if (area) {
+    cs[0].xs = [X0, X1];
+    // the quick picture, darker, shows where the part belongs
+    if (GLS?.ok) {
+      GLS.draw(K, cs[0]);
+      cx.globalAlpha = 0.4;
+      cx.drawImage(glc, 0, 0, W, H);
+      cx.globalAlpha = 1;
+    }
+  }
   overlay();
   ui();
   if (film) {
@@ -58,7 +75,7 @@ async function render(film) {
       if (!shots.has(f)) {
         const im = new ImageData(W, H);
         im.hot = new Uint8Array(W * H);
-        shots.set(f, { im, left: H });
+        shots.set(f, { im, left: h });
       }
       return shots.get(f);
     },
@@ -71,7 +88,7 @@ async function render(film) {
       }
     },
     progress = (n) => {
-      if (!film) return say("Rendering line " + n + " of " + H);
+      if (!film) return say("Rendering line " + n + " of " + h);
       const s = ((performance.now() - t0) / 1000) * (all / n - 1);
       say(
         "Frame " +
@@ -94,20 +111,20 @@ async function render(film) {
     im.data.set(d, y0 * W * 4);
     im.hot.set(h, y0 * W);
     ready += n;
-    if (ready < all) progress(ready);
+    if (ready < lines) progress(ready);
     if (!film) {
-      cx.putImageData(im, 0, 0, 0, y0, W, n);
+      cx.putImageData(im, 0, 0, X0, y0, w, n);
       cx.fillStyle = "#fff";
-      if (!im.data[(y0 + n) * W * 4 + 3]) cx.fillRect(0, y0 + n, W, 1);
+      if (y0 + n < Y1 && !im.data[((y0 + n) * W + X0) * 4 + 3]) cx.fillRect(X0, y0 + n, w, 1);
     }
     drawn(f, n);
   };
-  const jobData = { G, K: forWorker(K), MD: deep, W, H, cs, sharp, aa };
+  const jobData = { G, K: forWorker(K), MD: deep, W, H, cs, sharp, aa, from: Y0, to: all };
   if (!crewRender(jobData, strip, alone)) alone();
   // the same on one core, if workers cannot be used
   function alone() {
     shots.clear();
-    y = turn * H;
+    y = turn * H + Y0;
     go();
   }
   function go(cen = new Map()) {
@@ -118,16 +135,16 @@ async function render(film) {
       { im } = shot(f);
     let n = 0;
     MD = deep;
-    while (y0 + n < H && performance.now() - t < 24) {
+    while (y0 + n < Y1 && performance.now() - t < 24) {
       const l = y0 + n++;
       sharp ? crisp(im, W, H, cs[f], l, cen, aa) : rows(im, W, H, cs[f], l, l + 1, aa);
     }
     y += n;
-    if (!film) cx.putImageData(im, 0, 0, 0, y0, W, n);
+    if (!film) cx.putImageData(im, 0, 0, X0, y0, w, n);
     if (y < all) {
       cx.fillStyle = "#fff";
-      if (!film) cx.fillRect(0, y, W, 1);
-      progress(y);
+      if (!film) cx.fillRect(X0, y, w, 1);
+      progress(y - Y0);
       setTimeout(go, 0, y % H ? cen : undefined);
     }
     drawn(f, n);
@@ -135,11 +152,17 @@ async function render(film) {
   function finish(im, f) {
     if (bloom) addBloom(im, im.hot, bloom);
     if (retro != "none") addRetro(im, retro, f);
+    if (area) {
+      // bloom and retro filters are measured from the whole picture, but the colors are
+      // chosen for the part
+      cx.putImageData(im, 0, 0, X0, Y0, w, h);
+      im = cx.getImageData(X0, Y0, w, h);
+    }
     if (cols) quant(im, cols, dither);
-    cx.putImageData(im, 0, 0);
+    cx.putImageData(im, X0, Y0);
     const q = z.getContext("2d");
     q.imageSmoothingEnabled = false;
-    q.drawImage(cv, 0, 0, W * px, H * px);
+    q.drawImage(cv, X0, Y0, w, h, 0, 0, w * px, h * px);
     if (film) {
       try {
         movie.add(z);
@@ -180,21 +203,81 @@ async function render(film) {
     if (film) i.setAttribute("aria-label", "Finished video");
     else i.alt = "Finished render";
     i.src = src;
+    if (area)
+      Object.assign(i.style, {
+        left: (X0 / W) * 100 + "%",
+        top: (Y0 / H) * 100 + "%",
+        width: (w / W) * 100 + "%",
+        height: (h / H) * 100 + "%",
+      });
     view.append(i);
     ui();
     say(
       "Finished in " +
         ((performance.now() - t0) / 1000).toFixed(1) +
         " seconds. " +
-        W * px +
+        w * px +
         " × " +
-        H * px +
+        h * px +
         ", " +
         (film ? cs.length + " frames, " : "") +
         (cols || "all") +
         " colors.",
     );
   }
+}
+// ---------- render just one part ----------
+let part = null; // the sheet to draw a box on, while choosing a part
+function endPart() {
+  if (!part) return;
+  part.remove();
+  layout = part.was;
+  part = null;
+  fit();
+  ui();
+  touch();
+}
+function askPart() {
+  if (busy) return;
+  if (shown) leave();
+  endPart();
+  const box = el("div"),
+    P = (part = el("div", { id: "part", was: layout }, box));
+  let a = null,
+    r = null;
+  const at = (e) => {
+    const q = P.getBoundingClientRect();
+    return [
+      cl((e.clientX - q.left) / q.width, 0, 1),
+      cl((e.clientY - q.top) / q.height, 0, 1),
+    ];
+  };
+  P.onpointerdown = (e) => {
+    e.stopPropagation(); // the camera stays still
+    if (e.button || a) return;
+    P.setPointerCapture(e.pointerId);
+    a = at(e);
+  };
+  P.onpointermove = (e) => {
+    if (!a) return;
+    const b = at(e);
+    r = [0, 1].map((i) => Math.min(a[i], b[i])).concat([0, 1].map((i) => Math.max(a[i], b[i])));
+    box.style.cssText = `left:${r[0] * 100}%;top:${r[1] * 100}%;width:${(r[2] - r[0]) * 100}%;height:${(r[3] - r[1]) * 100}%`;
+  };
+  P.onpointerup = () => {
+    if (!a) return;
+    endPart();
+    if (r && r[2] - r[0] > 0.02 && r[3] - r[1] > 0.02) render(false, r);
+    else say("Nothing was rendered. Drag a box to render a part.");
+  };
+  P.onpointercancel = endPart;
+  // the box is drawn on the 3D view, which has the same shape as the picture
+  layout = "p";
+  view.append(P);
+  fit();
+  ui();
+  touch();
+  say("Drag a box around the part to render. Press Esc or click once to cancel.");
 }
 function leave() {
   shown = false;

@@ -1328,11 +1328,13 @@ const proj = (c, p) => {
 };
 // `top` is the first line that im holds, when it is only a strip of the picture.
 // `hot`, if there, gets how much each pixel shines in the bloom.
+// `c.xs`, if there, is the first pixel of each line to draw and the one after the last.
 function rows(im, W, H, c, y0, y1, aa) {
   const d = im.data,
-    top = im.top || 0;
+    top = im.top || 0,
+    [x0, x1] = c.xs || [0, W];
   for (let y = y0; y < y1; y++)
-    for (let x = 0; x < W; x++) {
+    for (let x = x0; x < x1; x++) {
       let r = 0,
         g = 0,
         b = 0,
@@ -1363,6 +1365,7 @@ function rows(im, W, H, c, y0, y1, aa) {
 function crisp(im, W, H, c, y, cen, aa) {
   let w0 = 0;
   const sub = SUB[aa],
+    [x0, x1] = c.xs || [0, W],
     shoot = (x, y, n) => {
       eye(c, (x / W) * 2 - 1, 1 - (y / H) * 2, n);
       w0 = shine();
@@ -1375,7 +1378,8 @@ function crisp(im, W, H, c, y, cen, aa) {
       let l = cen.get(y);
       if (!l) {
         cen.set(y, (l = new Float32Array(W * 4)));
-        for (let x = 0; x < W; x++) {
+        // also the pixels beside the ones to draw, to find the edges
+        for (let x = Math.max(x0 - 1, 0); x < Math.min(x1 + 1, W); x++) {
           shoot(x + 0.5, y + 0.5);
           l[x * 4] = r0;
           l[x * 4 + 1] = g0;
@@ -1391,7 +1395,7 @@ function crisp(im, W, H, c, y, cen, aa) {
     d = im.data,
     top = im.top || 0;
   cen.delete(y - 1);
-  for (let x = 0; x < W; x++) {
+  for (let x = x0; x < x1; x++) {
     const i = x * 4,
       a = x ? i - 4 : i,
       b = x < W - 1 ? i + 4 : i;

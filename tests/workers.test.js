@@ -77,6 +77,21 @@ for (const floor in D.FL)
     assert(whole.hot.some((v) => v), "nothing shines");
     assert.deepEqual(hot, whole.hot, `shine, floor ${floor}, sharp ${sharp}`);
   }
+// a part of the picture has exactly the same pixels as the whole
+for (const sharp of [false, true]) {
+  const K = D.comp({ w: D.W0(), o: o.slice(0, 6) }),
+    c = D.cam(D.CAM(), W / H),
+    job = { G: D.G, K, MD: 2, W, H, sharp, aa: 2 },
+    whole = D.work({ ...job, cs: [c] }, 0, H),
+    some = D.work({ ...job, cs: [{ ...c, xs: [9, 31] }] }, 12, 25);
+  for (let y = 12; y < 25; y++)
+    for (let x = 0; x < W; x++) {
+      const a = ((y - 12) * W + x) * 4,
+        b = (y * W + x) * 4,
+        want = x >= 9 && x < 31 ? whole.data.slice(b, b + 4) : [0, 0, 0, 0];
+      assert.deepEqual([...some.data.slice(a, a + 4)], [...want], `part, sharp ${sharp}, ${x}, ${y}`);
+    }
+}
 // the frames of a video are the same as single pictures, each with its own camera
 {
   const K = D.comp({ w: D.W0(), o: o.slice(0, 3) }),

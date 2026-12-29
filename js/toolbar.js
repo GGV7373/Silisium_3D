@@ -196,6 +196,7 @@ views.append(
     b.onclick = () => {
       if (busy) return;
       if (shown) leave();
+      endPart();
       layout = k;
       try {
         localStorage.setItem("silisium-v", k);
@@ -267,7 +268,9 @@ $("redo").onclick = () => step(re, un);
 let film = false;
 const askRender = (video) => {
   if (busy) return render();
+  endPart();
   film = !!video;
+  $("partb").hidden = film;
   const n = film && filmCams().length;
   $("rendh").textContent = film ? "Make the video" : "Make the picture";
   $("rendp").textContent = film
@@ -282,6 +285,10 @@ $("poseok").onclick = () => $("pose").close("ok");
 $("go").onclick = () => {
   $("rend").close();
   render(film);
+};
+$("partb").onclick = () => {
+  $("rend").close();
+  askPart();
 };
 $("back").onclick = () => {
   leave();

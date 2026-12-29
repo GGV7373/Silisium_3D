@@ -487,6 +487,13 @@ addEventListener("keydown", (e) => {
   if ($("help").open || $("rend").open || $("pose").open) return;
   const k = e.key.toLowerCase(),
     plain = !(e.ctrlKey || e.metaKey || e.altKey);
+  if (part) {
+    if (k == "escape") {
+      endPart();
+      say("Nothing was rendered.");
+    }
+    return;
+  }
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;

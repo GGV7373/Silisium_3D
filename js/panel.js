@@ -1124,7 +1124,7 @@ function ui() {
   $("savepng").textContent = pic instanceof Blob ? "Save video" : "Save image";
   $("fs").hidden = pic instanceof Blob;
   // the finished picture gets its own buttons instead of the editing ones
-  for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown;
+  for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown || !!part;
   for (const i of ["dup", "del", "drop"]) $(i).disabled = !sel;
   const n = selO(),
     g = n.length > 1 && n[0].g && n.every((o) => o.g == n[0].g);

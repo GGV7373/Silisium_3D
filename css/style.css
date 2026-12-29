@@ -205,6 +205,18 @@ main {
   text-align: center;
   pointer-events: none;
 }
+#part {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  cursor: crosshair;
+  overflow: hidden;
+}
+#part div {
+  position: absolute;
+  outline: 2px solid #ffe45c;
+  box-shadow: 0 0 0 9999px #0008;
+}
 #fly {
   position: absolute;
   right: 6px;
