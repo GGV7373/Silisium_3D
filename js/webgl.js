@@ -347,7 +347,7 @@ void main() {
 precision highp float;
 layout(location = 0) in vec4 P;
 layout(location = 1) in vec4 A;
-layout(location = 2) in vec3 Q;
+layout(location = 2) in float kind;
 uniform vec3 e, f, R, U;
 uniform vec2 hv;
 uniform int mode;
@@ -356,6 +356,9 @@ out vec3 q, W;
 out float r;
 void main() {
   cl = A;
+  // the corners of two triangles
+  int i = gl_VertexID;
+  vec3 Q = vec3(i == 1 || i == 2 || i == 4 ? 1. : -1., i == 2 || i == 4 || i == 5 ? 1. : -1., kind);
   q = Q;
   r = P.w;
   W = P.xyz;
@@ -482,44 +485,34 @@ void main() {
     pbuf = g.createBuffer();
   g.bindVertexArray(pv);
   g.bindBuffer(g.ARRAY_BUFFER, pbuf);
-  [4, 4, 3].forEach((n, i) => {
+  // each particle is stored once and drawn as a square
+  [4, 4, 1].forEach((n, i) => {
     g.enableVertexAttribArray(i);
-    g.vertexAttribPointer(i, n, g.FLOAT, false, 44, i * 16);
+    g.vertexAttribPointer(i, n, g.FLOAT, false, PN * 4, i * 16);
+    g.vertexAttribDivisor(i, 1);
   });
-  // fills the buffer with all particles: far to near, glowing ones last
+  // fills the buffer with all particles: far to near, glowing ones last. The order of
+  // glowing ones does not matter, since they only add light. Returns how many there are.
   function fillP(K, cm) {
     const a = [];
-    for (const { d } of K.fx)
-      for (let i = 0; i < d.length; i += PN)
-        a.push([
-          d[i + 8] == GLOW
-            ? -1e9
-            : (d[i] - cm.e[0]) * cm.f[0] +
-              (d[i + 1] - cm.e[1]) * cm.f[1] +
-              (d[i + 2] - cm.e[2]) * cm.f[2],
-          d,
-          i,
-        ]);
-    a.sort((p, q) => q[0] - p[0]);
-    const v = new Float32Array(a.length * 66);
     let n = 0;
-    for (const [, d, i] of a)
-      for (const [x, y] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        for (let k = 0; k < 8; k++) v[n++] = d[i + k];
-        v[n++] = x;
-        v[n++] = y;
-        v[n++] = d[i + 8];
-      }
+    for (const { d } of K.fx) {
+      n += d.length;
+      for (let i = 0; i < d.length; i += PN)
+        if (d[i + 8] != GLOW)
+          a.push({ d, i, far: (d[i] - cm.e[0]) * cm.f[0] + (d[i + 1] - cm.e[1]) * cm.f[1] + (d[i + 2] - cm.e[2]) * cm.f[2] });
+    }
+    a.sort((p, q) => q.far - p.far);
+    const v = new Float32Array(n);
+    let at = 0;
+    const put = (d, i) => {
+      for (let k = 0; k < PN; k++) v[at++] = d[i + k];
+    };
+    for (const { d, i } of a) put(d, i);
+    for (const { d } of K.fx) for (let i = 0; i < d.length; i += PN) if (d[i + 8] == GLOW) put(d, i);
     g.bindBuffer(g.ARRAY_BUFFER, pbuf);
     g.bufferData(g.ARRAY_BUFFER, v, g.DYNAMIC_DRAW);
-    return a.length * 6;
+    return n / PN;
   }
   const MG = new WeakMap(),
     IT = new WeakMap(),
@@ -641,7 +634,7 @@ void main() {
         g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
         g.depthMask(false);
         g.bindVertexArray(pv);
-        g.drawArrays(g.TRIANGLES, 0, np);
+        g.drawArraysInstanced(g.TRIANGLES, 0, 6, np);
         g.depthMask(true);
         g.useProgram(po.p);
       };

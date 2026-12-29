@@ -16,6 +16,18 @@ This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
 Open <https://ggv7373.github.io/Silisium_3D/>, or download the project and open
 `index.html` in a browser. There is nothing to install or build.
 
+**On Linux** you can run it as a program of its own, which is much smoother than in a slow browser.
+Download the project, open a terminal in its folder and run:
+
+```
+./silisium.sh --install
+```
+
+Then open **Silisium 3D** from the app menu, or run `./silisium.sh`. It needs Firefox, Chrome or
+Chromium, which it opens without tabs and with the graphics card turned on. Its scenes are kept
+apart from the ones in your browser, so use **Save scene** to bring those over. Do the same before
+you move the folder, since the scenes belong to its place.
+
 A short tutorial shows you each step the first time. Press **Help** to start it
 again or to see the keyboard shortcuts.
 

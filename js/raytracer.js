@@ -240,6 +240,18 @@ function meets(ox, oy, oz, dx, dy, dz, far) {
   }
   return n;
 }
+// The particles of an effect, ready for K. They are kept until something they depend on
+// changes, so looking around costs nothing.
+const DUST = new Map();
+function fxOf(o, light, lamps) {
+  const key = JSON.stringify([o.id, o.fx, o.p, o.s, o.rx, o.ry, o.rz, light, lamps]);
+  let a = DUST.get(key);
+  DUST.delete(key); // the last used goes last
+  a ||= bundles(particles(o, rotOf(o), light, lamps), o.id);
+  DUST.set(key, a);
+  if (DUST.size > 100) DUST.delete(DUST.keys().next().value);
+  return a;
+}
 function comp(S) {
   const w = S.w,
     k = SKIES[w.sky] || SKIES.sunset,
@@ -282,7 +294,7 @@ function comp(S) {
     ...solids(S.o),
     fx: S.o
       .filter((o) => o.type == "fx")
-      .flatMap((o) => bundles(particles(o, rotOf(o), light, lamps), o.id)),
+      .flatMap((o) => fxOf(o, light, lamps)),
     lut,
     mt,
     P,
