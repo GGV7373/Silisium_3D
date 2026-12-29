@@ -86,6 +86,10 @@ A new sky goes in `SKIES` in the same file. Use its key as `sky` in a world.
 
 ### An effect
 
+You can make many effects without code, see [Make your own effect](guide.md#make-your-own-effect).
+To add one for everyone, or one that needs its own shape, use code. A new choice under
+**Movement** for own effects is one entry in `MOVES`, in the same file.
+
 In `FX` in [js/effects.js](../js/effects.js).
 
 ```js
@@ -109,6 +113,8 @@ embers: {
 - Use `q()` for random numbers, never `Math.random()`. The same settings must always give
   the same picture.
 - `wide: true` is for weather that covers the scene.
+- `aim: "right"` is for effects that fly to the right instead of up, so **Aim at** turns them
+  the right way.
 
 ### A ready-made scene
 
@@ -313,7 +319,7 @@ layer that new shapes go in.
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |
-| `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
+| `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation). `own` also has `m` (a key in `MOVES`), `d` (a key in `DOTS`), `t` (tail, 0 to 1), `g` (fall, -1 to 1) and `w` (spread, 0 to 1) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
 
 Beside `S` there can be `OUT`, the render settings, such as `"OUT": { "size": "640x360", "bloom": 1 }`.
@@ -338,6 +344,7 @@ in the same file that has the same picture. The shape shows it when `mat.tex` is
 | --------------------- | ------------------------------------------ |
 | `silisium`            | The scene, its models and the image settings |
 | `silisium-v`          | The chosen view                            |
+| `silisium-fx`         | My effects: a list of `{ n, o }`, name and effect shapes |
 | `silisium-t`          | Set when the tutorial is finished or declined |
 
-To start over as a new user, delete all three and reload.
+To start over as a new user, delete all of them and reload. That also deletes My effects.

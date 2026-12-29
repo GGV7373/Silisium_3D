@@ -308,6 +308,24 @@ main {
   font-size: 14px;
   padding: 6px 4px;
 }
+#add p {
+  grid-column: 1 / -1;
+}
+.mine {
+  position: relative;
+  display: grid;
+}
+#add .mine button + button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 18px;
+}
 #add svg {
   width: 28px;
   height: 28px;
@@ -349,7 +367,7 @@ main {
   #add {
     display: flex;
   }
-  #add button {
+  #add > * {
     flex: 1 0 80px;
   }
   header button {

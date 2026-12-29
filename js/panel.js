@@ -155,7 +155,7 @@ function pickShape(F, l, n, f, floor) {
 let aimSide = null; // the last chosen side, or null for one that suits the shape
 function aimUI(F, n) {
   const side = () =>
-      aimSide || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top"),
+      aimSide || FX[n[0].fx?.k]?.aim || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top"),
     mid = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2);
   pick(F, "Point with", SIDES, side, (v) => (aimSide = v), true);
   pickShape(F, "Aim at", n, (B, name) => {
@@ -436,6 +436,15 @@ function groupUI(F, n) {
 }
 function effectUI(F, f) {
   F.append(h2("Effect"));
+  if (f.k == "own") {
+    const names = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.n])),
+      part = (l, k, a) => slider(F, l, a, 1, 0.05, () => f[k], (v) => (f[k] = cl(v, a, 1)));
+    pick(F, "Movement", names(MOVES), () => f.m, (v) => (f.m = v));
+    pick(F, "Dots", names(DOTS), () => f.d, (v) => (f.d = v));
+    part("Spread", "w", 0);
+    part("Tail", "t", 0);
+    part("Fall", "g", -1);
+  }
   const s = (l, k, a, b, st) =>
     slider(
       F,
@@ -462,6 +471,20 @@ function effectUI(F, f) {
   s("Dot size", "r", 0.2, 3, 0.05);
   s("Strength", "s", 0.1, 3, 0.05);
   s("Variation", "v", 1, 50, 1);
+}
+// a name and a button that keeps the effects N under My effects
+function keepUI(F, N) {
+  const n = el("input", {
+    type: "text",
+    id: "keepn",
+    maxLength: 30,
+    value: (N.length > 1 && N[0].gn) || nameOf(N[0]),
+  });
+  F.append(
+    h2("Use it again"),
+    el("div", { className: "f w" }, el("label", { htmlFor: "keepn", textContent: "Name" }), n),
+    el("button", { textContent: "Save to My effects", onclick: () => keepFx(n.value.trim(), N) }),
+  );
 }
 // The light of a group is shared by its glowing parts, or by all if none glow.
 function lightUI(h, N) {
@@ -699,6 +722,7 @@ function panel() {
   }
   layerUI(F, N);
   if (N.length > 1) groupUI(F, N);
+  if (N.length > 1 && N.every((q) => q.type == "fx")) keepUI(F, N);
   const solid = N.find((q) => q.type != "fx");
   if (o) {
     if (N.length == 1) {
@@ -719,6 +743,7 @@ function panel() {
       if (o.type == "fx") {
         effectUI(F, o.fx);
         lightUI(F, N);
+        keepUI(F, N);
       }
       if (o.type == "land") landUI(F, o);
       F.append(h2("Position"));

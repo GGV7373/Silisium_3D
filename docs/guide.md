@@ -40,8 +40,8 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 
 - **The picture** shows the scene from the top, side and front, and in 3D. The buttons
   below it switch between all four views and just one.
-- **The row under the picture** adds things. It has three pages: **Basic**,
-  **Small world** and **Effects**.
+- **The row under the picture** adds things. It has four pages: **Basic**,
+  **Small world**, **Effects** and **My effects**.
 - **The panel** has four tabs:
   - **Shape**: position, size and angle, and a list of [layers](#layers-and-hiding) with everything in the scene
   - **Texture**: surfaces and light
@@ -169,6 +169,26 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 - **Variation**: another random version of the same effect
 - **Light**: lets the effect light up the scene
 
+**Muzzle flash**, **Tracers**, **Splatter** and **Fireball** fly to the right. Turn them under
+**Angle**, or use **Aim at** there to point them at something. Splatter is blood at first; change the
+colors for slime or paint.
+
+### Make your own effect
+
+1. Under **Effects**, press **Own effect**.
+2. Under **Shape**, choose **Movement**, such as Bursts out or Spirals up, and **Dots**: glowing,
+   smoke, solid or bubbles.
+3. Adjust **Spread**, **Tail** and **Fall**. Below zero, **Fall** makes the dots rise.
+4. Choose the colors, give it a name and press **Save to My effects**.
+
+You can save any effect, also the ready-made ones after you have changed them. To save several as
+one, such as an explosion with smoke, press **Select multiple**, select them and save. They
+come back as a group.
+
+Your effects are under **My effects**, in every scene. Press **×** to delete one. They are kept in
+this browser only. To move them to another computer, add them to a scene, save the scene, open it
+there and save them again.
+
 ## Recipes
 
 **Classic chrome ball.** Open **File** and choose **Chrome Ball**. Press **Render** and then
@@ -186,6 +206,13 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 1. Under **Small world**, add **Campfire**.
 2. Turn up **Light** under **Texture**. The glowing pieces share the light.
 3. Keep it selected and add **Sparks** from **Effects**.
+
+**A battle.**
+
+1. Add **Muzzle flash** and move it to the end of the barrel. Turn up its **Light**.
+2. Add **Tracers** and choose the target under **Angle > Aim at**. Do the same with the flash.
+3. Where the shots hit, add **Explosion**, **Shockwave** and **Flying debris** in the same place.
+4. Press **Render**, set **Bloom** to **Soft** and press **Start render**.
 
 **Soft shadows.** Under **World**, turn up **Soft shadows**, just below **Shadows**. Edges stay
 sharp close to the shape and get blurry further away. While you move things the preview

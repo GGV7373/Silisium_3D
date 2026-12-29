@@ -8,7 +8,7 @@ const src = ["utils", "worlds", "objects", "effects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
-  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, FX, fxObj, particles, bundles, PN };",
+  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, fxObj, particles, bundles, PN };",
 )();
 const has = (o, k, msg) =>
   assert(Object.hasOwn(o, k), `${msg}: unknown "${k}"`);
@@ -94,6 +94,15 @@ for (const [k, f] of Object.entries(D.FX)) {
         `${n}: bundle`,
       );
 }
+// every own effect stays inside its box
+for (const m in D.MOVES)
+  for (const d in D.DOTS) {
+    const o = D.fxObj("own");
+    Object.assign(o.fx, { m, d, t: 1, g: 1, w: 1, n: 0.5 });
+    const a = D.particles(o, I, [1, 1, 1]);
+    assert(a.length > 40 && a.every((p) => p.every(Number.isFinite) && p[3] > 0), `own ${m} ${d}`);
+    assert(a.every((p) => [0, 1, 2].every((i) => Math.abs(p[i] - o.p[i]) <= o.s[i] + 1e-9)), `own ${m} leaves its box`);
+  }
 // a red lamp makes the near side of smoke redder, and leaves glowing dots alone
 {
   const lamp = [{ p: [-2, 0, 0], c: [2, 0, 0] }],

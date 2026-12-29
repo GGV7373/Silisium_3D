@@ -39,6 +39,15 @@ function cleanFx(q) {
     r: num(q.r, 0.1, 4, 1),
     s: num(q.s, 0, 4, 1),
     v: Math.round(num(q.v, 1, 999, 1)),
+    ...(q.k == "own"
+      ? {
+          m: Object.hasOwn(MOVES, q.m) ? q.m : f.m,
+          d: Object.hasOwn(DOTS, q.d) ? q.d : f.d,
+          t: num(q.t, 0, 1, 0),
+          g: num(q.g, -1, 1, 0),
+          w: num(q.w, 0, 1, f.w),
+        }
+      : {}),
   };
 }
 const MAX_CAMS = 20, // saved cameras in a scene

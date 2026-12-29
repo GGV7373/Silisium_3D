@@ -77,6 +77,7 @@ for (const floor in D.FL)
     assert(whole.hot.some((v) => v), "nothing shines");
     assert.deepEqual(hot, whole.hot, `shine, floor ${floor}, sharp ${sharp}`);
   }
+for (const k in D.FX) assert(!D.FX[k].aim || Object.hasOwn(D.SIDES, D.FX[k].aim), `effect ${k}: unknown side`);
 // a part of the picture has exactly the same pixels as the whole
 for (const sharp of [false, true]) {
   const K = D.comp({ w: D.W0(), o: o.slice(0, 6) }),
@@ -485,6 +486,14 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  // own effects keep their settings, and bad ones are replaced
+  {
+    const own = (fx) => P.clean({ o: [{ type: "fx", fx: { k: "own", ...fx } }] }).o[0].fx,
+      a = own({ m: "ring", d: "soft", t: 0.2, g: -0.5, w: 0.9 });
+    assert.deepEqual([a.m, a.d, a.t, a.g, a.w], ["ring", "soft", 0.2, -0.5, 0.9]);
+    const b = own({ m: "toString", d: 4, t: 9 });
+    assert.deepEqual([b.m, b.d, b.t, b.g], ["burst", "glow", 1, 0]);
+  }
   // reordering layers must not move shapes that came without a layer
   P.load(P.clean({ layers: [{ id: 1, n: "A" }, { id: 2, n: "B", off: true }], o: [{ type: "box" }, { type: "box", l: 2 }] }));
   P.S().layers.reverse();

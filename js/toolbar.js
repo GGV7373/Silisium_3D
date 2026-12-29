@@ -50,23 +50,25 @@ const partB = (n) =>
           : "All the parts are grouped."),
     );
   });
+// adds the effects a, which stand around the middle of the floor
+function insertFx(a) {
+  const n = selO().filter((q) => q.type != "fx");
+  if (a.every((o) => FX[o.fx.k].wide)) move(a, S.cam.t[0], 0, S.cam.t[2]);
+  else if (n.length) {
+    // on top of the selected shape
+    const [lo, hi] = bnds(n);
+    move(a, (lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2);
+  } else {
+    const [X, Z] = spot(bnds(a));
+    move(a, X, 0, Z);
+  }
+  return insert(a);
+}
 const fxB = (k) =>
   ib(FX[k].n, FX[k].icon, () => {
     if (busy) return;
-    const o = fxObj(k),
-      n = selO().filter((q) => q.type != "fx");
-    if (FX[k].wide) {
-      o.p[0] = S.cam.t[0];
-      o.p[2] = S.cam.t[2];
-    } else if (n.length) {
-      // on top of the selected shape
-      const [lo, hi] = bnds(n);
-      move([o], (lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2);
-    } else {
-      const [X, Z] = spot(bnd(o));
-      move([o], X, 0, Z);
-    }
-    if (!insert([o])) return;
+    if (!insertFx([fxObj(k)])) return;
+    if (k == "own") return say("Own effect added. Choose Movement and Dots under Shape, and save it when you like it.");
     say(FX[k].n + " added. Change the color, amount and more under Shape.");
   });
 const isSmall = (n) => !!PARTS[n].small;
@@ -104,14 +106,84 @@ const basic = [
   ),
 ];
 basic.at(-1).id = "ownb";
-// the two pages of buttons under the picture
+// ---------- my effects ----------
+// Kept in the browser, for every scene: a list of { n: name, o: effects }. It is read again
+// each time, since another tab may have changed it.
+function myFx() {
+  let a = null;
+  try {
+    a = JSON.parse(localStorage.getItem("silisium-fx"));
+  } catch {}
+  return (Array.isArray(a) ? a : [])
+    .filter((q) => Array.isArray(q?.o))
+    .map((q) => ({
+      n: String(q.n || "Effect").slice(0, 30),
+      o: clean({ o: q.o.filter((o) => o?.type == "fx") }).o,
+    }))
+    .filter((q) => q.o.length);
+}
+function storeFx(a) {
+  try {
+    localStorage.setItem("silisium-fx", JSON.stringify(a));
+  } catch {
+    say("The browser has no room for more effects.");
+    return false;
+  }
+  showSet("My effects");
+  return true;
+}
+function keepFx(name, N) {
+  if (!name) return say("Give the effect a name first.");
+  const a = myFx(),
+    old = a.findIndex((q) => q.n == name);
+  if (old >= 0 && !confirm("Replace " + name + " in My effects?")) return;
+  // stored around the middle of the floor, without its place in this scene
+  const o = N.map((q) => {
+      const { id, l, off, g, gn, ...k } = copy(q);
+      return k;
+    }),
+    [lo, hi] = bnds(o);
+  move(o, -(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2);
+  a.splice(old < 0 ? a.length : old, 1, { n: name, o });
+  if (storeFx(a)) say(name + " is saved. Find it under My effects in every scene.");
+}
+const mineB = ({ n, o }) => {
+  const x = el("button", {
+    textContent: "×",
+    title: "Delete " + n,
+    onclick() {
+      if (!confirm("Delete " + n + " from My effects? Your scenes keep theirs.")) return;
+      if (storeFx(myFx().filter((q) => q.n != n))) say(n + " deleted from My effects.");
+    },
+  });
+  x.setAttribute("aria-label", "Delete " + n);
+  return el(
+    "div",
+    { className: "mine" },
+    ib(n, FX[o[0].fx.k].icon, () => {
+      if (busy) return;
+      const g = newG(),
+        a = o.map((q) => Object.assign(copy(q), { id: nid++ }, o.length > 1 ? { g, gn: n } : {}));
+      if (insertFx(a)) say(n + " added.");
+    }),
+    x,
+  );
+};
+function mineSet() {
+  const a = myFx().map(mineB);
+  return a.length
+    ? a
+    : [el("p", { textContent: "Nothing here yet. Add an effect, change it, and press Save to My effects under Shape." })];
+}
+// the pages of buttons under the picture
 const SETS = {
   Basic: basic,
   "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
-  Effects: Object.keys(FX).map(fxB),
+  Effects: ["own", ...Object.keys(FX).filter((k) => k != "own")].map(fxB),
+  "My effects": mineSet,
 };
 function showSet(k) {
-  $("add").replaceChildren(...SETS[k]);
+  $("add").replaceChildren(...(SETS[k].call ? SETS[k]() : SETS[k]));
   $("add").scrollLeft = 0;
   for (const b of $("sets").children)
     b.setAttribute("aria-pressed", b.textContent == k);

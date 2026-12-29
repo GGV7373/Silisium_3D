@@ -57,13 +57,13 @@
 
 ## Effects: action
 
-- [ ] ⭐ **Muzzle flash**: a jet along the barrel with side flames. Today it takes five separate effects (small)
+- [x] ⭐ **Muzzle flash**: a jet along the barrel with side flames (small)
 - [ ] ⭐ **Water splash**: a crown of drops shooting up. Today it has to be faked with white dust (small)
 - [ ] **Fire blast**: a burst of fire (small)
-- [ ] **Tracers**: a line of glowing shots with short tails (small)
-- [ ] **Splatter**: drops and strings flying one way, for blood, slime or paint (small)
-- [ ] ⭐ **Shockwave**: a flat ring of dust racing outwards, great with Explosion (small)
-- [ ] **Flying debris**: chunks of rock and metal thrown out from a blast (small)
+- [x] **Tracers**: a line of glowing shots with short tails (small)
+- [x] **Splatter**: drops and strings flying one way, for blood, slime or paint (small)
+- [x] ⭐ **Shockwave**: a flat ring of dust racing outwards, great with Explosion (small)
+- [x] **Flying debris**: chunks of rock and metal thrown out from a blast (small)
 - [ ] **Electric arcs**: short lightning jumping between two shapes (medium)
 - [ ] **Speed lines**: streaks behind something fast (small)
 - [ ] **Bullet holes**: small marks on the shape you click (large)
@@ -92,7 +92,7 @@
 ## Effects: magic
 
 - [ ] ⭐ **Magic circle**: glowing rings and runes on the floor, good for spells (medium)
-- [ ] **Fireball**: a burning ball with a tail, ready to throw (small)
+- [x] **Fireball**: a burning ball with a tail, ready to throw (small)
 - [ ] **Soul wisps**: pale ghost trails that curl upwards (small)
 - [ ] **Healing glow**: soft green sparks rising around someone (small)
 - [ ] **Poison cloud**: heavy green smoke that stays low (small)
