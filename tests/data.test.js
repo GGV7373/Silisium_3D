@@ -8,7 +8,7 @@ const src = ["utils", "worlds", "objects", "effects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
-  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, PARTS, build, DEMO, OUT, OPT, cleanOut, FX, fxObj, particles, bundles, PN };",
+  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, FX, fxObj, particles, bundles, PN };",
 )();
 const has = (o, k, msg) =>
   assert(Object.hasOwn(o, k), `${msg}: unknown "${k}"`);
@@ -41,6 +41,7 @@ const world = (w, n) => {
 for (const n in D.WORLDS) world(D.WORLDS[n], n);
 for (const [n, M] of Object.entries(D.MATS)) {
   has(D.TX, M.tex, `material ${n}`);
+  has(D.BUMPS, M.bump, `material ${n}`);
   color(M.a, `material ${n}`);
   color(M.b, `material ${n}`);
 }

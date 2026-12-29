@@ -83,6 +83,7 @@ function touch() {
     } else {
       MD = 1;
       const d = draw(3);
+      d.c.lens = 0; // too slow while moving
       rows(d.im, d.w, d.h, d.c, 0, d.h, 1);
       cx.putImageData(d.im, 0, 0);
       glc.className = "now off";
@@ -103,7 +104,7 @@ function refine() {
     w = Math.round(W / q),
     h = Math.round(H / q),
     im = new ImageData(w, h),
-    c = cam(S.cam, W / H),
+    c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
     k = K;
   let y = 0;
   (function go() {

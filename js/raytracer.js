@@ -30,6 +30,8 @@ function matC(M) {
     glow: M.glow || 0,
     bend: M.bend || BEND,
     blur: M.blur || 0,
+    bump: M.rise > 0 && M.bump != "none" ? M.bump : "",
+    rise: M.rise,
     img: M.tex == "image" && M.src ? image(M.src) : null,
   };
 }
@@ -751,6 +753,79 @@ function tex(M, o) {
   tg = M.a[1] + (M.b[1] - M.a[1]) * t;
   tb = M.a[2] + (M.b[2] - M.a[2]) * t;
 }
+// ---------- bumps ----------
+// The height of a bump pattern at x, y, z: the place on the shape in units, times the
+// density. webgl.js has the same patterns.
+function height(M, o, x, y, z) {
+  let h = 0;
+  if (M.bump == "scratches") {
+    // thin broken lines in three directions
+    for (let i = 0; i < 3; i++) {
+      const c = C(i * 1.1 + 0.3),
+        s = Si(i * 1.1 + 0.3),
+        p = x * c + y * s + z * 0.7,
+        q = y * c - x * s + z * 0.5;
+      h -=
+        cl(1 - Math.abs(noise(p * 9 + i * 31, q * 0.7 + i * 17) - 0.5) * 8, 0, 1) *
+        cl((noise(q * 1.3 + i * 13, p * 2 + 50) - 0.45) * 6, 0, 1);
+    }
+    return h * 0.008;
+  }
+  // ridges that run up and down
+  if (M.bump == "bark")
+    return (
+      (0.5 - Math.abs(noise(x * 6 + y * 0.4 + 20, z * 6 + y * 0.9 + 20) - 0.5) +
+        0.35 * noise(x * 15 + y * 2 + 5, z * 15 - y * 3 + 40)) *
+      0.16
+    );
+  // scales: rows that overlap like roof tiles, around round shapes or flat on the others
+  let u, v;
+  const X = Math.abs(qx),
+    Y = Math.abs(qy),
+    Z = Math.abs(qz),
+    ball = o.type == "sphere" || o.type == "torus";
+  if (ball || ((o.type == "cyl" || o.type == "cone") && Y < 0.9)) {
+    const a = x / o.s[0],
+      b = y / o.s[1],
+      c = z / o.s[2];
+    // a whole number around, so there is no seam
+    u = (Math.atan2(a, c) / PI) * Math.max(2, Math.round((o.s[0] + o.s[2]) * M.k * 4));
+    v = ball ? Math.asin(cl(b / (Math.hypot(a, b, c) || 1), -1, 1)) * o.s[1] * 5 : y * 5;
+  } else {
+    u = (Y > X && Y > Z ? x : X > Z ? z : x) * 5;
+    v = (Y > X && Y > Z ? z : y) * 5;
+  }
+  const j = Math.floor(v);
+  u += 0.5 * (j & 1);
+  u -= Math.floor(u) + 0.5;
+  v -= j + 2 * u * u;
+  if (v < 0) {
+    // below the round edge the row underneath shows
+    u = 0.5 - Math.abs(u);
+    v = 1 + v + 2 * (0.5 - u) * (0.5 - u) - 2 * u * u;
+  }
+  return (1 - v / 1.5 - u * u) * 0.1;
+}
+// how the bumps tilt the surface at the last hit, as a direction to take from the normal
+let ux = 0,
+  uy = 0,
+  uz = 0;
+function bump(M, o) {
+  const x = lx * o.s[0] * M.k,
+    y = ly * o.s[1] * M.k,
+    z = lz * o.s[2] * M.k,
+    e = 0.005,
+    h = height(M, o, x, y, z),
+    f = (2 * M.rise) / e,
+    a = (height(M, o, x + e, y, z) - h) * f,
+    b = (height(M, o, x, y + e, z) - h) * f,
+    c = (height(M, o, x, y, z + e) - h) * f,
+    R = o.R,
+    l = Math.min(1, 1.2 / (Math.hypot(a, b, c) || 1)); // edges of scales are steep
+  ux = (R[0] * a + R[1] * b + R[2] * c) * l;
+  uy = (R[3] * a + R[4] * b + R[5] * c) * l;
+  uz = (R[6] * a + R[7] * b + R[8] * c) * l;
+}
 // ---------- particles ----------
 // adds the particles between the eye and distance T to the color in r0, g0, b0
 function haze(ox, oy, oz, dx, dy, dz, T) {
@@ -894,6 +969,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     glow = 0,
     bend = 1,
     blur = 0,
+    rough = false,
     gs,
     r,
     g,
@@ -958,6 +1034,10 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     bend = M.bend;
     blur = M.blur;
     gs *= 1 - 0.6 * blur;
+    if (M.bump) {
+      rough = true;
+      bump(M, o);
+    }
   }
   const cr = r,
     cg = g,
@@ -969,6 +1049,26 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     n2 = -n2;
     n3 = -n3;
     dn = -dn;
+  }
+  // the real surface, before the bumps
+  const N = [n1, n2, n3];
+  if (rough) {
+    // only the part along the surface, and never facing away from the eye
+    const q = ux * n1 + uy * n2 + uz * n3,
+      t = ins ? 1 : -1;
+    n1 += t * (ux - q * N[0]);
+    n2 += t * (uy - q * N[1]);
+    n3 += t * (uz - q * N[2]);
+    let l = 1 / Math.hypot(n1, n2, n3);
+    const over = Math.max((dx * n1 + dy * n2 + dz * n3) * l + 0.02, 0);
+    n1 = n1 * l - dx * over;
+    n2 = n2 * l - dy * over;
+    n3 = n3 * l - dz * over;
+    l = 1 / Math.hypot(n1, n2, n3);
+    n1 *= l;
+    n2 *= l;
+    n3 *= l;
+    dn = dx * n1 + dy * n2 + dz * n3;
   }
   const e = 1e-3,
     sharp = 90 / (1 + 8 * blur), // a blurry surface has wide, weak highlights
@@ -1063,13 +1163,20 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     if (K.refl && refl > 0.02) {
       const X = x + n1 * e,
         Y = y + n2 * e,
-        Z = z + n3 * e,
-        a = dx - 2 * dn * n1,
+        Z = z + n3 * e;
+      let a = dx - 2 * dn * n1,
         c = dy - 2 * dn * n2,
         d = dz - 2 * dn * n3;
+      if (rough) {
+        // a bump must not send the reflection into the shape
+        const q = 2 * Math.min(a * N[0] + c * N[1] + d * N[2], 0);
+        a -= q * N[0];
+        c -= q * N[1];
+        d -= q * N[2];
+      }
       // fewer rays where they are hard to see: weak reflections, and inside others
       if (blur)
-        smear(X, Y, Z, [a, c, d], [n1, n2, n3], blur, dep > 1 ? 1 : dep || refl < 0.15 ? 4 : 16, dep + 1);
+        smear(X, Y, Z, [a, c, d], N, blur, dep > 1 ? 1 : dep || refl < 0.15 ? 4 : 16, dep + 1);
       else trace(X, Y, Z, a, c, d, dep + 1);
       const t = I >= 0 && refl > 0.3 && gl < 0.02;
       r = r * (1 - refl) + r0 * refl * (t ? cr : 1);
@@ -1121,7 +1228,7 @@ function cam(c, a) {
     e = [0, 1, 2].map((i) => c.t[i] - f[i] * c.dist);
   e[1] = Math.max(e[1], 0.08);
   const v = 0.54 * c.fov * (a < 1 ? Math.min(1 / a, 1.5) : 1);
-  return { e, f, R, U, h: v * a, v };
+  return { e, f, R, U, h: v * a, v, lens: c.lens || 0, focus: c.focus || c.dist };
 }
 const ray = (c, u, v) => {
   let x = c.f[0] + u * c.h * c.R[0] + v * c.v * c.U[0],
@@ -1130,6 +1237,51 @@ const ray = (c, u, v) => {
   const l = 1 / Math.hypot(x, y, z);
   return [x * l, y * l, z * l];
 };
+// Traces ray q from the camera. With a lens it is the average of rays from a small
+// disc that meet where the picture is in focus, so everything else gets blurry.
+function eye(c, q) {
+  const [x, y, z] = c.e;
+  if (!c.lens) return trace(x, y, z, q[0], q[1], q[2], 0);
+  const n = c.n || 24,
+    far = c.focus / (q[0] * c.f[0] + q[1] * c.f[1] + q[2] * c.f[2]),
+    h = Si(q[0] * 1289.898 + q[1] * 7823.3 + q[2] * 3771.9) * 43758.5453,
+    turn = (h - Math.floor(h)) * 2 * PI;
+  let r = 0,
+    g = 0,
+    b = 0,
+    w = 0,
+    i = 0,
+    lo = 9,
+    hi = -9;
+  for (; i < n; i++) {
+    // ponytail: if the middle and 7 rays around the rim are about as bright, the rest
+    // are skipped, so something very thin and blurry can get lost
+    if (i == 8 && hi - lo < 0.04) break;
+    const j = i && n - i,
+      s = Math.sqrt((j + 0.5) / n) * c.lens * 0.3,
+      a = j * 2.39996 + turn,
+      u = C(a) * s,
+      v = Si(a) * s,
+      X = x + c.R[0] * u + c.U[0] * v,
+      Y = Math.max(y + c.U[1] * v, 0.02), // stay above the floor
+      Z = z + c.R[2] * u + c.U[2] * v,
+      A = x + q[0] * far - X,
+      B = y + q[1] * far - Y,
+      D = z + q[2] * far - Z,
+      l = Math.hypot(A, B, D);
+    trace(X, Y, Z, A / l, B / l, D / l, 0);
+    w += shine();
+    r += r0 = cl(r0, 0, 1);
+    g += g0 = cl(g0, 0, 1);
+    b += b0 = cl(b0, 0, 1);
+    lo = Math.min(lo, r0 + g0 + b0);
+    hi = Math.max(hi, r0 + g0 + b0);
+  }
+  r0 = r / i;
+  g0 = g / i;
+  b0 = b / i;
+  gw = w / i;
+}
 const proj = (c, p) => {
   const x = p[0] - c.e[0],
     y = p[1] - c.e[1],
@@ -1160,7 +1312,7 @@ function rows(im, W, H, c, y0, y1, aa) {
             ((x + (i + 0.5) / aa) / W) * 2 - 1,
             1 - ((y + (j + 0.5) / aa) / H) * 2,
           );
-          trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
+          eye(c, q);
           w += shine();
           r += cl(r0, 0, 1);
           g += cl(g0, 0, 1);
@@ -1182,7 +1334,7 @@ function crisp(im, W, H, c, y, cen, aa) {
   const sub = SUB[aa],
     shoot = (x, y) => {
       const q = ray(c, (x / W) * 2 - 1, 1 - (y / H) * 2);
-      trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
+      eye(c, q);
       w0 = shine();
       r0 = cl(r0, 0, 1);
       g0 = cl(g0, 0, 1);

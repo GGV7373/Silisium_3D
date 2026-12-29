@@ -1,7 +1,9 @@
 "use strict";
 // ---------- ready-made scenes and image settings ----------
+// lens: how blurry things out of focus are, 0 = everything is sharp.
+// focus: distance to what is sharp, 0 = the point the camera is aimed at.
 const CAM = (o) =>
-  Object.assign({ yaw: -1, pitch: 3, dist: 10.4, t: [0, 1.55, 2], fov: 1 }, o);
+  Object.assign({ yaw: -1, pitch: 3, dist: 10.4, t: [0, 1.55, 2], fov: 1, lens: 0, focus: 0 }, o);
 const col = (x, z) =>
   [
     O("box", [x, 0.15, z], [0.62, 0.15, 0.62], "Marble"),

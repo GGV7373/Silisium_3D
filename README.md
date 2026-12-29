@@ -41,6 +41,8 @@ again or to see the keyboard shortcuts.
   which also show up in mirrors
 - Chrome, brushed steel, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or
   your own images
+- **Bumps**: scratches, bark and scales on any shape
+- **Background blur** like a real camera, focused where you choose
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, one of the choices you get
   when you press **Render**
@@ -79,7 +81,7 @@ There is no framework and no build step. `index.html` loads the files in `js/` i
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 
-Texture patterns, floor types, lamps and particles exist twice: in `js/raytracer.js` for the final
+Texture patterns, bumps, floor types, lamps and particles exist twice: in `js/raytracer.js` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
 
 The [developer guide](docs/developers.md) explains the rest.

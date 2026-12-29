@@ -17,6 +17,13 @@ const TX = {
   image: "Custom image",
   own: "From model", // the texture that came with a model
 };
+// surfaces that look rough without more triangles; see height() in raytracer.js
+const BUMPS = {
+  none: "None",
+  scratches: "Scratches",
+  bark: "Bark",
+  scales: "Scales",
+};
 // patterns that do not use color 2
 const ONE_COLOR = ["plain", "image", "own"];
 const TY = {
@@ -33,8 +40,8 @@ const TY = {
 };
 // how much see-through materials bend light: 1 = not at all, water 1.33, diamond 2.4
 const BEND = 1.35;
-// pattern, color, color 2, reflection, transparency, gloss, density, glow, bend, blur
-const m = (tex, a, b, refl, glass, gloss, k, glow, bend, blur) => ({
+// pattern, color, color 2, reflection, transparency, gloss, density, glow, bend, blur, bump
+const m = (tex, a, b, refl, glass, gloss, k, glow, bend, blur, bump) => ({
   tex,
   a,
   b,
@@ -45,6 +52,8 @@ const m = (tex, a, b, refl, glass, gloss, k, glow, bend, blur) => ({
   glow: glow || 0,
   bend: bend || BEND,
   blur: blur || 0, // of reflections: 0 is a mirror
+  bump: bump || "none",
+  rise: 0.5, // how high the bumps are
 });
 // one matte color for a piece of an object
 const paint = (a, glow) => m("plain", a, "#808080", 0.02, 0, 0.2, 1, glow);
@@ -68,6 +77,8 @@ const MATS = {
   Lava: m("lava", "#2a1a1c", "#ff7a14", 0.02, 0, 0.2, 1, 0.9),
   Ice: m("clouds", "#8fd0ee", "#f2fcff", 0.18, 0.4, 1, 1, 0, 1.31),
   Neon: m("plain", "#ff3fc8", "#808080", 0.05, 0, 0.6, 1, 0.85),
+  Bark: m("wood", "#8a5a36", "#4a2c18", 0.02, 0, 0.15, 1, 0, 0, 0, "bark"),
+  Scales: m("plain", "#2f9d6a", "#808080", 0.12, 0, 0.9, 1, 0, 0, 0, "scales"),
   Leaves: m("granite", "#2f8f4a", "#174f33", 0.02, 0, 0.15),
 };
 let nid = 1;

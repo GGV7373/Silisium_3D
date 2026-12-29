@@ -577,7 +577,7 @@ function materialUI(T, M, al, own) {
       () => M.b,
       al((M, v) => (M.b = v)),
     );
-  if (M.tex != "plain" && M.tex != "own")
+  if ((M.tex != "plain" && M.tex != "own") || (M.bump || "none") != "none")
     slider(
       T,
       "Density",
@@ -605,6 +605,23 @@ function materialUI(T, M, al, own) {
     () => M.blur || 0,
     al((M, v) => (M.blur = cl(v, 0, 1))),
   );
+  pick(
+    T,
+    "Bump",
+    BUMPS,
+    () => M.bump || "none",
+    al((M, v) => (M.bump = v)),
+  );
+  if (BUMPS[M.bump] && M.bump != "none")
+    slider(
+      T,
+      "Bump height",
+      0,
+      1,
+      0.01,
+      () => M.rise ?? 0.5,
+      al((M, v) => (M.rise = cl(v, 0, 1))),
+    );
   slider(
     T,
     "Transparency",
@@ -966,6 +983,43 @@ function panel() {
     0.05,
     () => S.cam.t[1],
     (v) => (S.cam.t[1] = v),
+  );
+  slider(
+    D,
+    "Background blur",
+    0,
+    1,
+    0.01,
+    () => S.cam.lens || 0,
+    (v) => (S.cam.lens = cl(v, 0, 1)),
+  );
+  slider(
+    D,
+    "Focus distance",
+    0.5,
+    50,
+    0.1,
+    () => S.cam.focus || S.cam.dist,
+    (v) => (S.cam.focus = cl(v, 0.5, 200)),
+  );
+  D.append(
+    el("button", {
+      textContent: "Focus on selected shape",
+      onclick() {
+        const n = selO();
+        if (busy) return;
+        if (!n.length) return say("Select a shape first.");
+        const B = bnds(n),
+          c = cam(S.cam, 1),
+          d = c.e.reduce((s, v, i) => s + ((B[0][i] + B[1][i]) / 2 - v) * c.f[i], 0);
+        if (d < 0.5) return say("That shape is behind the camera or too close.");
+        S.cam.focus = d;
+        S.cam.lens ||= 0.5;
+        panel();
+        change();
+        say("The camera is focused on the selected shape.");
+      },
+    }),
   );
   viewsUI(D);
   const n = el("input", {

@@ -36,7 +36,7 @@ vec3 gm(vec3 c){return pow(clamp(c,0.,1.),vec3(.92));}
 `;
   const FO =
     CM +
-    `in vec3 L,W,Nn,Ln;in vec2 uv;uniform vec3 ca,cb,siz,es;uniform float refl,blr,gla,glo,k,glw,far,bnd;uniform int tx,ty,mode;
+    `in vec3 L,W,Nn,Ln;in vec2 uv;uniform vec3 ca,cb,siz,es;uniform mat3 M;uniform float rise;uniform int bk;uniform float refl,blr,gla,glo,k,glw,far,bnd;uniform int tx,ty,mode;
 vec3 tex(){if(tx==11){vec4 c=texture(uI,uv);return c.rgb/max(c.a,.01)*ca;}float t=0.;vec3 q=L*siz*k;if(tx==1){t=(1.-clamp(abs(sin((q.x+q.z)*3.+q.y*2.2+9.*fbm(q.x*1.5+q.z+20.,q.y*1.5+20.,5)))*2.4,0.,1.))*.75;}
 else if(tx==2){float r=length(vec2(q.x,q.z+.35))*7.+2.2*fbm(q.x+9.,q.y*.7+q.z+9.,3);t=fract(r);t=t<.8?t/.8:(1.-t)*5.;t=t*.8+.2*ns(q.x*28.,q.y*2.5+q.z*3.);}
 else if(tx==3){if(ty==0||ty==6){float l=length(L);t=float((int(floor((atan(L.x,L.z)/3.14159265+1.)*6.*k))+int(floor(acos(clamp(L.y/l,-1.,1.))/3.14159265*6.*k)))&1);}else{ivec3 i=ivec3(floor(q*2.+50.001));t=float((i.x+i.y+i.z)&1);}}
@@ -48,9 +48,17 @@ else if(tx==8){t=clamp(1.-abs(ns(q.x*4.+q.z*2.+9.,q.y*5.+7.)+ns(q.x*7.-q.z*3.+40
 else if(tx==9)t=clamp(L.y*.55+.5+(fbm(q.x*5.+q.z*3.+20.,q.y*2.2-q.z+20.,4)-.47)*2.2,0.,1.);
 else if(tx==10)t=clamp(1.15-abs(fbm(q.x*1.8+q.z+20.,q.y*1.8-q.z*1.3+20.,4)-.47)*14.,0.,1.);
 return mix(ca,cb,t);}
+// bumps: see height() and bump() in raytracer.js
+float hgt(vec3 q){if(bk==1){float h=0.;for(int i=0;i<3;i++){float I=float(i),c=cos(I*1.1+.3),s=sin(I*1.1+.3),p=q.x*c+q.y*s+q.z*.7,r=q.y*c-q.x*s+q.z*.5;h-=clamp(1.-abs(ns(p*9.+I*31.,r*.7+I*17.)-.5)*8.,0.,1.)*clamp((ns(r*1.3+I*13.,p*2.+50.)-.45)*6.,0.,1.);}return h*.008;}
+if(bk==2)return (.5-abs(ns(q.x*6.+q.y*.4+20.,q.z*6.+q.y*.9+20.)-.5)+.35*ns(q.x*15.+q.y*2.+5.,q.z*15.-q.y*3.+40.))*.16;
+float u,v;vec3 a=abs(Ln);bool b=ty==0||ty==6;if(b||((ty==2||ty==3)&&a.y<.9)){vec3 l=q/siz;u=atan(l.x,l.z)/3.14159265*max(2.,floor((siz.x+siz.z)*k*4.+.5));v=b?asin(clamp(l.y/length(l),-1.,1.))*siz.y*5.:q.y*5.;}
+else{bool t=a.y>a.x&&a.y>a.z;u=(t?q.x:a.x>a.z?q.z:q.x)*5.;v=(t?q.z:q.y)*5.;}
+float j=floor(v);u=fract(u+.5*float(int(j)&1))-.5;v-=j+2.*u*u;if(v<0.){u=.5-abs(u);v=1.+v+2.*(.5-u)*(.5-u)-2.*u*u;}return (1.-v/1.5-u*u)*.1;}
+vec3 bmp(vec3 n,vec3 d,float side){vec3 q=L*siz*k;float e=.005,h=hgt(q);vec3 g=vec3(hgt(q+vec3(e,0,0))-h,hgt(q+vec3(0,e,0))-h,hgt(q+vec3(0,0,e))-h)*2.*rise/e;g=M*g*min(1.,1.2/max(length(g),1e-6));
+n=normalize(n-side*(g-dot(g,n)*n));return normalize(n-d*max(dot(d,n)+.02,0.));}
 void main(){if(fl!=5&&e.y>0.&&W.y<-.001)discard;if(tx==11&&texture(uI,uv).a<.5)discard;if(mode==2){float a=1.-gla*.8;vec3 lh,ll=lmp(vec3(W.xz-sun.xz*(max(W.y,0.)/max(sun.y,.05)),0).xzy,vec3(0,1,0),vec3(0,-1,0),0.,lh),s=(amb+ll)/(amb+ll+sc*max(sun.y,0.));O=vec4(mix(vec3(1),s,a),1);return;}
-vec3 d=normalize(W-es),n=normalize(Nn);if(dot(n,d)>0.)n=-n;float gs=glo*(1.-.6*blr),sh=90./(1.+8.*blr);pw=sh;vec3 lh,ll=lmp(W,n,d,gs,lh);pw=90.;vec3 c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.)+ll);b=mix(b,c*1.15,glw);
-vec3 rd=reflect(d,n),er=blr>0.?enb(W+n*.002,rd,blr):env(W+n*.002,rd),eg=env(W,refract(d,n,min(1.08/bnd,1.)));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
+vec3 d=normalize(W-es),n=normalize(Nn);float side=dot(n,d)>0.?-1.:1.;n*=side;vec3 gn=n;if(bk>0)n=bmp(n,d,side);float gs=glo*(1.-.6*blr),sh=90./(1.+8.*blr);pw=sh;vec3 lh,ll=lmp(W,n,d,gs,lh);pw=90.;vec3 c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.)+ll);b=mix(b,c*1.15,glw);
+vec3 rd=reflect(d,n);rd-=2.*min(dot(rd,gn),0.)*gn;vec3 er=blr>0.?enb(W+n*.002,rd,blr):env(W+n*.002,rd),eg=env(W,refract(d,n,min(1.08/bnd,1.)));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
 b=mix(b,er*(refl>.3&&gla<.02?c:vec3(1)),rf*ro);b+=pow(max(dot(n,normalize(sun-d)),0.),sh)*gs*step(0.,dot(n,sun))+lh;b=mix(b,hz,far*(1.-exp(-pow(length(W-es)/60.,1.5))));O=vec4(gm(b),mode==1?fr:1.);}`;
   const VB = `#version 300 es
 void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`,
@@ -189,7 +197,8 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
     IT = new WeakMap(),
     FI = ["check", "water", "marble", "grid", "plain", "none"],
     TI = Object.keys(TX),
-    TT = Object.keys(TY);
+    TT = Object.keys(TY),
+    BK = Object.keys(BUMPS);
   let key = "",
     sw = 0,
     skc = null;
@@ -334,6 +343,8 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
           g.uniform3fv(u.cb, M.b);
           g.uniform1f(u.refl, M.refl);
           g.uniform1f(u.blr, M.blur);
+          g.uniform1i(u.bk, M.bump ? BK.indexOf(M.bump) : 0);
+          g.uniform1f(u.rise, M.rise);
           g.uniform1f(u.gla, M.glass);
           g.uniform1f(u.glo, M.gloss);
           g.uniform1f(u.k, M.k);

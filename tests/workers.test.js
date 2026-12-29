@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, ray(c, u, 0)); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -34,7 +34,7 @@ D.MESH[skinned].pic.px = {
 // every pattern, shape and effect, on every floor
 const o = [];
 Object.keys(D.TX).forEach((t, i) =>
-  o.push(D.O("sphere", [i - 5, 0.5, 2], [0.5, 0.5, 0.5], { ...D.MATS.Glass, tex: t, blur: i % 3 ? 0 : 0.4, glow: i % 2 ? 0.3 : 0 })),
+  o.push(D.O("sphere", [i - 5, 0.5, 2], [0.5, 0.5, 0.5], { ...D.MATS.Glass, tex: t, blur: i % 3 ? 0 : 0.4, bump: Object.keys(D.BUMPS)[i % 4], glow: i % 2 ? 0.3 : 0 })),
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
@@ -62,7 +62,7 @@ for (const floor in D.FL)
     const K = D.comp({ w: D.W0({ floor, soft: sharp ? 0.6 : 0 }), o });
     // the picture data normally comes from an <img>, which Node does not have
     K.o.find((q) => q.m.tex == "image").m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
-    const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, c, sharp, aa: 2 },
+    const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, c: { ...c, lens: floor == "check" ? 0.5 : 0 }, sharp, aa: 2 },
       whole = D.work({ ...job, K }, 0, H),
       out = new Uint8ClampedArray(W * H * 4),
       hot = new Uint8Array(W * H);
@@ -185,6 +185,46 @@ for (const floor in D.FL)
   assert(jump(soft) < jump(clear) * 0.6, "not blurry");
   assert(Math.abs(mean(soft) - mean(clear)) < 0.15 * mean(clear), "wrong brightness");
   assert.deepEqual(line(0.4), soft, "must look the same every time");
+}
+// bumps: every pattern shades a flat side, height 0 is flat, and there is no seam on a ball
+{
+  const mat = (bump, rise) => ({ ...D.MATS.Plastic, refl: 0, gloss: 0, bump, rise }),
+    line = (type, bump, rise, turn) => {
+      const K = D.comp({ w: D.W0({ floor: "none", shad: false }), o: [D.O(type, [0, 0, 0], [1, 1, 1], mat(bump, rise), turn)] });
+      return Array.from({ length: 200 }, (_, i) => D.at(K, [i / 250 - 0.4, 0.33, -5], [0, 0, 1]));
+    },
+    flat = line("box", "none", 0.5);
+  assert.deepEqual(line("box", undefined, undefined), flat, "old scenes changed");
+  for (const k of Object.keys(D.BUMPS).filter((k) => k != "none")) {
+    assert.deepEqual(line("box", k, 0), flat, `${k}: height 0 must be flat`);
+    const tones = (a) => new Set(a.map((v) => v.toFixed(3))).size;
+    assert(tones(line("box", k, 0.5)) > tones(flat) + 5, `${k} does nothing`);
+    for (const type of ["box", "sphere", "cyl", "cone", "torus", "octa"])
+      assert(line(type, k, 1, 30).every(Number.isFinite), `${k} on ${type}`);
+  }
+}
+// lens: what is in focus stays sharp, the rest gets blurry, and 0 changes nothing
+{
+  const K = D.comp({
+      w: D.W0({ floor: "none", shad: false, clouds: 0, planet: 0, mount: 0, stars: false }),
+      o: [[-5, 1, 0], [7, 1, 20]].map((p) => D.O("box", p, [5, 9, 0.01], { ...D.MATS.Neon, a: "#000000", glow: 1, refl: 0, gloss: 0 })),
+    }),
+    shot = (cam) => {
+      const c = D.cam(D.CAM({ yaw: 0, pitch: 0, dist: 8, t: [0, 1, 0], ...cam }), 1);
+      return Array.from({ length: 161 }, (_, i) => D.see(K, c, i / 80 - 1));
+    },
+    // pixels that changed near the edge of the close box, and near the far box
+    moved = (a, b, lo, hi) => a.slice(lo, hi).filter((v, i) => Math.abs(v - b[lo + i]) > 0.1).length,
+    sharp = shot({}),
+    old = shot({ lens: undefined, focus: undefined }),
+    // the far edge of the far box is at x = 12, z = 20
+    far = 80 + Math.round((80 * 12) / 28 / 0.54);
+  assert.deepEqual(old, sharp, "old cameras changed");
+  const near = shot({ lens: 1 }),
+    back = shot({ lens: 1, focus: 28 });
+  assert(moved(near, sharp, far - 8, far + 9) > 2, "the background is not blurry");
+  assert(moved(back, sharp, far - 8, far + 9) <= 1, "the focus is in the wrong place");
+  assert(moved(back, sharp, 70, 91) > moved(near, sharp, 70, 91), "the front is not blurry");
 }
 // the picture of a model: the right corner of it in the right place, holes let rays through,
 // also when bent, and parts that share a picture save it once

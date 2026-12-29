@@ -44,10 +44,12 @@ const MAX_CAMS = 20, // saved cameras in a scene
 const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
 function cleanCam(q) {
   const c = CAM();
-  for (const k of ["yaw", "pitch", "dist", "fov"])
+  for (const k of ["yaw", "pitch", "dist", "fov", "lens", "focus"])
     c[k] = num(q?.[k], -1e4, 1e4, c[k]);
   c.dist = cl(c.dist, 1.5, 50);
   c.fov = cl(c.fov, 0.2, 3);
+  c.lens = cl(c.lens, 0, 1);
+  c.focus = cl(c.focus, 0, 200);
   c.t = v3(q?.t, -100, 100, 1);
   return c;
 }
@@ -127,6 +129,8 @@ function clean(q) {
               glow: num(M.glow, 0, 1, 0),
               bend: num(M.bend, 1, 3, BEND),
               blur: num(M.blur, 0, 1, 0),
+              bump: Object.hasOwn(BUMPS, M.bump) ? M.bump : "none",
+              rise: num(M.rise, 0, 1, 0.5),
             },
             /^data:image\//.test(M.src) ? { src: M.src } : {},
           ),

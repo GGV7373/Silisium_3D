@@ -111,9 +111,10 @@ Press a ready-made surface under **Texture**, then adjust it:
 
 | Slider       | What it does                                                     |
 | ------------ | ---------------------------------------------------------------- |
-| Density      | Makes the pattern finer. Shown for everything except Solid       |
+| Density      | Makes the pattern finer. Shown for everything except Solid without a Bump |
 | Reflection   | How much of a mirror the shape is. Chrome has 0.86               |
 | Blur         | Makes the reflection blurry, like brushed metal. 0 is a mirror. Only shows if there is some Reflection |
+| Bump         | Scratches, bark or scales. **Density** makes them finer and **Bump height** makes them deeper. The outline of the shape stays smooth |
 | Transparency | Lets you see through it. Glass has 0.85                          |
 | Bend light   | How strongly see-through shapes bend what is behind them. 1 is none, water 1.33, glass 1.5, crystal 2.2 |
 | Gloss        | The strength of the bright highlight                             |
@@ -255,6 +256,10 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
   **Lock proportions** changes all three sizes together.
 - **Camera.** **World > Camera** has **Lens**, where low values zoom in like a telephoto
   lens and high values are wide-angle, and **Aim height**.
+- **Background blur.** Under **World > Camera**, turn up **Background blur** to make
+  things out of focus blurry. **Focus on selected shape** decides what stays sharp, or set
+  **Focus distance** yourself. Until you do, the point the camera is aimed at is sharp.
+  While you move things everything looks sharp; stop for a moment to see the blur.
 - **Saved cameras.** Press **Save this camera** under **World > Camera** to keep the
   current view, and give it a name. **Show** goes back to it. They are saved with the
   scene, up to 20 of them.
@@ -285,7 +290,7 @@ judge the light.
 
 ### What makes a render slow
 
-Large sizes, **Extra smooth** edges, glass, blurry reflections, facing mirrors, many lamps and dense effects
+Large sizes, **Extra smooth** edges, glass, blurry reflections, background blur, facing mirrors, many lamps and dense effects
 all cost time. Test with **Tiny** size and go up at the end.
 
 ### Limits

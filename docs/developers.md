@@ -25,7 +25,7 @@ node tests/workers.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, placement and error messages                  |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -40,8 +40,8 @@ Each of these is one entry in a list, and gets its own button. Run
 ### A material
 
 In `MATS` in [js/objects.js](../js/objects.js). The values are pattern, color, color 2,
-reflection, transparency, gloss, density, glow, how much it bends light and blur. The last four
-can be left out.
+reflection, transparency, gloss, density, glow, how much it bends light, blur and bump (a key in
+`BUMPS`). The last five can be left out.
 
 ```js
 "Red glass": m("plain", "#ff3b3b", "#808080", 0.12, 0.8, 1),
@@ -232,6 +232,7 @@ change in `raytracer.js` must usually be changed in `webgl.js` too.**
 | To add                | Change these                                                             |
 | --------------------- | ------------------------------------------------------------------------ |
 | A texture pattern     | `TX`, `tex()` in `raytracer.js`, and in `webgl.js` both `tex()` and the pattern numbers in `draw()` |
+| A bump pattern        | `BUMPS`, `height()` in `raytracer.js`, and `hgt()` in `webgl.js`, which uses the order of the list |
 | A floor               | `FL`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
 | A shape type          | `TY`, `loc()`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
 | A particle kind       | The constants in `effects.js`, `haze()`, `FP` in `webgl.js`, and `data` in `workers.js` |
@@ -278,7 +279,8 @@ in everything you leave out. This is a complete file:
 }
 ```
 
-Only the list `S.o` is required, and it may hold up to 1,000 shapes. Saved cameras go in
+Only the list `S.o` is required, and it may hold up to 1,000 shapes. In `cam`, `lens` (0 to 1) is
+the background blur and `focus` the distance to what is sharp, where 0 means `dist`. Saved cameras go in
 `S.cams`: up to 20, each like `cam` with a name in `n`.
 
 | Field of a shape | Meaning                                                              |
@@ -290,7 +292,7 @@ Only the list `S.o` is required, and it may hold up to 1,000 shapes. Saved camer
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation) and `n` (hills, 0.5 to 12)               |
 | `light`          | Lamp strength, 0 to 16                                               |
-| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) and `blur` (of reflections, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
+| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |

@@ -16,14 +16,15 @@
 ## Materials
 
 - [x] **Real textures on models**: GLB models keep theirs, also with holes for leaves (large)
-- [ ] **Bump**: scratches, bark and scales without more triangles (medium)
+- [x] **Bump**: scratches, bark and scales without more triangles, in the Texture tab (medium)
 - [x] **Blurry reflections**: the Blur slider in the Texture tab, and Brushed steel (medium)
 - [x] **Glass strength**: the Bend light slider in the Texture tab (small)
 
 ## Render options
 
 - [x] ⭐ **Use all processor cores** (medium)
-- [ ] **Depth of field and motion blur** (medium)
+- [x] **Depth of field**: Background blur and Focus distance, under Camera in the World tab (medium)
+- [ ] **Motion blur** (medium)
 - [x] **Retro filters**: scan lines, film grain, VHS (small)
 - [x] **Saved cameras**: switch between the wide and shoulder shots (small)
 - [ ] **Camera flight to video** (large)
