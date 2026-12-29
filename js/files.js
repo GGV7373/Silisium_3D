@@ -250,6 +250,7 @@ const mainFile = (a) => a.find((f) => /\.obj$/i.test(f.name)) || a[0];
 // `all` has every file that came with f, such as the colors of an OBJ model
 async function take(f, on, all = [f]) {
   if (busy) return say("Wait until the render is finished.");
+  if ($("pose").open) return;
   if (shown) leave();
   const x = f.name.split(".").pop().toLowerCase();
   try {
@@ -285,8 +286,10 @@ async function take(f, on, all = [f]) {
           note = " For its colors, choose the .obj, .mtl and image files together.";
       }
       if (T && !T.plain) a = partsOf(T, name);
-      else if (x == "glb") a = await readGLB(await f.arrayBuffer(), name);
-      else {
+      else if (x == "glb") {
+        a = await readGLB(await f.arrayBuffer(), name, choosePose);
+        if (!a) return say(f.name + " was not added.");
+      } else {
         const id = addMesh(T ? T.pos : readSTL(await f.arrayBuffer())),
           s = MESH[id].dim.map((q) => q * 1.2),
           o = O("mesh", [0, s[1], 0], s, "Marble");

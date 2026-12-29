@@ -7,8 +7,8 @@ const fs = require("fs"),
 const src = ["utils", "worlds", "objects", "scenes", "mesh", "glb"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
-const { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf } = new Function(
-  src + "\nconst newG = () => 1; return { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf };",
+const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf } = new Function(
+  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf };",
 )();
 // a stand-in for the browser's own; the pictures are never read here
 global.Image = class {};
@@ -135,6 +135,73 @@ const mesh = (material) => ({
     const uv = [5.25, -3, 6.5, -2.5, 5.25, -2],
       M = MESH[addMesh(tri, uv, "data:image/png;base64,")];
     M.uv.forEach((v, i) => assert(Math.abs(v - (uv[i] - (i % 2 ? -3 : 5))) < 1e-4, "repeat"));
+  }
+  // poses: a triangle on a bone, moved by animations of every kind, and a shape key
+  {
+    const data = [],
+      views = [],
+      accessors = [],
+      add = (type, count, v, more) => {
+        views.push({ buffer: 0, byteOffset: data.length * 4, byteLength: v.length * 4 });
+        data.push(...v);
+        return accessors.push({ bufferView: views.length - 1, componentType: 5126, type, count, ...more }) - 1;
+      },
+      half = Math.SQRT1_2,
+      place = add("VEC3", 3, tri),
+      joints = add("VEC4", 3, Array(12).fill(0)),
+      weights = add("VEC4", 3, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+      time = add("SCALAR", 2, [1, 3]),
+      // from no turn to a quarter turn left around z, written the long way around
+      turn = add("VEC4", 2, [0, 0, 0, 1, 0, 0, -half, -half]),
+      step = add("VEC3", 2, [0, 0, 0, 4, 0, 0]),
+      cubic = add("VEC3", 6, [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0]),
+      keyed = add("SCALAR", 2, [0, 1]),
+      // a shape key that only moves point 1, stored as the numbers that differ
+      where = add("SCALAR", 1, [1]),
+      moved = add("VEC3", 1, [0, 0, 5]);
+    accessors.push({
+      componentType: 5126, type: "VEC3", count: 3,
+      sparse: { count: 1, indices: { bufferView: where, componentType: 5126 }, values: { bufferView: moved } },
+    });
+    const anim = (node, path, output, interpolation, name) => ({
+        name, channels: [{ sampler: 0, target: { node, path } }], samplers: [{ input: time, output, interpolation }],
+      }),
+      rig = {
+        nodes: [{ mesh: 0, skin: 0 }, {}],
+        skins: [{ joints: [1] }],
+        meshes: [{ primitives: [{ attributes: { POSITION: place, JOINTS_0: joints, WEIGHTS_0: weights }, targets: [{ POSITION: accessors.length - 1 }] }] }],
+        accessors, bufferViews: views, buffers: [{ byteLength: data.length * 4 }],
+        animations: [
+          anim(1, "rotation", turn, "LINEAR", "Turn"), anim(1, "translation", step, "STEP"), anim(1, "translation", cubic, "CUBICSPLINE"),
+          anim(0, "weights", keyed), anim(1, "rotation", 99), anim(7, "scale", step),
+        ],
+      },
+      buf = glb(rig, data),
+      G = openGLB(buf),
+      anims = glbAnims(G),
+      // point 1 of the triangle at time t; it starts at 1, 0, 0. z is flipped
+      spot = (i, t) => {
+        const { pos } = glbTriangles(i == null ? G : glbPose(G, anims[i], t), {});
+        return pos.slice(6, 9);
+      },
+      same = (a, b) => a.forEach((v, k) => near(Math.fround(v), Math.fround(b[k])));
+    assert.deepEqual(anims.map((a) => a.name), ["Turn", "Animation 2", "Animation 3", "Animation 4"], "damaged ones are left out");
+    assert.deepEqual([anims[0].from, anims[0].to], [1, 3]);
+    same(spot(null), [1, 0, 0]);
+    same(spot(0, 0), [1, 0, 0]);
+    same(spot(0, 2), [half, half, 0]);
+    same(spot(0, 1 + 2 / 3), [Math.cos(Math.PI / 6), 0.5, 0]);
+    same(spot(0, 9), [0, 1, 0]);
+    same(spot(1, 2.9), [1, 0, 0]);
+    same(spot(1, 3), [5, 0, 0]);
+    same(spot(2, 2), [2, 0.25, 0]);
+    same(spot(3, 2), [1, 0, -2.5]);
+    same(spot(null), [1, 0, 0]); // the model itself is not changed
+    // the choice is used, cancelling adds nothing, and models that do not move do not ask
+    const [o] = await readGLB(buf, "x", async (G, im, a) => glbTriangles(glbPose(G, a[3], 3), im));
+    assert(o.s[2] > 1, "the pose is not used");
+    assert.equal(await readGLB(buf, "x", async () => null), null);
+    assert.equal((await readGLB(glb(model, tri), "x", assert.fail)).length, 2);
   }
   // OBJ: materials, colors on the points, and marble if there are none
   {

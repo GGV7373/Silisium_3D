@@ -31,36 +31,53 @@ function openGLB(buf) {
   );
   if (packed)
     throw Error("This GLB is compressed. Export it without compression.");
-  return { J, bin };
+  return { J, bin, kept: new Map() };
 }
 
-// numbers of one accessor as a flat array
-function glbNumbers({ J, bin }, i) {
-  const a = J.accessors[i],
-    N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
-    [size, get, max] = {
+// `count` times N numbers from one place in the file, as a flat array
+function glbRead({ J, bin }, view, offset, kind, count, N, normalized) {
+  const [size, get, max] = {
       5120: [1, "getInt8", 127],
       5121: [1, "getUint8", 255],
       5122: [2, "getInt16", 32767],
       5123: [2, "getUint16", 65535],
       5125: [4, "getUint32", 4294967295],
       5126: [4, "getFloat32", 1],
-    }[a.componentType];
-  if (a.sparse || a.bufferView == null)
-    throw Error("This GLB stores its shape in a way that is not supported.");
-  const v = J.bufferViews[a.bufferView];
+    }[kind],
+    v = J.bufferViews[view];
   if (J.buffers[v.buffer].uri)
     throw Error("This GLB needs extra files. Export it as one single file.");
-  const start = (v.byteOffset || 0) + (a.byteOffset || 0),
+  const start = (v.byteOffset || 0) + (offset || 0),
     step = v.byteStride || N * size;
-  if (start + (a.count - 1) * step + N * size > bin.byteLength)
+  if (start + (count - 1) * step + N * size > bin.byteLength)
     throw RangeError();
-  const out = new Float64Array(a.count * N);
-  for (let k = 0; k < a.count; k++)
+  const out = new Float64Array(count * N);
+  for (let k = 0; k < count; k++)
     for (let c = 0; c < N; c++) {
       const n = bin[get](start + k * step + c * size, true);
-      out[k * N + c] = a.normalized ? Math.max(n / max, -1) : n;
+      out[k * N + c] = normalized ? Math.max(n / max, -1) : n;
     }
+  return out;
+}
+// Numbers of one accessor as a flat array. They are kept for the next pose, so do not
+// change them.
+function glbNumbers(G, i) {
+  if (G.kept.has(i)) return G.kept.get(i);
+  const a = G.J.accessors[i],
+    N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
+    out =
+      a.bufferView == null
+        ? new Float64Array(a.count * N)
+        : glbRead(G, a.bufferView, a.byteOffset, a.componentType, a.count, N, a.normalized);
+  // a few numbers that differ from the rest, common in shape keys
+  if (a.sparse) {
+    const { count, indices: q, values: v } = a.sparse,
+      at = glbRead(G, q.bufferView, q.byteOffset, q.componentType, count, 1),
+      to = glbRead(G, v.bufferView, v.byteOffset, a.componentType, count, N, a.normalized);
+    at.forEach((p, k) => out.set(to.subarray(k * N, k * N + N), p * N));
+  } else if (a.bufferView == null)
+    throw Error("This GLB stores its shape in a way that is not supported.");
+  G.kept.set(i, out);
   return out;
 }
 
@@ -92,6 +109,85 @@ function nodeMatrix(n) {
     ...t,
     1,
   ];
+}
+
+// ---------- poses ----------
+// The value of an animated setting at time t
+function glbMoment(G, { input, output, interpolation }, t, turn) {
+  const T = glbNumbers(G, input),
+    V = glbNumbers(G, output),
+    cubic = interpolation == "CUBICSPLINE",
+    per = cubic ? 3 : 1, // cubic ones have a speed before and after each value
+    N = V.length / T.length / per,
+    get = (k, part) => Array.from(V.subarray((k * per + part) * N, (k * per + part + 1) * N)),
+    val = (k) => get(k, cubic ? 1 : 0),
+    end = T.length - 1;
+  if (!(N >= 1) || N % 1) throw RangeError();
+  if (t <= T[0]) return val(0);
+  if (t >= T[end]) return val(end);
+  let i = 0;
+  while (t >= T[i + 1]) i++;
+  if (interpolation == "STEP") return val(i);
+  const d = T[i + 1] - T[i],
+    u = (t - T[i]) / d,
+    a = val(i),
+    b = val(i + 1);
+  let out;
+  if (cubic) {
+    const v = get(i, 2),
+      w = get(i + 1, 0),
+      m = u * u * (3 - 2 * u);
+    out = a.map(
+      (p, k) =>
+        p * (1 - m) + b[k] * m + d * u * (1 - u) * (v[k] * (1 - u) - w[k] * u),
+    );
+  } else {
+    let p = 1 - u,
+      q = u;
+    if (turn) {
+      // along the shortest way around, at an even speed
+      const dot = a.reduce((s, v, k) => s + v * b[k], 0),
+        g = Math.acos(Math.min(Math.abs(dot), 1));
+      if (g > 1e-4) {
+        p = Si(g * (1 - u)) / Si(g);
+        q = Si(g * u) / Si(g);
+      }
+      if (dot < 0) q = -q;
+    }
+    out = a.map((v, k) => v * p + b[k] * q);
+  }
+  const l = turn ? Math.hypot(...out) || 1 : 1;
+  return out.map((v) => v / l);
+}
+const GLB_MOVES = ["translation", "rotation", "scale", "weights"];
+// model G as it is at time t of an animation
+function glbPose(G, { channels }, t) {
+  const nodes = G.J.nodes.map((n) => ({ ...n }));
+  for (const { s, node, path } of channels)
+    nodes[node][path] = glbMoment(G, s, t, path == "rotation");
+  return { ...G, J: { ...G.J, nodes } };
+}
+// the animations in the file, without those that cannot be read
+function glbAnims(G) {
+  return (G.J.animations || []).flatMap((a, i) => {
+    try {
+      const channels = a.channels
+          .filter((c) => G.J.nodes[c.target.node] && GLB_MOVES.includes(c.target.path))
+          .map((c) => ({ s: a.samplers[c.sampler], node: c.target.node, path: c.target.path })),
+        times = channels.map((c) => glbNumbers(G, c.s.input)),
+        q = {
+          name: String(a.name || "Animation " + (i + 1)).slice(0, 60),
+          channels,
+          from: Math.min(...times.map((T) => T[0])),
+          to: Math.max(...times.map((T) => T.at(-1))),
+        };
+      if (!channels.length || !Number.isFinite(q.to - q.from)) return [];
+      glbPose(G, q, q.from);
+      return [q];
+    } catch {
+      return [];
+    }
+  });
 }
 
 // the pixels of a picture, at most 1024 wide, or null if it cannot be read
@@ -181,12 +277,14 @@ function glbTriangles(G, images) {
         mul4(world[j] || I, inv ? inv.subarray(k * 16, k * 16 + 16) : I),
       );
     }
+    // how much of each shape key, such as a smile
+    const keys = node.weights || J.meshes[node.mesh].weights || [];
     for (const p of J.meshes[node.mesh].primitives) {
       const mode = p.mode ?? 4;
       if (mode < 4 || p.attributes.POSITION == null) continue;
       const at = (n) =>
           p.attributes[n] == null ? null : glbNumbers(G, p.attributes[n]),
-        P = at("POSITION"),
+        P = at("POSITION").slice(),
         joints = bones && at("JOINTS_0"),
         weights = joints && at("WEIGHTS_0"),
         colors = at("COLOR_0"),
@@ -195,6 +293,10 @@ function glbTriangles(G, images) {
         count = ids ? ids.length : P.length / 3,
         id = (k) => (ids ? ids[k] : k),
         paint = glbPaint(J, p, at, images);
+      (p.targets || []).forEach((q, k) => {
+        if (keys[k] && q.POSITION != null)
+          glbNumbers(G, q.POSITION).forEach((v, i) => (P[i] += v * keys[k]));
+      });
       // move all points to their place in the scene; z is flipped because this
       // program has z pointing away from the viewer
       const V = new Float64Array(P.length);
@@ -500,10 +602,15 @@ function partsOf(T, name) {
     return parts.length > 1 ? Object.assign(o, { g, gn: name }) : o;
   });
 }
-async function readGLB(buf, name) {
+// `choose` gets the model, its pictures and its animations, and gives back the triangles
+// of the pose to use. Without a choice the model is as it was saved. Null means cancelled.
+async function readGLB(buf, name, choose) {
   try {
     const G = openGLB(buf),
-      T = glbTriangles(G, await glbImages(G));
+      images = await glbImages(G),
+      anims = choose ? glbAnims(G) : [],
+      T = anims.length ? await choose(G, images, anims) : glbTriangles(G, images);
+    if (!T) return null;
     if (!T.surf.length) throw Error("No faces found in the file.");
     return partsOf(T, name);
   } catch (e) {

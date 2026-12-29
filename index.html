@@ -127,6 +127,16 @@
         ><button id="go" class="hot" autofocus>Start render</button>
       </div>
     </dialog>
+    <dialog id="pose" aria-labelledby="poseh">
+      <h2 id="poseh">Choose a pose</h2>
+      <p>This model can move. Choose how it should stand in your scene.</p>
+      <canvas id="posec" width="480" height="320" role="img" aria-label="The model in this pose"></canvas>
+      <div id="posef"></div>
+      <div class="foot">
+        <button id="poseno">Cancel</button
+        ><button id="poseok" class="hot">Add model</button>
+      </div>
+    </dialog>
     <dialog id="help" aria-labelledby="helph">
       <h2 id="helph">How to use Silisium 3D</h2>
       <button id="tourb" class="hot">Start the tutorial</button>
@@ -190,6 +200,7 @@
     <script src="js/scenes.js"></script>
     <script src="js/mesh.js"></script>
     <script src="js/glb.js"></script>
+    <script src="js/pose.js"></script>
     <script src="js/raytracer.js"></script>
     <script src="js/build.js"></script>
     <script src="js/webgl.js"></script>

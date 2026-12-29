@@ -35,7 +35,7 @@
 - [x] **OBJ with colors**: choose the .obj, .mtl and image files together (medium)
 - [x] **Glow from GLB files** (small)
 - [x] **Add a scene to a scene**: a switch in the File tab (small)
-- [ ] **Poses from GLB files**: can select different poses when importing (large)
+- [x] **Poses from GLB files**: a window asks which pose, if the model has animations (large)
 
 ## Building tools
 

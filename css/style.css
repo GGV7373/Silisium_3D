@@ -537,7 +537,7 @@ summary {
 }
 
 /* ---------- help and render windows ---------- */
-#rend .foot {
+:is(#rend, #pose) .foot {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -548,7 +548,7 @@ summary {
   background: var(--pan);
   border-top: 2px solid var(--lo);
 }
-#rend p {
+:is(#rend, #pose) p {
   margin: 0;
 }
 dialog {
@@ -561,8 +561,15 @@ dialog {
   border: 3px solid;
   border-color: var(--hi) var(--lo) var(--lo) var(--hi);
 }
-#rend {
+#rend,
+#pose {
   padding-bottom: 0;
+}
+#posec {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  background: #06191e;
 }
 dialog::backdrop {
   background: #0009;

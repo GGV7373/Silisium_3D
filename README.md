@@ -63,7 +63,7 @@ Drag a file onto the picture, or press **Own file**.
 
 | File           | What you get                                                    |
 | -------------- | --------------------------------------------------------------- |
-| `.glb`         | A 3D model with its textures, colors and glow                   |
+| `.glb`         | A 3D model with its textures, colors and glow, in the pose you choose |
 | `.obj`         | A 3D model. Add its `.mtl` and image files at the same time to get colors and textures |
 | `.stl`         | A 3D model in marble; choose another material under **Texture** |
 | Images         | A texture on the shape you drop it on, or a standing picture    |
@@ -73,7 +73,7 @@ Models can have up to 200,000 triangles and be up to 60 MB.
 
 A GLB or OBJ model with colors is split into parts, one for each texture and main color, usually 16 at most. To change one
 color, select the model, press its part under **Parts** and pick a new color under
-**Texture**. Animations are not
+**Texture**. If a GLB model has animations, you choose a pose from them; they are not
 played. Export GLB files without Draco or Meshopt compression.
 
 ## How the code is organized

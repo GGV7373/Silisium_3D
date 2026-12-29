@@ -271,6 +271,8 @@ const askRender = (video) => {
 };
 $("render").onclick = () => askRender();
 $("cancel").onclick = () => $("rend").close();
+$("poseno").onclick = () => $("pose").close();
+$("poseok").onclick = () => $("pose").close("ok");
 $("go").onclick = () => {
   $("rend").close();
   render(film);

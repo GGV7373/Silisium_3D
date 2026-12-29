@@ -215,6 +215,11 @@ images, and drag them in together, or choose them together under **Own file**. D
 themselves, not the folder. Colors saved on the points in the `.obj` are read too. Without any
 colors the model arrives in marble. `.tga` images cannot be read, so save them as PNG first.
 
+**Poses.** If a `.glb` model has animations, a window opens where you choose one under
+**Pose**. Drag **Moment** to stop the movement where you like it. **As in the file** gives the
+model as it was saved, often with its arms straight out. The pose cannot be changed afterwards,
+so import the file again to get another one.
+
 A textured model has the pattern **From model** under **Texture**. **Color** tints it, and
 white leaves it as it is. If you give the model another surface, choose **From model** again
 to get the texture back. Leaves and fences with holes in their texture work too. Models you

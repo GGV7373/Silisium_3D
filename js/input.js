@@ -479,7 +479,7 @@ view.addEventListener(
   { passive: false },
 );
 addEventListener("keydown", (e) => {
-  if ($("help").open || $("rend").open) return;
+  if ($("help").open || $("rend").open || $("pose").open) return;
   const k = e.key.toLowerCase(),
     plain = !(e.ctrlKey || e.metaKey || e.altKey);
   if (k == "escape" && busy) return render();

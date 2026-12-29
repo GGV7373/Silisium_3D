@@ -24,7 +24,7 @@ node tests/workers.test.js
 | Test              | What it checks                                                            |
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
-| `glb.test.js`     | GLB and OBJ import: colors, textures, glow, placement and error messages                  |
+| `glb.test.js`     | GLB and OBJ import: colors, textures, glow, poses, placement and error messages           |
 | `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, retro filters the camera flight and motion blur |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
@@ -148,7 +148,8 @@ pages opened from a folder.
 | `effects.js`    | Particle effects                                                     |
 | `scenes.js`     | Ready-made scenes, the scene `S` and the image settings `OUT`        |
 | `mesh.js`       | OBJ and STL import, and finding what a ray hits in a model           |
-| `glb.js`        | GLB import                                                           |
+| `glb.js`        | GLB import, and models in the pose of an animation                    |
+| `pose.js`       | The window that asks which pose to import                            |
 | `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
 | `build.js`      | Shapes as triangles, bend and twist, terrain, and scatter            |
 | `webgl.js`      | The quick preview on the graphics card                               |
@@ -219,6 +220,12 @@ surfaces. It makes one part per texture. The picture and its coordinates belong 
 `MESH`, not to the material, so undo steps stay small and copies share it. `meshHit()` finds the
 place in the picture and goes on through clear pixels, and `texel()` reads the color. In
 `webgl.js` this is pattern number 11.
+
+### Poses
+
+`glbPose()` gives a copy of an opened GLB where the nodes are as they are at one moment of an
+animation. `glbTriangles()` then works as usual, with bones and shape keys. The pose becomes
+plain triangles, so nothing about bones is kept in the scene.
 
 ### Workers
 
