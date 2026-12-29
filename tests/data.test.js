@@ -111,7 +111,7 @@ for (const m in D.MOVES)
   }
 // a red lamp makes the near side of smoke redder, and leaves glowing dots alone
 {
-  const lamp = [{ p: [-2, 0, 0], c: [2, 0, 0] }],
+  const lamp = [{ p: [-2, 0, 0], c: [2, 0, 0], k: 1 }],
     dim = [0.2, 0.2, 0.2],
     lit = (k) => {
       const o = D.fxObj(k),

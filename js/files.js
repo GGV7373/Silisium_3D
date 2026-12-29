@@ -20,7 +20,7 @@ $("savepng").onclick = () =>
     ? save(fn() + ".webm", pic)
     : pic?.toBlob(
         (b) => save(fn() + (b.type == "image/jpeg" ? ".jpg" : ".png"), b),
-        OUT.type,
+        pic.bare ? "image/png" : OUT.type,
         0.95,
       );
 $("savejson").onclick = () =>
@@ -177,6 +177,8 @@ function clean(q) {
           twist: num(o.twist, -1080, 1080, 0),
           curve: num(o.curve, -360, 360, 0),
           light: num(o.light, 0, 16, 0),
+          ...(hx6(o.lc) ? { lc: o.lc } : {}),
+          ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
           mat: cleanMat(o.mat || {}),
         };
       }),

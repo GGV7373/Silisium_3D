@@ -147,15 +147,17 @@ function aimAt(n, c, to, side) {
 // Any shape or effect with light above 0 is a lamp that shines from its center.
 // ponytail: only the 8 strongest count, since each costs a shadow ray per hit.
 // webgl.js uses the same number.
-const LAMPS = 8;
+const LAMPS = 8,
+  REACH = 20; // units, if nothing else is chosen
+// `lc` is a light color of its own, and `reach` how far the light goes.
 function lampC(o) {
   const M = o.type == "fx" ? o.fx : o.mat,
     a = hex(M.a),
     b = hex(M.b),
     sum = (c) => c[0] + c[1] + c[2],
     two = !ONE_COLOR.includes(M.tex) && sum(b) > sum(a),
-    c = o.type == "fx" ? mixC(a, b, 0.5) : two ? b : a;
-  return { p: o.p, c: c.map((v) => v * o.light * 4) };
+    c = o.lc ? hex(o.lc) : o.type == "fx" ? mixC(a, b, 0.5) : two ? b : a;
+  return { p: o.p, c: c.map((v) => v * o.light * 4), k: (REACH / (o.reach || REACH)) ** 2 };
 }
 const dirOf = (az, al) => {
   az *= PI / 180;
@@ -1010,6 +1012,7 @@ function haze(ox, oy, oz, dx, dy, dz, T) {
   r0 = r0 * see + r + ar;
   g0 = g0 * see + g + ag;
   b0 = b0 * see + b + ab;
+  al = 1 - (1 - al) * see * (1 - Math.min(Math.max(ar, ag, ab), 1));
 }
 // the nearest effect with a particle close to this ray
 function hitFx(ox, oy, oz, dx, dy, dz, T) {
@@ -1030,6 +1033,7 @@ function hitFx(ox, oy, oz, dx, dy, dz, T) {
 }
 // ---------- ray tracing ----------
 let MD = 5,
+  al = 1, // how solid the last ray is, below 1 only with a transparent background
   gw = 0; // glow of the surface the last ray hit
 // How much the last ray should shine in the bloom, from 0 to 1: glowing surfaces,
 // and everything brighter than white, such as sparks and highlights.
@@ -1064,10 +1068,15 @@ function smear(ox, oy, oz, d, N, blur, n, dep) {
   b0 = b / n;
 }
 function trace(ox, oy, oz, dx, dy, dz, dep) {
-  if (!hit(ox, oy, oz, dx, dy, dz)) {
-    sky(dx, dy, dz);
+  const some = hit(ox, oy, oz, dx, dy, dz),
+    // the camera sees neither sky nor floor, but mirrors and glass do
+    bare = K.bare && !dep;
+  if (!some || (bare && hI == -2)) {
+    if (bare) r0 = g0 = b0 = 0;
+    else sky(dx, dy, dz);
+    al = bare ? 0 : 1;
     gw = 0;
-    if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, 1e9);
+    if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, hT);
     return;
   }
   const T = hT,
@@ -1201,7 +1210,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     hr = 0,
     hg = 0,
     hb = 0;
-  for (const { p, c } of K.lamps) {
+  for (const { p, c, k: near } of K.lamps) {
     let a = p[0] - x,
       u = p[1] - y,
       v = p[2] - z;
@@ -1211,7 +1220,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     u /= far;
     v /= far;
     const nl = n1 * a + n2 * u + n3 * v,
-      f = 1 / (1 + q) - 0.0025; // reaches 20 units
+      f = 1 / (1 + q * near) - 0.0025; // 0 where the reach ends
     if (nl <= 0 || f <= 0) continue;
     const w =
       f *
@@ -1329,9 +1338,20 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   g0 = g;
   b0 = b;
   gw = glow;
+  al = 1;
   if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, T);
 }
 const toB = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (Math.pow(v, 0.92) * 255) | 0);
+// Puts a color in the picture. If it is not solid, a is below 1 and the color is already
+// multiplied by it; render() divides again when everything else is done.
+function dot(d, k, r, g, b, a) {
+  const solid = a > 0.999,
+    f = solid ? 1 : a;
+  d[k] = solid ? toB(r) : a && toB(r / a) * f;
+  d[k + 1] = solid ? toB(g) : a && toB(g / a) * f;
+  d[k + 2] = solid ? toB(b) : a && toB(b / a) * f;
+  d[k + 3] = f * 255;
+}
 // ---------- camera ----------
 function cam(c, a) {
   const y = (c.yaw * PI) / 180,
@@ -1378,6 +1398,7 @@ function eye(c, u0, v0, n = c.n || (c.lens ? 24 : 12)) {
     g = 0,
     b = 0,
     w = 0,
+    a0 = 0,
     i = 0,
     lo = 9,
     hi = -9;
@@ -1409,13 +1430,15 @@ function eye(c, u0, v0, n = c.n || (c.lens ? 24 : 12)) {
     r += r0 = cl(r0, 0, 1);
     g += g0 = cl(g0, 0, 1);
     b += b0 = cl(b0, 0, 1);
-    lo = Math.min(lo, r0 + g0 + b0);
-    hi = Math.max(hi, r0 + g0 + b0);
+    a0 += al;
+    lo = Math.min(lo, r0 + g0 + b0 + al);
+    hi = Math.max(hi, r0 + g0 + b0 + al);
   }
   r0 = r / i;
   g0 = g / i;
   b0 = b / i;
   gw = w / i;
+  al = a0 / i;
 }
 const proj = (c, p) => {
   const x = p[0] - c.e[0],
@@ -1441,7 +1464,8 @@ function rows(im, W, H, c, y0, y1, aa) {
       let r = 0,
         g = 0,
         b = 0,
-        w = 0;
+        w = 0,
+        a = 0;
       for (let j = 0; j < aa; j++)
         for (let i = 0; i < aa; i++) {
           eye(
@@ -1450,16 +1474,14 @@ function rows(im, W, H, c, y0, y1, aa) {
             1 - ((y + (j + 0.5) / aa) / H) * 2,
           );
           w += shine();
+          a += al;
           r += cl(r0, 0, 1);
           g += cl(g0, 0, 1);
           b += cl(b0, 0, 1);
         }
       const n = 1 / (aa * aa),
         k = ((y - top) * W + x) * 4;
-      d[k] = toB(r * n);
-      d[k + 1] = toB(g * n);
-      d[k + 2] = toB(b * n);
-      d[k + 3] = 255;
+      dot(d, k, r * n, g * n, b * n, a * n);
       if (im.hot) im.hot[k / 4] = w * n * 255;
     }
 }
@@ -1480,14 +1502,15 @@ function crisp(im, W, H, c, y, cen, aa) {
       y = cl(y, 0, H - 1);
       let l = cen.get(y);
       if (!l) {
-        cen.set(y, (l = new Float32Array(W * 4)));
+        cen.set(y, (l = new Float32Array(W * 5)));
         // also the pixels beside the ones to draw, to find the edges
         for (let x = Math.max(x0 - 1, 0); x < Math.min(x1 + 1, W); x++) {
           shoot(x + 0.5, y + 0.5);
-          l[x * 4] = r0;
-          l[x * 4 + 1] = g0;
-          l[x * 4 + 2] = b0;
-          l[x * 4 + 3] = w0;
+          l[x * 5] = r0;
+          l[x * 5 + 1] = g0;
+          l[x * 5 + 2] = b0;
+          l[x * 5 + 3] = al;
+          l[x * 5 + 4] = w0;
         }
       }
       return l;
@@ -1499,11 +1522,11 @@ function crisp(im, W, H, c, y, cen, aa) {
     top = im.top || 0;
   cen.delete(y - 1);
   for (let x = x0; x < x1; x++) {
-    const i = x * 4,
-      a = x ? i - 4 : i,
-      b = x < W - 1 ? i + 4 : i;
+    const i = x * 5,
+      a = x ? i - 5 : i,
+      b = x < W - 1 ? i + 5 : i;
     let edge = false;
-    for (let k = 0; k < 3 && sub && !edge; k++) {
+    for (let k = 0; k < 4 && sub && !edge; k++) {
       const v = me[i + k];
       edge =
         Math.abs(v - me[a + k]) > 0.05 ||
@@ -1514,7 +1537,8 @@ function crisp(im, W, H, c, y, cen, aa) {
     let r = me[i],
       g = me[i + 1],
       l = me[i + 2],
-      w = me[i + 3];
+      s = me[i + 3],
+      w = me[i + 4];
     if (edge) {
       for (const [u, v] of sub) {
         // motion blur has smoothed the edge already, so fewer rays will do
@@ -1522,19 +1546,18 @@ function crisp(im, W, H, c, y, cen, aa) {
         r += r0;
         g += g0;
         l += b0;
+        s += al;
         w += w0;
       }
       const n = sub.length + 1;
       r /= n;
       g /= n;
       l /= n;
+      s /= n;
       w /= n;
     }
     const k = ((y - top) * W + x) * 4;
-    d[k] = toB(r);
-    d[k + 1] = toB(g);
-    d[k + 2] = toB(l);
-    d[k + 3] = 255;
+    dot(d, k, r, g, l, s);
     if (im.hot) im.hot[k / 4] = w * 255;
   }
 }

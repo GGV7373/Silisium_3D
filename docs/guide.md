@@ -173,7 +173,8 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 - **Dot size**: how large each one is
 - **Strength**: how clearly they show
 - **Variation**: another random version of the same effect
-- **Light**: lets the effect light up the scene
+- **Light**: lets the effect light up the scene. **Light reach** is how far it goes, and **Light has
+  its own color** lets you choose another color than that of the shape
 
 **Muzzle flash**, **Tracers**, **Splatter**, **Fireball**, **Fire blast**, **Steam jet**, **Welding
 sparks**, **Speed lines** and **Meteor** fly to the right, and **Rocket flame** points down. Turn them under
@@ -397,6 +398,7 @@ file. **File type** is beside
 | Size         | Multiplies the shape by 1, 2, 3, 4 or 6. Double size has four times the pixels |
 | Detail       | **Sharp** draws every pixel. **Chunky pixels** draws a small picture and enlarges it, which is also much faster |
 | Colors       | 256, 64 or 16 colors chosen to fit the picture, or all of them           |
+| Background   | **Transparent** leaves out the sky and the floor, for a logo or a website. It is always saved as PNG |
 | Bloom        | A halo around glowing and very bright things                             |
 | Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |
 | Star glints  | Small stars on the highlights of shiny shapes, such as chrome and gold   |
@@ -411,6 +413,10 @@ Bloom, lens flare, star glints, retro filters, limited colors and dithering only
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
 judge the light.
+
+A **Transparent** picture keeps its smooth edges, smoke and glow. Mirrors and glass still show the
+world around them, and shadows on the floor are gone with the floor. Retro filters and videos do not
+use it.
 
 ### Render just one part
 
@@ -430,7 +436,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 
 ### Limits
 
-- Only the 8 strongest lamps shine, and their light reaches about 20 units.
+- Only the 8 strongest lamps shine. Their light reaches 20 units, unless you change **Light reach**.
 - Lamps light up smoke and other effects, but shapes do not cast lamp shadows on them.
 - Textures on models are at most 1024 pixels wide, or 512 if a model has more than three.
   Shine is the same all over a part, and bump textures are not used.

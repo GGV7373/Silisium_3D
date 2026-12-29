@@ -1363,7 +1363,7 @@ function particles(o, R, light, lamps = []) {
         for (const L of lamps) {
           // fades like in trace(); half, since a cloud catches light from all sides
           const q = (L.p[0] - p[0]) ** 2 + (L.p[1] - p[1]) ** 2 + (L.p[2] - p[2]) ** 2,
-            f = Math.max(1 / (1 + q) - 0.0025, 0) * 0.5;
+            f = Math.max(1 / (1 + q * L.k) - 0.0025, 0) * 0.5;
           for (let k = 0; k < 3; k++) l[k] += L.c[k] * f;
         }
         c = c.map((v, k) => Math.min(v * l[k], 1));

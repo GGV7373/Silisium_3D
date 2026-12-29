@@ -440,6 +440,40 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.equal(red(16, 15), red(24, 15), "the halo is not even");
   assert.equal(red(20, 11), red(20, 19), "the halo is not even");
 }
+// lamp settings: the light can have its own color and reach
+{
+  const lit = (q, x = 0) => {
+    const K = D.comp({ w: D.W0({ sky: "night", floor: "plain", shad: false, refl: false }), o: [{ ...D.O("sphere", [0, 6, 0], [0.2, 0.2, 0.2], { ...D.MATS.Neon, a: "#ff0000" }), light: 4, ...q }] });
+    return D.rgb(K, [x, 1, 0], [0, -1, 0]);
+  };
+  const [r, g] = lit({}),
+    dark = lit({ light: 0 }),
+    blue = lit({ lc: "#0000ff" });
+  assert.deepEqual(lit({ reach: 20 }), [r, g, lit({})[2]], "the standard reach changes old scenes");
+  assert(r > dark[0] && Math.abs(g - dark[1]) < 1e-9, "the lamp does not follow the shape");
+  assert(blue[2] > dark[2] && Math.abs(blue[0] - dark[0]) < 1e-9, "the lamp has no color of its own");
+  assert.deepEqual(lit({ reach: 5 }), dark, "the light goes past its reach");
+  assert(lit({ reach: 60 }, 30)[0] > lit({}, 30)[0], "the light does not reach further");
+}
+// a transparent background: nothing where there is no shape, solid shapes, soft edges
+for (const sharp of [true, false]) {
+  const K = D.comp({ w: D.W0(), o: [D.O("sphere", [0, 1.55, 2], [1.5, 1.5, 1.5], "Marble"), { ...D.fxObj("smoke"), p: [3, 1.5, 2] }] }),
+    job = { G: D.G, MD: 2, W, H, cs: [D.cam(D.CAM(), W / H)], sharp, aa: 2 },
+    full = D.work({ ...job, K }, 0, H).data,
+    d = D.work({ ...job, K: { ...K, bare: true } }, 0, H).data,
+    at = (x, y) => (y * W + x) * 4,
+    solid = [];
+  for (let i = 0; i < d.length; i += 4) {
+    assert(d[i] <= d[i + 3] && d[i + 1] <= d[i + 3] && d[i + 2] <= d[i + 3], "a color is stronger than it is solid");
+    if (d[i + 3] == 255) solid.push(i);
+  }
+  assert.equal(d[at(2, 2) + 3], 0, "the sky is not transparent");
+  assert.equal(d[at(2, H - 3) + 3], 0, "the floor is not transparent");
+  assert(solid.includes(at(W / 2, H / 2)), "the ball is not solid");
+  assert(solid.every((i) => [0, 1, 2, 3].every((k) => d[i + k] == full[i + k])), "a solid pixel has another color");
+  const soft = d.filter((v, i) => i % 4 == 3 && v > 0 && v < 255).length;
+  assert(soft > 20, "no soft edges or smoke");
+}
 // lens flare: from a light in view, but not behind a shape, behind the camera or below the hills
 {
   const flare = (saz, salt, o = [], w = {}) => {
@@ -565,6 +599,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
   assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
+  assert.deepEqual((({ lc, reach }) => [lc, reach])(P.clean({ o: [{ type: "box", lc: "#0000ff", reach: 900 }] }).o[0]), ["#0000ff", 200]);
   // own effects keep their settings, and bad ones are replaced
   {
     const own = (fx) => P.clean({ o: [{ type: "fx", fx: { k: "own", ...fx } }] }).o[0].fx,

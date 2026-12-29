@@ -12,7 +12,8 @@
     say = (ok, text) => fetch("/", { method: "POST", body: JSON.stringify({ ok, text }) });
   try {
     // ---------- the preview looks like the ray tracer ----------
-    const W = 160,
+    const pic2 = el("canvas", { width: 320, height: 240 }),
+      W = 160,
       H = 120,
       LIMIT = [4, 25], // for the average and the largest difference, from 0 to 255
       N = 8, // compared in squares of N x N pixels, since edges are drawn differently
@@ -71,6 +72,7 @@
     cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
     cases.haze = [{ haze: 3 }, three(mat())];
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
+    cases["lamp settings"] = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 2, lc: "#ff2040", reach: 7 }]];
     cases["bent shape"] = [{}, [{ ...O("box", [0, 1.4, 0], [0.5, 1.3, 0.5], mat()), twist: 90, curve: 40 }]];
     for (const k of ["smoke", "sparks", "confetti", "bubbles"]) cases["effect " + k] = [{}, [fxObj(k)]];
     if (GLS?.ok) {
@@ -180,6 +182,15 @@
     $("back").click();
     check(!$("res") && !shown, "Back to scene does nothing");
     await wait(600); // the ray-traced preview
+    // a transparent picture
+    Object.assign(OUT, { back: "clear", flare: 0 });
+    render();
+    check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the transparent render does not finish");
+    const q = pic2.getContext("2d");
+    q.drawImage($("res"), 0, 0);
+    const [sky, box] = [[4, 4], [100, 120]].map(([x, y]) => q.getImageData(x, y, 1, 1).data[3]);
+    check(sky < 40 && box == 255, `the background is not transparent: ${sky}, ${box}`);
+    $("back").click();
     log.push("Buttons, mouse, keyboard, panel and render checked.");
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);

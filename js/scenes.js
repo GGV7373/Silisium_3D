@@ -123,6 +123,7 @@ let S,
     deep: 5, // how many times light bounces between mirrors and glass
     cols: 256, // 0 = all colors
     dither: 1,
+    back: "world", // or a transparent background
     bloom: 0, // soft halo around bright things
     flare: 0, // circles from the sun and lamps
     glint: 0, // stars on shiny highlights
@@ -148,6 +149,7 @@ const OPT = {
   deep: { 1: "One", 2: "Two", 5: "Standard", 8: "Extra deep" },
   cols: { 256: "256, like in 1990", 64: "64", 16: "16", 0: "All" },
   dither: { 1: "On", 0: "Off" },
+  back: { world: "The world", clear: "Transparent" },
   bloom: { 0: "Off", 1: "Soft", 2: "Strong" },
   flare: { 0: "Off", 1: "Soft", 2: "Strong" },
   glint: { 0: "Off", 1: "Soft", 2: "Strong" },

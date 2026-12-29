@@ -47,6 +47,7 @@ uniform vec2 hv;
 uniform float fr, ft, ro, far;
 uniform int fl, lnum;
 uniform vec3 lpos[${LAMPS}], lcol[${LAMPS}];
+uniform float lk[${LAMPS}];
 out vec4 O;
 float gg(int a, int b) {
   return texelFetch(uG, ivec2(a & 255, b & 255), 0).r;
@@ -90,7 +91,7 @@ vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
   h = s;
   for (int i = 0; i < lnum; i++) {
     vec3 v = lpos[i] - p;
-    float q = dot(v, v), a = max(1. / (1. + q) - .0025, 0.);
+    float q = dot(v, v), a = max(1. / (1. + q * lk[i]) - .0025, 0.);
     v /= max(sqrt(q), 1e-4);
     float l = dot(n, v);
     if (l <= 0.)
@@ -607,6 +608,7 @@ void main() {
         v("hz", K.hz);
         v("lpos[0]", lpos);
         v("lcol[0]", lcol);
+        u["lk[0]"] && g.uniform1fv(u["lk[0]"], K.lamps.length ? K.lamps.map((l) => l.k) : [1]);
         g.uniform1i(u.lnum, K.lamps.length);
         g.uniform2f(u.hv, cm.h, cm.v);
         g.uniform1f(u.fr, K.fr);

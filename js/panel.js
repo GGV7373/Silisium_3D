@@ -503,6 +503,19 @@ function lightUI(h, N) {
       for (const o of N) o.light = on.includes(o) ? Math.max(v, 0) / on.length : 0;
     },
   );
+  slider(h, "Light reach", 2, 60, 1, () => N[0].reach || REACH, (v) => {
+    for (const o of N) o.reach = cl(v, 1, 200);
+  });
+  check(h, "Light has its own color", () => !!N[0].lc, (v) => {
+    for (const o of N)
+      if (v) o.lc = "#ffffff";
+      else delete o.lc;
+    panel();
+  });
+  if (N[0].lc)
+    color(h, "Light color", () => N[0].lc, (v) => {
+      for (const o of N) o.lc = v;
+    });
 }
 // saved cameras: a name, a button to go there and one to delete
 function viewsUI(D) {
@@ -1144,6 +1157,7 @@ function panel() {
         .join(" × ");
   out(Y, "Size", "scale", px);
   Y.append(h2("Style"));
+  out(Y, "Background", "back");
   pick(
     Y,
     "Detail",
@@ -1179,7 +1193,7 @@ function ui() {
   $("render").textContent = busy ? "Stop" : "Render";
   $("done").hidden = !shown;
   $("savepng").textContent = pic instanceof Blob ? "Save video" : "Save image";
-  $("fs").hidden = pic instanceof Blob;
+  $("fs").hidden = pic instanceof Blob || !!pic?.bare;
   // the finished picture gets its own buttons instead of the editing ones
   for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown || !!part;
   for (const i of ["dup", "del", "drop"]) $(i).disabled = !sel;

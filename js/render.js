@@ -25,6 +25,7 @@ async function render(film, area) {
   glc.className = "now off";
   const me = ++job,
     { sharp, scale, aa, deep, cols, dither, bloom, flare, glint, retro } = OUT,
+    bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
     cs = film ? filmShots(S.cams, OUT.leg, OUT.move, W / H) : [cam(S.cam, W / H)],
@@ -39,6 +40,7 @@ async function render(film, area) {
     z = document.createElement("canvas"),
     t0 = performance.now();
   K = comp(S);
+  K.bare = z.bare = bare;
   z.width = w * px;
   z.height = h * px;
   cv.width = W;
@@ -153,7 +155,9 @@ async function render(film, area) {
     if (bloom) addBloom(im, im.hot, bloom);
     if (glint) addGlints(im, im.hot, cs[f], glint);
     if (flare) addFlare(im, cs[f], flare);
-    if (retro != "none") addRetro(im, retro, f);
+    // the filters are for a whole screen, so they would show around the shapes
+    if (bare) unmix(im.data);
+    else if (retro != "none") addRetro(im, retro, f);
     if (area) {
       // bloom and retro filters are measured from the whole picture, but the colors are
       // chosen for the part
@@ -212,6 +216,7 @@ async function render(film, area) {
         width: (w / W) * 100 + "%",
         height: (h / H) * 100 + "%",
       });
+    if (bare) i.classList.add("bare");
     view.append(i);
     ui();
     say(
@@ -340,18 +345,28 @@ function addBloom(im, hot, power) {
         fx = u - i,
         i1 = Math.min(i + 1, w - 1),
         k = (y * W + x) * 4;
+      let top = 0;
       for (let c = 0; c < 3; c++) {
         const g =
           (sum[(j * w + i) * 3 + c] * (1 - fx) + sum[(j * w + i1) * 3 + c] * fx) * (1 - fy) +
           (sum[(j1 * w + i) * 3 + c] * (1 - fx) + sum[(j1 * w + i1) * 3 + c] * fx) * fy;
         d[k + c] = 255 - (255 - d[k + c]) * (1 - Math.min(g, 1));
+        top = Math.max(top, g);
       }
+      if (d[k + 3] < 255) d[k + 3] = 255 - (255 - d[k + 3]) * (1 - Math.min(top, 1));
     }
   }
+}
+// divides the colors by how solid they are, as picture files want them; see dot()
+function unmix(d) {
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i + 3] && d[i + 3] < 255) for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] * 255) / d[i + 3];
 }
 // lightens pixel k with color c, from 0 to 1, without going past white
 function lighten(d, k, c, a) {
   for (let i = 0; i < 3; i++) d[k + i] = 255 - (255 - d[k + i]) * (1 - Math.min(c[i] * a, 1));
+  // light in front of nothing
+  if (d[k + 3] < 255) d[k + 3] = 255 - (255 - d[k + 3]) * (1 - Math.min(Math.max(...c) * a, 1));
 }
 // calls f(place in the data, x, y) for the pixels up to r from X, Y; x and y go from -1 to 1
 function around({ width: W, height: H }, X, Y, r, f) {
