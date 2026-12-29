@@ -15,7 +15,10 @@ const TX = {
   fire: "Fire",
   lava: "Lava",
   image: "Custom image",
+  own: "From model", // the texture that came with a model
 };
+// patterns that do not use color 2
+const ONE_COLOR = ["plain", "image", "own"];
 const TY = {
   sphere: "Sphere",
   box: "Box",

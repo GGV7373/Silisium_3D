@@ -15,7 +15,7 @@
 
 ## Materials
 
-- [ ] **Real textures on models**: today each triangle gets one color (large)
+- [x] **Real textures on models**: GLB models keep theirs, also with holes for leaves (large)
 - [ ] **Bump**: scratches, bark and scales without more triangles (medium)
 - [ ] **Blurry reflections**: brushed metal instead of only mirror (medium)
 - [x] **Glass strength**: the Bend light slider in the Texture tab (small)

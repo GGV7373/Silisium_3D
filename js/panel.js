@@ -550,11 +550,13 @@ function viewsUI(D) {
     }),
   );
 }
-function materialUI(T, M, al) {
+// `own` is true if a selected model has a texture of its own
+function materialUI(T, M, al, own) {
+  const { own: name, ...opt } = TX;
   pick(
     T,
     "Pattern",
-    TX,
+    own ? { ...opt, own: name } : opt,
     () => M.tex,
     al((M, v) => (M.tex = v)),
   );
@@ -568,14 +570,14 @@ function materialUI(T, M, al) {
     () => M.a,
     al((M, v) => (M.a = v)),
   );
-  if (M.tex != "plain" && M.tex != "image")
+  if (!ONE_COLOR.includes(M.tex))
     color(
       T,
       "Color 2",
       () => M.b,
       al((M, v) => (M.b = v)),
     );
-  if (M.tex != "plain")
+  if (M.tex != "plain" && M.tex != "own")
     slider(
       T,
       "Density",
@@ -774,7 +776,7 @@ function panel() {
           textContent: "Effects have their own colors in the Shape tab.",
         }),
       );
-    else materialUI(T, M, al);
+    else materialUI(T, M, al, N.some((q) => q.mesh && MESH[q.mesh].pic));
     if (solid || N.length > 1) lightUI(T, N);
   } else {
     F.append(

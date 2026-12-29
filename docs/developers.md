@@ -24,7 +24,7 @@ node tests/workers.test.js
 | Test              | What it checks                                                            |
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
-| `glb.test.js`     | GLB import: colors, glow, placement and error messages                    |
+| `glb.test.js`     | GLB import: colors, textures, glow, placement and error messages                  |
 | `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
@@ -206,6 +206,13 @@ need new values.
 then hands it on as a normal `mesh`, so the ray tracer, workers and preview need nothing
 special. Only the settings are saved, and the last 100 models are kept in `MADE`.
 
+### Textures on models
+
+`readGLB()` makes one part per texture. The picture and its coordinates belong to the model in
+`MESH`, not to the material, so undo steps stay small and copies share it. `meshHit()` finds the
+place in the picture and goes on through clear pixels, and `texel()` reads the color. In
+`webgl.js` this is pattern number 11.
+
 ### Workers
 
 A page opened from a folder may not load worker files, so `workerCode()` builds the
@@ -293,6 +300,11 @@ bad values are replaced with standard ones.
 Models are stored beside `S`, as `"mesh": { "m1": { "d": [x, y, z], "q": "…" } }`. `d` is
 half the size of the model, scaled so the longest side is 1. `q` is the corners in base64:
 nine 16-bit whole numbers per triangle, where 32767 is the edge of the model.
+
+A model with a texture also has `u`, `k` and `t`. `u` is the place in the picture for each
+corner, in base64: six 16-bit whole numbers per triangle, where 32767 is `k` times the width or
+height, counted from the top left. `t` is a `data:image/` address, or the id of another model
+in the same file that has the same picture. The shape shows it when `mat.tex` is `"own"`.
 
 ### What the browser stores
 

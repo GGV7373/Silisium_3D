@@ -60,16 +60,16 @@ Drag a file onto the picture, or press **Own file**.
 
 | File           | What you get                                                    |
 | -------------- | --------------------------------------------------------------- |
-| `.glb`         | A 3D model with its colors and glow                             |
+| `.glb`         | A 3D model with its textures, colors and glow                   |
 | `.obj`, `.stl` | A 3D model in marble; choose another material under **Texture** |
 | Images         | A texture on the shape you drop it on, or a standing picture    |
 | `.json`        | A scene saved from Silisium 3D                                  |
 
 Models can have up to 200,000 triangles and be up to 60 MB.
 
-A GLB model is split into up to 16 parts, one for each main color. To change one
+A GLB model is split into parts, one for each texture and main color, usually 16 at most. To change one
 color, select the model, press its part under **Parts** and pick a new color under
-**Texture**. Fine details in photo textures are lost, and animations are not
+**Texture**. Animations are not
 played. Export GLB files without Draco or Meshopt compression.
 
 ## How the code is organized

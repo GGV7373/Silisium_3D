@@ -152,7 +152,12 @@ function meshes(m, S) {
       while (MESH["m" + i]) i++;
       id = "m" + i;
     }
-    meshOf(id, q, d);
+    // the texture, or the id of another model that has the same one
+    const { u, k: size, t } = m[k],
+      src = Object.hasOwn(m, t) ? m[t].t : t,
+      uv = u && /^data:image\//.test(src) && size > 0 && size < 1e6 ? un64(u) : null;
+    // 6 numbers for each 9 in q
+    meshOf(id, q, d, 1, uv && uv.length * 3 == q.length * 2 ? skinOf(uv, size, src) : null);
     map[k] = id;
   }
   for (const o of S?.o || [])

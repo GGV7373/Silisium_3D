@@ -191,17 +191,15 @@ function baseTris(o) {
 }
 // Cuts triangles until none is taller than 1/8. An edge is always cut in the middle,
 // so two triangles that share it still fit together.
-function cutTris(p) {
-  const out = [],
-    todo = [];
-  for (let i = 0; i < p.length; i += 9)
-    todo.push([p.slice(i, i + 3), p.slice(i + 3, i + 6), p.slice(i + 6, i + 9)]);
+// Each triangle is 3 corners of [x, y, z] or [x, y, z, u, v].
+function cutTris(todo) {
+  const out = [];
   while (todo.length) {
     const t = todo.pop(),
       h = t.map((a, k) => Math.abs(a[1] - t[(k + 1) % 3][1])),
       k = h.indexOf(Math.max(...h));
     if (h[k] <= 0.1251) {
-      out.push(...t[0], ...t[1], ...t[2]);
+      out.push(t);
       continue;
     }
     const a = t[k],
@@ -215,20 +213,17 @@ function cutTris(p) {
 // A function that moves a point of shape o, where the shape goes from -1 to 1. The
 // bottom stays in place, and a positive bend goes to the right.
 function warp(o, rx, rz) {
-  // rings are drawn this much taller than their size, see objC()
-  const top = o.type == "torus" ? 1 / 0.28 : 1,
-    tw = ((o.twist || 0) * PI) / 180,
+  const tw = ((o.twist || 0) * PI) / 180,
     be = ((o.curve || 0) * PI) / 180;
   return ([x, y, z]) => {
     const t = (y + 1) / 2,
       a = tw * t;
     x *= rx;
     z *= rz;
-    y *= top;
     [x, z] = [x * C(a) + z * Si(a), z * C(a) - x * Si(a)];
     if (be) {
-      const r = (2 * top) / be;
-      y = (r - x) * Si(be * t) - top;
+      const r = 2 / be;
+      y = (r - x) * Si(be * t) - 1;
       x = r - (r - x) * C(be * t);
     }
     return [x / rx, y, z / rz];
@@ -254,18 +249,25 @@ function made(o) {
   let D = MADE.get(key);
   if (D) MADE.delete(key);
   else {
-    let p = baseTris(o);
+    let p = baseTris(o),
+      skin = o.type == "mesh" ? MESH[o.mesh].skin : null;
     const dim = [rx, 1, rz];
     if (bent) {
       const f = warp(o, rx, rz),
-        c = cutTris(p);
-      p = [];
-      for (let i = 0; i < c.length; i += 3) p.push(...f([c[i], c[i + 1], c[i + 2]]));
+        corner = (i) => [
+          ...p.slice(i * 3, i * 3 + 3),
+          ...(skin ? skin.uv.subarray(i * 2, i * 2 + 2) : []),
+        ],
+        c = cutTris(
+          Array.from({ length: p.length / 9 }, (_, t) => [0, 1, 2].map((k) => corner(t * 3 + k))),
+        ).flat();
+      p = c.flatMap(f);
+      if (skin) skin = { pic: skin.pic, uv: Float32Array.from(c.flatMap((v) => v.slice(3))) };
     }
     const k = p.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
       q = Int16Array.from(p, (v) => Math.round((v / k) * 32767)),
       far = [];
-    D = meshOf(null, new Uint8Array(q.buffer), dim, k);
+    D = meshOf(null, new Uint8Array(q.buffer), dim, k, skin);
     // the outermost points in 26 directions, to find the bounds quickly
     for (let d = 0; d < 27; d++) {
       const e = [(d % 3) - 1, (((d / 3) | 0) % 3) - 1, ((d / 9) | 0) - 1];

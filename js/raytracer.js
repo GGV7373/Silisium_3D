@@ -56,7 +56,6 @@ function objC(o) {
     ],
     s = o.s.slice(),
     D = made(o); // terrain, or a bent or twisted shape
-  if (o.type == "torus" && !D) s[1] /= 0.28;
   const mt = matC(o.mat),
     lit = o.light > 0;
   // a lamp looks lit itself
@@ -147,7 +146,7 @@ function lampC(o) {
     a = hex(M.a),
     b = hex(M.b),
     sum = (c) => c[0] + c[1] + c[2],
-    two = M.tex != "plain" && M.tex != "image" && sum(b) > sum(a),
+    two = !ONE_COLOR.includes(M.tex) && sum(b) > sum(a),
     c = o.type == "fx" ? mixC(a, b, 0.5) : two ? b : a;
   return { p: o.p, c: c.map((v) => v * o.light * 4) };
 }
@@ -436,7 +435,9 @@ let hT = 0,
   lz = 0,
   qx = 0,
   qy = 0,
-  qz = 0;
+  qz = 0,
+  hU = 0,
+  hV = 0;
 function hit(ox, oy, oz, dx, dy, dz) {
   hT = 1e9;
   hI = -1;
@@ -477,6 +478,8 @@ function hit(ox, oy, oz, dx, dy, dz) {
       qx = nx;
       qy = ny;
       qz = nz;
+      hU = mU;
+      hV = mV;
     }
   }
   if (hI >= 0) {
@@ -574,6 +577,31 @@ function shadow(ox, oy, oz, d, far, lamp, size) {
 let tr = 0,
   tg = 0,
   tb = 0;
+// Reads the picture of a model at u, v into tr, tg and tb, mixed from the 4 nearest
+// pixels. Clear pixels do not count, so cut out leaves get no dark edges.
+// ponytail: no smaller versions for far away, so fine patterns there can flicker
+// between pixels. Smooth edges hides most of it.
+function texel({ d, w, h }, u, v) {
+  const x = (u - Math.floor(u)) * w - 0.5,
+    y = (v - Math.floor(v)) * h - 0.5,
+    X = Math.floor(x),
+    Y = Math.floor(y);
+  let sum = 0;
+  tr = tg = tb = 0;
+  for (let j = 0; j < 2; j++)
+    for (let i = 0; i < 2; i++) {
+      const k = (((Y + j + h) % h) * w + ((X + i + w) % w)) * 4,
+        a = (i ? x - X : 1 - x + X) * (j ? y - Y : 1 - y + Y) * d[k + 3];
+      tr += d[k] * a;
+      tg += d[k + 1] * a;
+      tb += d[k + 2] * a;
+      sum += a;
+    }
+  sum = 1 / (sum * 255 || 1);
+  tr *= sum;
+  tg *= sum;
+  tb *= sum;
+}
 function tex(M, o) {
   let t = 0;
   const k = M.k,
@@ -666,6 +694,15 @@ function tex(M, o) {
         0,
         1,
       );
+      break;
+    case "own":
+      if (o.mesh?.pic?.px) {
+        texel(o.mesh.pic.px, hU, hV);
+        tr *= M.a[0];
+        tg *= M.a[1];
+        tb *= M.a[2];
+        return;
+      }
       break;
     case "image":
       if (M.img) {

@@ -183,13 +183,18 @@ Drag a file onto the picture, or press **Own file**.
 
 | File           | Good to know                                                         |
 | -------------- | -------------------------------------------------------------------- |
-| `.glb`         | Keeps colors and glow. Split into up to 16 parts by color. Export without Draco or Meshopt compression |
+| `.glb`         | Keeps textures, colors and glow. Split into parts by texture and color, usually 16 at most. Export without Draco or Meshopt compression |
 | `.obj`, `.stl` | Arrives in marble. OBJ colors are not read                           |
 | Images         | Become a texture, or a standing picture                              |
 | `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
 A model can have up to 200,000 triangles and be up to 60 MB. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
+
+A textured model has the pattern **From model** under **Texture**. **Color** tints it, and
+white leaves it as it is. If you give the model another surface, choose **From model** again
+to get the texture back. Leaves and fences with holes in their texture work too. Models you
+imported before textures were supported must be imported again.
 
 If a shape is selected, **Own file** puts an image on that shape.
 
@@ -280,7 +285,8 @@ all cost time. Test with **Tiny** size and go up at the end.
 
 - Only the 8 strongest lamps shine, and their light reaches about 20 units.
 - Lamps light up smoke and other effects, but shapes do not cast lamp shadows on them.
-- Models get one color per triangle, so fine details in photo textures are lost.
+- Textures on models are at most 1024 pixels wide, or 512 if a model has more than three.
+  Shine is the same all over a part, and bump textures are not used.
 - A scene can hold 1,000 shapes. A house with six pieces counts as six, also when you
   scatter it.
 - Models with more than 10,000 triangles cannot be bent or twisted.
@@ -297,7 +303,7 @@ all cost time. Test with **Tiny** size and go up at the end.
 | The colors have bands or dots              | Set **Colors** to **All**                                 |
 | A new surface changed the whole object     | Undo, press the piece under **Parts** and choose the surface again |
 | An effect ignores the Texture tab          | Its colors are in the **Shape** tab                       |
-| "The scene is too large for the browser to remember" | Use **Save scene**. Large models fill the space the browser gives the page |
+| "The scene is too large for the browser to remember" | Use **Save scene**. Large models and their textures fill the space the browser gives the page |
 | "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
 | The model has too many triangles           | Simplify it in another program, such as with Decimate in Blender |
 | The preview is coarse                      | The browser lacks WebGL2 or has it turned off. The final render is not affected |

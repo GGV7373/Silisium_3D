@@ -1,6 +1,7 @@
 "use strict";
 // ---------- custom models ----------
-// At 200,000 one model still fits in the 5 MB a browser remembers for a page.
+// At 200,000 one model without textures still fits in the 5 MB a browser remembers
+// for a page.
 const MAX_TRI = 200000,
   TRI_TXT = MAX_TRI.toLocaleString("en");
 const MESH = {};
@@ -11,8 +12,40 @@ const b64 = (u) => {
     return btoa(t);
   },
   un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+// ---------- textures that come with a model ----------
+// Each picture is read once. px is null until the browser has done that.
+const PICS = new Map();
+function picOf(src) {
+  let p = PICS.get(src);
+  if (p) return p;
+  PICS.set(src, (p = { src, px: null }));
+  const e = new Image();
+  e.onload = () => {
+    // a scene file could hold any size
+    const k = Math.min(1, 1024 / Math.max(e.width, e.height)),
+      c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(e.width * k));
+    c.height = Math.max(1, Math.round(e.height * k));
+    const x = c.getContext("2d");
+    x.drawImage(e, 0, 0, c.width, c.height);
+    const { data: d, width: w, height: h } = x.getImageData(0, 0, c.width, c.height);
+    // cut: some of it is see-through
+    p.px = { d, w, h, cut: d.some((v, i) => i % 4 == 3 && v < 128) };
+    touch();
+  };
+  e.src = src;
+  return p;
+}
+// u holds 2 whole numbers per corner, the place in the picture, where 32767 is k
+const skinOf = (u, k, src) => ({
+  u,
+  k,
+  uv: Float32Array.from(new Int16Array(u.buffer, 0, u.byteLength >> 1), (v) => (v / 32767) * k),
+  pic: picOf(src),
+});
 // q holds the corners as whole numbers, where 32767 is k. Kept in MESH if it has an id.
-function meshOf(id, q, dim, k = 1) {
+// `skin` comes from skinOf(), for models with a texture.
+function meshOf(id, q, dim, k = 1, skin = null) {
   const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
     n = (I.length / 9) | 0,
     P = new Float32Array(n * 9);
@@ -139,13 +172,19 @@ function meshOf(id, q, dim, k = 1) {
     id2,
     bb: new Float32Array(bb),
     nd: new Int32Array(nd),
+    skin,
+    uv: skin?.uv,
+    pic: skin?.pic,
   };
   if (id) MESH[id] = M;
   return M;
 }
 const stk = new Int32Array(128);
+let mU = 0, // where in its picture the model was hit
+  mV = 0;
 function meshHit(M, ox, oy, oz, dx, dy, dz) {
-  const { bb, nd, id2, P, N } = M,
+  const { bb, nd, id2, P, N, uv } = M,
+    pic = uv && M.pic.px,
     ix = 1 / dx,
     iy = 1 / dy,
     iz = 1 / dz;
@@ -204,6 +243,16 @@ function meshHit(M, ox, oy, oz, dx, dy, dz) {
       if (v < 0 || u + v > 1) continue;
       const T = (fx * rx + fy * ry + fz * rz) * q;
       if (T > E && T < best) {
+        if (pic?.cut) {
+          // go on through the clear parts of the picture
+          const j = id2[i] * 6,
+            w = 1 - u - v,
+            a = uv[j] * w + uv[j + 2] * u + uv[j + 4] * v,
+            b = uv[j + 1] * w + uv[j + 3] * u + uv[j + 5] * v,
+            X = ((a - Math.floor(a)) * pic.w) | 0,
+            Y = ((b - Math.floor(b)) * pic.h) | 0;
+          if (pic.d[(Y * pic.w + X) * 4 + 3] < 128) continue;
+        }
         best = T;
         bt = t;
         bu = u;
@@ -213,12 +262,18 @@ function meshHit(M, ox, oy, oz, dx, dy, dz) {
   }
   if (bt < 0) return 1e9;
   const w = 1 - bu - bv;
+  if (uv) {
+    const j = (bt / 9) * 6;
+    mU = uv[j] * w + uv[j + 2] * bu + uv[j + 4] * bv;
+    mV = uv[j + 1] * w + uv[j + 3] * bu + uv[j + 5] * bv;
+  }
   nx = N[bt] * w + N[bt + 3] * bu + N[bt + 6] * bv;
   ny = N[bt + 1] * w + N[bt + 4] * bu + N[bt + 7] * bv;
   nz = N[bt + 2] * w + N[bt + 5] * bu + N[bt + 8] * bv;
   return best;
 }
-function addMesh(v) {
+// v: 9 numbers per triangle. uv: 6 per triangle, and src the picture they belong to.
+function addMesh(v, uv, src) {
   const n = (v.length / 9) | 0;
   if (!n) throw Error("No faces found in the file.");
   if (n > MAX_TRI)
@@ -247,9 +302,24 @@ function addMesh(v) {
       cl((v[i] - (lo[c] + hi[c]) / 2) / m / dim[c], -1, 1) * 32767,
     );
   }
+  let skin = null;
+  if (uv) {
+    // pictures repeat, so whole steps can be taken away to keep the numbers small
+    const a = Float64Array.from(uv, (_, i) => {
+      const c = i - (i % 6) + (i % 2);
+      return uv[i] - Math.floor(Math.min(uv[c], uv[c + 2], uv[c + 4]));
+    });
+    if (!a.every(Number.isFinite)) throw Error("The file contains invalid numbers.");
+    const k = a.reduce((s, n) => Math.max(s, n), 1);
+    skin = skinOf(
+      new Uint8Array(Int16Array.from(a, (n) => Math.round((n / k) * 32767)).buffer),
+      k,
+      src,
+    );
+  }
   let id = 1;
   while (MESH["m" + id]) id++;
-  meshOf("m" + id, new Uint8Array(q.buffer), dim);
+  meshOf("m" + id, new Uint8Array(q.buffer), dim, 1, skin);
   return "m" + id;
 }
 function readOBJ(t) {
@@ -300,11 +370,20 @@ function readSTL(b) {
     put(+m[1], +m[2], +m[3]);
   return o;
 }
-const usedMesh = () =>
-  Object.fromEntries(
-    [...new Set(S.o.filter((o) => o.mesh).map((o) => o.mesh))].map((k) => [
-      k,
-      // kept, since the scene is saved after every change
-      { d: MESH[k].dim, q: (MESH[k].t ||= b64(MESH[k].q)) },
-    ]),
-  );
+// The models in the scene, ready to be saved. Parts with the same picture store it once:
+// the others have the id of the first one instead.
+function usedMesh() {
+  const out = {},
+    first = new Map();
+  for (const { mesh: k } of S.o) {
+    if (!k || out[k]) continue;
+    const M = MESH[k],
+      s = M.skin;
+    // the text is kept, since the scene is saved after every change
+    out[k] = { d: M.dim, q: (M.t ||= b64(M.q)) };
+    if (!s) continue;
+    Object.assign(out[k], { u: (s.t ||= b64(s.u)), k: s.k, t: first.get(s.pic) || s.pic.src });
+    if (!first.has(s.pic)) first.set(s.pic, k);
+  }
+  return out;
+}

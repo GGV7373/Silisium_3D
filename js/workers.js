@@ -16,6 +16,7 @@ const workerCode = () => {
       hit,
       shade,
       shadow,
+      texel,
       tex,
       haze,
       shine,
@@ -29,7 +30,7 @@ const workerCode = () => {
   return [
     '"use strict";',
     "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128);",
-    "let G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hx, hy, hz, lx, ly, lz, qx, qy, qz, tr, tg, tb, gw = 0;",
+    "let G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, gw = 0;",
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
     `const work = ${work};`,
@@ -52,8 +53,8 @@ function forWorker(K) {
   const m = new Map(),
     slim = (M) => {
       if (!m.has(M)) {
-        const { bb, nd, id2, P, N } = M;
-        m.set(M, { bb, nd, id2, P, N });
+        const { bb, nd, id2, P, N, uv, pic } = M;
+        m.set(M, { bb, nd, id2, P, N, uv, pic: pic && { px: pic.px } });
       }
       return m.get(M);
     };

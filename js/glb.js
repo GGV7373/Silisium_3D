@@ -1,10 +1,10 @@
 "use strict";
 // ---------- GLB models with colors ----------
-// Every triangle gets one color from its material, texture and vertex colors.
-// Triangles with similar colors become one part, and each part is an ordinary
-// "mesh" shape with its own material, so render, preview and saving just work.
-// ponytail: one color per triangle, so photo textures get coarse. Real UV
-// textures would need UVs in both the ray tracer and the WebGL shader.
+// Triangles with the same texture become one part, and so do triangles without one
+// that have similar colors. Each part is an ordinary "mesh" shape with its own
+// material, so render, preview and saving just work.
+// ponytail: only the color and glow textures are drawn. Shine is one value per
+// part, and textures that should not repeat, or are turned, do not follow that.
 const GLB_PARTS = 16;
 const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
   toSRGB = (c) =>
@@ -144,11 +144,12 @@ async function glbImages({ J, bin }) {
   return out;
 }
 
-// all triangles: corner positions, and one surface per triangle as
-// [red, green, blue, reflection, transparency, gloss, glow]
+// all triangles: corner positions, places in the texture, and one surface each, as
+// { s: [red, green, blue, reflection, transparency, gloss, glow], skin }
 function glbTriangles(G, images) {
   const { J } = G,
     pos = [],
+    uv = [],
     surf = [],
     world = [],
     walk = (i, M) => {
@@ -227,8 +228,10 @@ function glbTriangles(G, images) {
               ),
           );
         if (!s) return;
-        for (const v of flip ? [a, b, c] : [a, c, b])
+        for (const v of flip ? [a, b, c] : [a, c, b]) {
           pos.push(V[v * 3], V[v * 3 + 1], V[v * 3 + 2]);
+          uv.push(...(s.skin ? s.skin.at(v) : [0, 0]));
+        }
         surf.push(s);
         if (surf.length > MAX_TRI)
           throw Error(
@@ -248,7 +251,7 @@ function glbTriangles(G, images) {
               : tri(id(k), id(k + 1), id(k + 2));
     }
   });
-  return { pos, surf };
+  return { pos, uv, surf };
 }
 
 // returns a function that gives the surface of one triangle, or null if the
@@ -268,21 +271,23 @@ function glbPaint(J, p, at, images) {
         uv = im && at("TEXCOORD_" + (tf?.texCoord ?? ref.texCoord ?? 0));
       if (!uv) return null;
       const [sx, sy] = tf?.scale || [1, 1],
-        [ox, oy] = tf?.offset || [0, 0];
-      return (f, w) => {
+        [ox, oy] = tf?.offset || [0, 0],
+        place = (q) => [uv[q * 2] * sx + ox, uv[q * 2 + 1] * sy + oy];
+      // the color of triangle f at the spot w
+      const read = (f, w) => {
         let u = 0,
           v = 0;
         f.forEach((q, k) => {
-          u += uv[q * 2] * w[k];
-          v += uv[q * 2 + 1] * w[k];
+          const [a, b] = place(q);
+          u += a * w[k];
+          v += b * w[k];
         });
-        u = u * sx + ox;
-        v = v * sy + oy;
         const x = Math.min(im.width - 1, (u - Math.floor(u)) * im.width) | 0,
           y = Math.min(im.height - 1, (v - Math.floor(v)) * im.height) | 0,
           k = (y * im.width + x) * 4;
         return im.data.subarray(k, k + 4);
       };
+      return Object.assign(read, { at: place, im, key: ref.index });
     },
     color = sampler(old ? old.diffuseTexture : pbr.baseColorTexture),
     mr = old ? null : sampler(pbr.metallicRoughnessTexture),
@@ -291,6 +296,13 @@ function glbPaint(J, p, at, images) {
     // without its texture there is no telling which parts should glow
     shine = (m.emissiveTexture && !glowTex ? [0, 0, 0] : m.emissiveFactor || [0, 0, 0])
       .map((v) => v * power),
+    // Leaves and fences have holes in their texture. Many programs call that see-through,
+    // so then it only counts as holes if there is little in between clear and solid.
+    limit = m.alphaMode == "MASK" ? (m.alphaCutoff ?? 0.5) : 0.5,
+    holes =
+      !!color && (m.alphaMode == "MASK" || (m.alphaMode == "BLEND" && hasHoles(color.im.data))),
+    skin = (t, cut) =>
+      t && { key: t.key + (cut ? " cut " + limit : ""), at: t.at, im: t.im, limit: cut ? limit : 0 },
     // average color of the texture over a triangle
     mean = (tex, f) => {
       const t = [0, 0, 0, 0];
@@ -303,10 +315,7 @@ function glbPaint(J, p, at, images) {
     };
   return (f, vc) => {
     const c = base.map((v, k) => v * (vc ? vc[k] : 1));
-    if (color) {
-      const t = mean(color, f);
-      for (let k = 0; k < 4; k++) c[k] *= t[k];
-    }
+    if (color && !holes) c[3] *= mean(color, f)[3];
     if (m.alphaMode == "MASK" && c[3] < (m.alphaCutoff ?? 0.5)) return null;
     if (m.alphaMode == "BLEND" && c[3] < 0.02) return null;
     const q = mr?.(f, SPOTS[0]),
@@ -316,18 +325,57 @@ function glbPaint(J, p, at, images) {
       e = shine.map((v, k) => v * t[k]),
       top = Math.max(...e),
       // a shape has one color, so it turns into the glow color as the glow grows
-      glow = top > 0 ? cl(toSRGB(top), 0, 1) : 0;
-    return [
+      glow = top > 0 ? cl(toSRGB(top), 0, 1) : 0,
+      // things that glow strongly show the texture of the glow instead
+      lit = glow >= 0.5 && !holes,
+      use = lit ? skin(glowTex) : skin(color, holes),
+      most = Math.max(...shine);
+    // a glow without a texture on top of a color texture
+    if (color && !use) {
+      const t = mean(color, f);
+      for (let k = 0; k < 3; k++) c[k] *= t[k];
+    }
+    const s = [
       ...c.slice(0, 3).map((v, k) => {
+        if (lit && use) return toSRGB(shine[k] / most);
         const s = cl(toSRGB(Math.max(v, 0)), 0, 1);
-        return glow ? s + (toSRGB(e[k] / top) - s) * glow : s;
+        // a texture already has its color
+        return glow && !use ? s + (toSRGB(e[k] / top) - s) * glow : s;
       }),
       (0.05 + 0.8 * me) * smooth,
       Math.min(0.9, Math.max(through, m.alphaMode == "BLEND" ? 1 - c[3] : 0)),
       smooth,
       glow,
     ];
+    return { s, skin: use };
   };
+}
+// true if a texture is nearly everywhere either clear or solid, and somewhere clear
+function hasHoles(d) {
+  let clear = 0,
+    half = 0;
+  for (let i = 3; i < d.length; i += 4) {
+    if (d[i] < 26) clear++;
+    else if (d[i] < 230) half++;
+  }
+  return clear > 0 && half < d.length / 4 / 10;
+}
+// The texture as text that can be saved, at most `size` pixels wide. Pixels less solid
+// than `limit` become clear; without a limit all of it is solid.
+function skinURL({ im, limit }, size) {
+  const { width, height } = im,
+    d = new ImageData(new Uint8ClampedArray(im.data), width, height),
+    k = Math.min(1, size / Math.max(width, height)),
+    a = el("canvas", { width, height }),
+    b = el("canvas", {
+      width: Math.max(1, Math.round(width * k)),
+      height: Math.max(1, Math.round(height * k)),
+    });
+  for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] >= limit * 255 ? 255 : 0;
+  a.getContext("2d").putImageData(d, 0, 0);
+  b.getContext("2d").drawImage(a, 0, 0, b.width, b.height);
+  // JPEG cannot be see-through
+  return b.toDataURL(limit ? "image/webp" : "image/jpeg", 0.88);
 }
 // where in a triangle the texture is read: the middle, and toward each corner
 const SPOTS = [
@@ -337,11 +385,13 @@ const SPOTS = [
   [1 / 6, 1 / 6, 2 / 3],
 ];
 
-// sort triangles into at most GLB_PARTS parts with similar surfaces
-function glbGroups({ pos, surf }) {
-  const cells = new Map();
-  surf.forEach((s, t) => {
-    const k = s.map((v) => Math.round(v * 24)).join(),
+// Sort triangles into parts with similar surfaces: at most GLB_PARTS, or one for each
+// texture if there are more of those.
+function glbGroups({ pos, uv, surf }) {
+  const cells = new Map(),
+    limit = Math.max(GLB_PARTS, new Set(surf.map((q) => q.skin?.key)).size);
+  surf.forEach(({ s, skin }, t) => {
+    const k = s.map((v) => Math.round(v * 24)).join() + "|" + skin?.key,
       p = pos.slice(t * 9, t * 9 + 9),
       [ax, ay, az, bx, by, bz] = [3, 4, 5, 6, 7, 8].map((i) => p[i] - p[i % 3]),
       area = Math.hypot(
@@ -351,7 +401,7 @@ function glbGroups({ pos, surf }) {
       );
     let c = cells.get(k);
     if (!c)
-      cells.set(k, (c = { area: 1e-12, sum: s.map((v) => v * 1e-12), t: [] }));
+      cells.set(k, (c = { skin, area: 1e-12, sum: s.map((v) => v * 1e-12), t: [] }));
     c.area += area;
     s.forEach((v, i) => (c.sum[i] += v * area));
     c.t.push(t);
@@ -359,29 +409,36 @@ function glbGroups({ pos, surf }) {
   const all = [...cells.values()].sort((a, b) => b.area - a.area);
   for (const c of all) c.m = c.sum.map((v) => v / c.area);
   const far = (a, b) =>
-    Math.hypot(...a.map((v, i) => (v - b[i]) * (i == 5 ? 0.3 : 1)));
+    a.skin?.key != b.skin?.key
+      ? 1e9
+      : Math.hypot(...a.m.map((v, i) => (v - b.m[i]) * (i == 5 ? 0.3 : 1)));
   let mid;
   for (let min = 0.05; ; min *= 1.3) {
     mid = [];
     for (const c of all) {
-      if (mid.every((q) => far(q.m, c.m) > min)) mid.push(c);
-      if (mid.length > GLB_PARTS) break;
+      if (mid.every((q) => far(q, c) > min)) mid.push(c);
+      if (mid.length > limit) break;
     }
-    if (mid.length <= GLB_PARTS) break;
+    if (mid.length <= limit) break;
   }
   const out = mid.map((c) => ({
     m: c.m,
+    skin: c.skin,
     area: 0,
     sum: c.m.map(() => 0),
     v: [],
+    uv: [],
   }));
   for (const c of all) {
-    const g = out.reduce((a, b) => (far(b.m, c.m) < far(a.m, c.m) ? b : a));
+    const g = out.reduce((a, b) => (far(b, c) < far(a, c) ? b : a));
     g.area += c.area;
     c.sum.forEach((v, i) => (g.sum[i] += v));
-    for (const t of c.t) for (let i = 0; i < 9; i++) g.v.push(pos[t * 9 + i]);
+    for (const t of c.t) {
+      for (let i = 0; i < 9; i++) g.v.push(pos[t * 9 + i]);
+      if (g.skin) for (let i = 0; i < 6; i++) g.uv.push(uv[t * 6 + i]);
+    }
   }
-  return out.map((g) => ({ v: g.v, m: g.sum.map((v) => v / g.area) }));
+  return out.map((g) => ({ ...g, m: g.sum.map((v) => v / g.area) }));
 }
 
 // the whole model as shapes, 2.4 units across and standing on the floor
@@ -412,17 +469,22 @@ async function readGLB(buf, name) {
           )
           .join(""),
       parts = glbGroups(T),
-      g = newG();
-    return parts.map(({ v, m }) => {
+      g = newG(),
+      urls = {};
+    for (const { skin: s } of parts) if (s) urls[s.key] = s;
+    // every worker gets a copy of the pixels, so many textures must be smaller
+    const size = Object.keys(urls).length > 3 ? 512 : 1024;
+    for (const k in urls) urls[k] = skinURL(urls[k], size);
+    return parts.map(({ v, uv, m, skin }) => {
       const [a, b] = box(v),
-        id = addMesh(v),
+        id = skin ? addMesh(v, uv, urls[skin.key]) : addMesh(v),
         r = Math.max(...b.map((q, i) => q - a[i])) / 2 || 1,
         o = O(
           "mesh",
           a.map((q, i) => ((q + b[i]) / 2 - from[i]) * k),
           MESH[id].dim.map((d) => d * r * k),
           {
-            tex: "plain",
+            tex: skin ? "own" : "plain",
             a: h2x(m.slice(0, 3)),
             b: "#808080",
             refl: +m[3].toFixed(2),

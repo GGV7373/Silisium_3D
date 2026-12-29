@@ -4,13 +4,14 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "workers", "render"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "workers", "render", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
+global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -18,6 +19,18 @@ const worker = new Function(
   "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });",
 );
 const mesh = D.addMesh([-1, 0, -1, 1, 0, -1, 0, 2, 0, -1, 0, 1, 1, 0, 1, 0, 2, 0]);
+// a standing square with a picture: red, green, blue and see-through quarters
+const skinned = D.addMesh(
+  [-1, -1, 0, 1, 1, 0, 1, -1, 0, -1, -1, 0, -1, 1, 0, 1, 1, 0],
+  [0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0],
+  "data:image/png;base64,",
+);
+D.MESH[skinned].pic.px = {
+  w: 2,
+  h: 2,
+  d: Uint8ClampedArray.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 9, 9, 9, 0]),
+  cut: true,
+};
 // every pattern, shape and effect, on every floor
 const o = [];
 Object.keys(D.TX).forEach((t, i) =>
@@ -31,6 +44,12 @@ Object.keys(D.TY)
     if (t == "mesh") q.mesh = mesh;
     o.push(q);
     o.push({ ...structuredClone(q), p: [i * 1.2 - 4, 3.2, 3], twist: 90, curve: 60 });
+  });
+for (const twist of [0, 60])
+  o.push({
+    ...D.O("mesh", [twist / 60, 1, -1], [0.6, 0.6, 0.6], { ...D.MATS.Plastic, tex: "own", a: "#ffffff" }),
+    mesh: skinned,
+    twist,
   });
 for (const k in D.FX) o.push(D.fxObj(k));
 o[0].light = 1;
@@ -149,6 +168,36 @@ for (const floor in D.FL)
       }
     }
   assert.equal(D.aimAt([D.O("box", [1, 1, 1], [1, 1, 1], "Gold")], [1, 1, 1], [1, 1, 1], "top"), false);
+}
+// the picture of a model: the right corner of it in the right place, holes let rays through,
+// also when bent, and parts that share a picture save it once
+{
+  const see = (x, y, twist) => {
+    const o = D.O("mesh", [0, 5, 0], [1, 1, 1], { ...D.MATS.Plastic, tex: "own", a: "#ffffff", refl: 0, gloss: 0, glow: 1 });
+    const K = D.comp({ w: D.W0({ floor: "none" }), o: [{ ...o, mesh: skinned, twist }] });
+    return D.rgb(K, [x, 5 + y, -5], [0, 0, 1]);
+  };
+  for (const twist of [0, 0.01]) {
+    const most = (x, y) => {
+      const c = see(x, y, twist);
+      return c.indexOf(Math.max(...c));
+    };
+    assert.equal(most(-0.5, 0.5), 0, "red is top left");
+    assert.equal(most(0.5, 0.5), 1, "green is top right");
+    assert.equal(most(-0.5, -0.5), 2, "blue is bottom left");
+    const K = D.comp({ w: D.W0({ floor: "none" }), o: [] });
+    assert.deepEqual(see(0.5, -0.5, twist), D.rgb(K, [0.5, 4.5, -5], [0, 0, 1]), "no hole");
+  }
+  const twin = D.addMesh([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1], "data:image/png;base64,");
+  D.load({ o: [skinned, twin].map((mesh, id) => ({ id, type: "mesh", mesh })) });
+  const saved = D.usedMesh();
+  assert.equal(saved[twin].t, skinned);
+  assert.equal(saved[skinned].t, "data:image/png;base64,");
+}
+// a ring is as tall as its size says
+{
+  const K = D.comp({ w: D.W0({ floor: "none" }), o: [D.O("torus", [0, 0, 0], [0.9, 0.25, 0.9], "Gold")] });
+  assert(Math.abs(D.hit(K, [-0.648, 5, 0], [0, -1, 0]).t - 4.75) < 0.01, "ring height");
 }
 // bent, twisted and terrain models are closed, face outward and stay inside their radius
 {

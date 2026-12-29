@@ -7,7 +7,11 @@ const fs = require("fs"),
 const src = ["utils", "worlds", "objects", "scenes", "mesh", "glb"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
-const readGLB = new Function(src + "\nconst newG = () => 1; return readGLB;")();
+const { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH } = new Function(
+  src + "\nconst newG = () => 1; return { readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH };",
+)();
+// a stand-in for the browser's own; the pictures are never read here
+global.Image = class {};
 
 function glb(json, floats) {
   const chunk = (b, type, fill) => {
@@ -94,6 +98,44 @@ const mesh = (material) => ({
     "x",
   );
   assert(dark.every((o) => o.mat.glow == 0));
+  // textures: triangles keep their places in the picture, in the order of the corners
+  {
+    const pic = (...alpha) => ({
+        width: 2,
+        height: 2,
+        data: Uint8ClampedArray.from(alpha.flatMap((a) => [200, 100, 50, a])),
+      }),
+      textured = (more) => ({
+        ...model,
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 }] }, mesh(1)],
+        materials: [
+          { pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 }, ...more },
+          model.materials[1],
+        ],
+        accessors: [...model.accessors, { bufferView: 1, componentType: 5126, count: 3, type: "VEC2" }],
+        bufferViews: [{ buffer: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 24 }],
+        buffers: [{ byteLength: 60 }],
+      }),
+      parts = (more, im) =>
+        glbGroups(glbTriangles(openGLB(glb(textured(more), [...tri, 0, 0, 1, 0, 0, 1])), { 0: im }));
+    const [p, ...rest] = parts({}, pic(255, 255, 255, 255)).filter((g) => g.skin);
+    assert.equal(rest.length, 0);
+    // u goes with x and v with y in this model, so each corner can be checked
+    for (let i = 0; i < 3; i++) {
+      near(p.uv[i * 2], p.v[i * 3]);
+      near(p.uv[i * 2 + 1], p.v[i * 3 + 1]);
+    }
+    p.m.slice(0, 3).forEach((v) => near(v, 1)); // not tinted
+    assert.equal(p.skin.limit, 0);
+    const skin = (more, im) => parts(more, im).find((g) => g.skin).skin;
+    assert.equal(skin({ alphaMode: "MASK", alphaCutoff: 0.3 }, pic(0, 255, 255, 255)).limit, 0.3);
+    assert.equal(skin({ alphaMode: "BLEND" }, pic(0, 255, 255, 255)).limit, 0.5, "holes");
+    assert.equal(skin({ alphaMode: "BLEND" }, pic(128, 128, 128, 128)).limit, 0, "tinted glass");
+    // a picture that repeats: whole steps are taken away, the rest is kept
+    const uv = [5.25, -3, 6.5, -2.5, 5.25, -2],
+      M = MESH[addMesh(tri, uv, "data:image/png;base64,")];
+    M.uv.forEach((v, i) => assert(Math.abs(v - (uv[i] - (i % 2 ? -3 : 5))) < 1e-4, "repeat"));
+  }
   await assert.rejects(readGLB(new ArrayBuffer(40), "x"), /not a GLB/);
   await assert.rejects(readGLB(glb(model, tri.slice(3)), "x"), /damaged/);
   const packed = {
