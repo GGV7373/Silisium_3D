@@ -151,6 +151,12 @@ Press a ready-made surface under **Texture**, then adjust it:
 | Glow         | Makes the shape look lit from inside, but does not light others  |
 | Light        | Turns the shape into a lamp that lights up what is around it     |
 
+**Copy surface from**, at the bottom, gives the selection the same surface as another shape.
+
+To keep a surface, select the shape, write a name under **My materials** and press **Save to My
+materials**. It is then there in every scene. Press **×** to delete one. They are kept in this
+browser only.
+
 To use your own picture, drag an image file onto a shape. It is cropped to a square
 and stored at 256 × 256 pixels. An image dropped on the background becomes a standing
 picture instead.
@@ -169,9 +175,13 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 - **Variation**: another random version of the same effect
 - **Light**: lets the effect light up the scene
 
-**Muzzle flash**, **Tracers**, **Splatter** and **Fireball** fly to the right. Turn them under
+**Muzzle flash**, **Tracers**, **Splatter**, **Fireball**, **Fire blast**, **Steam jet**, **Welding
+sparks**, **Speed lines** and **Meteor** fly to the right, and **Rocket flame** points down. Turn them under
 **Angle**, or use **Aim at** there to point them at something. Splatter is blood at first; change the
 colors for slime or paint.
+
+**Warp stars** are lines straight ahead, so look along them: from the front they all come from one
+point. **Galaxy** starts on the floor. Make it large and move it far up and away.
 
 ### Make your own effect
 
@@ -219,7 +229,8 @@ sharp close to the shape and get blurry further away. While you move things the 
 shows sharp shadows; stop for a moment to see the soft ones.
 
 **A deep landscape.** Add **Mountain** a few times and move them far away with **Depth**. Turn
-on **Haze on shapes** under **World**, so they fade toward the horizon.
+up **Haze** under **World**, so they fade toward the horizon. If something far away should stay
+clear, such as a planet, select it and turn on **No haze on this shape** under **Texture**.
 
 **A forest on a hill.**
 

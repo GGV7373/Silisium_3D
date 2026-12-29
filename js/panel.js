@@ -851,6 +851,24 @@ function panel() {
       );
     else materialUI(T, M, al, N.some((q) => q.mesh && MESH[q.mesh].pic));
     if (solid || N.length > 1) lightUI(T, N);
+    if (solid) {
+      check(
+        T,
+        "No haze on this shape",
+        () => !!solid.clear,
+        (v) => {
+          for (const q of N)
+            if (v) q.clear = true;
+            else delete q.clear;
+        },
+      );
+      pickShape(T, "Copy surface from", N, (B, name, a) => {
+        const from = a.find((q) => q.type != "fx");
+        if (!from) return say("Effects have no surface to copy.");
+        wear(from.mat);
+        say("Surface copied from " + name + ".");
+      });
+    }
   } else {
     F.append(
       el("p", {
@@ -883,11 +901,14 @@ function panel() {
     () => w.soft,
     (v) => (w.soft = cl(v, 0, 1)),
   );
-  check(
+  slider(
     Q,
-    "Haze on shapes",
+    "Haze",
+    0,
+    3,
+    0.05,
     () => w.haze,
-    (v) => (w.haze = v),
+    (v) => (w.haze = cl(v, 0, 3)),
   );
   let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
@@ -1198,24 +1219,63 @@ function thumb(W, H, w, o, c) {
   MD = om;
   return e;
 }
+// gives the selected shapes a copy of the material M
+function wear(M) {
+  if (!cur()) return say("Select a shape first.");
+  if (selO().every((q) => q.type == "fx"))
+    return say("Effects have their own colors in the Shape tab.");
+  for (const q of selO()) q.mat = copy(M);
+  panel();
+  change();
+}
 function mats() {
   const w = W0({ planet: 0, stars: false, mount: 0.4, ft: 0.8 }),
     c = { yaw: 0, pitch: 8, dist: 3.2, t: [0, 1, 0], fov: 0.68 };
   $("mats").replaceChildren(
     ...Object.entries(MATS).map(([n, M]) => {
       const b = el("button", {}, thumb(56, 56, w, ball(M), c), n);
-      b.onclick = () => {
-        if (!cur()) return say("Select a shape first.");
-        if (selO().every((q) => q.type == "fx"))
-          return say("Effects have their own colors in the Shape tab.");
-        for (const q of selO()) q.mat = Object.assign({}, M);
-        panel();
-        change();
-      };
+      b.onclick = () => wear(M);
       return b;
     }),
   );
+  $("mymats").replaceChildren(
+    ...myMats().map(({ n, m }) => {
+      // a picture is not ready to be ray traced yet, so it is shown as it is
+      const t = m.tex == "image" && m.src ? el("img", { src: m.src, alt: "" }) : thumb(56, 56, w, ball(m), c);
+      return withX(el("button", { onclick: () => wear(m) }, t, n), n, () => {
+        if (!confirm("Delete " + n + " from My materials? Your shapes keep theirs.")) return;
+        if (storeMats(myMats().filter((q) => q.n != n))) say(n + " deleted from My materials.");
+      });
+    }),
+  );
 }
+// ---------- my materials ----------
+// Kept in the browser like My effects: a list of { n: name, m: material }
+const myMats = () =>
+  stored("silisium-mat")
+    .filter((q) => q?.m)
+    .map((q) => ({ n: String(q.n || "Material").slice(0, 30), m: cleanMat(q.m) }));
+function storeMats(a) {
+  if (!keep("silisium-mat", a, "materials")) return false;
+  mats();
+  return true;
+}
+$("matsave").onclick = () => {
+  const o = selO().find((q) => q.type != "fx"),
+    n = $("matn").value.trim();
+  if (!o) return say("Select a shape first.");
+  if (!n) {
+    $("matn").focus();
+    return say("Give the material a name first.");
+  }
+  const a = myMats(),
+    old = a.findIndex((q) => q.n == n);
+  if (old >= 0 && !confirm("Replace " + n + " in My materials?")) return;
+  a.splice(old < 0 ? a.length : old, 1, { n, m: copy(o.mat) });
+  if (!storeMats(a)) return;
+  $("matn").value = "";
+  say(n + " is saved. Find it under My materials in every scene.");
+};
 function worlds() {
   const c = { yaw: 0, pitch: 4, dist: 7, t: [0.6, 1.7, 0], fov: 1 };
   $("worlds").replaceChildren(

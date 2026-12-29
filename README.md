@@ -39,10 +39,10 @@ again or to see the keyboard shortcuts.
 - **Bend** and **Twist** for shapes and small models
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D
 - A **Small world** of low-poly houses, trees, mountains, a volcano and more
-- Particle **Effects** such as smoke, dust, sparks, a flash, lightning, lasers and snow,
+- Particle **Effects** such as smoke, fire, a water splash, fireworks, a portal, a galaxy, lightning and snow,
   which also show up in mirrors
 - Chrome, brushed steel, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or
-  your own images
+  your own images. Save the ones you make under **My materials**
 - **Bumps**: scratches, bark and scales on any shape
 - **Background blur** like a real camera, focused where you choose
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
@@ -51,7 +51,7 @@ again or to see the keyboard shortcuts.
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
 - **Camera flight**: a video that flies from one saved camera to the next, with motion blur if you like
-- **Haze on shapes** in the World tab makes far shapes fade like the floor does
+- **Haze** in the World tab makes far shapes fade like the floor does, as much as you like
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full

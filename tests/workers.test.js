@@ -206,17 +206,19 @@ for (const sharp of [false, true]) {
     assert(Math.abs(soft[i] - sharp[i]) < 0.01, "changed far from the edge");
   assert.equal(D.W0().soft, 0);
 }
-// haze pulls far shapes toward the horizon color, and is off in old scenes
+// haze pulls far shapes toward the horizon color, more the higher it is, except shapes
+// that are left out. It is off in new scenes
 {
-  const o = [D.O("box", [0, 0, 60], [9, 9, 1], "Plastic")],
-    see = (haze) => {
-      const K = D.comp({ w: D.W0({ floor: "none", haze }), o });
-      return [D.at(K, [0, 1, 0], [0, 0, 1]), K.hz[0] + K.hz[1] + K.hz[2]];
+  const see = (haze, clear) => {
+      const o = [Object.assign(D.O("box", [0, 0, 60], [9, 9, 1], "Plastic"), { clear })],
+        K = D.comp({ w: D.W0({ floor: "none", haze }), o });
+      return Math.abs(D.at(K, [0, 1, 0], [0, 0, 1]) - K.hz[0] - K.hz[1] - K.hz[2]);
     },
-    [far, hz] = see(true),
-    [plain] = see(false);
-  assert(Math.abs(far - hz) < Math.abs(plain - hz) * 0.5, "no haze");
-  assert.equal(D.W0().haze, false);
+    plain = see(0);
+  assert(see(1) < plain * 0.5, "no haze");
+  assert(see(0.4) < plain && see(0.4) > see(1) && see(1) > see(2), "haze strength");
+  assert.equal(see(1, true), plain, "haze on a shape without it");
+  assert.equal(D.W0().haze, 0);
 }
 // how much glass bends light: old scenes keep their look, 1 goes straight through
 {

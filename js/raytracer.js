@@ -80,6 +80,7 @@ function objC(o) {
           : Math.hypot(...s) * 1.001) ** 2,
     m: mt,
     lit,
+    clear: !!o.clear, // no haze
   };
 }
 // ---------- aiming ----------
@@ -235,7 +236,7 @@ function comp(S) {
     refl: w.refl,
     shad: w.shad,
     soft: cl(w.soft, 0, 1),
-    haze: w.haze,
+    haze: cl(w.haze, 0, 3),
   };
 }
 // ---------- sky ----------
@@ -269,9 +270,14 @@ function sky(x, y, z) {
     const u = Math.atan2(x, z) * 150,
       v = y * 190;
     if (G[(Math.floor(u) & 255) | ((Math.floor(v) & 255) << 8)] > 0.9975) {
-      r += 0.6;
-      g += 0.6;
-      b += 0.6;
+      // a round dot in the middle of its square; the squares get narrow and tall higher up
+      const h = Math.sqrt(Math.max(1 - y * y, 1e-4)),
+        a = ((u - Math.floor(u) - 0.5) / 150) * h,
+        c = (v - Math.floor(v) - 0.5) / 190 / h,
+        q = 0.9 * cl(2 - Math.hypot(a, c) / 0.0015, 0, 1);
+      r += q;
+      g += q;
+      b += q;
     }
   }
   if (K.clouds > 0 && y > 0.005) {
@@ -1215,8 +1221,9 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       b += q;
     }
   }
-  if (I == -2 || K.haze) {
-    const f = 1 - Math.exp(-Math.pow(T / 60, 1.5));
+  const far = I == -2 ? Math.max(K.haze, 1) : K.o[I].clear ? 0 : K.haze;
+  if (far) {
+    const f = 1 - Math.exp(-Math.pow((T * far) / 60, 1.5));
     r += (K.hz[0] - r) * f;
     g += (K.hz[1] - g) * f;
     b += (K.hz[2] - b) * f;

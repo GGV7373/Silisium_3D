@@ -6,7 +6,7 @@
 ## Problems found while making scenes
 
 - [x] ⭐ **Render settings in the scene file**: bloom, size and quality are saved with the scene, so it looks the same for everyone (small)
-- [ ] ⭐ **Haze strength**: it is only on or off, and can swallow things far away, such as the ringed planet. A slider, and a "no haze" choice for each shape (small)
+- [x] ⭐ **Haze strength**: it is only on or off, and can swallow things far away, such as the ringed planet. A slider, and a "no haze" choice for each shape (small)
 - [ ] **Flash that faces the camera**: the star is flat, so it looks thin from the side (small)
 - [ ] **Change the pose afterwards**: today the model has to be deleted and imported again (large)
 
@@ -15,7 +15,7 @@
 - [ ] ⭐ **Your own sky**: choose the sky colors, sun color and sun strength. A darker sky makes gunfire stand out more (medium)
 - [ ] **Water you can see into**: with waves, and foam around legs and rocks (large)
 - [ ] **Lamp settings**: a color and reach of its own, instead of following the color of the shape (small)
-- [ ] **Round stars**: they are small squares in big renders (small)
+- [x] **Round stars**: they are small squares in big renders (small)
 - [ ] **Transparent background**: a PNG to use in a logo or on a website (small)
 
 ## Faster work
@@ -40,10 +40,10 @@
 
 ## Surfaces
 
-- [ ] ⭐ **Save my own materials**: make a surface once and use it in every scene (small)
+- [x] ⭐ **Save my own materials**: make a surface once and use it in every scene (small)
 - [ ] **More patterns**: brick, tiles, rust, carbon and circuit board (medium)
 - [ ] **Fade between two colors**: from top to bottom (small)
-- [ ] **Copy a surface**: from one shape to another (small)
+- [x] **Copy a surface**: from one shape to another (small)
 
 ## Worlds
 
@@ -58,31 +58,31 @@
 ## Effects: action
 
 - [x] ⭐ **Muzzle flash**: a jet along the barrel with side flames (small)
-- [ ] ⭐ **Water splash**: a crown of drops shooting up. Today it has to be faked with white dust (small)
-- [ ] **Fire blast**: a burst of fire (small)
+- [x] ⭐ **Water splash**: a crown of drops shooting up. Today it has to be faked with white dust (small)
+- [x] **Fire blast**: a burst of fire (small)
 - [x] **Tracers**: a line of glowing shots with short tails (small)
 - [x] **Splatter**: drops and strings flying one way, for blood, slime or paint (small)
 - [x] ⭐ **Shockwave**: a flat ring of dust racing outwards, great with Explosion (small)
 - [x] **Flying debris**: chunks of rock and metal thrown out from a blast (small)
 - [ ] **Electric arcs**: short lightning jumping between two shapes (medium)
-- [ ] **Speed lines**: streaks behind something fast (small)
+- [x] **Speed lines**: streaks behind something fast (small)
 - [ ] **Bullet holes**: small marks on the shape you click (large)
 
 ## Effects: space and sci-fi
 
-- [ ] ⭐ **Portal**: a spinning ring of sparks with a glowing middle (small)
-- [ ] **Rocket flame**: a long blue and orange jet with bright rings in it (small)
-- [ ] **Galaxy**: a spiral of stars to hang in the sky (small)
-- [ ] **Meteor**: a burning rock with a long tail (small)
+- [x] ⭐ **Portal**: a spinning ring of sparks with a glowing middle (small)
+- [x] **Rocket flame**: a long blue and orange jet with bright rings in it (small)
+- [x] **Galaxy**: a spiral of stars to hang in the sky (small)
+- [x] **Meteor**: a burning rock with a long tail (small)
 - [ ] **Hologram**: a cone of light with floating lines (medium)
 - [ ] **Force field**: a thin bubble with a hexagon pattern (medium)
 
 ## Effects: nature
 
 - [ ] **Northern lights**: glowing curtains across the sky (medium)
-- [ ] **Falling leaves or petals** (small)
-- [ ] **Embers**: slow glowing dots over a fire. The code is already an example in the developer guide (small)
-- [ ] **Sandstorm**: drifting sand, perfect for Mars (small)
+- [x] **Falling leaves or petals** (small)
+- [x] **Embers**: slow glowing dots over a fire. The code is already an example in the developer guide (small)
+- [x] **Sandstorm**: drifting sand, perfect for Mars (small)
 
 ## Effects: pure 1990
 
@@ -93,21 +93,21 @@
 
 - [ ] ⭐ **Magic circle**: glowing rings and runes on the floor, good for spells (medium)
 - [x] **Fireball**: a burning ball with a tail, ready to throw (small)
-- [ ] **Soul wisps**: pale ghost trails that curl upwards (small)
-- [ ] **Healing glow**: soft green sparks rising around someone (small)
-- [ ] **Poison cloud**: heavy green smoke that stays low (small)
+- [x] **Soul wisps**: pale ghost trails that curl upwards (small)
+- [x] **Healing glow**: soft green sparks rising around someone (small)
+- [x] **Poison cloud**: heavy green smoke that stays low (small)
 
 ## Effects: machines and city
 
-- [ ] **Steam jet**: a thin, hard blast from a pipe (small)
-- [ ] **Welding sparks**: a tight spray that falls and bounces (small)
+- [x] **Steam jet**: a thin, hard blast from a pipe (small)
+- [x] **Welding sparks**: a tight spray that falls and bounces (small)
 - [ ] **Neon flicker**: makes a glowing sign look half broken (small)
-- [ ] **Searchlights**: long beams sweeping the sky (small)
-- [ ] **Fireworks**: big round bursts in several colors (small)
+- [x] **Searchlights**: long beams sweeping the sky (small)
+- [x] **Fireworks**: big round bursts in several colors (small)
 
 ## Effects: dreamy 1990
 
-- [ ] ⭐ **Warp stars**: stars stretched into lines, like jumping to light speed (small)
+- [x] ⭐ **Warp stars**: stars stretched into lines, like jumping to light speed (small)
 - [ ] **Data rain**: falling green signs (medium)
 - [ ] **Floating shapes**: tiny chrome balls, cones and cubes hanging in the air (small)
 - [ ] **Underwater**: bubbles, light rays and drifting specks in one button (medium)

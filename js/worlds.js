@@ -146,7 +146,7 @@ const W0 = (o) =>
       refl: true, // reflections on shapes and floor
       shad: true, // shadows
       soft: 0, // how soft shadow edges are, 0 = sharp, to 1
-      haze: false, // shapes fade with distance, like the floor always does
+      haze: 0, // how fast shapes fade with distance, 0 to 3. The floor always fades as if this is 1 or more
     },
     o,
   );

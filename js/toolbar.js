@@ -106,15 +106,34 @@ const basic = [
   ),
 ];
 basic.at(-1).id = "ownb";
+// ---------- things kept in the browser ----------
+function stored(key) {
+  try {
+    const a = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(a)) return a;
+  } catch {}
+  return [];
+}
+function keep(key, a, what) {
+  try {
+    localStorage.setItem(key, JSON.stringify(a));
+    return true;
+  } catch {
+    say("The browser has no room for more " + what + ".");
+    return false;
+  }
+}
+// button b with a small × in the corner that deletes n
+function withX(b, n, onclick) {
+  const x = el("button", { textContent: "×", title: "Delete " + n, onclick });
+  x.setAttribute("aria-label", "Delete " + n);
+  return el("div", { className: "mine" }, b, x);
+}
 // ---------- my effects ----------
 // Kept in the browser, for every scene: a list of { n: name, o: effects }. It is read again
 // each time, since another tab may have changed it.
 function myFx() {
-  let a = null;
-  try {
-    a = JSON.parse(localStorage.getItem("silisium-fx"));
-  } catch {}
-  return (Array.isArray(a) ? a : [])
+  return stored("silisium-fx")
     .filter((q) => Array.isArray(q?.o))
     .map((q) => ({
       n: String(q.n || "Effect").slice(0, 30),
@@ -123,12 +142,7 @@ function myFx() {
     .filter((q) => q.o.length);
 }
 function storeFx(a) {
-  try {
-    localStorage.setItem("silisium-fx", JSON.stringify(a));
-  } catch {
-    say("The browser has no room for more effects.");
-    return false;
-  }
+  if (!keep("silisium-fx", a, "effects")) return false;
   showSet("My effects");
   return true;
 }
@@ -147,28 +161,20 @@ function keepFx(name, N) {
   a.splice(old < 0 ? a.length : old, 1, { n: name, o });
   if (storeFx(a)) say(name + " is saved. Find it under My effects in every scene.");
 }
-const mineB = ({ n, o }) => {
-  const x = el("button", {
-    textContent: "×",
-    title: "Delete " + n,
-    onclick() {
-      if (!confirm("Delete " + n + " from My effects? Your scenes keep theirs.")) return;
-      if (storeFx(myFx().filter((q) => q.n != n))) say(n + " deleted from My effects.");
-    },
-  });
-  x.setAttribute("aria-label", "Delete " + n);
-  return el(
-    "div",
-    { className: "mine" },
+const mineB = ({ n, o }) =>
+  withX(
     ib(n, FX[o[0].fx.k].icon, () => {
       if (busy) return;
       const g = newG(),
         a = o.map((q) => Object.assign(copy(q), { id: nid++ }, o.length > 1 ? { g, gn: n } : {}));
       if (insertFx(a)) say(n + " added.");
     }),
-    x,
+    n,
+    () => {
+      if (!confirm("Delete " + n + " from My effects? Your scenes keep theirs.")) return;
+      if (storeFx(myFx().filter((q) => q.n != n))) say(n + " deleted from My effects.");
+    },
   );
-};
 function mineSet() {
   const a = myFx().map(mineB);
   return a.length

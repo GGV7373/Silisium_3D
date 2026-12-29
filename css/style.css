@@ -315,7 +315,8 @@ main {
   position: relative;
   display: grid;
 }
-#add .mine button + button {
+#add .mine button + button,
+#mymats .mine button + button {
   position: absolute;
   top: 2px;
   right: 2px;
@@ -512,12 +513,14 @@ input[type="color"] {
   width: 100%;
   image-rendering: pixelated;
 }
-#mats {
+#mats,
+#mymats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 6px;
 }
 #mats button,
+#mymats button,
 #worlds button,
 #demos button {
   padding: 4px;
@@ -526,7 +529,9 @@ input[type="color"] {
   justify-items: center;
   gap: 2px;
 }
-#mats canvas {
+#mats canvas,
+#mymats canvas,
+#mymats img {
   width: 56px;
   height: 56px;
   image-rendering: pixelated;

@@ -489,6 +489,465 @@ const FX = {
         add(q() * 2 - 1, q() * 1.96 - 0.96, q() * 2 - 1, 0.018 + 0.016 * q(), cs[Math.floor(q() * 5)], 1, HARD);
     },
   },
+  blast: {
+    n: "Fire blast",
+    icon: '<path d="M2 14q8-3 12-9l1 5 7-6-1 6 5-1-3 5 3 5-5-1 1 6-7-6-1 5q-4-6-12-9z"/>',
+    size: [3.6, 1.8, 1.8],
+    a: "#ffe58a",
+    b: "#ff3c08",
+    aim: "right",
+    num: 190,
+    make(add, n, q, A, B) {
+      add(-0.95, 0, 0, 0.22, A, 0.7, GLOW);
+      for (let i = 0; i < n; i++) {
+        const t = q() ** 0.7,
+          a = q() * 2 * PI,
+          w = (0.04 + 0.7 * t) * Math.sqrt(q()),
+          p = [-0.95 + 1.7 * t, C(a) * w, Si(a) * w];
+        if (i % 5 == 0 && t > 0.5) add(...p, 0.26 * t, mixC([0.13, 0.1, 0.1], B, 0.2), 0.3, SOFT);
+        else if (i % 5 == 1)
+          for (let k = 0; k < 6; k++)
+            add(p[0] - k * 0.012, p[1] * (1.2 - k * 0.015), p[2] * (1.2 - k * 0.015), 0.026 * (1 - k * 0.12), mixC(A, B, k / 6), 0.7, GLOW);
+        else add(...p, 0.07 + 0.26 * t, mixC(A, B, cl(t * 1.2 - 0.1 + 0.3 * q(), 0, 1)), 0.36 * (1.1 - 0.6 * t), GLOW);
+      }
+    },
+  },
+  splash: {
+    n: "Water splash",
+    icon: '<path d="M4 20L2 9l6 7 2-11 4 10 4-10 2 11 6-7-2 11"/><ellipse cx="14" cy="21" rx="11" ry="4"/><circle cx="14" cy="4" r="1.500"/>',
+    size: [2.8, 1.8, 2.8],
+    a: "#f2fbff",
+    b: "#5fa8d8",
+    num: 20,
+    make(add, n, q, A, B) {
+      // where the crown is at height t from 0 to 1: it leans outwards
+      const at = (a, t, h) => {
+        const d = 0.4 + 0.36 * t ** 1.6;
+        return [C(a) * d, -0.97 + h * t, Si(a) * d];
+      };
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.7 * q()) / n) * 2 * PI,
+          h = 1.1 + 0.45 * q();
+        // a finger of water, the heavy drop on its tip and the ones that got loose
+        for (let k = 0; k < 40; k++) {
+          const t = k / 40;
+          add(...at(a, t, h), 0.062 * (1 - 0.75 * t), mixC(B, A, 0.25 + 0.6 * t + 0.15 * q()), 0.75, HARD);
+        }
+        add(...at(a, 1, h), 0.042, A, 0.95, HARD);
+        for (let k = 0; k < 4; k++) {
+          const p = at(a + 0.25 * (q() - 0.5), 1.08 + 0.3 * q(), h);
+          add(p[0], cl(p[1] - 0.25 * q(), -1, 0.97), p[2], 0.01 + 0.02 * q(), A, 0.95, HARD);
+        }
+        // the thin wall between the fingers
+        for (let k = 0; k < 26; k++) {
+          const t = 0.62 * q();
+          add(...at(q() * 2 * PI, t, 1.2), 0.1, mixC(B, A, q()), 0.3 * (1.1 - t), SOFT);
+        }
+        // rings on the water, and mist in the middle
+        for (let k = 0; k < 14; k++) {
+          const e = q() * 2 * PI,
+            d = k % 2 ? 0.95 : 0.74;
+          add(C(e) * d, -0.96, Si(e) * d, 0.07, A, 0.3, SOFT);
+        }
+        add((q() - 0.5) * 0.7, -0.9 + 0.5 * q(), (q() - 0.5) * 0.7, 0.22, A, 0.16, SOFT);
+      }
+    },
+  },
+  steam: {
+    n: "Steam jet",
+    icon: '<path d="M2 11h6v6H2zM8 12l17-6M8 14h18M8 16l17 6M18 10l4 1M18 18l4-1"/>',
+    size: [3.4, 0.9, 0.9],
+    a: "#ffffff",
+    b: "#c4ccd6",
+    aim: "right",
+    num: 190,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const t = (i + q()) / n,
+          a = q() * 2 * PI,
+          w = (0.03 + 0.62 * t ** 1.3) * Math.sqrt(q());
+        add(-0.98 + 1.8 * t, C(a) * w + 0.25 * t ** 3, Si(a) * w, 0.05 + 0.33 * t, mixC(A, B, q()), 0.6 * (1 - t) ** 1.2 + 0.03, SOFT);
+      }
+    },
+  },
+  welding: {
+    n: "Welding sparks",
+    icon: '<path d="M3 4l7 7M10 11q8-4 9 11M10 11q12-5 15 11M10 11q3 2 4 11M19 22q2-5 4-1"/><circle cx="10" cy="11" r="2"/>',
+    size: [2.8, 1.6, 1.6],
+    a: "#fffbe0",
+    b: "#ff9a2e",
+    aim: "right",
+    num: 60,
+    make(add, n, q, A, B) {
+      add(-0.8, 0.3, 0, 0.45, [0.55, 0.75, 1], 0.5, GLOW);
+      add(-0.8, 0.3, 0, 0.13, [1, 1, 1], 1, GLOW);
+      for (let i = 0; i < n; i++) {
+        const v = 0.5 + 1.2 * q(),
+          side = (q() - 0.5) * 1.1,
+          up = 0.9 * q() - 0.1,
+          // when it lands, and how fast it leaves the floor again
+          land = (up + Math.sqrt(up * up + 4 * 2.6 * 1.26)) / 5.2,
+          back = 0.45 * (5.2 * land - up),
+          s = (0.1 + 0.9 * q()) * (land + back / 2.6);
+        for (let k = 0; k < 12; k++) {
+          const t = s - k * 0.012,
+            u = t - land;
+          if (t < 0) break;
+          const y = u < 0 ? 0.3 + up * t - 2.6 * t * t : -0.96 + back * u - 2.6 * u * u;
+          add(cl(-0.8 + v * t, -1, 1), y, cl(side * t, -1, 1), 0.024 * (1 - k * 0.06), mixC(A, B, cl(k / 7, 0, 1)), 0.6 * (1 - k / 13), GLOW);
+        }
+      }
+    },
+  },
+  rocket: {
+    n: "Rocket flame",
+    icon: '<path d="M10 2h8l2 5H8zM9 7q-3 9 5 19 8-10 5-19M14 10l2 3-2 3-2-3zM14 17l1 2-1 2-1-2z"/>',
+    size: [1, 4.4, 1],
+    a: "#8fc4ff",
+    b: "#ff7a1a",
+    aim: "bottom",
+    num: 260,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const t = (i + q()) / n,
+          a = q() * 2 * PI,
+          w = (0.34 + 0.3 * Si(PI * Math.min(t * 1.3, 1))) * (1 - t) ** 0.6 * Math.sqrt(q());
+        add(C(a) * w, 0.97 - 1.9 * t, Si(a) * w, 0.16 + 0.12 * (1 - t), mixC(A, B, cl(t * 3 - 0.3, 0, 1)), 0.1 + 0.06 * t, GLOW);
+      }
+      // the bright rings, closer and weaker further down
+      for (let i = 0; i < 6; i++) {
+        const y = 0.84 - 0.2 * i + 0.006 * i * i,
+          s = 1 - i * 0.12;
+        for (let k = 0; k < 18; k++) {
+          const a = (k * 2 * PI) / 18;
+          add(C(a) * 0.2 * s, y, Si(a) * 0.2 * s, 0.09 * s, mixC(A, [1, 1, 1], 0.5), 0.1 * s, GLOW);
+        }
+        add(0, y, 0, 0.17 * s, [1, 1, 1], 0.45 * s, GLOW);
+      }
+    },
+  },
+  speed: {
+    n: "Speed lines",
+    icon: '<path d="M2 6h17M8 11h18M2 16h13M10 21h14M19 16h5"/>',
+    size: [5, 1.8, 1.8],
+    a: "#ffffff",
+    b: "#7fc8ff",
+    aim: "right",
+    num: 22,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const x = 0.2 + 0.78 * q(),
+          a = q() * 2 * PI,
+          w = 0.3 + 0.65 * q(),
+          l = 0.5 + 0.6 * q(),
+          c = mixC(A, B, q());
+        for (let k = 0; k < 90; k++) {
+          const t = k / 90;
+          add(x - l * t, C(a) * w, Si(a) * w, 0.034 * (1 - 0.6 * t), c, 0.6 * Math.min(1, t * 12 + 0.2) * (1 - t), GLOW);
+        }
+      }
+    },
+  },
+  meteor: {
+    n: "Meteor",
+    icon: '<circle cx="20" cy="19" r="6"/><path d="M15 15L3 3M19 13L11 3M14 19L3 12"/><circle cx="19" cy="18" r="1.500"/>',
+    size: [5, 1.4, 1.4],
+    a: "#ffe08a",
+    b: "#ff4a10",
+    aim: "right",
+    num: 190,
+    make(add, n, q, A, B) {
+      // the box is long, so sideways steps are shorter than steps up
+      const x0 = 0.74,
+        f = 1.4 / 5;
+      for (let i = 0; i < 70; i++) {
+        const y = q() * 2 - 1,
+          a = q() * 2 * PI,
+          l = Math.sqrt(1 - y * y),
+          d = 0.36 + 0.07 * q(),
+          hot = q() < 0.22;
+        add(x0 + C(a) * l * d * f, y * d, Si(a) * l * d * f * 3.57, 0.1 + 0.05 * q(), hot ? mixC(B, A, 0.4) : [0.3, 0.23, 0.2].map((v) => v * (0.6 + 0.8 * q())), 1, HARD);
+      }
+      // hot air pressed together in front
+      add(x0 + 0.05, 0, 0, 0.62, B, 0.25, GLOW);
+      for (let i = 0; i < n; i++) {
+        const t = q() ** 1.4,
+          a = q() * 2 * PI,
+          w = (0.52 * (1 - t) ** 0.8 + 0.03) * (0.5 + 0.5 * q()),
+          p = [x0 - 1.68 * t, C(a) * w, Si(a) * w];
+        if (i % 5 == 0)
+          for (let k = 0; k < 7; k++)
+            add(cl(p[0] - k * 0.008, -1, 1), p[1] * 1.7, p[2] * 1.7, 0.024 * (1 - k * 0.1), mixC(A, B, k / 7), 0.7, GLOW);
+        else if (i % 5 == 1 && t > 0.3) add(...p, 0.22, mixC([0.14, 0.11, 0.11], B, 0.1), 0.25, SOFT);
+        else add(...p, 0.26 * (1 - t) + 0.05, mixC(A, B, cl(t * 1.8, 0, 1)), 0.26 * cl((t - 0.06) * 6, 0.05, 1), GLOW);
+      }
+    },
+  },
+  fireworks: {
+    n: "Fireworks",
+    icon: '<path d="M10 9V2M10 13v7M8 11H2M12 11h6M8.500 9.500l-4-4M11.500 9.500l4-4M8.500 12.500l-4 4M11.500 12.500l4 4M21 21v-3M21 23v3M20 22h-3M22 22h3"/>',
+    size: [8, 5, 5],
+    a: "#ffd23c",
+    b: "#ff3f7a",
+    wide: true,
+    num: 5,
+    make(add, n, q, A, B) {
+      const cs = [A, B, [0.3, 0.85, 1], [0.5, 1, 0.45], [0.75, 0.5, 1]];
+      for (let i = 0; i < n; i++) {
+        const s = 0.6 + 0.4 * q(),
+          m = [((i + 0.5) / n) * 1.3 - 0.65, 0.05 + 0.4 * q(), q() - 0.5],
+          c = cs[i % 5];
+        add(...m, 0.16, [1, 1, 1], 0.6, GLOW);
+        add(...m, 0.5 * s, c, 0.16, GLOW);
+        for (let j = 0; j < 64; j++) {
+          // spread evenly over a ball
+          const y = 1 - (2 * (j + 0.5)) / 64,
+            a = j * 2.39996 + i,
+            l = Math.sqrt(1 - y * y),
+            r = s * (0.9 + 0.1 * q());
+          for (let k = 0; k < 15; k++) {
+            const t = 1 - k * 0.045;
+            add(m[0] + C(a) * l * 0.34 * r * t, m[1] + (y * 0.54 * t - 0.1 * t * t) * r, m[2] + Si(a) * l * 0.5 * r * t, 0.017 * (1 - k * 0.045), k ? c : [1, 1, 1], 0.85 * (1 - k / 16), GLOW);
+          }
+        }
+      }
+    },
+  },
+  portal: {
+    n: "Spark portal",
+    icon: '<circle cx="14" cy="14" r="8"/><circle cx="14" cy="14" r="4"/><path d="M14 6q7-4 12 0M22 14q4 7 0 12M14 22q-7 4-12 0M6 14q-4-7 0-12"/>',
+    size: [2.8, 2.8, 0.5],
+    a: "#fff0b0",
+    b: "#ff8a1e",
+    num: 210,
+    make(add, n, q, A, B) {
+      // the middle, with arms that turn into it
+      add(0, 0, 0, 1.25, B, 0.3, GLOW);
+      add(0, 0, 0, 0.6, A, 0.35, GLOW);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n,
+          a = (i % 4) * (PI / 2) + t * 5,
+          d = 0.72 * t;
+        add(C(a) * d, Si(a) * d, 0, 0.07 + 0.08 * t, mixC(A, B, t), 0.24, GLOW);
+      }
+      // the ring, and sparks that leave it along the edge
+      for (let i = 0; i < n; i++) {
+        const a = ((i + q()) / n) * 2 * PI,
+          d = 0.76 + 0.03 * (q() - 0.5);
+        add(C(a) * d, Si(a) * d, (q() - 0.5) * 0.4, 0.055, mixC(A, B, q() * 0.6), 0.55, GLOW);
+        const v = 0.12 + 0.55 * q() ** 2;
+        for (let k = 0; k < 10; k++) {
+          const t = v - k * 0.016;
+          if (t < 0) break;
+          add(cl(C(a) * d - Si(a) * t, -1, 1), cl(Si(a) * d + C(a) * t, -1, 1), (q() - 0.5) * 0.2, 0.021 * (1 - k * 0.06), mixC(A, B, k / 10), 0.6 * (1 - k / 12), GLOW);
+        }
+      }
+    },
+  },
+  galaxy: {
+    n: "Galaxy",
+    icon: '<circle cx="14" cy="14" r="2.500"/><path d="M16 13q3-5-3-6-8 0-9 7M12 15q-3 5 3 6 8 0 9-7"/><path d="M22 5h1M5 23h1M24 22h1M4 6h1"/>',
+    size: [8, 4, 5],
+    a: "#fff1d0",
+    b: "#7f8cff",
+    num: 900,
+    make(add, n, q, A, B) {
+      // a flat disc that leans towards the viewer
+      const put = (d, a, h, ...k) => {
+        const v = Si(a) * d;
+        add(C(a) * d, v * 0.86 + h * 0.5, v * 0.7 - h, ...k);
+      };
+      add(0, 0, 0, 0.45, A, 0.2, GLOW);
+      add(0, 0, 0, 0.16, A, 0.5, GLOW);
+      for (let i = 0; i < n; i++) {
+        const t = q() ** 0.8,
+          j = (q() + q() + q() - 1.5) * (0.75 - 0.35 * t),
+          a = (i % 2) * PI + t * 6.5 + j,
+          d = 0.06 + 0.9 * t,
+          h = (q() - 0.5) * 0.08,
+          pink = i % 23 == 0;
+        if (i % 4 == 0) put(d, a, h, 0.14, mixC(A, B, cl(t * 1.6, 0, 1)), 0.09 * cl(t * 3, 0.15, 1.2 - t), GLOW);
+        else put(d, a, h, 0.007 + 0.012 * q() ** 3, pink ? [1, 0.45, 0.7] : mixC(A, B, cl(t * 1.3 * q() + t * 0.3, 0, 1)), 0.9, GLOW);
+      }
+    },
+  },
+  warp: {
+    n: "Warp stars",
+    icon: '<path d="M14 11V2M14 17v9M11 14H2M17 14h9M12 12L5 5M16 12l7-7M12 16l-7 7M16 16l7 7"/>',
+    size: [16, 10, 24],
+    a: "#ffffff",
+    b: "#6fa8ff",
+    wide: true,
+    aim: "front",
+    num: 120,
+    make(add, n, q, A, B) {
+      // lines straight ahead: seen from the front they all come from one point
+      for (let i = 0; i < n; i++) {
+        const a = q() * 2 * PI,
+          d = 0.14 + 0.86 * Math.sqrt(q()),
+          l = 0.1 + 0.25 * q(),
+          z = -1 + l + (2 - l) * q(),
+          c = q();
+        for (let k = 0; k < 56; k++) {
+          const t = k / 56;
+          add(C(a) * d, Si(a) * d, z - l * (1 - t), 0.0048 * (1 - 0.5 * t), mixC(A, B, cl(t * 0.8 + c * 0.4, 0, 1)), 0.6 * (1 - t), GLOW);
+        }
+      }
+    },
+  },
+  embers: {
+    n: "Embers",
+    icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="19" cy="20" r="1.500"/><circle cx="7" cy="8" r="1.500"/>',
+    size: [2, 3, 2],
+    a: "#ffd23c",
+    b: "#ff3808",
+    num: 60,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++)
+        add(q() * 2 - 1, q() * 2 - 1, q() * 2 - 1, 0.02 + 0.02 * q(), mixC(A, B, q()), 0.8, GLOW);
+    },
+  },
+  leaves: {
+    n: "Falling leaves",
+    icon: '<path d="M4 12Q5 4 14 3q0 9-10 9zM4 12l6-6M15 24q-1-8 10-10 0 9-10 10zM15 24l6-6"/>',
+    size: [9, 4.5, 8],
+    a: "#e8862a",
+    b: "#b8321e",
+    wide: true,
+    num: 110,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const p = [q() * 1.9 - 0.95, q() * 1.94 - 0.97, q() * 1.9 - 0.95],
+          a = q() * 2 * PI,
+          y = q() * 1.4 - 0.7,
+          c = mixC(A, B, q()),
+          s = 0.7 + 0.5 * q();
+        // a row of dots, widest in the middle; divided by the shape of the box
+        for (let k = -3; k <= 3; k++)
+          add(p[0] + k * 0.0068 * s * C(a), p[1] + k * 0.0136 * s * y, p[2] + k * 0.0077 * s * Si(a), 0.014 * s * (1 - (k * k) / 14), c.map((v) => v * (1 + k * 0.06)), 1, HARD);
+      }
+    },
+  },
+  sand: {
+    n: "Sandstorm",
+    icon: '<path d="M2 7h15q5 0 5-3M5 12h20M2 17h16q5 0 5 4M7 22h7M4 26h2M18 26h2M22 8h2"/>',
+    size: [14, 4.5, 11],
+    a: "#c98a52",
+    b: "#e8c08a",
+    wide: true,
+    num: 150,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const y = q() ** 1.7 * 1.9 - 0.95,
+          x = q() * 2 - 1,
+          z = q() * 2 - 1,
+          c = mixC(A, B, q());
+        // thickest at the floor, in long clouds
+        if (i % 2)
+          for (let k = 0; k < 3; k++)
+            add(x + k * 0.07, y + 0.03 * k, z, 0.3 + 0.12 * q(), c, 0.13 * (1.15 - 0.55 * (y + 1) * 0.9), SOFT);
+        for (let j = 0; j < 3; j++) {
+          const u = q() * 1.9 - 0.95,
+            v = q() ** 1.4 * 1.9 - 0.95,
+            w = q() * 2 - 1;
+          for (let k = 0; k < 6; k++) add(u + k * 0.0022, v + k * 0.0006, w, 0.0048, c, 0.7 * (1 - k / 7), SOFT);
+        }
+      }
+    },
+  },
+  wisps: {
+    n: "Soul wisps",
+    icon: '<path d="M8 25q-6-6 0-11t2-11q6 6 1 12t-3 10zM19 25q-4-5 0-8t1-9q5 6 1 9t-2 8z"/>',
+    size: [2.4, 3.2, 2.4],
+    a: "#f0fffb",
+    b: "#58c8d8",
+    num: 6,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.5 * q()) / n) * 2 * PI,
+          d = 0.2 + 0.5 * q(),
+          turn = q() * 2 * PI,
+          top = -0.1 + 1 * q(),
+          l = 0.9 + 0.3 * q(),
+          at = (t) => {
+            const w = 0.05 + 0.22 * t;
+            return [C(a) * d + C(turn + t * 7) * w, top - l * t, Si(a) * d + Si(turn + t * 7) * w];
+          };
+        add(...at(0), 0.24, B, 0.5, GLOW);
+        add(...at(0), 0.1, A, 0.9, GLOW);
+        for (let k = 0; k < 80; k++) {
+          const t = k / 80;
+          add(...at(t).map((v) => cl(v, -1, 1)), 0.075 * (1 - 0.75 * t), mixC(A, B, cl(t * 2, 0, 1)), 0.3 * (1 - t), GLOW);
+          if (k % 5 == 0) add(...at(t).map((v) => cl(v, -1, 1)), 0.17, B, 0.09 * (1 - t), GLOW);
+        }
+      }
+    },
+  },
+  heal: {
+    n: "Healing glow",
+    icon: '<path d="M12 10h4v4h4v4h-4v4h-4v-4H8v-4h4zM5 8V4M3 6h4M23 9V5M21 7h4"/>',
+    size: [1.8, 2.8, 1.8],
+    a: "#eaffd0",
+    b: "#3cff7a",
+    num: 70,
+    make(add, n, q, A, B) {
+      // a ring on the floor that lights up a soft column
+      for (let i = 0; i < 60; i++) {
+        const a = (i * 2 * PI) / 60;
+        add(C(a) * 0.85, -0.97, Si(a) * 0.85, 0.09, B, 0.3, GLOW);
+      }
+      for (let i = 0; i < 9; i++) add(0, -0.8 + i * 0.17, 0, 0.75, B, 0.075 * (1 - i / 10), GLOW);
+      for (let i = 0; i < n; i++) {
+        const t = q(),
+          a = q() * 2 * PI,
+          d = 0.45 + 0.45 * q(),
+          p = [C(a) * d, t * 1.9 - 0.95, Si(a) * d],
+          s = (1 - 0.6 * t) * (0.6 + 0.6 * q());
+        add(...p, 0.024 * s, A, 1, GLOW);
+        add(...p, 0.1 * s, B, 0.55, GLOW);
+        // some leave a line below them
+        if (i % 3 == 0) for (let k = 1; k < 14; k++) add(p[0], Math.max(p[1] - k * 0.011, -1), p[2], 0.016 * s, B, 0.45 * (1 - k / 14), GLOW);
+      }
+    },
+  },
+  poison: {
+    n: "Poison cloud",
+    icon: '<path d="M6 22q-5-1-4-5t5-3q1-6 7-6t6 6q6-1 6 4t-5 4z"/><circle cx="11" cy="17" r="1.500"/><circle cx="17" cy="17" r="1.500"/><circle cx="9" cy="4" r="1.500"/><circle cx="19" cy="5" r="1"/>',
+    size: [4, 1.1, 4],
+    a: "#4f8f1e",
+    b: "#b4e04a",
+    num: 150,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const a = q() * 2 * PI,
+          d = 0.85 * Math.sqrt(q()),
+          y = q() ** 1.8 * (1.5 - d) - 0.85,
+          p = [C(a) * d, y, Si(a) * d];
+        if (i % 9) add(...p, 0.24 + 0.12 * q(), mixC(A, B, cl(0.5 * q() + 0.35 * (y + 1), 0, 1)), 0.34 * (1.15 - d), SOFT);
+        else add(p[0], cl(y + 0.5, -1, 0.95), p[2], 0.03 + 0.04 * q(), B, 0.8, BUBBLE);
+      }
+    },
+  },
+  beams: {
+    n: "Searchlights",
+    icon: '<path d="M6 25L2 3h7zM20 25L14 4l8-1zM4 25h5M18 25h5"/>',
+    size: [8, 6, 2],
+    a: "#ffffff",
+    b: "#a8c8ff",
+    num: 4,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const x = n > 1 ? (i / (n - 1)) * 1.3 - 0.65 : 0,
+          to = cl(x + (q() - 0.5) * 1.1, -0.9, 0.9),
+          z = q() * 1.6 - 0.8;
+        add(x, -0.97, 0, 0.13, A, 1, GLOW);
+        for (let k = 0; k < 110; k++) {
+          const t = k / 110;
+          add(x + (to - x) * t, -0.97 + 1.9 * t, z * t, 0.035 + 0.15 * t, mixC(A, B, t), (0.3 * (1 - t)) / (1 + 2.5 * t), GLOW);
+        }
+      }
+    },
+  },
   // built by the user: how the dots move, what they look like, tail, fall and spread
   own: {
     n: "Own effect",

@@ -50,6 +50,21 @@ function cleanFx(q) {
       : {}),
   };
 }
+const cleanMat = (M) => ({
+  tex: Object.hasOwn(TX, M.tex) ? M.tex : "plain",
+  a: hx6(M.a, "#cccccc"),
+  b: hx6(M.b, "#444444"),
+  refl: num(M.refl, 0, 1, 0),
+  glass: num(M.glass, 0, 1, 0),
+  gloss: num(M.gloss, 0, 2, 0.5),
+  k: num(M.k, 0.05, 20, 1),
+  glow: num(M.glow, 0, 1, 0),
+  bend: num(M.bend, 1, 3, BEND),
+  blur: num(M.blur, 0, 1, 0),
+  bump: Object.hasOwn(BUMPS, M.bump) ? M.bump : "none",
+  rise: num(M.rise, 0, 1, 0.5),
+  ...(/^data:image\//.test(M.src) ? { src: M.src } : {}),
+});
 const MAX_CAMS = 20, // saved cameras in a scene
   MAX_LAYERS = 50,
   MAX_SHAPES = 1000;
@@ -93,7 +108,9 @@ function cleanCam(q) {
 function clean(q) {
   const w = W0();
   for (const k in w) {
-    const v = q.w?.[k];
+    let v = q.w?.[k];
+    // haze was only on or off in older scenes
+    if (k == "haze" && typeof v == "boolean") v = +v;
     if (typeof v != typeof w[k]) continue;
     w[k] =
       typeof v == "number"
@@ -112,6 +129,7 @@ function clean(q) {
   }
   w.planet = cl(w.planet, 0, 0.6);
   w.ft = Math.max(w.ft, 0.1);
+  w.haze = cl(w.haze, 0, 3);
   return {
     name: String(q.name || "scene").slice(0, 60),
     w,
@@ -131,7 +149,6 @@ function clean(q) {
           (o.type != "fx" || Object.hasOwn(FX, o.fx?.k)),
       )
       .map((o, i) => {
-        const M = o.mat || {};
         return {
           id: i + 1,
           type: o.type,
@@ -150,6 +167,7 @@ function clean(q) {
             : {}),
           ...(Number.isInteger(o.l) ? { l: o.l } : {}),
           ...(o.off === true ? { off: true } : {}),
+          ...(o.clear === true ? { clear: true } : {}),
           p: v3(o.p, -200, 200, 0),
           s: v3(o.s, 1e-5, 50, 1),
           ry: num(o.ry, -360, 360, 0),
@@ -158,23 +176,7 @@ function clean(q) {
           twist: num(o.twist, -1080, 1080, 0),
           curve: num(o.curve, -360, 360, 0),
           light: num(o.light, 0, 16, 0),
-          mat: Object.assign(
-            {
-              tex: Object.hasOwn(TX, M.tex) ? M.tex : "plain",
-              a: hx6(M.a, "#cccccc"),
-              b: hx6(M.b, "#444444"),
-              refl: num(M.refl, 0, 1, 0),
-              glass: num(M.glass, 0, 1, 0),
-              gloss: num(M.gloss, 0, 2, 0.5),
-              k: num(M.k, 0.05, 20, 1),
-              glow: num(M.glow, 0, 1, 0),
-              bend: num(M.bend, 1, 3, BEND),
-              blur: num(M.blur, 0, 1, 0),
-              bump: Object.hasOwn(BUMPS, M.bump) ? M.bump : "none",
-              rise: num(M.rise, 0, 1, 0.5),
-            },
-            /^data:image\//.test(M.src) ? { src: M.src } : {},
-          ),
+          mat: cleanMat(o.mat || {}),
         };
       }),
   };

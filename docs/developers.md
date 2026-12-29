@@ -90,12 +90,12 @@ You can make many effects without code, see [Make your own effect](guide.md#make
 To add one for everyone, or one that needs its own shape, use code. A new choice under
 **Movement** for own effects is one entry in `MOVES`, in the same file.
 
-In `FX` in [js/effects.js](../js/effects.js).
+In `FX` in [js/effects.js](../js/effects.js). This is one of the simplest there:
 
 ```js
 embers: {
   n: "Embers",
-  icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="20" cy="6" r="2"/>',
+  icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/>', // on a 28 x 28 grid
   size: [2, 3, 2],
   a: "#ffd23c",
   b: "#ff3808",
@@ -319,6 +319,7 @@ layer that new shapes go in.
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |
+| `clear`          | `true` if haze does not touch it                                     |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation). `own` also has `m` (a key in `MOVES`), `d` (a key in `DOTS`), `t` (tail, 0 to 1), `g` (fall, -1 to 1) and `w` (spread, 0 to 1) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
 
@@ -345,6 +346,8 @@ in the same file that has the same picture. The shape shows it when `mat.tex` is
 | `silisium`            | The scene, its models and the image settings |
 | `silisium-v`          | The chosen view                            |
 | `silisium-fx`         | My effects: a list of `{ n, o }`, name and effect shapes |
+| `silisium-mat`        | My materials: a list of `{ n, m }`, name and `mat` |
 | `silisium-t`          | Set when the tutorial is finished or declined |
 
-To start over as a new user, delete all of them and reload. That also deletes My effects.
+To start over as a new user, delete all of them and reload. That also deletes My effects and
+My materials.
