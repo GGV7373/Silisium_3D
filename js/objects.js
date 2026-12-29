@@ -140,21 +140,6 @@ const PARTS = {
       { type: "pyr", at: [0, 3.8, 0], size: [0.8, 0.7, 0.8], mat: "Gold" },
     ],
   },
-  Saturn: {
-    icon: '<circle cx="14" cy="14" r="7"/><ellipse cx="14" cy="14" rx="13" ry="4" transform="rotate(-20 14 14)"/>',
-    mat: "Chrome",
-    pieces: [
-      { type: "sphere", at: [0, 0.6, 0], size: [1.8, 1.8, 1.8], mat: "Copper" },
-      {
-        type: "torus",
-        at: [0, 1.44, 0],
-        size: [3.4, 0.12, 3.4],
-        mat: "Gold",
-        tilt: -14,
-        roll: 16,
-      },
-    ],
-  },
 };
 const build = (n, g) =>
   PARTS[n].pieces.map(({ type, at, size, mat, turn, tilt, roll }) =>

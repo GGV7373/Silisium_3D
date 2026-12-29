@@ -208,15 +208,24 @@ main {
 }
 #vb {
   display: flex;
-  gap: 4px;
+  gap: 16px;
   margin-top: 8px;
   overflow-x: auto;
 }
+#views,
+#tools {
+  display: flex;
+  flex: none;
+}
+#tools {
+  gap: 4px;
+  margin-left: auto;
+}
 #vb button {
-  flex: 1 0 auto;
+  flex: none;
   min-height: 40px;
   font-size: 14px;
-  padding: 6px 9px;
+  padding: 6px 12px;
 }
 #view img {
   touch-action: auto;
@@ -228,18 +237,18 @@ main {
   margin: 8px 0;
   min-height: 21px;
 }
+/* shapes on one row, objects and Own file on the next */
 #add {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 4px;
 }
 #add button {
-  flex: 1 0 66px;
-  max-width: 130px;
   display: grid;
-  justify-items: center;
+  place-items: center;
+  align-content: center;
   gap: 2px;
   font-size: 14px;
   padding: 6px 4px;
@@ -247,6 +256,20 @@ main {
 #add svg {
   width: 28px;
   height: 28px;
+}
+@media (min-width: 700px) {
+  #vb {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+}
+@media (max-width: 999px) {
+  #add {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #add button:last-child {
+    grid-column: span 2;
+  }
 }
 @media (max-width: 699px) {
   main {
@@ -269,7 +292,10 @@ main {
     width: 100%;
   }
   #add {
-    flex-wrap: nowrap;
+    display: flex;
+  }
+  #add button {
+    flex: 1 0 66px;
   }
   header button {
     font-size: 14px;
@@ -357,6 +383,20 @@ input[type="color"] {
 #list button[aria-pressed="true"] {
   background: var(--pet);
   color: #fff;
+}
+#acts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+#acts button {
+  grid-column: span 2;
+  padding: 8px 2px;
+  font-size: 15px;
+}
+#acts :is(#drop, #multi) {
+  grid-column: span 3;
 }
 #worlds,
 #demos {

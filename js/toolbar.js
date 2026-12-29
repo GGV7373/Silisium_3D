@@ -133,7 +133,8 @@ own.onchange = (e) => {
   if (f) take(f, sel);
 };
 const VN = { q: "Four views", p: "3D", t: "Top", f: "Front", s: "Side" };
-$("vb").append(
+const views = el("div", { id: "views" });
+views.append(
   ...Object.entries(VN).map(([k, n]) => {
     const b = el("button", { textContent: n });
     b.dataset.l = k;
@@ -267,9 +268,11 @@ wb.onclick = () => {
   wb.setAttribute("aria-pressed", wire);
   touch();
 };
-$("vb").append(
+const tools = el("div", { id: "tools" });
+tools.append(
   wb,
   sb,
   el("button", { textContent: "Center", id: "center", onclick: center }),
 );
+$("vb").append(views, tools);
 $("helpb").onclick = () => $("help").showModal();
