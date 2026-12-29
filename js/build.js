@@ -300,7 +300,7 @@ function scatter(n, B, on, A, others, { num, vary, lean }, rand = Math.random) {
     from = [(B[0][0] + B[1][0]) / 2, B[0][1], (B[0][2] + B[1][2]) / 2],
     wide = (B[1][0] - B[0][0] + B[1][2] - B[0][2]) / 4,
     tall = B[1][1] - B[0][1],
-    solid = (a) => ({ fl: "none", o: a.filter((o) => o.type != "fx").map(objC) }),
+    solid = (a) => ({ fl: "none", ...solids(a) }),
     ground = on && solid(on),
     rest = solid(others),
     out = [],
@@ -336,7 +336,7 @@ function scatter(n, B, on, A, others, { num, vary, lean }, rand = Math.random) {
       // standing straight on a slope: sink a bit, so no side hangs in the air
       const c = [x, lean ? y : y - (r * 0.5 * Math.hypot(up[0], up[2])) / up[1], z],
         k = copy(n),
-        tilt = (a) => objC({ ...n[0], rx: 0, rz: 0, ...a }).R;
+        tilt = (a) => rotOf({ ...n[0], rx: 0, rz: 0, ...a });
       for (const o of k) {
         o.p = o.p.map((v, j) => c[j] + (v - from[j]) * f);
         o.s = o.s.map((v) => v * f);

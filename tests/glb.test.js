@@ -7,8 +7,8 @@ const fs = require("fs"),
 const src = ["utils", "worlds", "objects", "scenes", "mesh", "glb"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
-const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf } = new Function(
-  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf };",
+const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, pictures } = new Function(
+  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, pictures: (f) => (pixelsOf = f) };",
 )();
 // a stand-in for the browser's own; the pictures are never read here
 global.Image = class {};
@@ -57,6 +57,17 @@ const mesh = (material) => ({
   tri = [0, 0, 0, 1, 0, 0, 0, 1, 0];
 
 (async () => {
+  // two materials with the same picture, where only the first one has holes
+  pictures(async (url) => ({ width: 1, height: 1, data: Uint8ClampedArray.from(url == "holes" ? [0, 0, 0, 255] : [9, 9, 9, 255]) }));
+  const old = URL.createObjectURL;
+  URL.createObjectURL = (f) => f.name;
+  const two = await readMTL(
+    [{ name: "a.mtl", text: async () => "newmtl leaf\nmap_Kd wood\nmap_d holes\nnewmtl plank\nmap_Kd wood\n" }, { name: "wood" }, { name: "holes" }],
+    [],
+  );
+  URL.createObjectURL = old;
+  assert.equal(two.get("leaf").skin.im.data[3], 0, "no holes");
+  assert.equal(two.get("plank").skin.im.data[3], 255, "holes from another material");
   const [a, b] = (await readGLB(glb(model, tri), "x")).sort(
     (p, q) => p.p[0] - q.p[0],
   );

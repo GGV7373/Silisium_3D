@@ -65,7 +65,7 @@ async function render(film) {
     // n more lines of frame f are drawn
     drawn = (f, n) => {
       shot(f).left -= n;
-      while (shots.get(turn)?.left == 0) {
+      while (me == job && shots.get(turn)?.left == 0) {
         finish(shots.get(turn).im, turn);
         shots.delete(turn++);
       }
@@ -338,13 +338,15 @@ function quant(im, n, dither) {
   const d = im.data,
     N = im.width * im.height,
     W = im.width,
-    hist = new Map();
+    hist = new Uint32Array(32768),
+    used = [], // the colors in hist, in the order they turn up
+    v = [0, 0, 0];
   for (let i = 0; i < N; i++) {
     const k =
       ((d[i * 4] >> 3) << 10) |
       ((d[i * 4 + 1] >> 3) << 5) |
       (d[i * 4 + 2] >> 3);
-    hist.set(k, (hist.get(k) || 0) + 1);
+    if (!hist[k]++) used.push(k);
   }
   const mk = (a) => {
     let lo = [31, 31, 31],
@@ -362,7 +364,7 @@ function quant(im, n, dither) {
     return { a, c, ch, s: e[ch] * Math.sqrt(c) };
   };
   const bx = [
-    mk([...hist].map(([k, c]) => [k >> 10, (k >> 5) & 31, k & 31, c])),
+    mk(used.map((k) => [k >> 10, (k >> 5) & 31, k & 31, hist[k]])),
   ];
   while (bx.length < n) {
     let i = 0;
@@ -394,9 +396,9 @@ function quant(im, n, dither) {
     nx.fill(0);
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4,
-        e = (x + 1) * 3,
-        v = [0, 1, 2].map((c) => cl(d[i + c] + cu[e + c], 0, 255)),
-        k = ((v[0] >> 3) << 10) | ((v[1] >> 3) << 5) | (v[2] >> 3);
+        e = (x + 1) * 3;
+      for (let c = 0; c < 3; c++) v[c] = cl(d[i + c] + cu[e + c], 0, 255);
+      const k = ((v[0] >> 3) << 10) | ((v[1] >> 3) << 5) | (v[2] >> 3);
       let b = cache[k];
       if (b < 0) {
         let m = 1e9;

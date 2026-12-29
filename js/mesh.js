@@ -43,16 +43,18 @@ const skinOf = (u, k, src) => ({
   uv: Float32Array.from(new Int16Array(u.buffer, 0, u.byteLength >> 1), (v) => (v / 32767) * k),
   pic: picOf(src),
 });
-// q holds the corners as whole numbers, where 32767 is k. Kept in MESH if it has an id.
+// q holds the corners as whole numbers, where 32767 is k. Kept in MESH if it has a name.
 // `skin` comes from skinOf(), for models with a texture.
-function meshOf(id, q, dim, k = 1, skin = null) {
+function meshOf(name, q, dim, k = 1, skin = null) {
   const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
     n = (I.length / 9) | 0,
     P = new Float32Array(n * 9);
   for (let i = 0; i < P.length; i++) P[i] = (I[i] / 32767) * k;
   const N = new Float32Array(n * 9),
     F = new Float32Array(n * 3),
-    at = new Map();
+    ids = new Map(), // a number for each point, from its place
+    id = new Int32Array(n * 3),
+    at = []; // the triangles at each point
   for (let t = 0; t < n; t++) {
     const k = t * 9,
       g = (i) => P[k + i] * dim[i % 3],
@@ -70,11 +72,15 @@ function meshOf(id, q, dim, k = 1, skin = null) {
     F[t * 3 + 1] = y / l;
     F[t * 3 + 2] = z / l;
     for (let v = 0; v < 3; v++) {
-      const key =
-        I[k + v * 3] + "," + I[k + v * 3 + 1] + "," + I[k + v * 3 + 2];
-      let a = at.get(key);
-      if (!a) at.set(key, (a = []));
-      a.push(t);
+      const c = k + v * 3,
+        key = ((I[c] + 32768) * 65536 + I[c + 1] + 32768) * 65536 + I[c + 2] + 32768;
+      let p = ids.get(key);
+      if (p === undefined) {
+        ids.set(key, (p = at.length));
+        at.push([]);
+      }
+      id[t * 3 + v] = p;
+      at[p].push(t);
     }
   }
   const ed = [],
@@ -82,8 +88,8 @@ function meshOf(id, q, dim, k = 1, skin = null) {
   for (let t = 0; t < n; t++)
     for (let v = 0; v < 3; v++) {
       const k = t * 9 + v * 3,
-        key = I[k] + "," + I[k + 1] + "," + I[k + 2],
-        a = at.get(key);
+        key = id[t * 3 + v],
+        a = at[key];
       let x = 0,
         y = 0,
         z = 0;
@@ -108,8 +114,8 @@ function meshOf(id, q, dim, k = 1, skin = null) {
       N[k + 1] = (y / l) * dim[1];
       N[k + 2] = (z / l) * dim[2];
       const w = t * 9 + ((v + 1) % 3) * 3,
-        k2 = I[w] + "," + I[w + 1] + "," + I[w + 2],
-        e = key < k2 ? key + "|" + k2 : k2 + "|" + key,
+        k2 = id[w / 3],
+        e = Math.min(key, k2) * at.length + Math.max(key, k2),
         o = seen.get(e);
       if (o === undefined) seen.set(e, [t, k, w]);
       else if (o) {
@@ -137,6 +143,8 @@ function meshOf(id, q, dim, k = 1, skin = null) {
   for (let t = 0; t < n; t++)
     for (let c = 0; c < 3; c++)
       cen[t * 3 + c] = (P[t * 9 + c] + P[t * 9 + 3 + c] + P[t * 9 + 6 + c]) / 3;
+  // the tree: for each node the second child, first triangle and number of triangles.
+  // Nodes with children have -1, -2 or -3 there, for a split along x, y or z.
   const bb = [],
     nd = [];
   (function go(a, b) {
@@ -157,7 +165,7 @@ function meshOf(id, q, dim, k = 1, skin = null) {
       ax = e.indexOf(Math.max(...e));
     id2.subarray(a, b).sort((p, q) => cen[p * 3 + ax] - cen[q * 3 + ax]);
     const m = (a + b) >> 1;
-    nd[me * 3 + 2] = 0;
+    nd[me * 3 + 2] = -1 - ax;
     go(a, m);
     nd[me * 3] = nd.length / 3;
     go(m, b);
@@ -176,20 +184,21 @@ function meshOf(id, q, dim, k = 1, skin = null) {
     uv: skin?.uv,
     pic: skin?.pic,
   };
-  if (id) MESH[id] = M;
+  if (name) MESH[name] = M;
   return M;
 }
 const stk = new Int32Array(128);
 let mU = 0, // where in its picture the model was hit
   mV = 0;
-function meshHit(M, ox, oy, oz, dx, dy, dz) {
+// Finds the nearest triangle closer than `max`, or with `any` the first one it comes across
+function meshHit(M, ox, oy, oz, dx, dy, dz, max, any) {
   const { bb, nd, id2, P, N, uv } = M,
     pic = uv && M.pic.px,
     ix = 1 / dx,
     iy = 1 / dy,
     iz = 1 / dz;
   let sp = 1,
-    best = 1e9,
+    best = max,
     bt = -1,
     bu = 0,
     bv = 0;
@@ -209,9 +218,12 @@ function meshHit(M, ox, oy, oz, dx, dy, dz) {
     )
       continue;
     const c = nd[k * 3 + 2];
-    if (!c) {
-      stk[sp++] = nd[k * 3];
-      stk[sp++] = k + 1;
+    if (c < 0) {
+      // the side the ray comes from goes last, so it is looked at first
+      const b = nd[k * 3],
+        near = (c == -1 ? dx : c == -2 ? dy : dz) >= 0;
+      stk[sp++] = near ? b : k + 1;
+      stk[sp++] = near ? k + 1 : b;
       continue;
     }
     for (let i = nd[k * 3 + 1], e = i + c; i < e; i++) {
@@ -253,6 +265,7 @@ function meshHit(M, ox, oy, oz, dx, dy, dz) {
             Y = ((b - Math.floor(b)) * pic.h) | 0;
           if (pic.d[(Y * pic.w + X) * 4 + 3] < 128) continue;
         }
+        if (any) return T;
         best = T;
         bt = t;
         bu = u;
@@ -353,10 +366,10 @@ async function readMTL(files, lost) {
       else if (M && k) M[k] = v.split(/\s+/).map(Number);
     }
   for (const [name, M] of raw) {
+    let im = await pic(M.map_kd);
     const one = (k, d) => (Number.isFinite(M[k]?.[0]) ? M[k][0] : d),
       rgb = (k, d) =>
         [0, 1, 2].map((i) => (Number.isFinite(M[k]?.[i]) ? Math.max(M[k][i], 0) : one(k, d))),
-      im = await pic(M.map_kd),
       clear = im && M.map_d && M.map_d != M.map_kd ? await pic(M.map_d) : null,
       glow = rgb("Ke", 0),
       top = Math.max(...glow),
@@ -368,13 +381,16 @@ async function readMTL(files, lost) {
     let skin = null;
     if (im) {
       // a separate picture of the holes becomes the see-through part of the first one
-      if (clear)
+      if (clear) {
+        // another material may use the same picture without holes
+        im = { data: im.data.slice(), width: im.width, height: im.height };
         for (let i = 0; i < im.data.length; i += 4) {
           const p = i / 4,
             x = (((p % im.width) * clear.width) / im.width) | 0,
             y = ((((p / im.width) | 0) * clear.height) / im.height) | 0;
           im.data[i + 3] = clear.data[(y * clear.width + x) * 4];
         }
+      }
       skin = { key: name, im, limit: clear || hasHoles(im.data) ? 0.5 : 0 };
     }
     out.set(name, {

@@ -43,6 +43,12 @@ function cleanFx(q) {
 }
 const MAX_CAMS = 20, // saved cameras in a scene
   MAX_SHAPES = 1000;
+// false, with a message, if n more shapes would be lost the next time the scene is opened
+const hasRoom = (n) => {
+  if (S.o.length + n <= MAX_SHAPES) return true;
+  say("A scene can hold 1,000 shapes, so nothing was added.");
+  return false;
+};
 const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
 function cleanCam(q) {
   const c = CAM();
@@ -64,11 +70,11 @@ function clean(q) {
       typeof v == "number"
         ? num(v, -360, 360, w[k])
         : k == "sky"
-          ? SKIES[v]
+          ? Object.hasOwn(SKIES, v)
             ? v
             : w[k]
           : k == "floor"
-            ? FL[v]
+            ? Object.hasOwn(FL, v)
               ? v
               : w[k]
             : typeof v == "string"
@@ -121,7 +127,7 @@ function clean(q) {
           light: num(o.light, 0, 16, 0),
           mat: Object.assign(
             {
-              tex: TX[M.tex] ? M.tex : "plain",
+              tex: Object.hasOwn(TX, M.tex) ? M.tex : "plain",
               a: hx6(M.a, "#cccccc"),
               b: hx6(M.b, "#444444"),
               refl: num(M.refl, 0, 1, 0),
@@ -176,8 +182,7 @@ function meshes(m, S) {
 function addScene(q, name) {
   const a = q.o;
   if (!a.length) return say(name + " has no shapes to add.");
-  if (S.o.length + a.length > MAX_SHAPES)
-    return say("That would be more than 1,000 shapes, so nothing was added.");
+  if (!hasRoom(a.length)) return;
   const G = newG(),
     // smoke and weather may overlap, so they do not count
     box = (n) => {
@@ -200,6 +205,7 @@ function addScene(q, name) {
   say(name + " added beside your shapes and selected. Drag to move it, or press Center to see it.");
 }
 function picture(f, o) {
+  if (!o && !hasRoom(1)) return;
   const u = URL.createObjectURL(f),
     i = new Image();
   i.onload = () => {
@@ -300,7 +306,7 @@ async function take(f, on, all = [f]) {
       if (busy) throw Error("Wait until the render is finished.");
       const [X, Z] = spot(bnds(a));
       move(a, X, 0, Z);
-      insert(a);
+      if (!insert(a)) return;
       return say(
         f.name +
           " added, " +
@@ -340,7 +346,10 @@ $("img").onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
-  cur() ? picture(f, cur()) : say("Select a shape first.");
+  if (!cur()) return say("Select a shape first.");
+  if (selO().every((q) => q.type == "fx"))
+    return say("Effects have their own colors in the Shape tab.");
+  picture(f, cur());
 };
 addEventListener("dragover", (e) => {
   if (![...e.dataTransfer.types].includes("Files")) return;

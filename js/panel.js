@@ -634,7 +634,7 @@ function materialUI(T, M, al, own) {
     1,
     0.01,
     () => M.refl,
-    al((M, v) => (M.refl = v)),
+    al((M, v) => (M.refl = cl(v, 0, 1))),
   );
   slider(
     T,
@@ -669,7 +669,7 @@ function materialUI(T, M, al, own) {
     0.98,
     0.01,
     () => M.glass,
-    al((M, v) => (M.glass = v)),
+    al((M, v) => (M.glass = cl(v, 0, 1))),
   );
   slider(
     T,
@@ -687,7 +687,7 @@ function materialUI(T, M, al, own) {
     1.2,
     0.05,
     () => M.gloss,
-    al((M, v) => (M.gloss = v)),
+    al((M, v) => (M.gloss = cl(v, 0, 2))),
   );
   slider(
     T,
@@ -696,7 +696,7 @@ function materialUI(T, M, al, own) {
     1,
     0.05,
     () => M.glow || 0,
-    al((M, v) => (M.glow = v)),
+    al((M, v) => (M.glow = cl(v, 0, 1))),
   );
 }
 function panel() {
@@ -809,7 +809,7 @@ function panel() {
         180,
         1,
         () => o.ry,
-        (v) => (o.ry = v),
+        (v) => (o.ry = cl(v, -360, 360)),
       );
       slider(
         F,
@@ -818,7 +818,7 @@ function panel() {
         180,
         1,
         () => o.rx,
-        (v) => (o.rx = v),
+        (v) => (o.rx = cl(v, -360, 360)),
       );
       slider(
         F,
@@ -827,7 +827,7 @@ function panel() {
         180,
         1,
         () => o.rz,
-        (v) => (o.rz = v),
+        (v) => (o.rz = cl(v, -360, 360)),
       );
       bendUI(F, o);
       scatterUI(F, N);
@@ -922,7 +922,7 @@ function panel() {
     0.5,
     0.01,
     () => w.planet,
-    (v) => (w.planet = v),
+    (v) => (w.planet = cl(v, 0, 0.6)),
   );
   slider(
     D,
@@ -931,7 +931,7 @@ function panel() {
     180,
     1,
     () => w.paz,
-    (v) => (w.paz = v),
+    (v) => (w.paz = cl(v, -360, 360)),
   );
   slider(
     D,
@@ -956,7 +956,7 @@ function panel() {
     180,
     1,
     () => w.saz,
-    (v) => (w.saz = v),
+    (v) => (w.saz = cl(v, -360, 360)),
   );
   slider(
     D,
@@ -994,7 +994,7 @@ function panel() {
     1,
     0.01,
     () => w.frefl,
-    (v) => (w.frefl = v),
+    (v) => (w.frefl = cl(v, 0, 1)),
   );
   slider(
     D,
@@ -1013,7 +1013,7 @@ function panel() {
     2,
     0.05,
     () => S.cam.fov,
-    (v) => (S.cam.fov = v),
+    (v) => (S.cam.fov = cl(v, 0.2, 3)),
   );
   slider(
     D,

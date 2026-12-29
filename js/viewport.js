@@ -92,13 +92,12 @@ function touch() {
   });
 }
 function refine() {
-  if (busy || shown || wire || mode || !persp()) return;
+  if (busy || shown || wire || !persp()) return;
+  // wait while a mouse button or finger is down
+  if (mode) return (fine = setTimeout(refine, 450));
   const me = ++job;
   K = comp(S);
-  if (GLS?.ok) {
-    GLS.sharp();
-    K = comp(S);
-  }
+  if (GLS?.ok) GLS.sharp();
   const [W, H] = wh(),
     q = layout == "q" ? 1.6 : 1,
     w = Math.round(W / q),
@@ -238,7 +237,7 @@ function lines(o) {
   ));
 }
 function wpts(o, ls) {
-  const R = objC(o).R;
+  const R = rotOf(o);
   return ls.map((l) =>
     l.map((q) => {
       const x = q[0] * o.s[0],
@@ -257,7 +256,7 @@ function bnd(o) {
     hi = [-1e9, -1e9, -1e9];
   const D = made(o);
   if (!D && o.type == "sphere") {
-    const R = objC(o).R;
+    const R = rotOf(o);
     for (let i = 0; i < 3; i++) {
       const e = Math.hypot(
         R[i * 3] * o.s[0],
@@ -315,7 +314,8 @@ const canSize = (n) =>
     [0, 1],
     [1, 1],
   ];
-function ortho(v) {
+// `pts` has the lines of every shape in the scene, from wpts()
+function ortho(v, pts) {
   const c = OC[v],
     x = c.getContext("2d"),
     w = c.width,
@@ -358,10 +358,12 @@ function ortho(v) {
       x.lineWidth = on ? 1.6 * d : d;
       x.strokeStyle = on ? "#ffe45c" : "#5fc4b8";
       x.beginPath();
-      for (const l of wpts(o, lines(o)))
-        l.forEach((p, i) =>
-          i ? x.lineTo(...o2(v, p)) : x.moveTo(...o2(v, p)),
-        );
+      for (const l of pts.get(o))
+        l.forEach((p, i) => {
+          const X = w / 2 + (p[a] - OV.c[a]) * k,
+            Y = h / 2 - (p[b] - OV.c[b]) * k;
+          i ? x.lineTo(X, Y) : x.moveTo(X, Y);
+        });
       x.stroke();
     }
   x.lineWidth = d;
@@ -496,8 +498,10 @@ function overlay() {
     c = cam(S.cam, W / H);
   ox.clearRect(0, 0, w, h);
   if (shown || busy) return;
-  if (layout != "p")
-    for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v);
+  if (layout != "p") {
+    const pts = new Map(S.o.map((o) => [o, wpts(o, lines(o))]));
+    for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v, pts);
+  }
   if (!persp()) return;
   if (wire) {
     ox.fillStyle = "#04141a";

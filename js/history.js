@@ -35,7 +35,7 @@ function commit() {
   if (editKey() != lastKey) {
     un.push(last);
     if (un.length > 60) un.shift();
-    re = [];
+    re.length = 0; // step() may be holding this list
   }
   mark();
   store();
@@ -84,7 +84,8 @@ function load(s) {
   S.id = ++loads;
   ms.clear();
   solo = false;
-  nid = Math.max(0, ...S.o.map((o) => o.id)) + 1;
+  // never lower, since undo can bring back a scene with higher ids
+  nid = Math.max(nid - 1, ...S.o.map((o) => o.id)) + 1;
   sel = S.o[0]?.id ?? null;
 }
 const change = () => {

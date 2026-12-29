@@ -422,4 +422,46 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.equal(red(16, 15), red(24, 15), "the halo is not even");
   assert.equal(red(20, 11), red(20, 19), "the halo is not even");
 }
+// undo, opening files and dragging; these parts of the page are cut out, since the rest
+// of their files needs a browser
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"),
+    cut = (f, a, b) => {
+      const t = read(f);
+      assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);
+      return t.slice(t.indexOf(a), t.indexOf(b));
+    },
+    P = new Function(
+      src +
+        cut("files", "const num =", "// Puts the shapes of scene q") +
+        "let dr = null;\n" +
+        cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
+        "const ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
+        "return { load, clean, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
+    )(),
+    scene = (n) => P.clean({ o: Array.from({ length: n }, () => ({ type: "box" })) });
+  P.load(scene(8));
+  P.commit();
+  P.S().o[0].p[0] = 3;
+  P.step(P.un(), P.re()); // before the change is an undo step of its own
+  assert.equal(P.S().o[0].p[0], 0, "undo does nothing");
+  assert.equal(P.re().length, 1, "a quick undo loses redo");
+  P.step(P.re(), P.un());
+  assert.equal(P.S().o[0].p[0], 3, "redo does nothing");
+  P.load(scene(1));
+  P.commit();
+  P.step(P.un(), P.re());
+  assert.equal(P.S().o.length, 8);
+  assert(P.nid() > 8, "a new shape would get an id that is taken");
+  const odd = P.clean({ w: { sky: "constructor", floor: "toString" }, o: [{ type: "box", mat: { tex: "constructor" } }] });
+  assert.deepEqual([odd.w.sky, odd.w.floor, odd.o[0].mat.tex], ["sunset", "check", "plain"]);
+  P.comp(odd);
+  const n = [70, 80].map((x) => ({ p: [x, 0, 0] })),
+    x = () => n.map((o) => o.p[0]);
+  P.drag(n);
+  P.put([1, 0, 0]);
+  assert.deepEqual(x(), [71, 81], "dragging squashes the group");
+  P.put([500, 0, 0]);
+  assert.deepEqual(x(), [190, 200], "the edge squashes the group");
+}
 console.log("Workers draw the same picture as the page.");

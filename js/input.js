@@ -96,6 +96,7 @@ let sx = 0,
   mid = [0, 0],
   dr = null;
 const paneOf = (e) => {
+  if (busy || shown) return null; // the views are hidden
   const r = view.getBoundingClientRect();
   if (
     e.clientX < r.left ||
@@ -104,7 +105,7 @@ const paneOf = (e) => {
     e.clientY > r.bottom
   )
     return null;
-  if (layout != "q" || shown) return shown ? null : layout;
+  if (layout != "q") return layout;
   const R = e.clientX > r.left + r.width / 2,
     B = e.clientY > r.top + r.height / 2;
   return B ? (R ? "p" : "f") : R ? "s" : "t";
@@ -207,10 +208,14 @@ function begin() {
     d: [0, 0, 0],
   };
 }
-const put = (d) =>
-  dr.n.forEach((o, i) => {
-    for (let j = 0; j < 3; j++) o.p[j] = cl(dr.p[i][j] + d[j], -60, 60);
+// all shapes move the same way, so a group keeps its form at the edge of the world
+const put = (d) => {
+  d = d.map((v, j) => {
+    const a = dr.p.map((p) => p[j]);
+    return cl(v, -200 - Math.min(...a), 200 - Math.max(...a));
   });
+  dr.n.forEach((o, i) => (o.p = dr.p[i].map((v, j) => v + d[j])));
+};
 view.addEventListener("pointerdown", (e) => {
   if (busy || shown) return;
   const v = paneOf(e);
@@ -436,7 +441,7 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!mv && !e.button && !["zoom", "axis"].includes(mode) && e.type == "pointerup")
+  if (!busy && !mv && !e.button && !["zoom", "axis"].includes(mode) && e.type == "pointerup")
     select(at(e, pane), e.ctrlKey || e.metaKey);
   const m = mode;
   if (!pt.size) {

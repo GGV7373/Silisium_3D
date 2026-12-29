@@ -22,6 +22,7 @@ const ib = (n, icon, f) => {
 };
 // put new objects in the scene and select them
 function insert(a) {
+  if (!hasRoom(a.length)) return false;
   S.o.push(...a);
   ms.clear();
   solo = false;
@@ -31,6 +32,7 @@ function insert(a) {
   commit();
   panel();
   touch();
+  return true;
 }
 const partB = (n) =>
   ib(n, PARTS[n].icon, () => {
@@ -38,7 +40,7 @@ const partB = (n) =>
     const a = build(n, newG()),
       [X, Z] = spot(bnds(a));
     move(a, X, 0, Z);
-    insert(a);
+    if (!insert(a)) return;
     say(
       n +
         " added. " +
@@ -63,7 +65,7 @@ const fxB = (k) =>
       const [X, Z] = spot(bnd(o));
       move([o], X, 0, Z);
     }
-    insert([o]);
+    if (!insert([o])) return;
     say(FX[k].n + " added. Change the color, amount and more under Shape.");
   });
 const isSmall = (n) => !!PARTS[n].small;
@@ -77,7 +79,7 @@ const basic = [
           o = O(t, [X, s[1], Z], s, "Leaves");
         // new hills every time
         o.land = { ...LAND(), v: 1 + Math.floor(Math.random() * 50) };
-        insert([o]);
+        if (!insert([o])) return;
         return say("Terrain added. Change the hills under Shape, and use Scatter to put things on it.");
       }
       const s =
@@ -90,8 +92,7 @@ const basic = [
         mat = ["Plastic", "Gold", "Marble", "Checker", "Chrome"][
           S.o.length % 5
         ];
-      insert([O(t, [X, s[1], Z], s, mat)]);
-      say0();
+      if (insert([O(t, [X, s[1], Z], s, mat)])) say0();
     }),
   ),
   ...Object.keys(PARTS)
@@ -297,8 +298,9 @@ const del = () => {
   dup = () => {
     const o = cur();
     if (!o) return;
-    const n = selO(),
-      B = bnds(n),
+    const n = selO();
+    if (!hasRoom(n.length)) return;
+    const B = bnds(n),
       w = Math.ceil((B[1][0] - B[0][0] + 0.2) * 4) / 4,
       G2 = {};
     let ng = newG();

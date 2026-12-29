@@ -85,8 +85,7 @@ function crewRender(job, strip, fail) {
   const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16);
   if (noCrew || n < 2) return false;
   const H = job.H,
-    all = H * job.cs.length,
-    step = cl(Math.ceil(H / n / 6), 8, 32);
+    all = H * job.cs.length;
   let y = 0,
     left = all;
   const bad = (e) => {
@@ -102,6 +101,9 @@ function crewRender(job, strip, fail) {
     URL.revokeObjectURL(url);
     const next = (w) => {
       if (y >= all) return;
+      // long strips first, since each one also needs the lines next to it, and short
+      // ones at the end, so all cores finish together
+      const step = cl(Math.ceil((all - y) / n / 3), 8, 32);
       // a strip never holds lines of two frames
       const y1 = Math.min(y + step, y - (y % H) + H);
       w.postMessage({ y0: y, y1 });

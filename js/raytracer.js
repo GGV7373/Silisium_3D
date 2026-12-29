@@ -13,7 +13,6 @@ function image(src) {
     x.drawImage(e, 0, 0, TS, TS);
     i.d = x.getImageData(0, 0, TS, TS).data;
     touch();
-    mats();
   };
   e.src = src;
   return null;
@@ -35,7 +34,8 @@ function matC(M) {
     img: M.tex == "image" && M.src ? image(M.src) : null,
   };
 }
-function objC(o) {
+// turn * tilt * roll
+function rotOf(o) {
   const a = (o.ry * PI) / 180,
     b = (o.rx * PI) / 180,
     c = (o.rz * PI) / 180,
@@ -45,18 +45,20 @@ function objC(o) {
     sb = Si(b),
     cc = C(c),
     sc = Si(c);
-  // turn * tilt * roll
-  const R = [
-      ca * cc + sa * sb * sc,
-      sa * sb * cc - ca * sc,
-      sa * cb,
-      cb * sc,
-      cb * cc,
-      -sb,
-      ca * sb * sc - sa * cc,
-      sa * sc + ca * sb * cc,
-      ca * cb,
-    ],
+  return [
+    ca * cc + sa * sb * sc,
+    sa * sb * cc - ca * sc,
+    sa * cb,
+    cb * sc,
+    cb * cc,
+    -sb,
+    ca * sb * sc - sa * cc,
+    sa * sc + ca * sb * cc,
+    ca * cb,
+  ];
+}
+function objC(o) {
+  const R = rotOf(o),
     s = o.s.slice(),
     D = made(o); // terrain, or a bent or twisted shape
   const mt = matC(o.mat),
@@ -96,7 +98,7 @@ function aimAngles(d, side) {
       ? { ry: deg(Math.atan2(x, z)), rx: deg(-up), rz: 0 }
       : { ry: deg(Math.atan2(-z, x)), rx: 0, rz: deg(up) };
 }
-// the angles that give rotation R; the opposite of the matrix in objC()
+// the angles that give rotation R; the opposite of rotOf()
 function anglesOf(R) {
   const deg = (v) => (v * 180) / PI,
     rx = Math.asin(cl(-R[5], -1, 1)),
@@ -110,7 +112,7 @@ function anglesOf(R) {
 // turns the shapes n as one piece around c, by rotation D
 function turnBy(n, c, D) {
   for (const o of n) {
-    const R = objC(o).R,
+    const R = rotOf(o),
       p = o.p.map((v, k) => v - c[k]);
     o.p = [0, 3, 6].map((r, k) => c[k] + D[r] * p[0] + D[r + 1] * p[1] + D[r + 2] * p[2]);
     Object.assign(
@@ -129,8 +131,8 @@ function aimAt(n, c, to, side) {
   const d = to.map((v, i) => v - c[i]);
   if (Math.hypot(...d) < 1e-6) return false;
   const a = aimAngles(d, side),
-    A = objC(n[0]).R,
-    B = objC({ ...n[0], ...a }).R,
+    A = rotOf(n[0]),
+    B = rotOf({ ...n[0], ...a }),
     // from the old rotation of the first piece to the new one
     D = [0, 3, 6].flatMap((r) =>
       [0, 3, 6].map((k) => B[r] * A[k] + B[r + 1] * A[k + 1] + B[r + 2] * A[k + 2]),
@@ -158,6 +160,12 @@ const dirOf = (az, al) => {
   al *= PI / 180;
   return [Si(az) * C(al), Si(al), C(az) * C(al)];
 };
+// The shapes that rays can hit, as `o`, and x, y, z and squared radius of each in one
+// list, `b`, which is much quicker to look through.
+function solids(a) {
+  const o = a.filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh])).map(objC);
+  return { o, b: Float64Array.from(o.flatMap((q) => [...q.p, q.br])) };
+}
 function comp(S) {
   const w = S.w,
     k = SKIES[w.sky] || SKIES.sunset,
@@ -197,12 +205,10 @@ function comp(S) {
     .map(lampC);
   return {
     lamps,
-    o: S.o
-      .filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh]))
-      .map(objC),
+    ...solids(S.o),
     fx: S.o
       .filter((o) => o.type == "fx")
-      .flatMap((o) => bundles(particles(o, objC(o).R, light, lamps), o.id)),
+      .flatMap((o) => bundles(particles(o, rotOf(o), light, lamps), o.id)),
     lut,
     mt,
     P,
@@ -322,8 +328,9 @@ let nx = 0,
 const tsd = (x, y, z) =>
   Math.hypot(Math.sqrt(x * x + z * z) - 0.72, y * 0.28) - 0.28;
 let cM = null;
-function loc(ty, ox, oy, oz, dx, dy, dz) {
-  if (ty == "mesh") return meshHit(cM, ox, oy, oz, dx, dy, dz);
+// `max` and `any` are for models, see meshHit()
+function loc(ty, ox, oy, oz, dx, dy, dz, max, any) {
+  if (ty == "mesh") return meshHit(cM, ox, oy, oz, dx, dy, dz, max, any);
   if (ty == "sphere") {
     const a = dx * dx + dy * dy + dz * dz,
       b = ox * dx + oy * dy + oz * dz,
@@ -454,24 +461,28 @@ function hit(ox, oy, oz, dx, dy, dz) {
       hz = 0;
     }
   }
-  for (let i = 0; i < K.o.length; i++) {
+  // ponytail: looks at every shape. With 1,000 of them that is most of the time, so
+  // sort them in a tree like the triangles in meshOf() if big scenes get common
+  const B = K.b;
+  for (let i = 0, j = 0; j < B.length; i++, j += 4) {
+    const x = ox - B[j],
+      y = oy - B[j + 1],
+      z = oz - B[j + 2],
+      b = x * dx + y * dy + z * dz,
+      c = x * x + y * y + z * z - B[j + 3];
+    // misses the ball around the shape, or something nearer is hit already
+    if (c > 0 && (b > 0 || b * b < c || -b - Math.sqrt(b * b - c) > hT)) continue;
     const o = K.o[i],
       R = o.R,
       s = o.s,
-      x = ox - o.p[0],
-      y = oy - o.p[1],
-      z = oz - o.p[2],
-      b = x * dx + y * dy + z * dz,
-      c = x * x + y * y + z * z - o.br;
-    if (c > 0 && (b > 0 || b * b < c)) continue;
-    const ax = (R[0] * x + R[3] * y + R[6] * z) / s[0],
+      ax = (R[0] * x + R[3] * y + R[6] * z) / s[0],
       ay = (R[1] * x + R[4] * y + R[7] * z) / s[1],
       az = (R[2] * x + R[5] * y + R[8] * z) / s[2],
       ex = (R[0] * dx + R[3] * dy + R[6] * dz) / s[0],
       ey = (R[1] * dx + R[4] * dy + R[7] * dz) / s[1],
       ez = (R[2] * dx + R[5] * dy + R[8] * dz) / s[2];
     cM = o.mesh;
-    const t = loc(o.type, ax, ay, az, ex, ey, ez);
+    const t = loc(o.type, ax, ay, az, ex, ey, ez, hT, false);
     if (t < hT) {
       hT = t;
       hI = i;
@@ -506,17 +517,19 @@ function hit(ox, oy, oz, dx, dy, dz) {
 function shade(ox, oy, oz, d, far, lamp) {
   if (!K.shad) return 1;
   let L = 1;
-  for (let i = 0; i < K.o.length; i++) {
+  const B = K.b,
+    [dx, dy, dz] = d;
+  for (let i = 0, j = 0; j < B.length; i++, j += 4) {
+    const x = ox - B[j],
+      y = oy - B[j + 1],
+      z = oz - B[j + 2],
+      b = x * dx + y * dy + z * dz,
+      c = x * x + y * y + z * z - B[j + 3];
+    if (c > 0 && (b > 0 || b * b < c || -b - Math.sqrt(b * b - c) > far)) continue;
     const o = K.o[i];
     if (lamp && o.lit) continue;
     const R = o.R,
-      s = o.s,
-      x = ox - o.p[0],
-      y = oy - o.p[1],
-      z = oz - o.p[2],
-      b = x * d[0] + y * d[1] + z * d[2],
-      c = x * x + y * y + z * z - o.br;
-    if (c > 0 && (b > 0 || b * b < c)) continue;
+      s = o.s;
     cM = o.mesh;
     if (
       loc(
@@ -524,9 +537,11 @@ function shade(ox, oy, oz, d, far, lamp) {
         (R[0] * x + R[3] * y + R[6] * z) / s[0],
         (R[1] * x + R[4] * y + R[7] * z) / s[1],
         (R[2] * x + R[5] * y + R[8] * z) / s[2],
-        (R[0] * d[0] + R[3] * d[1] + R[6] * d[2]) / s[0],
-        (R[1] * d[0] + R[4] * d[1] + R[7] * d[2]) / s[1],
-        (R[2] * d[0] + R[5] * d[1] + R[8] * d[2]) / s[2],
+        (R[0] * dx + R[3] * dy + R[6] * dz) / s[0],
+        (R[1] * dx + R[4] * dy + R[7] * dz) / s[1],
+        (R[2] * dx + R[5] * dy + R[8] * dz) / s[2],
+        far,
+        true,
       ) < far
     ) {
       L *= o.m.glass * 0.8;
