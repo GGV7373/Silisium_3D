@@ -100,7 +100,7 @@ function check(h, l, get, set) {
   h.append(el("label", { className: "ck" }, i, l));
 }
 // folding section; remembers what is open when the panel is rebuilt
-const openS = new Set();
+const openS = new Set(["Quality"]);
 function sec(h, key, title = key) {
   const d = el(
     "details",
