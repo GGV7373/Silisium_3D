@@ -131,7 +131,7 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 - **Press a layer** to open it and make it the one that new things go in
 - **Layer** in the settings of a shape moves it to another layer. You see it when at least
   two are unlocked
-- **Duplicate** puts the copy in the marked layer
+- **Duplicate** and **Scatter** put the copies in the marked layer
 - **Move layer up** and **Move layer down** change the order of the list. The picture stays the same
 - **Delete layer** keeps the shapes and moves them to the layer next to it
 

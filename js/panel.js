@@ -186,7 +186,7 @@ function scatterUI(F, n) {
       const B = bnds(n),
         room = Math.floor((MAX_SHAPES - S.o.length) / n.length),
         num = Math.min(Math.round(SCAT.num), room);
-      if (num < 1) return say("A scene can hold 1,000 shapes, so there is no room for more.");
+      if (!canAdd(n.length)) return;
       if (on && !on.some((o) => o.type != "fx")) return say("Choose something solid, not an effect.");
       const x = (B[0][0] + B[1][0]) / 2,
         z = (B[0][2] + B[1][2]) / 2,
@@ -201,8 +201,9 @@ function scatterUI(F, n) {
         );
       if (!out.length) return say("Found no room on " + name + ". Try a smaller shape.");
       const g = newG();
+      toLayer(out.flat());
       for (const o of out.flat()) {
-        Object.assign(o, { id: nid++, g, gn: "Scattered", l: layerOf(n[0]).id });
+        Object.assign(o, { id: nid++, g, gn: "Scattered" });
         S.o.push(o);
       }
       say(
