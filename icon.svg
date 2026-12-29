@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Silisium 3D</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#21216b" />
+      <stop offset=".6" stop-color="#b0488c" />
+      <stop offset="1" stop-color="#ffad6b" />
+    </linearGradient>
+    <linearGradient id="ball" x2="0" y2="1">
+      <stop stop-color="#2a3a94" />
+      <stop offset=".5" stop-color="#eaf2ff" />
+      <stop offset=".52" stop-color="#3b2466" />
+      <stop offset="1" stop-color="#c9b8ea" />
+    </linearGradient>
+    <clipPath id="edge"><rect width="32" height="32" rx="5" /></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <path fill="url(#sky)" d="M0 0h32v21H0z" />
+    <path fill="#ebe0f2" d="M0 21h32v11H0z" />
+    <path
+      fill="#1a1452"
+      d="M0 21h5l-5 3zM11 21h5v4H8zM21 21h6l5 4h-8zM0 25h8l-6 7H0zM16 25h8l4 7H16z"
+    />
+    <circle cx="16" cy="15" r="11" fill="url(#ball)" stroke="#120d3a" />
+    <circle cx="12" cy="9.5" r="2.4" fill="#fff" />
+  </g>
+</svg>
