@@ -4,13 +4,13 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "workers", "render"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "workers", "render"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, SIDES, BEND, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -30,6 +30,7 @@ Object.keys(D.TY)
     const q = D.O(t, [i * 1.2 - 4, 1.8, 3], [0.5, 0.5, 0.5], "Chrome", 20, 10);
     if (t == "mesh") q.mesh = mesh;
     o.push(q);
+    o.push({ ...structuredClone(q), p: [i * 1.2 - 4, 3.2, 3], twist: 90, curve: 60 });
   });
 for (const k in D.FX) o.push(D.fxObj(k));
 o[0].light = 1;
@@ -148,6 +149,64 @@ for (const floor in D.FL)
       }
     }
   assert.equal(D.aimAt([D.O("box", [1, 1, 1], [1, 1, 1], "Gold")], [1, 1, 1], [1, 1, 1], "top"), false);
+}
+// bent, twisted and terrain models are closed, face outward and stay inside their radius
+{
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh"].includes(t)))
+    for (const [twist, curve] of [[0, 0], [200, 0], [0, 70], [-120, -90]]) {
+      const o = Object.assign(D.O(type, [0, 0, 0], [0.5, 1, 0.4], "Gold"), { twist, curve }),
+        M = D.made(o),
+        name = `${type}, twist ${twist}, bend ${curve}`;
+      if (type != "land" && !twist && !curve) {
+        assert.equal(M, null, `${name}: must stay a simple shape`);
+        continue;
+      }
+      let vol = 0;
+      const edges = new Map(),
+        key = (i) => [0, 1, 2].map((k) => M.P[i + k].toFixed(4)).join();
+      for (let i = 0; i < M.P.length; i += 9) {
+        const [a, b, c] = [0, 3, 6].map((k) => M.P.slice(i + k, i + k + 3));
+        vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        for (const k of [0, 3, 6]) {
+          const e = [key(i + k), key(i + ((k + 3) % 9))].sort().join("|");
+          edges.set(e, (edges.get(e) || 0) + 1);
+        }
+      }
+      assert(vol > 0, `${name}: inside out`);
+      assert([...edges.values()].every((v) => v % 2 == 0), `${name}: has holes`);
+      const R = Math.sqrt(D.objC(o).br);
+      for (let i = 0; i < M.P.length; i += 3)
+        assert(Math.hypot(...o.s.map((v, k) => v * M.P[i + k])) <= R, `${name}: outside its radius`);
+    }
+  // a quarter bend: the top ends up level, to the right
+  const o = Object.assign(D.O("box", [0, 0, 0], [0.1, 1, 0.1], "Gold"), { curve: 90 }),
+    top = D.made(o).far[0].map((p) => p[0] * 0.1);
+  assert(Math.abs(Math.max(...top) - 4 / Math.PI) < 0.01, "wrong bend");
+}
+// scatter: on top of the target, apart from each other and outside other shapes
+{
+  let s = 5;
+  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647,
+    rock = [D.O("sphere", [9, 0.3, 9], [0.3, 0.3, 0.3], "Granite")],
+    B = [[8.7, 0, 8.7], [9.3, 0.6, 9.3]],
+    A = [[-4, 0, -4], [4, 2, 4]],
+    wall = D.O("box", [2, 2, 0], [2, 4, 4], "Marble"),
+    ball = D.O("sphere", [0, -2, 0], [4, 4, 4], "Gold"),
+    run = (on, others, opt) => D.scatter(rock, B, on, A, others, { num: 15, vary: 0.5, lean: false, ...opt }, rand);
+  const flat = run(null, [wall]);
+  assert.equal(flat.length, 15);
+  for (const [o] of flat) {
+    assert(Math.abs(o.p[1] - o.s[1]) < 1e-9, "not on the floor");
+    assert(o.s[0] <= 0.3 && o.s[0] >= 0.17, "wrong size");
+    assert(o.p[0] < 0, "inside the wall");
+    for (const [q] of flat) assert(q == o || Math.hypot(q.p[0] - o.p[0], q.p[2] - o.p[2]) > (q.s[0] + o.s[0]) * 0.89, "too close");
+  }
+  // leaning on a ball, the center is one radius out along the slope
+  for (const [o] of run([ball], [], { lean: true }))
+    assert(Math.abs(Math.hypot(o.p[0], o.p[1] + 2, o.p[2]) - 4 - o.s[1]) < 1e-6, "not on the ball");
+  const full = run(null, [], { num: 5000, vary: 0 });
+  assert(full.length > 50 && full.length < 300, "a full floor must stop");
+  assert.deepEqual(rock[0].p, [9, 0.3, 9], "the original moved");
 }
 // every retro filter changes the picture, the same way each time, at any size
 for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))

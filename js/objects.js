@@ -26,6 +26,7 @@ const TY = {
   torus: "Ring",
   mesh: "Model",
   fx: "Effect", // see effects.js
+  land: "Terrain", // see build.js
 };
 // how much see-through materials bend light: 1 = not at all, water 1.33, diamond 2.4
 const BEND = 1.35;

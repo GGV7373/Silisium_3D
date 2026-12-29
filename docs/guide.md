@@ -81,6 +81,26 @@ shape under **Aim at**. A cone, flame or laser points with its **Top**, and most
 with their **Front**. It turns once, so aim again if you move something. A group turns as
 one, and its first piece decides which side is which.
 
+**Bend and twist.** Under **Angle**, **Bend** curves a shape to the right and **Twist** turns
+its top around. The bottom stays in place, so use **Turn** to choose which way it bends.
+Patterns do not follow the bend. This works on one shape at a time. For a group, press a
+piece under **Parts** first.
+
+**Terrain.** Press **Terrain** under **Basic** to add hills. **Hills** sets how many there are,
+**Variation** gives you another landscape, and **Height** makes them steeper.
+
+**Scatter.** Select a rock, a tree or anything else, open **Scatter** at the bottom of
+**Shape**, and choose what to cover under **Scatter over**. The copies become one group, and
+the original stays selected. To try again, press Undo and scatter once more.
+
+- **Copies**: how many. You get fewer if there is no room
+- **Smaller ones**: 0 makes all copies as large as the original
+- **Floor area**: the width of the area around the original. Only used for the floor
+- **Lean with the slope**: tilts copies with the ground. Good for rocks and crystals, less so
+  for trees
+
+Copies are not placed on very steep sides or inside other shapes.
+
 **Group.** Select several shapes and press **Group**. Objects such as columns and
 houses are already groups. To change one piece, press it under **Parts**. The button
 **Back to the whole …** selects the group again.
@@ -141,6 +161,12 @@ shows sharp shadows; stop for a moment to see the soft ones.
 
 **A deep landscape.** Add **Mountain** a few times and move them far away with **Depth**. Turn
 on **Haze on shapes** under **World**, so they fade toward the horizon.
+
+**A forest on a hill.**
+
+1. Under **Basic**, add **Terrain**. Set **Width** and **Length** to 10.
+2. Under **Small world**, add **Pine**.
+3. Open **Scatter**, set **Copies** to 40 and choose the terrain under **Scatter over**.
 
 **A modern look.** Press **Render** and set **Colors** to **All**. Under **More render
 settings**, set **Smooth edges** to **Extra smooth**.
@@ -255,14 +281,16 @@ all cost time. Test with **Tiny** size and go up at the end.
 - Only the 8 strongest lamps shine, and their light reaches about 20 units.
 - Lamps light up smoke and other effects, but shapes do not cast lamp shadows on them.
 - Models get one color per triangle, so fine details in photo textures are lost.
-- A scene file can hold 1,000 shapes. A house with six pieces counts as six.
+- A scene can hold 1,000 shapes. A house with six pieces counts as six, also when you
+  scatter it.
+- Models with more than 10,000 triangles cannot be bent or twisted.
 
 ## Problems and fixes
 
 | Problem                                    | Try this                                                  |
 | ------------------------------------------ | --------------------------------------------------------- |
 | I cannot see my shape                      | Select it in the list under **Shape** and press F         |
-| There are no yellow squares                | They only show for one shape that is not tilted, rolled or turned to a slanted angle. Use the sliders under **Size** |
+| There are no yellow squares                | They only show for one shape that is not tilted, rolled, bent, twisted or turned to a slanted angle. Use the sliders under **Size** |
 | The bloom does not show                    | Start a render. It also needs something that glows or is very bright |
 | My lamp does nothing                       | Use **Light**, not **Glow**. In a bright world, lower the sun |
 | Glass or mirrors look flat inside          | Set **Reflections** to **Extra deep** under **More render settings** |

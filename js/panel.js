@@ -150,13 +150,14 @@ function list() {
     }),
   );
 }
-// a menu with everything except n; f gets the bounds and the name of the choice
-function pickShape(F, l, n, f) {
+// a menu with everything except n; f gets the bounds, name and shapes of the choice.
+// `floor` is the text for the floor, which has no bounds or shapes.
+function pickShape(F, l, n, f, floor) {
   const r = rowsL().filter(
     ([o]) => !n.includes(o) && !(o.g && n.some((q) => q.g == o.g)),
   );
-  if (!r.length) return;
-  const opt = { "": "Choose shape …" };
+  if (!r.length && !floor) return;
+  const opt = { "": "Choose shape …", ...(floor ? { floor } : {}) };
   for (const [o, t] of r) opt[o.id] = t;
   pick(
     F,
@@ -164,8 +165,10 @@ function pickShape(F, l, n, f) {
     opt,
     () => "",
     (v) => {
-      const t = S.o.find((o) => o.id == v);
-      if (t) f(bnds(t.g ? S.o.filter((o) => o.g == t.g) : [t]), opt[v]);
+      if (v == "floor") return f(null, "the floor", null);
+      const t = S.o.find((o) => o.id == v),
+        a = t && (t.g ? S.o.filter((o) => o.g == t.g) : [t]);
+      if (a) f(bnds(a), opt[v], a);
     },
   );
 }
@@ -183,6 +186,72 @@ function aimUI(F, n) {
         : "They have the same center, so there is nothing to point at.",
     );
   });
+}
+// how to scatter; kept while the page is open
+const SCAT = { num: 20, vary: 0.5, lean: false, area: 10 };
+function scatterUI(F, n) {
+  const D = sec(F, "Scatter"),
+    s = (l, k, a, b, st) =>
+      slider(D, l, a, b, st, () => SCAT[k], (v) => (SCAT[k] = cl(v, a, k == "vary" ? b : b * 4)));
+  D.append(el("p", { textContent: "Spread copies of the selection over something else." }));
+  s("Copies", "num", 1, 100, 1);
+  s("Smaller ones", "vary", 0, 1, 0.05);
+  s("Floor area", "area", 2, 40, 0.5);
+  check(D, "Lean with the slope", () => SCAT.lean, (v) => (SCAT.lean = v));
+  pickShape(
+    D,
+    "Scatter over",
+    n,
+    (A, name, on) => {
+      const B = bnds(n),
+        room = Math.floor((MAX_SHAPES - S.o.length) / n.length),
+        num = Math.min(Math.round(SCAT.num), room);
+      if (num < 1) return say("A scene can hold 1,000 shapes, so there is no room for more.");
+      if (on && !on.some((o) => o.type != "fx")) return say("Choose something solid, not an effect.");
+      const x = (B[0][0] + B[1][0]) / 2,
+        z = (B[0][2] + B[1][2]) / 2,
+        h = SCAT.area / 2,
+        out = scatter(
+          n,
+          B,
+          on,
+          A || [[x - h, 0, z - h], [x + h, 0, z + h]],
+          S.o.filter((o) => !on?.includes(o)),
+          { ...SCAT, num },
+        );
+      if (!out.length) return say("Found no room on " + name + ". Try a smaller shape.");
+      const g = newG();
+      for (const o of out.flat()) {
+        Object.assign(o, { id: nid++, g, gn: "Scattered" });
+        S.o.push(o);
+      }
+      say(
+        out.length + (out.length == 1 ? " copy" : " copies") + " on " + name +
+          (out.length < SCAT.num
+            ? num < SCAT.num ? ". The scene is full now." : ". There was no room for more."
+            : ". Undo and scatter again for another pattern."),
+      );
+    },
+    "The floor",
+  );
+}
+function bendUI(F, o) {
+  if (o.type == "fx") return;
+  if (!canBend(o))
+    return F.append(
+      el("p", {
+        textContent:
+          "Models with more than " + MAX_BEND.toLocaleString("en") + " triangles cannot be bent or twisted.",
+      }),
+    );
+  slider(F, "Bend", -180, 180, 1, () => o.curve || 0, (v) => (o.curve = cl(v, -360, 360)));
+  slider(F, "Twist", -360, 360, 1, () => o.twist || 0, (v) => (o.twist = cl(v, -1080, 1080)));
+}
+function landUI(F, o) {
+  F.append(h2("Terrain"));
+  o.land ||= LAND();
+  slider(F, "Hills", 0.5, 8, 0.1, () => o.land.n, (v) => (o.land.n = cl(v, 0.5, 12)));
+  slider(F, "Variation", 1, 50, 1, () => o.land.v, (v) => (o.land.v = Math.round(cl(v, 1, 999))));
 }
 function onTop(F, n) {
   pickShape(F, "Place on", n, (A) => {
@@ -359,6 +428,7 @@ function groupUI(F, n) {
       }
     },
   );
+  scatterUI(F, n);
   F.append(
     h2("Parts"),
     el(
@@ -600,6 +670,7 @@ function panel() {
         effectUI(F, o.fx);
         lightUI(F, N);
       }
+      if (o.type == "land") landUI(F, o);
       F.append(h2("Position"));
       slider(
         F,
@@ -690,6 +761,8 @@ function panel() {
         () => o.rz,
         (v) => (o.rz = v),
       );
+      bendUI(F, o);
+      scatterUI(F, N);
     }
     const M = (solid || o).mat,
       al = (f) => (v) => {

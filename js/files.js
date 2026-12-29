@@ -98,6 +98,9 @@ function clean(q) {
             ? { mesh: o.mesh, n: String(o.n || "Model").slice(0, 40) }
             : {}),
           ...(o.type == "fx" ? { fx: cleanFx(o.fx) } : {}),
+          ...(o.type == "land"
+            ? { land: { v: num(o.land?.v, 1, 999, 1), n: num(o.land?.n, 0.5, 12, 3) } }
+            : {}),
           ...(Number.isInteger(o.g) && o.g > 0
             ? {
                 g: o.g,
@@ -109,6 +112,8 @@ function clean(q) {
           ry: num(o.ry, -360, 360, 0),
           rx: num(o.rx, -360, 360, 0),
           rz: num(o.rz, -360, 360, 0),
+          twist: num(o.twist, -1080, 1080, 0),
+          curve: num(o.curve, -360, 360, 0),
           light: num(o.light, 0, 16, 0),
           mat: Object.assign(
             {

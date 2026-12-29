@@ -54,20 +54,26 @@ function objC(o) {
       sa * sc + ca * sb * cc,
       ca * cb,
     ],
-    s = o.s.slice();
-  if (o.type == "torus") s[1] /= 0.28;
+    s = o.s.slice(),
+    D = made(o); // terrain, or a bent or twisted shape
+  if (o.type == "torus" && !D) s[1] /= 0.28;
   const mt = matC(o.mat),
     lit = o.light > 0;
   // a lamp looks lit itself
   if (lit) mt.glow = Math.max(mt.glow, Math.min(o.light, 1));
   return {
     id: o.id,
-    type: o.type,
-    mesh: o.mesh && MESH[o.mesh],
+    type: D ? "mesh" : o.type,
+    mesh: D || (o.mesh && MESH[o.mesh]),
     p: o.p,
     R,
     s,
-    br: (o.type == "sphere" ? Math.max(...s) : Math.hypot(...s) * 1.001) ** 2,
+    br:
+      (D
+        ? D.r * s[1] * 1.01
+        : o.type == "sphere"
+          ? Math.max(...s)
+          : Math.hypot(...s) * 1.001) ** 2,
     m: mt,
     lit,
   };
@@ -99,6 +105,22 @@ function anglesOf(R) {
     rz: flat ? 0 : deg(Math.atan2(R[3], R[4])),
   };
 }
+// turns the shapes n as one piece around c, by rotation D
+function turnBy(n, c, D) {
+  for (const o of n) {
+    const R = objC(o).R,
+      p = o.p.map((v, k) => v - c[k]);
+    o.p = [0, 3, 6].map((r, k) => c[k] + D[r] * p[0] + D[r + 1] * p[1] + D[r + 2] * p[2]);
+    Object.assign(
+      o,
+      anglesOf(
+        [0, 3, 6].flatMap((r) =>
+          [0, 1, 2].map((k) => D[r] * R[k] + D[r + 1] * R[3 + k] + D[r + 2] * R[6 + k]),
+        ),
+      ),
+    );
+  }
+}
 // Turns the shapes n as one piece around c, so that a side points at `to`. The sides
 // of a group are those of its first piece. Returns false if c is already there.
 function aimAt(n, c, to, side) {
@@ -111,21 +133,8 @@ function aimAt(n, c, to, side) {
     D = [0, 3, 6].flatMap((r) =>
       [0, 3, 6].map((k) => B[r] * A[k] + B[r + 1] * A[k + 1] + B[r + 2] * A[k + 2]),
     );
-  n.forEach((o, i) => {
-    const R = objC(o).R,
-      p = o.p.map((v, k) => v - c[k]);
-    o.p = [0, 3, 6].map((r, k) => c[k] + D[r] * p[0] + D[r + 1] * p[1] + D[r + 2] * p[2]);
-    Object.assign(
-      o,
-      i
-        ? anglesOf(
-            [0, 3, 6].flatMap((r) =>
-              [0, 1, 2].map((k) => D[r] * R[k] + D[r + 1] * R[3 + k] + D[r + 2] * R[6 + k]),
-            ),
-          )
-        : a,
-    );
-  });
+  turnBy(n, c, D);
+  Object.assign(n[0], a);
   return true;
 }
 // ---------- lamps ----------

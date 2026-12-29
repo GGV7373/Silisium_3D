@@ -220,7 +220,22 @@ const LN = (() => {
   };
 })();
 LN.fx = LN.box;
-const lines = (o) => (o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type]);
+function lines(o) {
+  const D = made(o);
+  if (!D) return o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type];
+  if (o.type == "mesh") return D.L;
+  // the lines are bent too, in short pieces
+  const f = warp(o, o.s[0] / o.s[1], o.s[2] / o.s[1]);
+  return (D.W ||= (LN[o.type] || landLines(o.land || LAND())).map((l) =>
+    l.flatMap((p, i) =>
+      i
+        ? Array.from({ length: 8 }, (_, k) =>
+            f(p.map((v, j) => l[i - 1][j] + ((v - l[i - 1][j]) * (k + 1)) / 8)),
+          )
+        : [f(p)],
+    ),
+  ));
+}
 function wpts(o, ls) {
   const R = objC(o).R;
   return ls.map((l) =>
@@ -239,7 +254,8 @@ function wpts(o, ls) {
 function bnd(o) {
   const lo = [1e9, 1e9, 1e9],
     hi = [-1e9, -1e9, -1e9];
-  if (o.type == "sphere") {
+  const D = made(o);
+  if (!D && o.type == "sphere") {
     const R = objC(o).R;
     for (let i = 0; i < 3; i++) {
       const e = Math.hypot(
@@ -253,11 +269,13 @@ function bnd(o) {
   } else
     for (const l of wpts(
       o,
-      o.rx || o.rz || o.ry % 90
-        ? o.type == "mesh"
-          ? lines(o)
-          : LN[o.type]
-        : LN.box,
+      D
+        ? D.far
+        : o.rx || o.rz || o.ry % 90
+          ? o.type == "mesh"
+            ? lines(o)
+            : LN[o.type]
+          : LN.box,
     ))
       for (const p of l)
         for (let i = 0; i < 3; i++) {
@@ -285,7 +303,7 @@ const o2 = (v, p) => {
   ];
 };
 const canSize = (n) =>
-    n.length == 1 && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
+    n.length == 1 && !isBent(n[0]) && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
   HN = [
     [-1, -1],
     [0, -1],
@@ -522,7 +540,7 @@ function overlay() {
     ox.strokeStyle = on ? "#ffe45c" : "#6fe0d2";
     for (const l of wpts(
       o,
-      !wire && (n.size > 1 || o.type == "mesh") ? LN.box : lines(o),
+      !wire && !isBent(o) && (n.size > 1 || !LN[o.type]) ? LN.box : lines(o),
     ))
       line(l);
   }

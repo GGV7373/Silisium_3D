@@ -9,6 +9,7 @@ const IC = {
   octa: '<path d="M14 2l9 12-9 12L5 14zM5 14l8 3 10-3M14 2l-1 15 1 9"/>',
   torus:
     '<ellipse cx="14" cy="14" rx="12" ry="8"/><ellipse cx="14" cy="13" rx="5" ry="2.5"/>',
+  land: '<path d="M2 22L9 9l5 7 4-5 8 11zM2 22l8-3 4-3 5 3 7 3"/>',
 };
 const ib = (n, icon, f) => {
   const b = el("button", { onclick: f });
@@ -70,6 +71,15 @@ const basic = [
   ...Object.keys(IC).map((t) =>
     ib(TY[t], IC[t], () => {
       if (busy) return;
+      if (t == "land") {
+        const s = [3, 0.7, 3],
+          [X, Z] = spot([s.map((v) => -v), s]),
+          o = O(t, [X, s[1], Z], s, "Leaves");
+        // new hills every time
+        o.land = { ...LAND(), v: 1 + Math.floor(Math.random() * 50) };
+        insert([o]);
+        return say("Terrain added. Change the hills under Shape, and use Scatter to put things on it.");
+      }
       const s =
           t == "torus"
             ? [0.9, 0.25, 0.9]

@@ -25,7 +25,7 @@ node tests/workers.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB import: colors, glow, placement and error messages                    |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, aiming, shadows, haze, bloom and retro filters |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -150,6 +150,7 @@ pages opened from a folder.
 | `mesh.js`       | OBJ and STL import, and finding what a ray hits in a model           |
 | `glb.js`        | GLB import                                                           |
 | `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
+| `build.js`      | Shapes as triangles, bend and twist, terrain, and scatter            |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows and preview timing                         |
 | `workers.js`    | Spreads the final render over the processor cores                    |
@@ -199,6 +200,12 @@ When you change `S` in code, call `change()` afterwards. For something that is o
 finished step, call `commit()` and `touch()` instead. Call `panel()` too if the sliders
 need new values.
 
+### Bend, twist and terrain
+
+`made(o)` in `build.js` turns a bent or twisted shape, or a terrain, into a model. `objC()`
+then hands it on as a normal `mesh`, so the ray tracer, workers and preview need nothing
+special. Only the settings are saved, and the last 100 models are kept in `MADE`.
+
 ### Workers
 
 A page opened from a folder may not load worker files, so `workerCode()` builds the
@@ -218,7 +225,7 @@ change in `raytracer.js` must usually be changed in `webgl.js` too.**
 | --------------------- | ------------------------------------------------------------------------ |
 | A texture pattern     | `TX`, `tex()` in `raytracer.js`, and in `webgl.js` both `tex()` and the pattern numbers in `draw()` |
 | A floor               | `FL`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
-| A shape type          | `TY`, `loc()`, `GM` in `webgl.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
+| A shape type          | `TY`, `loc()`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
 | A particle kind       | The constants in `effects.js`, `haze()`, `FP` in `webgl.js`, and `data` in `workers.js` |
 | A world setting       | `W0`, `comp()`, `panel()`, and usually a uniform in `webgl.js`           |
 | A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, and `panel()`       |
@@ -272,6 +279,8 @@ Only the list `S.o` is required, and it may hold up to 1,000 shapes. Saved camer
 | `p`              | Center, `[x, y, z]`                                                  |
 | `s`              | **Half** the width, height and length                                |
 | `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
+| `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
+| `land`           | For terrain: `v` (variation) and `n` (hills, 0.5 to 12)               |
 | `light`          | Lamp strength, 0 to 16                                               |
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow` and `bend` (1 to 3). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |

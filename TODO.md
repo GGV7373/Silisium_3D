@@ -38,6 +38,6 @@
 
 ## Building tools
 
-- [ ] **Scatter**: spread rocks or crystals over a surface or other objects (medium)
-- [ ] **Terrain, and bend and twist** (medium)
+- [x] **Scatter**: spread rocks or crystals over a surface or other objects, in the Shape tab (medium)
+- [x] **Terrain, and bend and twist**: a button under Basic, and sliders under Angle in the Shape tab (medium)
 - [x] **Aim at**: point one shape at another, under Angle in the Shape tab (small)

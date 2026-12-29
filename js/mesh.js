@@ -11,11 +11,12 @@ const b64 = (u) => {
     return btoa(t);
   },
   un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-function meshOf(id, q, dim) {
+// q holds the corners as whole numbers, where 32767 is k. Kept in MESH if it has an id.
+function meshOf(id, q, dim, k = 1) {
   const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
     n = (I.length / 9) | 0,
     P = new Float32Array(n * 9);
-  for (let i = 0; i < P.length; i++) P[i] = I[i] / 32767;
+  for (let i = 0; i < P.length; i++) P[i] = (I[i] / 32767) * k;
   const N = new Float32Array(n * 9),
     F = new Float32Array(n * 3),
     at = new Map();
@@ -128,7 +129,7 @@ function meshOf(id, q, dim) {
     nd[me * 3] = nd.length / 3;
     go(m, b);
   })(0, n);
-  return (MESH[id] = {
+  const M = {
     q,
     dim,
     n,
@@ -138,7 +139,9 @@ function meshOf(id, q, dim) {
     id2,
     bb: new Float32Array(bb),
     nd: new Int32Array(nd),
-  });
+  };
+  if (id) MESH[id] = M;
+  return M;
 }
 const stk = new Int32Array(128);
 function meshHit(M, ox, oy, oz, dx, dy, dz) {
