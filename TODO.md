@@ -11,7 +11,7 @@
 - [x] **Haze on shapes**: a switch in the World tab, so old scenes look the same (small)
 - [x] **Smoke and fire** (large)
 - [x] **Dust** (small)
-- [ ] **Soft shadows** (medium)
+- [x] **Soft shadows**: a slider in the World tab, 0 = sharp like before (medium)
 
 ## Materials
 
@@ -38,6 +38,6 @@
 
 ## Building tools
 
-- [ ] **Scatter**: spread rocks or crystals over a surface (medium)
+- [ ] **Scatter**: spread rocks or crystals over a surface or other objects (medium)
 - [ ] **Terrain, and bend and twist** (medium)
 - [ ] **Aim at**: point one shape at another, instead of calculating the angle by hand (small)

@@ -15,6 +15,7 @@ const workerCode = () => {
       meshHit,
       hit,
       shade,
+      shadow,
       tex,
       haze,
       shine,

@@ -39,7 +39,7 @@ const W = 48,
   c = D.cam(D.CAM({ pitch: 12 }), W / H);
 for (const floor in D.FL)
   for (const sharp of [true, false]) {
-    const K = D.comp({ w: D.W0({ floor }), o });
+    const K = D.comp({ w: D.W0({ floor, soft: sharp ? 0.6 : 0 }), o });
     // the picture data normally comes from an <img>, which Node does not have
     K.o.find((q) => q.m.tex == "image").m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
     const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, c, sharp, aa: 2 },
@@ -71,6 +71,27 @@ for (const floor in D.FL)
   assert(floor(1, [lamp]) > dark + 0.1, "the lamp gives no light");
   assert.equal(floor(1, [lamp, box]), floor(0, [lamp, box]), "the box gives no shade");
   assert.equal(floor(undefined, [lamp]), dark, "scenes from before lamps changed");
+}
+// soft shadows: in-between tones only near the edge, and none when they are off
+{
+  const o = [D.O("box", [0, 3, 0], [2, 0.1, 2], "Plastic")],
+    line = (soft) => {
+      const K = D.comp({ w: D.W0({ floor: "plain", frefl: 0, salt: 88, soft }), o });
+      return Array.from({ length: 81 }, (_, i) => D.at(K, [i * 0.05, 1, 0], [0, -1, 0]));
+    },
+    tones = (a) => {
+      const lo = Math.min(...a),
+        hi = Math.max(...a);
+      return a.filter((v) => v > lo + (hi - lo) * 0.1 && v < hi - (hi - lo) * 0.1).length;
+    },
+    sharp = line(0),
+    soft = line(1);
+  assert(tones(sharp) <= 1, "sharp shadows got soft");
+  assert(tones(soft) > 5, "soft shadows are not soft");
+  assert(tones(line(0.3)) < tones(soft), "softness does nothing");
+  for (const i of [0, 80])
+    assert(Math.abs(soft[i] - sharp[i]) < 0.01, "changed far from the edge");
+  assert.equal(D.W0().soft, 0);
 }
 // haze pulls far shapes toward the horizon color, and is off in old scenes
 {

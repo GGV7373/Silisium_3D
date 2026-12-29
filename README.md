@@ -44,7 +44,7 @@ again or to see the keyboard shortcuts.
   added when you press **Render**
 - **Haze on shapes** in the World tab makes far shapes fade like the floor does
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
-- Ray-traced shadows, reflections and refraction, drawn on all processor cores
+- Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
   color, drawn sharp or with chunky pixels
 - Scenes are remembered in the browser and can be saved as files

@@ -160,6 +160,7 @@ function comp(S) {
     ft: w.ft,
     refl: w.refl,
     shad: w.shad,
+    soft: cl(w.soft, 0, 1),
     haze: w.haze,
   };
 }
@@ -461,6 +462,47 @@ function shade(ox, oy, oz, d, far, lamp) {
     }
   }
   return L;
+}
+// shade(), but with soft edges: several rays toward a round light instead of one.
+// `size` is the radius of the light seen from here, 1 = as wide as it is far away.
+function shadow(ox, oy, oz, d, far, lamp, size) {
+  if (!K.shad || !K.soft) return shade(ox, oy, oz, d, far, lamp);
+  size *= K.soft;
+  // two directions across the ray
+  const flat = Math.abs(d[1]) < 0.9,
+    l = flat ? Math.hypot(d[0], d[2]) : Math.hypot(d[1], d[2]),
+    U = flat ? [d[2] / l, 0, -d[0] / l] : [0, -d[2] / l, d[1] / l],
+    V = [
+      d[1] * U[2] - d[2] * U[1],
+      d[2] * U[0] - d[0] * U[2],
+      d[0] * U[1] - d[1] * U[0],
+    ],
+    // turned differently at every point: fine grain instead of stripes. It comes
+    // from the position, so every worker gets the same picture.
+    h = Si(ox * 12.9898 + oy * 78.233 + oz * 37.719) * 43758.5453,
+    turn = (h - Math.floor(h)) * 2 * PI;
+  let sum = 0,
+    first = 0,
+    same = true;
+  for (let i = 0; i < 16; i++) {
+    // ponytail: if 4 spread out rays agree, the other 12 are skipped, so the
+    // shadow of something very thin can get lost
+    if (i == 4 && same) return first;
+    const j = (i * 7 + 15) % 16,
+      r = Math.sqrt((j + 0.5) / 16) * size,
+      a = j * 2.39996 + turn,
+      u = C(a) * r,
+      v = Si(a) * r,
+      x = d[0] + U[0] * u + V[0] * v,
+      y = d[1] + U[1] * u + V[1] * v,
+      z = d[2] + U[2] * u + V[2] * v,
+      n = Math.hypot(x, y, z),
+      s = shade(ox, oy, oz, [x / n, y / n, z / n], far * n, lamp);
+    if (!i) first = s;
+    else if (s != first) same = false;
+    sum += s;
+  }
+  return sum / 16;
 }
 // ---------- textures ----------
 let tr = 0,
@@ -790,7 +832,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   const e = 1e-3,
     s = K.sun,
     ndl = n1 * s[0] + n2 * s[1] + n3 * s[2],
-    L = ndl > 0 ? shade(x + n1 * e, y + n2 * e, z + n3 * e, s, 1e8, false) : 0,
+    L = ndl > 0 ? shadow(x + n1 * e, y + n2 * e, z + n3 * e, s, 1e8, false, 0.15) : 0,
     am = 0.75 + 0.25 * n2,
     df = ndl > 0 ? ndl * L : 0;
   // light and highlights from lamps
@@ -812,7 +854,17 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     const nl = n1 * a + n2 * u + n3 * v,
       f = 1 / (1 + q) - 0.0025; // reaches 20 units
     if (nl <= 0 || f <= 0) continue;
-    const w = f * shade(x + n1 * e, y + n2 * e, z + n3 * e, [a, u, v], far, true);
+    const w =
+      f *
+      shadow(
+        x + n1 * e,
+        y + n2 * e,
+        z + n3 * e,
+        [a, u, v],
+        far,
+        true,
+        Math.min(0.4 / far, 0.5),
+      );
     if (!w) continue;
     ar += c[0] * nl * w;
     ag += c[1] * nl * w;

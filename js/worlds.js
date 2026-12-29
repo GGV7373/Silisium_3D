@@ -145,6 +145,7 @@ const W0 = (o) =>
       ft: 1.1, // tile size
       refl: true, // reflections on shapes and floor
       shad: true, // shadows
+      soft: 0, // how soft shadow edges are, 0 = sharp, to 1
       haze: false, // shapes fade with distance, like the floor always does
     },
     o,

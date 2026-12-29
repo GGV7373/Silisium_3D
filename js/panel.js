@@ -649,6 +649,15 @@ function panel() {
     () => w.haze,
     (v) => (w.haze = v),
   );
+  slider(
+    Q,
+    "Soft shadows",
+    0,
+    1,
+    0.05,
+    () => w.soft,
+    (v) => (w.soft = cl(v, 0, 1)),
+  );
   let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
     D,
@@ -935,10 +944,11 @@ function worlds() {
       const b = el("button", {}, thumb(96, 64, W0(w), ball("Chrome"), c), n);
       b.onclick = () => {
         if (busy) return;
-        // a new world keeps the reflection, shadow and haze switches
+        // a new world keeps the reflection, shadow and haze settings
         S.w = Object.assign(W0(w), {
           refl: S.w.refl,
           shad: S.w.shad,
+          soft: S.w.soft,
           haze: S.w.haze,
         });
         commit();
