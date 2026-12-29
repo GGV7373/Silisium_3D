@@ -460,7 +460,7 @@ summary {
   margin-top: 0;
 }
 #help ol {
-  margin: 0;
+  margin: 14px 0 0;
   padding-left: 22px;
 }
 #help dl {
@@ -475,4 +475,33 @@ summary {
 }
 #help dd {
   margin: 0;
+}
+
+/* ---------- tutorial ---------- */
+#tour {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  width: min(330px, calc(100vw - 32px));
+  padding: 12px 16px 16px;
+  color: #f4efe4;
+  background: var(--pet);
+  border: 3px solid;
+  border-color: #3f8790 #06292e #06292e #3f8790;
+}
+#tour h2 {
+  margin: 2px 0 6px;
+}
+#tour small {
+  font-size: 14px;
+}
+.tour-at {
+  outline: 4px solid var(--hot);
+  outline-offset: 3px;
+}
+@media (max-width: 699px) {
+  .touring {
+    padding-bottom: 230px;
+  }
 }

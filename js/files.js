@@ -73,7 +73,7 @@ function clean(q) {
               }
             : {}),
           p: v3(o.p, -200, 200, 0),
-          s: v3(o.s, 0.02, 50, 1),
+          s: v3(o.s, 1e-5, 50, 1),
           ry: num(o.ry, -360, 360, 0),
           rx: num(o.rx, -360, 360, 0),
           rz: num(o.rz, -360, 360, 0),
@@ -103,7 +103,7 @@ function meshes(m, S) {
       d.length != 3 ||
       !d.every((v) => v > 0) ||
       q.length % 18 ||
-      q.length > 18 * 80000
+      q.length > 18 * MAX_TRI
     )
       continue;
     let id = k;
@@ -181,42 +181,49 @@ async function take(f, on) {
       touch();
       return say("Opened " + f.name + ".");
     }
-    if (x == "obj" || x == "stl") {
+    if (x == "obj" || x == "stl" || x == "glb") {
       if (f.size > 60e6)
         throw Error("The file is too large. The limit is 60 MB.");
       say("Reading " + f.name + " …");
       await new Promise((r) => setTimeout(r, 30));
-      const v =
-        x == "obj" ? readOBJ(await f.text()) : readSTL(await f.arrayBuffer());
-      const id = addMesh(v),
-        d = MESH[id].dim,
-        [X, Z] = spot(),
-        o = O(
-          "mesh",
-          [X, d[1] * 1.2, Z],
-          d.map((q) => q * 1.2),
-          "Marble",
-        );
-      o.mesh = id;
-      o.n = f.name.replace(/\.\w+$/, "").slice(0, 40);
-      S.o.push(o);
-      sel = o.id;
-      ms.clear();
-      solo = false;
-      focus();
-      tab = "form";
-      commit();
-      panel();
-      touch();
-      return say(f.name + " added, " + MESH[id].n + " triangles.");
+      const name = f.name.replace(/\.\w+$/, "").slice(0, 30);
+      let a;
+      if (x == "glb") a = await readGLB(await f.arrayBuffer(), name);
+      else {
+        const id = addMesh(
+            x == "obj"
+              ? readOBJ(await f.text())
+              : readSTL(await f.arrayBuffer()),
+          ),
+          s = MESH[id].dim.map((q) => q * 1.2),
+          o = O("mesh", [0, s[1], 0], s, "Marble");
+        o.mesh = id;
+        o.n = name;
+        a = [o];
+      }
+      if (busy) throw Error("Wait until the render is finished.");
+      const [X, Z] = spot(bnds(a));
+      move(a, X, 0, Z);
+      insert(a);
+      return say(
+        f.name +
+          " added, " +
+          a.reduce((n, o) => n + MESH[o.mesh].n, 0).toLocaleString("en") +
+          " triangles" +
+          (a.length > 1 ? " in " + a.length + " colors." : "."),
+      );
     }
+    if (x == "gltf")
+      throw Error(
+        "Export the model as .glb instead, so it is one single file.",
+      );
     if (f.type.startsWith("image/"))
       return picture(
         f,
         S.o.find((o) => o.id == on),
       );
     throw Error(
-      "Can open images, OBJ, STL and Silisium scenes, but not ." + x + ".",
+      "Can open images, GLB, OBJ, STL and Silisium scenes, but not ." + x + ".",
     );
   } catch (e) {
     say(

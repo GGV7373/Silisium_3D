@@ -101,6 +101,7 @@
     </main>
     <dialog id="help" aria-labelledby="helph">
       <h2 id="helph">How to use Silisium 3D</h2>
+      <button id="tourb" class="hot">Start the tutorial</button>
       <ol>
         <li>Press a shape or object under the picture to add it.</li>
         <li>Drag it to move it. Drag the yellow squares to resize it.</li>
@@ -111,6 +112,11 @@
       <p>
         Drag the background to look around. Scroll or pinch to zoom. Hold Shift
         while dragging a shape to lift it.
+      </p>
+      <h2>Your own files</h2>
+      <p>
+        Drag a file onto the picture, or press Own file. GLB models keep their
+        colors. OBJ and STL models start as marble. Images become textures.
       </p>
       <h2>Keyboard</h2>
       <dl>
@@ -133,7 +139,7 @@
         <dt>Delete</dt>
         <dd>Delete</dd>
       </dl>
-      <form method="dialog"><button autofocus>Close</button></form>
+      <form method="dialog"><button>Close</button></form>
     </dialog>
     <!-- Order matters: classic scripts sharing one scope, so the page also works from file:// -->
     <script src="js/utils.js"></script>
@@ -141,6 +147,7 @@
     <script src="js/objects.js"></script>
     <script src="js/scenes.js"></script>
     <script src="js/mesh.js"></script>
+    <script src="js/glb.js"></script>
     <script src="js/raytracer.js"></script>
     <script src="js/webgl.js"></script>
     <script src="js/viewport.js"></script>
@@ -150,6 +157,7 @@
     <script src="js/toolbar.js"></script>
     <script src="js/files.js"></script>
     <script src="js/input.js"></script>
+    <script src="js/tutorial.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

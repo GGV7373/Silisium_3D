@@ -1,5 +1,6 @@
 "use strict";
 // ---------- custom models ----------
+const MAX_TRI = 80000;
 const MESH = {};
 const b64 = (u) => {
     let t = "";
@@ -215,7 +216,7 @@ function meshHit(M, ox, oy, oz, dx, dy, dz) {
 function addMesh(v) {
   const n = (v.length / 9) | 0;
   if (!n) throw Error("No faces found in the file.");
-  if (n > 80000)
+  if (n > MAX_TRI)
     throw Error(
       "The model has " +
         n +
@@ -258,7 +259,7 @@ function readOBJ(t) {
       if (f.some((p) => !p))
         throw Error("The OBJ file refers to points that do not exist.");
       for (let i = 2; i < f.length; i++) o.push(...f[0], ...f[i], ...f[i - 1]);
-      if (o.length > 9 * 80000) break;
+      if (o.length > 9 * MAX_TRI) break;
     }
   }
   return o;
@@ -274,7 +275,7 @@ function readSTL(b) {
     (84 + n * 50 == b.byteLength ||
       !/^\s*solid/.test(new TextDecoder().decode(b.slice(0, 80))))
   ) {
-    if (n > 80000) return { length: n * 9 };
+    if (n > MAX_TRI) return { length: n * 9 };
     for (let i = 0; i < n; i++)
       for (let v = 0; v < 3; v++) {
         const p = 84 + i * 50 + 12 + v * 12;

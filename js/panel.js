@@ -220,6 +220,23 @@ function groupUI(F, n) {
   F.append(h2("Size"));
   slider(
     F,
+    "All",
+    0.1,
+    12,
+    0.05,
+    () => Math.max(...[0, 1, 2].map((i) => B()[1][i] - B()[0][i])),
+    (v) => {
+      const b = B(),
+        f = v / Math.max(...[0, 1, 2].map((i) => b[1][i] - b[0][i])),
+        c = [(b[0][0] + b[1][0]) / 2, b[0][1], (b[0][2] + b[1][2]) / 2];
+      for (const o of n) {
+        o.p = o.p.map((q, i) => c[i] + (q - c[i]) * f);
+        o.s = o.s.map((q) => q * f);
+      }
+    },
+  );
+  slider(
+    F,
     "Height",
     0.2,
     12,
@@ -234,7 +251,7 @@ function groupUI(F, n) {
         m = Math.max(...h),
         T = n.filter((o, i) => h[i] > m - 1e-3 && !o.rx && !o.rz),
         d = Math.max(v - (b[1][1] - b[0][1]), 0.05 - m);
-      if (!T.length || m < (b[1][1] - b[0][1]) * 0.4) {
+      if (!T.length || n.some((o) => o.mesh) || m < (b[1][1] - b[0][1]) * 0.4) {
         const f = v / (b[1][1] - b[0][1]);
         for (const o of n) {
           o.p[1] = b[0][1] + (o.p[1] - b[0][1]) * f;

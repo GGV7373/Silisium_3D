@@ -29,6 +29,9 @@ function start() {
   demos();
   touch();
   say0();
+  try {
+    if (!s && !localStorage.getItem("silisium-t")) tourOffer();
+  } catch {}
   new ResizeObserver(() => {
     fit();
     overlay();
