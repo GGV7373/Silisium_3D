@@ -30,6 +30,7 @@ const workerCode = () => {
       dot,
       across,
       dice,
+      puddle,
       ray,
       between,
       eye,

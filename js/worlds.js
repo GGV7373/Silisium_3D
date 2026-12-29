@@ -135,7 +135,18 @@ const FL = {
   marble: "Marble",
   grid: "Grid",
   plain: "Solid",
+  sand: "Sand",
+  grass: "Grass",
+  snow: "Snow",
+  street: "Wet street",
   none: "None",
+};
+// colors and reflection that make these floors look right, set when one is chosen
+const FLOOR0 = {
+  sand: { fa: "#e3c48f", fb: "#b48a55", frefl: 0 },
+  grass: { fa: "#6d9c3f", fb: "#1f4a20", frefl: 0 },
+  snow: { fa: "#c9d8ec", fb: "#f8faff", frefl: 0.04 },
+  street: { fa: "#4a4d57", fb: "#14151b", frefl: 0.6 },
 };
 // Every world setting, with its standard value.
 const W0 = (o) =>
@@ -242,6 +253,10 @@ const WORLDS = {
     mount: 1.3,
     stars: false,
   },
+  Desert: { sky: "day", floor: "sand", ...FLOOR0.sand, planet: 0, mount: 0.5, clouds: 0.2, stars: false },
+  Meadow: { sky: "day", floor: "grass", ...FLOOR0.grass, planet: 0, mount: 0.9, stars: false },
+  "Winter Night": { sky: "night", floor: "snow", ...FLOOR0.snow, planet: 0.1, paz: 20, palt: 20, pcol: "#e8e4d8", mount: 1.2, clouds: 0.3 },
+  "Neon Street": { sky: "night", floor: "street", ...FLOOR0.street, planet: 0, mount: 0, clouds: 0.4 },
   Studio: {
     sky: "studio",
     floor: "check",

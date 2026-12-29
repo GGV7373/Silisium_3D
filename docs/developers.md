@@ -77,6 +77,7 @@ In `PARTS` in [js/objects.js](../js/objects.js).
 - `stretch: true` makes the Height slider stretch the middle and keep the ends.
 - `wide: true` gives separate Width and Length sliders, even with round pieces.
 - `air: true` puts the button under Effects, and the object around the camera's target.
+- `say` is a tip that is shown when the object is added.
 - Pieces cannot start as lamps. The user turns up **Light** afterwards.
 
 ### A world or sky

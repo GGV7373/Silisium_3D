@@ -73,6 +73,19 @@ const DEMO = {
       O("sphere", [-2.6, 0.5, -1.6], [0.5, 0.5, 0.5], "Glass"),
     ],
   }),
+  "Sunny Room": () => ({
+    name: "sunny-room",
+    w: W0({ ...WORLDS["Tropical Sea"], floor: "check", fa: "#d8b98a", fb: "#7c4f2c", frefl: 0.18, ft: 0.8, saz: 14, salt: 27 }),
+    cam: CAM({ yaw: 4, pitch: 5, dist: 8, t: [0, 1.8, 0.5] }),
+    o: [
+      ...build("Room", 1),
+      { ...O("sphere", [0, 3.3, 0], [0.22, 0.22, 0.22], paint("#ffe2b0", 1)), light: 1.6 },
+      O("sphere", [1.9, 0.8, 0.8], [0.8, 0.8, 0.8], "Chrome"),
+      O("cyl", [-1.9, 0.5, 0.9], [0.9, 0.5, 0.9], "Marble"),
+      O("turn", [-1.9, 1.6, 0.9], [0.4, 0.6, 0.4], "Tiles"),
+      O("rbox", [1.1, 0.3, -1.4], [0.5, 0.3, 0.5], "Plastic", 30),
+    ],
+  }),
   "Volcano Storm": () => {
     const fx = (k, p, s, f) => {
         const o = fxObj(k);

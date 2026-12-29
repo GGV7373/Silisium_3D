@@ -1146,6 +1146,8 @@ function smear(ox, oy, oz, d, N, blur, n, dep) {
   g0 = g / n;
   b0 = b / n;
 }
+// how much of a wet street is under water at u, v: 0 to 1
+const puddle = (u, v) => cl((fbm(u * 0.45 + 20, v * 0.45 + 20, 4) - 0.44) * 9, 0, 1);
 function trace(ox, oy, oz, dx, dy, dz, dep) {
   const some = hit(ox, oy, oz, dx, dy, dz),
     // the camera sees neither sky nor floor, but mirrors and glass do
@@ -1214,6 +1216,54 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       t = 0.6;
       gs = 0.9;
       refl = K.fr + (1 - K.fr) * Math.pow(1 - Math.abs(dy), 4) * 0.7;
+    }
+    else if (f != "check" && f != "marble" && f != "grid" && f != "plain") {
+      // small things fade away with distance, or they would flicker
+      const near = Math.exp(-T / 8),
+        e = 0.35 / (1 + T * 0.05);
+      if (f == "sand") {
+        // ripples from the wind
+        const a = 2 * PI * (v * 1.2 + 1.5 * noise(u * 0.6 + 20, v * 0.6 + 20));
+        n1 = (noise(u * 1.3 + 9, v * 1.3) - 0.5) * e;
+        n3 = C(a) * e * 0.6;
+        t = 0.3 + 0.2 * Si(a) * near + (fbm(u * 0.7 + 30, v * 0.7 + 30, 3) - 0.44) * 0.8 + (noise(u * 40, v * 40) - 0.5) * 0.5 * near;
+      } else if (f == "grass") {
+        const a = noise(u * 26 + v * 3, v * 9),
+          c = noise(u * 31 - v * 6, v * 11 + 40);
+        n1 = (a - 0.5) * e * 2.2;
+        n3 = (c - 0.5) * e * 2.2;
+        t = 0.5 + (a * c * 2.4 - 0.6) * near + (fbm(u * 0.8 + 20, v * 0.8 + 20, 3) - 0.44) * 1.2;
+        gs = 0.05;
+      } else if (f == "snow") {
+        n1 = (noise(u * 0.9 + 3, v * 0.9) - 0.5) * e * 1.6 + (noise(u * 5, v * 5 + 7) - 0.5) * e * 0.35;
+        n3 = (noise(u * 0.9 + 60, v * 0.9 + 30) - 0.5) * e * 1.6 + (noise(u * 5 + 50, v * 5) - 0.5) * e * 0.35;
+        t = (fbm(u * 0.6 + 20, v * 0.6 + 20, 3) - 0.2) * 2;
+      } else {
+        // wet asphalt, with puddles that are mirrors
+        const p = puddle(u, v),
+          a = noise(u * 45, v * 45) - 0.5,
+          c = noise(u * 45 + 60, v * 45 + 30) - 0.5;
+        n1 = a * e * 0.7 * (1 - p) * near;
+        n3 = c * e * 0.7 * (1 - p) * near;
+        t = 0.25 + 0.6 * p + a * (1 - p) * near;
+        gs = 0.2 + 0.7 * p;
+        refl = K.fr * (0.25 + 0.75 * p);
+        refl += (1 - refl) * Math.pow(1 - Math.abs(dy), 4) * 0.5 * p * K.fr;
+      }
+      t = cl(t, 0, 1);
+      let l = 1 / Math.hypot(n1, 1, n3);
+      n1 *= l;
+      n2 = l;
+      n3 *= l;
+      // far away a slope could face away from the eye, and would be black
+      const over = Math.max(dx * n1 + dy * n2 + dz * n3 + 0.02, 0);
+      n1 -= dx * over;
+      n2 -= dy * over;
+      n3 -= dz * over;
+      l = 1 / Math.hypot(n1, n2, n3);
+      n1 *= l;
+      n2 *= l;
+      n3 *= l;
     }
     if (f != "water") {
       const q = Math.exp(-T / 28);

@@ -47,8 +47,8 @@
 
 ## Worlds
 
-- [ ] **Indoor rooms**: walls, a ceiling and a window for the light. Now everything is outdoors (medium)
-- [ ] **More floors**: sand, grass, snow, and a wet street with neon reflections (medium)
+- [x] **Indoor rooms**: walls, a ceiling and a window for the light. Now everything is outdoors (medium)
+- [x] **More floors**: sand, grass, snow, and a wet street with neon reflections (medium)
 - [ ] **Real light rays**: through mist or a window (large)
 
 ## Models

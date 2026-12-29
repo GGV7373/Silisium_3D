@@ -1286,7 +1286,7 @@ function panel() {
     "Type",
     FL,
     () => w.floor,
-    (v) => (w.floor = v),
+    (v) => Object.assign(w, { floor: v }, FLOOR0[v]),
   );
   color(
     D,

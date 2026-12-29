@@ -145,6 +145,25 @@ const PARTS = {
       { type: "box", at: [0, 4.12, 0], size: [4.2, 0.6, 1.1] },
     ],
   },
+  Room: {
+    icon: '<path d="M3 4h22v20H3zM3 4l5 4h12l5-4M8 8v11h12V8M3 24l5-5M25 24l-5-5M12 10h4v5h-4z"/>',
+    mat: paint("#e4dac8"),
+    wide: true,
+    say: "Look in from the open side. For sunlight through the window, set the Direction of the sun to about 20 under World.",
+    // open toward the camera, with a window in the back
+    pieces: [
+      ...[-1, 1].flatMap((q) => [
+        { type: "box", at: [q * 4.1, 0, 0], size: [0.2, 3.8, 7] },
+        { type: "box", at: [q * 2.7, 0, 3.6], size: [3, 3.8, 0.2] },
+      ]),
+      { type: "box", at: [0, 0, 3.6], size: [2.4, 1, 0.2] },
+      { type: "box", at: [0, 2.8, 3.6], size: [2.4, 1, 0.2] },
+      { type: "box", at: [0, 1, 3.6], size: [0.08, 1.8, 0.08], mat: "Wood" },
+      { type: "box", at: [0, 1.86, 3.6], size: [2.4, 0.08, 0.08], mat: "Wood" },
+      { type: "box", at: [0, 0.96, 3.45], size: [2.7, 0.08, 0.4], mat: "Wood" },
+      { type: "box", at: [0, 3.8, 0.1], size: [8.4, 0.2, 7.2], mat: paint("#f2eee6") },
+    ],
+  },
   Temple: {
     icon: '<path d="M14 3L3 9h22zM3 9h22v3H3zM6 12v10M11 12v10M17 12v10M22 12v10M2 22h24v3H2z"/>',
     mat: "Marble",

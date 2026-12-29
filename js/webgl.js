@@ -101,6 +101,10 @@ vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
   }
   return s;
 }
+// see puddle() in raytracer.js
+float pud(vec2 q) {
+  return clamp((fbm(q.x * .45 + 20., q.y * .45 + 20., 4) - .44) * 9., 0., 1.);
+}
 vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
   vec2 q = p.xz / ft;
   float t = 0.;
@@ -126,6 +130,35 @@ vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
     t = .6;
     gs = .9;
     rf = fr + (1. - fr) * pow(1. - abs(d.y), 4.) * .7;
+  }
+  else if (fl > 5) {
+    float nr = exp(-T / 8.), E = .35 / (1. + T * .05);
+    if (fl == 6) {
+      float a = 6.2831853 * (q.y * 1.2 + 1.5 * ns(q.x * .6 + 20., q.y * .6 + 20.));
+      n.xz = vec2(ns(q.x * 1.3 + 9., q.y * 1.3) - .5, cos(a) * .6) * E;
+      t = .3 + .2 * sin(a) * nr + (fbm(q.x * .7 + 30., q.y * .7 + 30., 3) - .44) * .8 +
+          (ns(q.x * 40., q.y * 40.) - .5) * .5 * nr;
+    } else if (fl == 7) {
+      float a = ns(q.x * 26. + q.y * 3., q.y * 9.), b = ns(q.x * 31. - q.y * 6., q.y * 11. + 40.);
+      n.xz = (vec2(a, b) - .5) * E * 2.2;
+      t = .5 + (a * b * 2.4 - .6) * nr + (fbm(q.x * .8 + 20., q.y * .8 + 20., 3) - .44) * 1.2;
+      gs = .05;
+    } else if (fl == 8) {
+      n.xz = (vec2(ns(q.x * .9 + 3., q.y * .9), ns(q.x * .9 + 60., q.y * .9 + 30.)) - .5) * E * 1.6 +
+             (vec2(ns(q.x * 5., q.y * 5. + 7.), ns(q.x * 5. + 50., q.y * 5.)) - .5) * E * .35;
+      t = (fbm(q.x * .6 + 20., q.y * .6 + 20., 3) - .2) * 2.;
+    } else {
+      float u = pud(q);
+      vec2 a = vec2(ns(q.x * 45., q.y * 45.), ns(q.x * 45. + 60., q.y * 45. + 30.)) - .5;
+      n.xz = a * E * .7 * (1. - u) * nr;
+      t = .25 + .6 * u + a.x * (1. - u) * nr;
+      gs = .2 + .7 * u;
+      rf = fr * (.25 + .75 * u);
+      rf += (1. - rf) * pow(1. - abs(d.y), 4.) * .5 * u * fr;
+    }
+    t = clamp(t, 0., 1.);
+    n = normalize(n);
+    n = normalize(n - d * max(dot(d, n) + .02, 0.));
   }
   if (fl != 1)
     t = mix(.5, t, exp(-T / 28.));
@@ -365,7 +398,13 @@ void main() {
   b = mix(b, er * (refl > .3 && gla < .02 ? c : vec3(1)), rf * ro);
   b += pow(max(dot(n, normalize(sun - d)), 0.), sh) * gs * step(0., dot(n, sun)) + lh;
   b = mix(b, hz, 1. - exp(-pow(length(W - es) * far * own / 60., 1.5)));
-  O = vec4(gm(b), mode == 1 ? fr : 1.);
+  float al = mode == 1 ? fr : 1.;
+  if (mode == 1 && fl == 9) {
+    // the place on the street where this is seen in the mirror
+    vec3 q = mix(e, vec3(W.x, -W.y, W.z), e.y / max(e.y + W.y, 1e-4));
+    al *= .25 + .75 * pud(q.xz / ft);
+  }
+  O = vec4(gm(b), al);
 }
 `;
   const VB = `#version 300 es
@@ -555,7 +594,7 @@ void main() {
   }
   const MG = new WeakMap(),
     IT = new WeakMap(),
-    FI = ["check", "water", "marble", "grid", "plain", "none"],
+    FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street"],
     TI = Object.keys(TX),
     TT = Object.keys(TY),
     BK = Object.keys(BUMPS);

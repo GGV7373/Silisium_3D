@@ -49,7 +49,9 @@ const partB = (n) =>
     say(
       n +
         " added. " +
-        (PARTS[n].stretch
+        (PARTS[n].say
+          ? PARTS[n].say
+          : PARTS[n].stretch
           ? "Drag Height to stretch the middle while the top and bottom keep their shape."
           : "All the parts are grouped."),
     );

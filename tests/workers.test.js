@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -573,6 +573,25 @@ for (const tex of ["brick", "tiles", "rust", "carbon", "circuit"]) {
     c = Array.from({ length: 900 }, (_, i) => D.rgb(K, [(i % 30) / 25 - 0.6, Math.floor(i / 30) / 18 - 0.8, -5], [0, 0, 1])),
     part = c.map(([r, , b]) => b / (r + b));
   assert(Math.max(...part) > 0.7 && Math.min(...part) < 0.4, `${tex} has one color`);
+}
+// the street mirrors more in a puddle than beside it, and the other floors are not flat
+{
+  const look = (floor, x, z) => D.rgb(D.comp({ w: D.W0({ floor, ...D.FLOOR0[floor], shad: false }), o: [] }), [x, 2, z], [0, -1, 0]);
+  for (const f in D.FLOOR0) {
+    const a = Array.from({ length: 200 }, (_, i) => look(f, i * 0.13, i * 0.07)[1]);
+    assert(a.every(Number.isFinite) && Math.max(...a) - Math.min(...a) > 0.05, `${f} is flat`);
+  }
+  // no black spots far away, where slopes are seen from the side
+  const far = D.comp({ w: D.W0({ sky: "day", floor: "snow", ...D.FLOOR0.snow, shad: false }), o: [] });
+  for (let i = 0; i < 400; i++) {
+    const d = [Math.sin(i) * 0.4, -0.03 - (i % 20) * 0.004, 1],
+      l = Math.hypot(...d);
+    assert(D.rgb(far, [0, 1.5, 0], d.map((v) => v / l))[1] > 0.3, "a black spot in the snow");
+  }
+  const wet = (K, x) => D.rgb(K, [x, 1, 0], [0, -0.6, 0.8]),
+    K = D.comp({ w: D.W0({ floor: "street", fa: "#000000", fb: "#000000", frefl: 1, shad: false, clouds: 0, stars: false, planet: 0 }), o: [] }),
+    b = Array.from({ length: 200 }, (_, i) => wet(K, i * 0.2)[2]);
+  assert(Math.max(...b) > 2 * Math.min(...b), "no puddles");
 }
 // lamp settings: the light can have its own color and reach
 {

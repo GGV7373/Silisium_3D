@@ -150,6 +150,17 @@ the colors you had. Change the color at the **Top**, in the **Middle** and at th
 color of the **Sunlight** and the **Sun strength**. A dark sky gives less light on everything, so
 gunfire, lamps and neon stand out more.
 
+## Floors and rooms
+
+**Sand**, **Grass**, **Snow** and **Wet street** are under **World**, **Floor**. They get fitting
+colors when you choose them, and **Tile size** makes them coarser or finer. A wet street has puddles
+that mirror lamps and neon signs. Try the world **Neon Street** with a few **Neon** shapes.
+
+**Room** under **Basic** has walls, a ceiling and a window, and is open on the side you look in from.
+For sunlight through the window, set **Direction** under **World**, **Sun** to about 20. The
+ready-made scene **Sunny Room** shows how it looks. The view you edit in only shows shadows on the
+floor, so press **Render** to see the light in the room.
+
 ## Surfaces
 
 Press a ready-made surface under **Texture**, then adjust it:
