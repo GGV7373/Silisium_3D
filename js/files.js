@@ -24,7 +24,7 @@ $("savepng").onclick = () =>
         0.95,
       );
 $("savejson").onclick = () =>
-  save(fn() + ".json", JSON.stringify({ silisium: 1, S, mesh: usedMesh() }));
+  save(fn() + ".json", JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh() }));
 const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),
   hx6 = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 // group names in scenes saved by the old Norwegian version
@@ -292,10 +292,13 @@ async function take(f, on, all = [f]) {
       meshes(j.mesh, j.S);
       if ($("addto").checked) return addScene(clean(j.S), f.name);
       load(clean(j.S));
+      // files from older versions have no render settings, so yours stay
+      if (j.OUT) OUT = cleanOut(j.OUT);
+      fit();
       commit();
       panel();
       touch();
-      return say("Opened " + f.name + ".");
+      return say("Opened " + f.name + (j.OUT ? " with its render settings." : "."));
     }
     if (x == "obj" || x == "stl" || x == "glb") {
       if (f.size > 60e6)

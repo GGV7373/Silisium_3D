@@ -2,43 +2,28 @@
 
 ⭐ = most important. The size of each job is in brackets.
 
-## Light and effects
 
-- [x] ⭐ **Glow material**: for the muzzle flash, tracers, eyes and crystals (small)
-- [x] ⭐ **Lamps**: the Light slider on shapes and effects (medium)
-- [x] **Lamp light on smoke** (small)
-- [x] ⭐ **Bloom**: a soft halo around bright things (small)
-- [x] **Haze on shapes**: a switch in the World tab, so old scenes look the same (small)
-- [x] **Smoke and fire** (large)
-- [x] **Dust** (small)
-- [x] **Soft shadows**: the slider under Shadows in the World tab (medium)
+## Problems found while making scenes
 
-## Materials
+- [x] ⭐ **Render settings in the scene file**: bloom, size and quality are saved with the scene, so it looks the same for everyone (small)
+- [ ] ⭐ **Haze strength**: it is only on or off, and can swallow things far away, such as the ringed planet. A slider, and a "no haze" choice for each shape (small)
+- [ ] **Flash that faces the camera**: the star is flat, so it looks thin from the side (small)
+- [ ] **Change the pose afterwards**: today the model has to be deleted and imported again (large)
 
-- [x] **Real textures on models**: GLB models keep theirs, also with holes for leaves (large)
-- [x] **Bump**: scratches, bark and scales without more triangles, in the Texture tab (medium)
-- [x] **Blurry reflections**: the Blur slider in the Texture tab, and Brushed steel (medium)
-- [x] **Glass strength**: the Bend light slider in the Texture tab (small)
+## Better pictures
 
-## Render options
+- [ ] ⭐ **Your own sky**: choose the sky colors, sun color and sun strength. A darker sky makes gunfire stand out more (medium)
+- [ ] **Water you can see into**: with waves, and foam around legs and rocks (large)
+- [ ] **Lamp settings**: a color and reach of its own, instead of following the color of the shape (small)
+- [ ] **Round stars**: they are small squares in big renders (small)
 
-- [x] ⭐ **Use all processor cores** (medium)
-- [x] **Depth of field**: Background blur and Focus distance, under Camera in the World tab (medium)
-- [x] **Motion blur**: for videos, below Time between cameras in the World tab (medium)
-- [x] **Retro filters**: scan lines, film grain, VHS (small)
-- [x] **Saved cameras**: switch between the wide and shoulder shots (small)
-- [x] **Camera flight to video**: Preview flight and Make video, under Camera in the World tab (large)
+## Faster work
 
-## What it can take in
+- [ ] ⭐ **Render just one part**: draw a box around something, such as a helmet, and test only that. A preview can take over three minutes (medium)
+- [ ] **Speed with many shapes**: each ray checks every shape. Use a tree like the one models have (medium)
+- [ ] **Room for bigger scenes**: large scenes come close to the limit of what the browser remembers. IndexedDB gives much more space (medium)
 
-- [x] **More triangles**: the limit is now 200,000 per model (small)
-- [x] **OBJ with colors**: choose the .obj, .mtl and image files together (medium)
-- [x] **Glow from GLB files** (small)
-- [x] **Add a scene to a scene**: a switch in the File tab (small)
-- [x] **Poses from GLB files**: a window asks which pose, if the model has animations (large)
+## Fun extras
 
-## Building tools
-
-- [x] **Scatter**: spread rocks or crystals over a surface or other objects, in the Shape tab (medium)
-- [x] **Terrain, and bend and twist**: a button under Basic, and sliders under Angle in the Shape tab (medium)
-- [x] **Aim at**: point one shape at another, under Angle in the Shape tab (small)
+- [ ] **Moving shapes in videos**: the camera can fly, but a creature cannot attack yet (large)
+- [ ] **Simplify model**: a slider that lowers the number of triangles (large)

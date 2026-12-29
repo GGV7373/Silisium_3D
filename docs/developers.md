@@ -316,6 +316,10 @@ layer that new shapes go in.
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
 
+Beside `S` there can be `OUT`, the render settings, such as `"OUT": { "size": "640x360", "bloom": 1 }`.
+The keys and values are in `OUT` and `OPT` in `scenes.js`. What you leave out gets the standard
+value. Without `OUT`, the settings of the person who opens the file stay.
+
 Colors must be written as `#rrggbb`. Shapes with an unknown type are left out, and other
 bad values are replaced with standard ones.
 

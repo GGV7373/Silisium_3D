@@ -263,7 +263,11 @@ The browser remembers the scene by itself, on this computer and in this browser 
 Clearing the browser data deletes it.
 
 Press **Save scene** under **File** to keep a scene for good or move it to another
-computer. **Save image** saves only the picture, which cannot be edited again.
+computer. The render settings are saved with it, so the picture looks the same for everyone who
+opens the file. They replace the settings you had, and **Undo** does not bring those back.
+Files from older versions have no render settings, so yours stay.
+
+**Save image** saves only the picture, which cannot be edited again.
 
 ### Starting over
 
@@ -275,8 +279,8 @@ brings the old scene back, but not your render settings.
 
 Turn on **Add to my scene instead of replacing it** under **File**, then open a scene file
 or press a ready-made scene. Its shapes are placed to the right of yours and selected, so
-you can drag them into place. Press **Center** to see them. Your own world, camera and
-saved cameras stay as they are. One **Undo** removes everything that was added.
+you can drag them into place. Press **Center** to see them. Your own world, camera,
+saved cameras and render settings stay as they are. One **Undo** removes everything that was added.
 
 ## Shortcuts
 
@@ -324,7 +328,8 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
 
 ## Image settings
 
-Press **Render** to see these. They are remembered until next time. **File type** is beside
+Press **Render** to see these. They are remembered until next time, and saved in the scene
+file. **File type** is beside
 **Save image** when the picture is finished.
 
 | Setting      | Notes                                                                    |
