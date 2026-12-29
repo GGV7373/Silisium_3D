@@ -67,7 +67,7 @@ function color(h, l, get, set) {
     ),
   );
 }
-function pick(h, l, opt, get, set) {
+function pick(h, l, opt, get, set, keep) {
   const id = "p" + h.id + fid++,
     s = el("select", { id });
   for (const k in opt)
@@ -76,7 +76,7 @@ function pick(h, l, opt, get, set) {
   s.onchange = () => {
     set(s.value);
     panel();
-    change();
+    if (!keep) change();
   };
   h.append(
     el(
@@ -732,17 +732,29 @@ function panel() {
       n,
     ),
   );
-  pick(
-    X,
-    "Size",
-    SIZES,
-    () => OUT.size,
-    (v) => {
-      OUT.size = v;
-      fit();
-      store();
-    },
-  );
+  const out = (h, l, k, opt = OPT[k], keep) =>
+    pick(
+      h,
+      l,
+      opt,
+      () => OUT[k],
+      (v) => {
+        OUT[k] = typeof OUT[k] == "number" ? +v : v;
+        fit();
+        store();
+      },
+      keep,
+    );
+  out(X, "Shape", "size");
+  const px = {};
+  for (const k in OPT.scale)
+    px[k] =
+      OPT.scale[k] +
+      ", " +
+      wh()
+        .map((v) => v * k)
+        .join(" × ");
+  out(X, "Size", "scale", px);
   pick(
     X,
     "Detail",
@@ -753,16 +765,13 @@ function panel() {
       store();
     },
   );
-  pick(
-    X,
-    "Colors",
-    { 256: "256, like in 1990", 64: "64", 16: "16", 0: "All" },
-    () => OUT.cols,
-    (v) => {
-      OUT.cols = +v;
-      store();
-    },
-  );
+  out(X, "Colors", "cols");
+  // changing the file type keeps the finished picture
+  out(X, "File type", "type", OPT.type, true);
+  D = sec(X, "Quality", "More render settings");
+  out(D, "Smooth edges", "aa");
+  out(D, "Reflections", "deep");
+  out(D, "Dithering", "dither");
   ui();
 }
 function ui() {

@@ -766,10 +766,11 @@ function rows(im, W, H, c, y0, y1, aa) {
       d[k + 3] = 255;
     }
 }
-// Sharp final image: one ray per pixel, then four more only where neighbors
+// Sharp final image: one ray per pixel, then more (see SUB) only where neighbors
 // differ (edges, tiles, reflections). `cen` keeps the first rays between lines.
-function crisp(im, W, H, c, y, cen) {
-  const shoot = (x, y) => {
+function crisp(im, W, H, c, y, cen, aa) {
+  const sub = SUB[aa],
+    shoot = (x, y) => {
       const q = ray(c, (x / W) * 2 - 1, 1 - (y / H) * 2);
       trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
       r0 = cl(r0, 0, 1);
@@ -800,7 +801,7 @@ function crisp(im, W, H, c, y, cen) {
       a = x ? i - 3 : i,
       b = x < W - 1 ? i + 3 : i;
     let edge = false;
-    for (let k = 0; k < 3 && !edge; k++) {
+    for (let k = 0; k < 3 && sub && !edge; k++) {
       const v = me[i + k];
       edge =
         Math.abs(v - me[a + k]) > 0.05 ||
@@ -812,15 +813,16 @@ function crisp(im, W, H, c, y, cen) {
       g = me[i + 1],
       l = me[i + 2];
     if (edge) {
-      for (const [u, v] of SUB) {
+      for (const [u, v] of sub) {
         shoot(x + u, y + v);
         r += r0;
         g += g0;
         l += b0;
       }
-      r /= 5;
-      g /= 5;
-      l /= 5;
+      const n = sub.length + 1;
+      r /= n;
+      g /= n;
+      l /= n;
     }
     const k = (y * W + x) * 4;
     d[k] = toB(r);
@@ -829,9 +831,16 @@ function crisp(im, W, H, c, y, cen) {
     d[k + 3] = 255;
   }
 }
-const SUB = [
-  [0.375, 0.125],
-  [0.875, 0.375],
-  [0.625, 0.875],
-  [0.125, 0.625],
-];
+// extra rays inside a pixel for each edge smoothing setting
+const SUB = {
+  2: [
+    [0.375, 0.125],
+    [0.875, 0.375],
+    [0.625, 0.875],
+    [0.125, 0.625],
+  ],
+  4: Array.from({ length: 16 }, (_, i) => [
+    ((i % 4) + 0.5) / 4,
+    ((i >> 2) + 0.5) / 4,
+  ]),
+};

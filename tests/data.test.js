@@ -8,7 +8,7 @@ const src = ["utils", "worlds", "objects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
-  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, PARTS, build, DEMO };",
+  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, PARTS, build, DEMO, OUT, OPT, cleanOut };",
 )();
 const has = (o, k, msg) =>
   assert(Object.hasOwn(o, k), `${msg}: unknown "${k}"`);
@@ -65,4 +65,11 @@ for (const n in D.DEMO) {
   world(s.w, n);
   for (const o of s.o) shape(o, `scene ${n}`);
 }
+for (const k in D.OPT) has(D.OPT[k], D.OUT[k], `image setting ${k}`);
+// settings from an older version keep their values, bad ones are ignored
+assert.deepEqual(
+  D.cleanOut({ size: "512x512", cols: 0, sharp: false, scale: 99, aa: "4" }),
+  { ...D.OUT, size: "512x512", cols: 0, sharp: false },
+);
+assert.deepEqual(D.cleanOut(), D.OUT);
 console.log("All worlds, materials, objects and scenes are OK.");

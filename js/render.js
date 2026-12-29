@@ -1,6 +1,6 @@
 "use strict";
 // ---------- render ----------
-let blob = null;
+let pic = null; // canvas with the finished image
 function render() {
   if (busy) {
     job++;
@@ -18,9 +18,9 @@ function render() {
   fit();
   glc.className = "now off";
   const me = ++job,
-    sharp = OUT.sharp,
-    [W, H] = wh().map((v) => (sharp ? v * 2 : v)),
-    px = sharp ? 1 : 2,
+    { sharp, scale, aa, deep, cols, dither } = OUT,
+    [W, H] = wh().map((v) => (sharp ? v * scale : v)),
+    px = sharp ? 1 : scale,
     cen = new Map(),
     im = new ImageData(W, H),
     c = cam(S.cam, W / H),
@@ -37,9 +37,9 @@ function render() {
     if (me != job) return;
     const t = performance.now(),
       y0 = y;
-    MD = 5;
+    MD = deep;
     while (y < H && performance.now() - t < 24) {
-      sharp ? crisp(im, W, H, c, y, cen) : rows(im, W, H, c, y, y + 1, 2);
+      sharp ? crisp(im, W, H, c, y, cen, aa) : rows(im, W, H, c, y, y + 1, aa);
       y++;
     }
     cx.putImageData(im, 0, 0, 0, y0, W, y - y0);
@@ -50,7 +50,7 @@ function render() {
       setTimeout(go);
       return;
     }
-    if (OUT.cols) quant(im, OUT.cols);
+    if (cols) quant(im, cols, dither);
     cx.putImageData(im, 0, 0);
     const z = document.createElement("canvas");
     z.width = W * px;
@@ -59,7 +59,7 @@ function render() {
     q.imageSmoothingEnabled = false;
     q.drawImage(cv, 0, 0, W * px, H * px);
     z.toBlob((b) => {
-      blob = b;
+      pic = z;
       const f = new FileReader();
       f.onload = () => {
         if (me != job) return;
@@ -79,7 +79,7 @@ function render() {
             " × " +
             H * px +
             ", " +
-            (OUT.cols || "all") +
+            (cols || "all") +
             " colors.",
         );
       };
@@ -93,7 +93,7 @@ function leave() {
   fit();
   ui();
 }
-function quant(im, n) {
+function quant(im, n, dither) {
   const d = im.data,
     N = im.width * im.height,
     W = im.width,
@@ -173,6 +173,7 @@ function quant(im, n) {
         const q = pal[b][c],
           f = cl(v[c] - q, -40, 40) / 16;
         d[i + c] = q;
+        if (!dither) continue;
         cu[e + 3 + c] += f * 7;
         nx[e - 3 + c] += f * 3;
         nx[e + c] += f * 5;

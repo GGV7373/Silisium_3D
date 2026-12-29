@@ -29,8 +29,8 @@ again or to see the keyboard shortcuts.
 - Chrome, glass, marble, wood and other materials, or your own images
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows, reflections and refraction
-- PNG images in 256, 64 or 16 dithered colors, or in full color, drawn sharp or
-  with chunky pixels
+- PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
+  color, drawn sharp or with chunky pixels
 - Scenes are remembered in the browser and can be saved as files
 
 ## Files you can import

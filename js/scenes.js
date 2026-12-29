@@ -81,12 +81,42 @@ const DEMO = {
 let S,
   sel = null,
   tab = "form",
-  // sharp: draw every pixel of the finished image, instead of 2 x 2 blocks
-  OUT = { size: "640x480", cols: 256, sharp: true };
+  // The standard values give the classic look.
+  OUT = {
+    size: "640x480", // shape of the picture; `scale` makes it larger
+    scale: 2,
+    sharp: true, // draw every pixel, instead of blocks of scale x scale
+    aa: 2, // edge smoothing
+    deep: 5, // how many times light bounces between mirrors and glass
+    cols: 256, // 0 = all colors
+    dither: 1,
+    type: "image/png",
+  };
 const SIZES = {
-  "640x480": "Landscape, 640 × 480",
-  "512x512": "Square, 512 × 512",
-  "390x844": "Phone, 390 × 844",
-  "320x240": "Small, 320 × 240",
+  "640x480": "Landscape, 4:3",
+  "640x360": "Widescreen, 16:9",
+  "512x512": "Square",
+  "480x640": "Portrait, 3:4",
+  "390x844": "Phone",
+  "320x240": "Small, 4:3",
+};
+// choices for the other image settings
+const OPT = {
+  size: SIZES,
+  scale: { 1: "Tiny", 2: "Standard", 3: "Large", 4: "Extra large", 6: "Huge" },
+  aa: { 1: "Off", 2: "Standard", 4: "Extra smooth" },
+  deep: { 1: "One", 2: "Two", 5: "Standard", 8: "Extra deep" },
+  cols: { 256: "256, like in 1990", 64: "64", 16: "16", 0: "All" },
+  dither: { 1: "On", 0: "Off" },
+  type: { "image/png": "PNG, best quality", "image/jpeg": "JPEG, small file" },
+};
+// keeps the valid settings from an earlier visit
+const cleanOut = (q) => {
+  const r = { ...OUT };
+  for (const k in OPT)
+    if (typeof q?.[k] == typeof r[k] && Object.hasOwn(OPT[k], q[k]))
+      r[k] = q[k];
+  if (typeof q?.sharp == "boolean") r.sharp = q.sharp;
+  return r;
 };
 const wh = () => OUT.size.split("x").map(Number);

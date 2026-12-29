@@ -15,12 +15,7 @@ function start() {
   } catch {
     load(DEMO["Chrome Ball"]());
   }
-  if (s?.OUT && SIZES[s.OUT.size])
-    OUT = {
-      size: s.OUT.size,
-      cols: +s.OUT.cols || 0,
-      sharp: s.OUT.sharp !== false,
-    };
+  OUT = cleanOut(s?.OUT);
   mark();
   fit();
   panel();

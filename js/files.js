@@ -15,7 +15,12 @@ function save(name, data) {
   setTimeout(() => URL.revokeObjectURL(u), 10000);
   say(name + " downloaded.");
 }
-$("savepng").onclick = () => blob && save(fn() + ".png", blob);
+$("savepng").onclick = () =>
+  pic?.toBlob(
+    (b) => save(fn() + (b.type == "image/jpeg" ? ".jpg" : ".png"), b),
+    OUT.type,
+    0.95,
+  );
 $("savejson").onclick = () =>
   save(fn() + ".json", JSON.stringify({ silisium: 1, S, mesh: usedMesh() }));
 const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),
