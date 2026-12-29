@@ -4,11 +4,11 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const src = ["utils", "worlds", "objects", "scenes", "mesh", "glb"]
+const src = ["utils", "worlds", "objects", "scenes", "mesh", "raytracer", "glb", "pose"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
-const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, pictures } = new Function(
-  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, pictures: (f) => (pixelsOf = f) };",
+const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures } = new Function(
+  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures: (f) => (pixelsOf = f) };",
 )();
 // a stand-in for the browser's own; the pictures are never read here
 global.Image = class {};
@@ -213,6 +213,41 @@ const mesh = (material) => ({
     assert(o.s[2] > 1, "the pose is not used");
     assert.equal(await readGLB(buf, "x", async () => null), null);
     assert.equal((await readGLB(glb(model, tri), "x", assert.fail)).length, 2);
+  }
+  // another pose: a big red piece that stays, and a small blue one that has moved
+  {
+    const T = (y) => ({
+        pos: [0, 0, 0, 4, 0, 0, 0, 4, 1, 0, y, 0, 1, y, 0, 0, y + 1, 1],
+        uv: [],
+        surf: [[1, 0, 0, 0, 0, 0.5, 0], [0, 0, 1, 0, 0, 0.5, 0]].map((s) => ({ s, skin: null })),
+        pose: { a: 0, at: y / 8 },
+      }),
+      old = partsOf(T(0), "x"),
+      { k, from } = old[0].glb,
+      blue = (a) => a.find((o) => o.glb.c[2] == 1),
+      red = (a) => a.find((o) => o.glb.c[0] == 1);
+    for (const o of old) o.glb.f = "n1";
+    // the user has moved it, made it twice as large, turned it and painted the blue piece
+    const R = rotOf({ rx: 10, ry: 90, rz: 20 }),
+      put = (p) => [5, 1, 2].map((v, i) => v + 2 * (R[i * 3] * p[0] + R[i * 3 + 1] * p[1] + R[i * 3 + 2] * p[2])),
+      moved = old.map((o) => ({ ...o, p: put(o.p), s: o.s.map((v) => v * 2), rx: 10, ry: 90, rz: 20, light: o == blue(old) ? 2 : 0 })),
+      // the model gets larger, but not smaller on the screen
+      next = partsOf(T(8), "x", { k, from }),
+      now = newPose(moved, next);
+    assert.equal(now.length, 2);
+    for (const pick of [red, blue]) {
+      const a = pick(now),
+        b = pick(next);
+      put(b.p).forEach((v, i) => assert(Math.abs(v - a.p[i]) < 1e-9, "place"));
+      b.s.forEach((v, i) => assert(Math.abs(v * 2 - a.s[i]) < 1e-9, "size"));
+      assert.deepEqual([a.rx, a.ry, a.rz, a.mesh, a.glb.f, a.g], [10, 90, 20, b.mesh, "n1", old[0].g]);
+    }
+    assert.deepEqual([red(now).light, blue(now).light], [0, 2]);
+    assert(Math.abs(red(next).s[0] - red(old).s[0]) < 1e-9, "the size changes with the pose");
+    assert.equal(blue(now).glb.at, 1);
+    // and back again
+    const back = newPose(now, partsOf(T(0), "x", { k, from }));
+    back.forEach((o, i) => o.p.forEach((v, j) => assert(Math.abs(v - moved[i].p[j]) < 1e-9, "back")));
   }
   // OBJ: materials, colors on the points, and marble if there are none
   {

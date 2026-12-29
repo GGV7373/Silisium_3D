@@ -139,6 +139,7 @@ const FL = {
   grass: "Grass",
   snow: "Snow",
   street: "Wet street",
+  clear: "Clear water",
   none: "None",
 };
 // colors and reflection that make these floors look right, set when one is chosen
@@ -147,6 +148,7 @@ const FLOOR0 = {
   grass: { fa: "#6d9c3f", fb: "#1f4a20", frefl: 0 },
   snow: { fa: "#c9d8ec", fb: "#f8faff", frefl: 0.04 },
   street: { fa: "#4a4d57", fb: "#14151b", frefl: 0.6 },
+  clear: { fa: "#ecd9a6", fb: "#16a0ae", frefl: 0.5 }, // the bottom and the water
 };
 // Every world setting, with its standard value.
 const W0 = (o) =>
@@ -172,6 +174,7 @@ const W0 = (o) =>
       fb: "#1a1452", // floor color 2
       frefl: 0.26, // floor reflection, 0 to 1
       ft: 1.1, // tile size
+      deep: 1.5, // how deep clear water is
       refl: true, // reflections on shapes and floor
       shad: true, // shadows
       soft: 0, // how soft shadow edges are, 0 = sharp, to 1
@@ -254,6 +257,7 @@ const WORLDS = {
     mount: 1.3,
     stars: false,
   },
+  Lagoon: { sky: "day", floor: "clear", ...FLOOR0.clear, planet: 0, mount: 0.7, stars: false },
   Desert: { sky: "day", floor: "sand", ...FLOOR0.sand, planet: 0, mount: 0.5, clouds: 0.2, stars: false },
   Meadow: { sky: "day", floor: "grass", ...FLOOR0.grass, planet: 0, mount: 0.9, stars: false },
   "Winter Night": { sky: "night", floor: "snow", ...FLOOR0.snow, planet: 0.1, paz: 20, palt: 20, pcol: "#e8e4d8", mount: 1.2, clouds: 0.3 },

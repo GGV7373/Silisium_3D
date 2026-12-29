@@ -137,6 +137,7 @@ function aimRay(e, v) {
   K = comp({ w: S.w, o: canPick() });
   if (v == "p") {
     const c = cc();
+    if (K.fl == "clear") K.fl = "none"; // what is under clear water can be picked too
     return [...c.e, ...ray(c, ...uv(e, v))];
   }
   const [x, y] = w2(e, v);

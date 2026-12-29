@@ -261,7 +261,7 @@ function cutShape(o, by) {
   const T = facesToTris(a);
   if (!T.v.length) return null;
   const k = copy(o);
-  for (const s of ["twist", "curve", "edge", "turn", "land", "at"]) delete k[s];
+  for (const s of ["twist", "curve", "edge", "turn", "land", "at", "glb"]) delete k[s];
   if (k.type != "mesh") k.n = TY[k.type];
   k.type = "mesh";
   wearTris(k, T.v, uv ? T.uv : null, uv ? MESH[o.mesh].pic.src : null);

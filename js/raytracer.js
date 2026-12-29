@@ -340,6 +340,7 @@ function comp(S) {
     fb: hex(w.fb),
     fr: w.frefl,
     ft: w.ft,
+    deep: cl(w.deep, 0.1, 20),
     refl: w.refl,
     shad: w.shad,
     soft: cl(w.soft, 0, 1),
@@ -1147,6 +1148,49 @@ function smear(ox, oy, oz, d, N, blur, n, dep) {
   g0 = g / n;
   b0 = b / n;
 }
+// Clear water: what is seen under the point x, z of its surface, which has normal n, by a ray
+// in direction d. Leaves the color in r0, g0 and b0.
+function under(x, z, dx, dy, dz, n1, n2, n3, dep) {
+  const eta = 1 / 1.33,
+    c = -(dx * n1 + dy * n2 + dz * n3),
+    k = eta * c - Math.sqrt(Math.max(1 - eta * eta * (1 - c * c), 0)),
+    X = eta * dx + k * n1,
+    Y = Math.min(eta * dy + k * n2, -0.1),
+    Z = eta * dz + k * n3,
+    l = 1 / Math.hypot(X, Y, Z),
+    a = X * l,
+    b = Y * l,
+    d = Z * l,
+    s = K.sun;
+  let far = K.deep / -b;
+  if (dep < MD && hit(x, -1e-3, z, a, b, d) && hT < far) {
+    far = hT;
+    trace(x, -1e-3, z, a, b, d, dep + 1);
+  } else {
+    // the bottom, with the bright net that waves make on it
+    const u = x + a * far,
+      v = z + d * far,
+      t = 1 - 0.5 * cl((fbm(u * 0.9 + 20, v * 0.9 + 20, 4) - 0.3) * 2, 0, 1),
+      net = Math.pow(cl(1 - Math.abs(noise(u * 1.9 + 9, v * 1.9) + noise(u * 2.7 + 40, v * 2.3 + 30) - 1) * 2.2, 0, 1), 3),
+      sun = Math.max(s[1], 0) * (0.75 + 0.8 * net) * (s[1] > 0 ? shade(u, 1e-3 - K.deep, v, s, 1e8, false) : 0);
+    r0 = K.fa[0] * t * (K.amb[0] + K.sc[0] * sun);
+    g0 = K.fa[1] * t * (K.amb[1] + K.sc[1] * sun);
+    b0 = K.fa[2] * t * (K.amb[2] + K.sc[2] * sun);
+  }
+  // the water takes away the colors it does not have, and hides what is far away
+  const clear = Math.exp(-far * 0.22),
+    f = (v, i) =>
+      v * Math.exp(-far * (1 - K.fb[i]) * 0.5) * clear + K.fb[i] * (K.amb[i] + K.sc[i] * 0.5 * Math.max(s[1], 0)) * (1 - clear);
+  r0 = f(r0, 0);
+  g0 = f(g0, 1);
+  b0 = f(b0, 2);
+}
+// How much foam there is at x, z, 0 to 1: around everything that stands in the water.
+function foam(x, z, u, v) {
+  let near = 0.35;
+  for (let i = 0; i < 6; i++) if (hit(x, 0.01, z, C(i * 1.0472 + 0.3), 0, Si(i * 1.0472 + 0.3))) near = Math.min(near, hT);
+  return near < 0.35 ? cl((1 - near / 0.35) * 1.6 + (noise(u * 8 + 9, v * 8) + noise(u * 19, v * 19 + 7) - 1) * 1.5 - 0.3, 0, 1) : 0;
+}
 // Light rays: mist that the sun shines on, seen along a ray that ends at distance T. What
 // stands in front of the sun leaves dark parts in it.
 function beams(ox, oy, oz, dx, dy, dz, T) {
@@ -1201,6 +1245,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     bend = 1,
     blur = 0,
     rough = false,
+    wet = false, // clear water, which has its light already
     gs,
     r,
     g,
@@ -1243,6 +1288,27 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       t = 0.6;
       gs = 0.9;
       refl = K.fr + (1 - K.fr) * Math.pow(1 - Math.abs(dy), 4) * 0.7;
+    }
+    else if (f == "clear") {
+      const e = 0.25 / (1 + T * 0.05);
+      n1 = (noise(u * 1.1 + 3, v * 2) - 0.5) * e + (noise(u * 4.3, v * 5.1 + 7) - 0.5) * e * 0.5;
+      n3 = (noise(u * 1.1 + 60, v * 2 + 30) - 0.5) * e + (noise(u * 4.3 + 50, v * 5.1) - 0.5) * e * 0.5;
+      let l = 1 / Math.hypot(n1, 1, n3);
+      n1 *= l;
+      n2 = l;
+      n3 *= l;
+      const over = Math.max(dx * n1 + dy * n2 + dz * n3 + 0.02, 0);
+      n1 -= dx * over;
+      n2 -= dy * over;
+      n3 -= dz * over;
+      l = 1 / Math.hypot(n1, n2, n3);
+      n1 *= l;
+      n2 *= l;
+      n3 *= l;
+      gs = 0.9;
+      refl = (0.04 + 0.96 * Math.pow(1 - Math.abs(dx * n1 + dy * n2 + dz * n3), 5)) * (0.5 + 0.5 * K.fr);
+      wet = true;
+      under(x, z, dx, dy, dz, n1, n2, n3, dep);
     }
     else if (f != "check" && f != "marble" && f != "grid" && f != "plain") {
       // small things fade away with distance, or they would flicker
@@ -1299,6 +1365,20 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     r = K.fa[0] + (K.fb[0] - K.fa[0]) * t;
     g = K.fa[1] + (K.fb[1] - K.fa[1]) * t;
     b = K.fa[2] + (K.fb[2] - K.fa[2]) * t;
+    if (wet) {
+      r = r0;
+      g = g0;
+      b = b0;
+      const w = !dep && K.o.length ? foam(x, z, u, v) * 0.9 : 0;
+      if (w) {
+        const s = Math.max(K.sun[1], 0) * 0.8;
+        r += (K.amb[0] + K.sc[0] * s - r) * w;
+        g += (K.amb[1] + K.sc[1] * s - g) * w;
+        b += (K.amb[2] + K.sc[2] * s - b) * w;
+        refl *= 1 - w;
+        gs *= 1 - w;
+      }
+    }
   } else {
     const o = K.o[I],
       M = o.m;
@@ -1403,9 +1483,11 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       hb += c[2] * k;
     }
   }
-  r *= K.amb[0] * am + K.sc[0] * df + ar;
-  g *= K.amb[1] * am + K.sc[1] * df + ag;
-  b *= K.amb[2] * am + K.sc[2] * df + ab;
+  if (!wet) {
+    r *= K.amb[0] * am + K.sc[0] * df + ar;
+    g *= K.amb[1] * am + K.sc[1] * df + ag;
+    b *= K.amb[2] * am + K.sc[2] * df + ab;
+  }
   if (glow) {
     r += (cr * 1.15 - r) * glow;
     g += (cg * 1.15 - g) * glow;
@@ -1449,6 +1531,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       let a = dx - 2 * dn * n1,
         c = dy - 2 * dn * n2,
         d = dz - 2 * dn * n3;
+      if (wet) c = Math.abs(c); // a wave does not send it into the water
       if (rough) {
         // a bump must not send the reflection into the shape
         const q = 2 * Math.min(a * N[0] + c * N[1] + d * N[2], 0);

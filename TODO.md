@@ -8,12 +8,12 @@
 - [x] ⭐ **Render settings in the scene file**: bloom, size and quality are saved with the scene, so it looks the same for everyone (small)
 - [x] ⭐ **Haze strength**: it is only on or off, and can swallow things far away, such as the ringed planet. A slider, and a "no haze" choice for each shape (small)
 - [x] **Flash that faces the camera**: the star is flat, so it looks thin from the side (small)
-- [ ] **Change the pose afterwards**: today the model has to be deleted and imported again (large)
+- [x] **Change the pose afterwards**: today the model has to be deleted and imported again (large)
 
 ## Better pictures
 
 - [x] ⭐ **Your own sky**: choose the sky colors, sun color and sun strength. A darker sky makes gunfire stand out more (medium)
-- [ ] **Water you can see into**: with waves, and foam around legs and rocks (large)
+- [x] **Water you can see into**: with waves, and foam around legs and rocks (large)
 - [x] **Lamp settings**: a color and reach of its own, instead of following the color of the shape (small)
 - [x] **Round stars**: they are small squares in big renders (small)
 - [x] **Transparent background**: a PNG to use in a logo or on a website (small)

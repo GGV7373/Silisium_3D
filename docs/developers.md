@@ -253,7 +253,10 @@ place in the picture and goes on through clear pixels, and `texel()` reads the c
 
 `glbPose()` gives a copy of an opened GLB where the nodes are as they are at one moment of an
 animation. `glbTriangles()` then works as usual, with bones and shape keys. The pose becomes
-plain triangles, so nothing about bones is kept in the scene.
+plain triangles, so nothing about bones is kept in the scene. Each piece has `glb`: the fingerprint
+of the file (`f`), how the model was placed (`k`, `from`, `p`, `s`), its color in the file (`c`, `t`)
+and the pose (`a`, `at`). `changePose()` reads the file again from IndexedDB, or asks for it, and
+`newPose()` gives the new pieces the place and surface of the old ones.
 
 ### Workers
 
@@ -274,7 +277,7 @@ change in `raytracer.js` must usually be changed in `webgl.js` too.**
 | --------------------- | ------------------------------------------------------------------------ |
 | A texture pattern     | `TX`, `tex()` in `raytracer.js`, and in `webgl.js` both `tex()` and the pattern numbers in `draw()` |
 | A bump pattern        | `BUMPS`, `height()` in `raytracer.js`, and `hgt()` in `webgl.js`, which uses the order of the list |
-| A floor               | `FL`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
+| A floor               | `FL`, `FLOOR0`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
 | A shape type          | `TY`, `loc()`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
 | A particle kind       | The constants in `effects.js`, `haze()`, `FP` in `webgl.js`, and `data` in `workers.js` |
 | A world setting       | `W0`, `comp()`, `panel()`, and usually a uniform in `webgl.js`           |
@@ -340,6 +343,7 @@ layer that new shapes go in.
 | `turn`           | For a turned shape: `p`, up to 24 points `[out, up]` that fill 0 to 1 and -1 to 1, and `smooth` |
 | `light`          | Lamp strength, 0 to 16                                               |
 | `lc`, `reach`    | Lamp color, if not that of the shape, and how far it shines, 1 to 200 |
+| `glb`            | The file and pose a model came from. See Poses |
 | `at`             | Where it stands at each saved camera, for videos: `{ "0": { p, rx, ry, rz, twist, curve } }` by the number of the camera |
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |

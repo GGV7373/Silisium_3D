@@ -169,6 +169,11 @@ gunfire, lamps and neon stand out more.
 colors when you choose them, and **Tile size** makes them coarser or finer. A wet street has puddles
 that mirror lamps and neon signs. Try the world **Neon Street** with a few **Neon** shapes.
 
+**Clear water** lets you see what stands in it. **Color** is the bottom, **Color 2** the water, and
+**Depth of water** sets how far down the bottom is. Move shapes below the floor to put them under water.
+Waves bend what you see, and there is foam around everything that breaks the surface. The view you
+edit in has no foam and bends nothing, so press **Render** to see it. Try the world **Lagoon**.
+
 **Room** under **Basic** has walls, a ceiling and a window, and is open on the side you look in from.
 For sunlight through the window, set **Direction** under **World**, **Sun** to about 20. The
 ready-made scene **Sunny Room** shows how it looks. The view you edit in only shows shadows on the
@@ -362,8 +367,10 @@ colors the model arrives in marble. `.tga` images cannot be read, so save them a
 
 **Poses.** If a `.glb` model has animations, a window opens where you choose one under
 **Pose**. Drag **Moment** to stop the movement where you like it. **As in the file** gives the
-model as it was saved, often with its arms straight out. The pose cannot be changed afterwards,
-so import the file again to get another one.
+model as it was saved, often with its arms straight out. Press **Change pose** under **Shape**
+to choose another one later. The model keeps its place, size, color and lamps, but not its bullet
+holes or places in a video. The ten newest models are kept in the browser. For older ones, or on
+another computer, you are asked for the file again.
 
 A textured model has the pattern **From model** under **Texture**. **Color** tints it, and
 white leaves it as it is. If you give the model another surface, choose **From model** again

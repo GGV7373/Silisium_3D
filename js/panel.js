@@ -302,6 +302,21 @@ const EDGE = {
   "2,1": "Backs",
 };
 // where shapes stand at each saved camera, so they move in a video
+function poseUI(F, n) {
+  const a = n.filter((o) => o.glb);
+  if (!a.length || a.some((o) => o.glb.f != a[0].glb.f)) return;
+  F.append(
+    el("button", {
+      textContent: "Change pose",
+      onclick() {
+        if (busy) return;
+        // two copies of the model at once, or only some of its pieces
+        if (a.length != a[0].glb.of) return say("Select one whole model, with all its pieces.");
+        changePose(a);
+      },
+    }),
+  );
+}
 function moveUI(F, n) {
   const D = sec(F, "Movement", "Movement in videos");
   if (S.cams.length < 2)
@@ -600,6 +615,7 @@ function groupUI(F, n) {
     (v) => move(n, 0, 0, v - mid(2)),
   );
   onTop(F, n);
+  poseUI(F, n);
   alignUI(F, n);
   F.append(h2("Size"));
   slider(
@@ -1119,6 +1135,7 @@ function panel() {
         (v) => (o.p[2] = v),
       );
       onTop(F, N);
+      poseUI(F, N);
       F.append(h2("Size"));
       ["Width", "Height", "Length"].forEach((n, i) =>
         slider(
@@ -1375,6 +1392,7 @@ function panel() {
     () => w.floor,
     (v) => Object.assign(w, { floor: v }, FLOOR0[v]),
   );
+  if (w.floor == "clear") slider(D, "Depth of water", 0.3, 8, 0.1, () => w.deep, (v) => (w.deep = cl(v, 0.1, 20)));
   color(
     D,
     "Color",

@@ -32,6 +32,8 @@ const workerCode = () => {
       dice,
       puddle,
       beams,
+      under,
+      foam,
       ray,
       between,
       eye,

@@ -506,6 +506,7 @@ function mirrored(n, k, at) {
     if (o.twist) o.twist *= -1;
     if (o.curve) o.curve *= -1;
     if (o.mesh) o.mesh = flipMesh(o.mesh);
+    delete o.glb; // the file has it the other way around
     return o;
   });
 }

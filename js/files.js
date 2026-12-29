@@ -182,9 +182,28 @@ function clean(q) {
           ...(hx6(o.lc) ? { lc: o.lc } : {}),
           ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
           ...cleanAt(o.at),
+          ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
           mat: cleanMat(o.mat || {}),
         };
       }),
+  };
+}
+// where a model came from, so its pose can be changed
+function cleanGlb(q) {
+  if (!/^[0-9a-f]{40}$|^n\d{1,9}$/.test(q?.f) || !(q.k > 0) || !Array.isArray(q.c)) return {};
+  return {
+    glb: {
+      f: q.f,
+      k: num(q.k, 1e-9, 1e9, 1),
+      from: v3(q.from, -1e9, 1e9, 0),
+      p: v3(q.p, -1e4, 1e4, 0),
+      s: v3(q.s, 1e-5, 1e4, 1),
+      c: Array.from({ length: 7 }, (_, i) => num(q.c[i], 0, 1e3, 0)),
+      t: String(q.t ?? "").slice(0, 60),
+      a: Math.round(num(q.a, -1, 1e4, -1)),
+      at: num(q.at, 0, 1, 0),
+      of: num(q.of, 1, 1e4, 1),
+    },
   };
 }
 // where a shape stands at each saved camera
@@ -358,8 +377,13 @@ async function take(f, on, all = [f]) {
       }
       if (T && !T.plain) a = partsOf(T, name);
       else if (x == "glb") {
-        a = await readGLB(await f.arrayBuffer(), name, choosePose);
+        const buf = await f.arrayBuffer();
+        a = await readGLB(buf, name, choosePose);
         if (!a) return say(f.name + " was not added.");
+        if (a[0].glb) {
+          const id = await keepGLB(buf);
+          for (const o of a) o.glb.f = id;
+        }
       } else {
         const id = addMesh(T ? T.pos : readSTL(await f.arrayBuffer())),
           s = MESH[id].dim.map((q) => q * 1.2),

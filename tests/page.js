@@ -64,6 +64,7 @@
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)
       if (!["mesh", "fx", "land"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+    cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
     // the preview has no shapes in its reflections, so the floor must not mirror the ball
     cases.mirror = [{ refl: true, frefl: 0 }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Chrome")]];
@@ -78,7 +79,8 @@
     for (const k of ["smoke", "sparks", "confetti", "bubbles"]) cases["effect " + k] = [{}, [fxObj(k)]];
     if (GLS?.ok) {
       const all = Object.entries(cases).map(([n, q]) => [n, ...differ(...q)]);
-      for (const [n, mean, top] of all) check(mean < LIMIT[0] && top < LIMIT[1], `The preview differs from the ray tracer: ${n}, ${mean.toFixed(1)} on average and ${top.toFixed(0)} at most`);
+      // the preview of clear water has no foam and does not bend light, so edges may differ more
+      for (const [n, mean, top] of all) check(mean < LIMIT[0] && top < (/clear/.test(n) ? 70 : LIMIT[1]), `The preview differs from the ray tracer: ${n}, ${mean.toFixed(1)} on average and ${top.toFixed(0)} at most`);
       all.sort((p, q) => q[2] - p[2]);
       log.push(`Preview compared for ${all.length} things. Largest difference: ` + all.slice(0, 3).map(([n, m, t]) => `${n} ${m.toFixed(1)}/${t.toFixed(0)}`).join(", "));
     } else log.push("SKIPPED: this browser has no WebGL2, so the preview is not compared.");
@@ -311,6 +313,54 @@
     const [sky, box] = [[4, 4], [100, 120]].map(([x, y]) => q.getImageData(x, y, 1, 1).data[3]);
     check(sky < 40 && box == 255, `the background is not transparent: ${sky}, ${box}`);
     $("back").click();
+    // a shape under clear water can be selected
+    two();
+    S.w = W0({ floor: "clear", ...FLOOR0.clear });
+    S.o[1].p[1] = -0.9;
+    touch();
+    sel = S.o[0].id;
+    click(where([2, -0.9, 0]));
+    check(cur() == S.o[1], "a click does not select a shape under water");
+    // a model with an animation, which gets another pose afterwards
+    fresh([]);
+    {
+      const nums = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 4, 0]),
+        view1 = (byteOffset, byteLength) => ({ buffer: 0, byteOffset, byteLength }),
+        acc = (bufferView, count, type) => ({ bufferView, componentType: 5126, count, type }),
+        json = {
+          scenes: [{ nodes: [0] }],
+          nodes: [{ mesh: 0 }],
+          meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+          accessors: [acc(0, 3, "VEC3"), acc(1, 2, "SCALAR"), acc(2, 2, "VEC3")],
+          bufferViews: [view1(0, 36), view1(36, 8), view1(44, 24)],
+          buffers: [{ byteLength: 68 }],
+          animations: [{ name: "Up", channels: [{ sampler: 0, target: { node: 0, path: "translation" } }], samplers: [{ input: 1, output: 2 }] }],
+        },
+        text = JSON.stringify(json),
+        head = new TextEncoder().encode(text.padEnd(Math.ceil(text.length / 4) * 4)),
+        ints = (...a) => new Uint32Array(a),
+        file = new File([ints(0x46546c67, 2, 28 + head.length + 68, head.length, 0x4e4f534a), head, ints(68, 0x004e4942), nums], "bird.glb");
+      take(file);
+      check(await until(() => $("pose").open), "no window for the pose");
+      $("poseok").click();
+      check(await until(() => S.o.length == 1), "the model is not added");
+      const y = S.o[0].p[1];
+      S.o[0].mat.a = "#123456";
+      press("Change pose");
+      check(await until(() => $("pose").open), "the kept file does not open");
+      $("posea").value = "0";
+      $("posea").onchange();
+      $("poset").value = 1;
+      $("poset").oninput();
+      $("poseok").click();
+      check(await until(() => S.o[0].p[1] > y + 1), "the pose does not change: " + $("stat").textContent);
+      check(S.o.length == 1 && S.o[0].mat.a == "#123456" && S.o[0].glb.at == 1, "the changes to the model are lost");
+      press("Change pose");
+      check(await until(() => $("pose").open), "the window does not open again");
+      check($("posea").value == "0" && $("poset").value == 1, "the pose it has is not shown");
+      $("poseno").click();
+      await wait(50);
+    }
     // a video where a shape moves with the camera
     two();
     S.cams = [0, 1].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));

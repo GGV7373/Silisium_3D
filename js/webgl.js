@@ -44,7 +44,7 @@ precision highp int;
 uniform sampler2D uG, uS, uI;
 uniform vec3 e, f, R, U, sun, amb, sc, fa, fb, hz;
 uniform vec2 hv;
-uniform float fr, ft, ro, far;
+uniform float fr, ft, ro, far, dp;
 uniform int fl, lnum;
 uniform vec3 lpos[${LAMPS}], lcol[${LAMPS}];
 uniform float lk[${LAMPS}];
@@ -105,6 +105,11 @@ vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
 float pud(vec2 q) {
   return clamp((fbm(q.x * .45 + 20., q.y * .45 + 20., 4) - .44) * 9., 0., 1.);
 }
+// what the water does to color c, seen through l of it. See under() in raytracer.js
+vec3 wat(vec3 c, float l) {
+  float a = exp(-l * .22);
+  return c * exp(-l * (1. - fb) * .5) * a + fb * (amb + sc * .5 * max(sun.y, 0.)) * (1. - a);
+}
 vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
   vec2 q = p.xz / ft;
   float t = 0.;
@@ -131,7 +136,15 @@ vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
     gs = .9;
     rf = fr + (1. - fr) * pow(1. - abs(d.y), 4.) * .7;
   }
-  else if (fl > 5) {
+  else if (fl == 10) {
+    float E = .25 / (1. + T * .05);
+    n.xz = (vec2(ns(q.x * 1.1 + 3., q.y * 2.), ns(q.x * 1.1 + 60., q.y * 2. + 30.)) - .5) * E +
+           (vec2(ns(q.x * 4.3, q.y * 5.1 + 7.), ns(q.x * 4.3 + 50., q.y * 5.1)) - .5) * E * .5;
+    n = normalize(n);
+    n = normalize(n - d * max(dot(d, n) + .02, 0.));
+    gs = .9;
+    rf = (.04 + .96 * pow(1. - abs(dot(d, n)), 5.)) * (.5 + .5 * fr);
+  } else if (fl > 5) {
     float nr = exp(-T / 8.), E = .35 / (1. + T * .05);
     if (fl == 6) {
       float a = 6.2831853 * (q.y * 1.2 + 1.5 * ns(q.x * .6 + 20., q.y * .6 + 20.));
@@ -163,6 +176,17 @@ vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
   if (fl != 1)
     t = mix(.5, t, exp(-T / 28.));
   vec3 lh, ll = lmp(p, n, d, gs, lh), c = mix(fa, fb, t) * (amb + sc * max(dot(n, sun), 0.) + ll);
+  if (fl == 10) {
+    vec3 u = refract(d, n, 1. / 1.33);
+    u.y = min(u.y, -.1);
+    u = normalize(u);
+    float l = dp / -u.y;
+    vec2 b = p.xz + u.xz * l;
+    float net = pow(clamp(1. - abs(ns(b.x * 1.9 + 9., b.y * 1.9) + ns(b.x * 2.7 + 40., b.y * 2.3 + 30.) - 1.) * 2.2, 0., 1.), 3.);
+    c = fa * (1. - .5 * clamp((fbm(b.x * .9 + 20., b.y * .9 + 20., 4) - .3) * 2., 0., 1.)) *
+        (amb + sc * max(sun.y, 0.) * (.75 + .8 * net));
+    c = wat(c, l);
+  }
   vec3 r = reflect(d, n);
   r.y = abs(r.y);
   c = mix(c, sky(r), rf * ro);
@@ -355,7 +379,7 @@ vec3 bmp(vec3 n, vec3 d, float side) {
   return normalize(n - d * max(dot(d, n) + .02, 0.));
 }
 void main() {
-  if (fl != 5 && e.y > 0. && W.y < -.001)
+  if (mode == 3 ? W.y > 0. || W.y < -dp : fl != 5 && e.y > 0. && W.y < -.001)
     discard;
   if (tx == 11 && texture(uI, uv).a < .5)
     discard;
@@ -398,7 +422,15 @@ void main() {
   b = mix(b, er * (refl > .3 && gla < .02 ? c : vec3(1)), rf * ro);
   b += pow(max(dot(n, normalize(sun - d)), 0.), sh) * gs * step(0., dot(n, sun)) + lh;
   b = mix(b, hz, 1. - exp(-pow(length(W - es) * far * own / 60., 1.5)));
+  if (mode == 3) {
+    // under clear water, with the sky in front of it
+    b = wat(b, length(W - es) * W.y / min(W.y - es.y, -1e-4));
+    float F = (.04 + .96 * pow(1. - abs(d.y), 5.)) * (.5 + .5 * fr);
+    b = mix(b, sky(vec3(d.x, abs(d.y), d.z)), F * ro);
+  }
   float al = mode == 1 ? fr : 1.;
+  if (mode == 1 && fl == 10)
+    al = (.04 + .96 * pow(1. - abs(d.y), 5.)) * (.5 + .5 * fr);
   if (mode == 1 && fl == 9) {
     // the place on the street where this is seen in the mirror
     vec3 q = mix(e, vec3(W.x, -W.y, W.z), e.y / max(e.y + W.y, 1e-4));
@@ -594,7 +626,7 @@ void main() {
   }
   const MG = new WeakMap(),
     IT = new WeakMap(),
-    FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street"],
+    FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street", "clear"],
     TI = Object.keys(TX),
     TT = Object.keys(TY),
     BK = Object.keys(BUMPS);
@@ -691,6 +723,7 @@ void main() {
         g.uniform2f(u.hv, cm.h, cm.v);
         g.uniform1f(u.fr, K.fr);
         g.uniform1f(u.ft, K.ft);
+        g.uniform1f(u.dp, K.deep);
         g.uniform1f(u.ro, K.refl ? 1 : 0);
         g.uniform1f(u.far, K.haze);
         g.uniform1i(u.fl, fi);
@@ -837,7 +870,12 @@ void main() {
       };
       g.depthFunc(g.LEQUAL);
       if (K.fl != "none") {
-        if (K.shad && K.fl != "water" && K.sun[1] > 0.02) {
+        if (K.fl == "clear") {
+          g.disable(g.BLEND);
+          all(3);
+          g.clear(g.DEPTH_BUFFER_BIT);
+        }
+        if (K.shad && K.fl != "water" && K.fl != "clear" && K.sun[1] > 0.02) {
           g.enable(g.STENCIL_TEST);
           g.stencilFunc(g.EQUAL, 0, 255);
           g.stencilOp(g.KEEP, g.KEEP, g.INCR);

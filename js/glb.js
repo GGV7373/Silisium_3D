@@ -549,7 +549,7 @@ function glbGroups({ pos, uv, surf }) {
 }
 
 // The triangles as shapes, one for each part, 2.4 units across and standing on the floor
-function partsOf(T, name) {
+function partsOf(T, name, fit) {
   const box = (v) => {
       const lo = [1 / 0, 1 / 0, 1 / 0],
         hi = [-1 / 0, -1 / 0, -1 / 0];
@@ -560,8 +560,9 @@ function partsOf(T, name) {
       return [lo, hi];
     },
     [lo, hi] = box(T.pos),
-    k = 2.4 / (Math.max(...hi.map((h, i) => h - lo[i])) || 1),
-    from = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2],
+    // another pose of the same model has the size and place of the first one
+    k = fit?.k || 2.4 / (Math.max(...hi.map((h, i) => h - lo[i])) || 1),
+    from = fit?.from || [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2],
     h2x = (c) =>
       "#" +
       c
@@ -599,12 +600,13 @@ function partsOf(T, name) {
       );
     o.mesh = id;
     o.n = name;
+    if (T.pose) o.glb = { ...T.pose, k, from, p: o.p.slice(), s: o.s.slice(), c: m.map((v) => +v.toFixed(3)), t: String(skin?.key ?? ""), of: parts.length };
     return parts.length > 1 ? Object.assign(o, { g, gn: name }) : o;
   });
 }
 // `choose` gets the model, its pictures and its animations, and gives back the triangles
 // of the pose to use. Without a choice the model is as it was saved. Null means cancelled.
-async function readGLB(buf, name, choose) {
+async function readGLB(buf, name, choose, fit) {
   try {
     const G = openGLB(buf),
       images = await glbImages(G),
@@ -612,7 +614,7 @@ async function readGLB(buf, name, choose) {
       T = anims.length ? await choose(G, images, anims) : glbTriangles(G, images);
     if (!T) return null;
     if (!T.surf.length) throw Error("No faces found in the file.");
-    return partsOf(T, name);
+    return partsOf(T, name, fit);
   } catch (e) {
     throw e instanceof TypeError ||
       e instanceof RangeError ||

@@ -620,6 +620,21 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   }
   assert.equal(seen.size, 3, "nothing moves");
 }
+// clear water: shapes under it are seen, deeper ones less, and foam only around shapes
+{
+  const w = (deep) => D.W0({ sky: "day", floor: "clear", ...D.FLOOR0.clear, deep, refl: false }),
+    ball = (y) => ({ ...D.O("sphere", [0, y, 0], [0.5, 0.5, 0.5], "Plastic"), mat: { ...D.MATS.Plastic, a: "#ff0000" } }),
+    down = (deep, o, x = 0) => D.rgb(D.comp({ w: w(deep), o }), [x, 3, 0], [0, -1, 0]),
+    red = (c) => c[0] - c[1];
+  const none = down(8, []),
+    near = down(8, [ball(-0.7)]),
+    far = down(8, [ball(-3)]);
+  assert(red(near) > red(far) + 0.1 && red(far) > red(none) + 0.02, `under water: ${red(near)}, ${red(far)}, ${red(none)}`);
+  assert.deepEqual(down(1, [ball(-3)]), down(1, []), "seen through the bottom");
+  let foam = 0;
+  for (let x = 0.55; x < 0.8; x += 0.01) foam += down(8, [ball(0)], x)[0] - down(8, [], x)[0];
+  assert(foam > 1, "no foam: " + foam);
+}
 // cutting and simplifying
 {
   const vol = (o) => {
@@ -916,7 +931,7 @@ for (const sharp of [true, false]) {
         "let dr = null;\n" +
         cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
         "const ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
-        "return { inView, canPick, canAdd, cur, toLayer, layNow, load, clean, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
+        "return { inView, canPick, canAdd, cur, toLayer, layNow, load, clean, cleanGlb, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
     )(),
     scene = (n) => P.clean({ o: Array.from({ length: n }, () => ({ type: "box" })) });
   P.load(scene(8));
@@ -970,6 +985,14 @@ for (const sharp of [true, false]) {
     1: { p: [1, 200, 0], rx: 0, ry: 40, rz: 0, twist: 0, curve: 0 },
   });
   assert(!("at" in P.clean({ o: [{ type: "box", at: "no" }] }).o[0]));
+  // where a model came from is kept, and nonsense is not
+  {
+    const glb = { f: "a".repeat(40), k: 2, from: [1, 2, 3], p: [0, 1, 0], s: [1, 1, 1], c: [1, 0, 0, 0, 0, 0.5, 0], t: "", a: 1, at: 0.5, of: 2 },
+      kept = (q) => P.clean({ meshes: {}, o: [{ type: "box", glb: q }] }).o[0].glb;
+    assert.equal(kept(glb), undefined, "only models have a file");
+    assert.deepEqual(P.cleanGlb(glb).glb, glb);
+    for (const bad of [null, 3, { ...glb, f: "../x" }, { ...glb, k: 0 }, { ...glb, c: 1 }]) assert.deepEqual(P.cleanGlb(bad), {});
+  }
   // own effects keep their settings, and bad ones are replaced
   {
     const own = (fx) => P.clean({ o: [{ type: "fx", fx: { k: "own", ...fx } }] }).o[0].fx,
