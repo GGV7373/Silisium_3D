@@ -4,14 +4,14 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "workers", "render", "film", "history"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "text", "workers", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -554,6 +554,42 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
         out = turn ? [(q.p[0] - 1) / 5, (q.p[2] - 5) / 5] : [0, -1];
       assert(Math.abs(-f[2] - out[0]) < 1e-9 && Math.abs(-f[8] - out[1]) < 1e-9, "faces the wrong way");
     });
+  }
+}
+// letters: a ring and a dot have the right volume, a hole, and all sides face outward
+{
+  const w = 80,
+    h = 60,
+    f = Float32Array.from({ length: w * h }, (_, i) => {
+      const x = i % w,
+        y = Math.floor(i / w),
+        r = Math.hypot(x - 28.3, y - 30.2),
+        ring = Math.min(20 - r, r - 10),
+        dot = 6 - Math.max(Math.abs(x - 62), Math.abs(y - 12));
+      return Math.min(Math.max(Math.max(ring, dot) + 0.5, 0), 1);
+    }),
+    flat = Math.PI * (400 - 100) + 144;
+  assert.equal(D.contours(f, w, h).length, 3);
+  for (const cut of [0, 2]) {
+    const p = D.letterTris(f, w, h, 16, cut);
+    let vol = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => p.slice(i + k, i + k + 3));
+      vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    }
+    // cut edges take away a triangle all the way around, on both sides
+    const full = flat * 16 - (cut * cut) / 2 * 2 * (2 * Math.PI * 30 + 48);
+    assert(Math.abs(vol / full - 1) < 0.02, `letters with edge ${cut}: ${vol} instead of ${full}`);
+    const M = D.addMesh(p),
+      dim = D.MESH[M].dim,
+      K = D.comp({ w: D.W0({ floor: "none" }), o: [{ ...D.O("mesh", [0, 0, 0], dim, "Glass"), mesh: M }] }),
+      // pixels to the size of the model, which is as wide as the ring and the dot together
+      k = (2 * dim[0]) / (68 - 8.3),
+      at = (x, y) => D.hit(K, [(x - (68 + 8.3) / 2) * k, ((60 - y) - (60 - (6 + 50.2) / 2)) * k, -9], [0, 0, 1]);
+    assert.equal(at(28.3, 30), null, "the hole is filled");
+    assert(at(28.3, 15.5) && at(62, 12), "the ring or the dot is missing");
+    assert.equal(at(62, 30), null, "something stands between them");
+    assert(at(62, 12).n[2] < -0.999, "the front is not flat");
   }
 }
 // your own sky: its colors, and how strong the sun is

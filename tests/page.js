@@ -116,7 +116,7 @@
       press(set, $("sets"));
       for (const b of [...$("add").children]) {
         const n = b.textContent;
-        if (n == "Own file" || n == "Bullet holes") continue;
+        if (n == "Own file" || n == "Text" || n == "Bullet holes") continue;
         fresh([]);
         b.click();
         check(S.o.length > 0, `"${n}" adds nothing`);
@@ -227,6 +227,39 @@
     }
     tab = "form";
     panel();
+    // 3D text
+    fresh([]);
+    press("Basic", $("sets"));
+    press("Text", $("add"));
+    check($("word").open, "Text does not open its window");
+    $("wordt").value = "Bo i";
+    $("wordf").requestSubmit();
+    check(await until(() => S.o.length == 1), "no text was added");
+    {
+      const [o] = S.o,
+        M = MESH[o.mesh];
+      check(o.n == "Bo i" && M.n > 200 && o.s[0] > o.s[1] && o.s[1] > o.s[2], `odd text: ${o.n}, ${M.n} triangles, ${o.s}`);
+      K = comp({ w: W0({ floor: "none" }), o: [o] });
+      // along the middle: the letters, the holes in them and the space between
+      let turns = 0,
+        was = false;
+      for (let i = 0; i <= 400; i++) {
+        const on = hit(o.p[0] + (i / 200 - 1) * o.s[0] * 1.01, o.p[1] - o.s[1] * 0.35, -20, 0, 0, 1);
+        if (on != was) turns++;
+        was = on;
+      }
+      check(turns >= 8 && turns % 2 == 0, "the letters are not separate: " + turns);
+    }
+    // a scene that is too large for localStorage goes to IndexedDB, and back again
+    two();
+    S.junk = "x".repeat(12e6);
+    store();
+    check(await until(() => localStorage.getItem("silisium") == BIG), "a large scene is not kept");
+    check((await stowed())?.S.junk?.length == 12e6, "a large scene cannot be read back");
+    delete S.junk;
+    store();
+    check((await stowed())?.S.o.length == 2 && localStorage.getItem("silisium") != BIG, "a small scene is not kept after a large one");
+    check(await until(() => !saving), "still saving");
     // every slider and menu in the panel can be changed
     fresh([O("box", [0, 1, 0], [1, 1, 1], "Neon")]);
     for (const id of ["ff", "ft", "fw"]) {

@@ -171,6 +171,26 @@
         ><button id="poseok" class="hot">Add model</button>
       </div>
     </dialog>
+    <dialog id="word" aria-labelledby="wordh">
+      <h2 id="wordh">3D text</h2>
+      <form id="wordf">
+        <div class="f w">
+          <label for="wordt">Text</label
+          ><input type="text" id="wordt" maxlength="40" required autofocus />
+        </div>
+        <div class="f w">
+          <label for="wordk">Letters</label><select id="wordk"></select>
+        </div>
+        <label class="ck"
+          ><input type="checkbox" id="worde" checked />Cut edges, which catch the
+          light</label
+        >
+        <div class="foot">
+          <button type="button" id="wordno">Cancel</button
+          ><button class="hot">Add text</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="help" aria-labelledby="helph">
       <h2 id="helph">How to use Silisium 3D</h2>
       <button id="tourb" class="hot">Start the tutorial</button>
@@ -239,6 +259,7 @@
     <script src="js/pose.js"></script>
     <script src="js/raytracer.js"></script>
     <script src="js/build.js"></script>
+    <script src="js/text.js"></script>
     <script src="js/webgl.js"></script>
     <script src="js/viewport.js"></script>
     <script src="js/workers.js"></script>

@@ -602,7 +602,7 @@ summary {
 }
 
 /* ---------- help and render windows ---------- */
-:is(#rend, #pose) .foot {
+:is(#rend, #pose, #word) .foot {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -613,7 +613,7 @@ summary {
   background: var(--pan);
   border-top: 2px solid var(--lo);
 }
-:is(#rend, #pose) p {
+:is(#rend, #pose, #word) p {
   margin: 0;
 }
 dialog {
@@ -627,7 +627,8 @@ dialog {
   border-color: var(--hi) var(--lo) var(--lo) var(--hi);
 }
 #rend,
-#pose {
+#pose,
+#word {
   padding-bottom: 0;
 }
 #posec {

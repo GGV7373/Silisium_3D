@@ -22,7 +22,7 @@
 
 - [x] ⭐ **Render just one part**: Only a part, in the window that Render opens (medium)
 - [x] **Speed with many shapes**: each ray checks every shape. Use a tree like the one models have (medium)
-- [ ] **Room for bigger scenes**: large scenes come close to the limit of what the browser remembers. IndexedDB gives much more space (medium)
+- [x] **Room for bigger scenes**: large scenes come close to the limit of what the browser remembers. IndexedDB gives much more space (medium)
 
 ## Fun extras
 
@@ -31,7 +31,7 @@
 
 ## Building
 
-- [ ] ⭐ **3D text**: type a word and get chrome letters. Nothing says 1990 CGI more than that (medium)
+- [x] ⭐ **3D text**: type a word and get chrome letters. Nothing says 1990 CGI more than that (medium)
 - [ ] ⭐ **Cut one shape with another**: make holes, windows and tunnels (large)
 - [x] **Turned shapes**: draw half an outline and spin it into a vase, a chess piece or a goblet (medium)
 - [x] **Mirror and align**: build one half and get the other for free (small)

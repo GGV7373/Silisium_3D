@@ -14,21 +14,77 @@ function mark() {
   last = JSON.stringify(S);
   lastKey = editKey();
 }
-let big = false;
+// The scene is kept in localStorage. One that is too large for that goes in IndexedDB, which
+// has much more room but is slower, and localStorage gets BIG to say so.
+const BIG = '{"big":1}';
+function shelf(mode, f) {
+  return new Promise((ok, no) => {
+    const q = indexedDB.open("silisium", 1);
+    q.onupgradeneeded = () => q.result.createObjectStore("s");
+    q.onerror = () => no(q.error);
+    q.onsuccess = () => {
+      const db = q.result,
+        t = db.transaction("s", mode),
+        r = f(t.objectStore("s"));
+      t.oncomplete = () => {
+        db.close();
+        ok(r.result);
+      };
+      t.onabort = () => {
+        db.close();
+        no(t.error);
+      };
+    };
+  });
+}
+let saves = 0, // counts them, so an old one that is slow cannot replace a new one
+  next = null, // a large scene that waits for the one before it
+  saving = false,
+  shelved = false, // there is a scene in IndexedDB
+  full = false; // the user knows that there is no room
 function store() {
+  const text = JSON.stringify({ S, OUT, mesh: usedMesh() });
+  saves++;
+  next = null;
   try {
-    localStorage.setItem(
-      "silisium",
-      JSON.stringify({ S, OUT, mesh: usedMesh() }),
-    );
-    big = false;
+    localStorage.setItem("silisium", text);
+    full = false;
   } catch {
-    if (!big)
-      say(
-        "The scene is too large for the browser to remember. Save it as a file in the File tab.",
-      );
-    big = true;
+    next = text;
+    if (!saving) storeBig();
+    return;
   }
+  if (shelved && !saving) {
+    shelved = false;
+    shelf("readwrite", (s) => s.delete("scene")).catch(() => {});
+  }
+}
+async function storeBig() {
+  saving = true;
+  try {
+    while (next != null) {
+      const text = next,
+        n = saves;
+      next = null;
+      await shelf("readwrite", (s) => s.put(text, "scene"));
+      shelved = true;
+      if (n == saves) localStorage.setItem("silisium", BIG);
+    }
+    full = false;
+  } catch {
+    if (!full) say("The scene is too large for the browser to remember. Save it as a file in the File tab.");
+    full = true;
+  }
+  saving = false;
+}
+// what store() kept, or null
+async function stowed() {
+  let text = localStorage.getItem("silisium");
+  if (text == BIG) {
+    text = await shelf("readonly", (s) => s.get("scene"));
+    shelved = !!text;
+  }
+  return JSON.parse(text ?? null);
 }
 function commit() {
   clearTimeout(ht);

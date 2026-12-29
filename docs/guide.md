@@ -89,6 +89,10 @@ piece under **Parts** first.
 **Terrain.** Press **Terrain** under **Basic** to add hills. **Hills** sets how many there are,
 **Variation** gives you another landscape, and **Height** makes them steeper.
 
+**3D text.** Press **Text** under **Basic** and type a word. It becomes chrome letters, and you can
+give them any other surface. **Length** makes them thicker. To change the word, delete it and add a
+new one.
+
 **Turned shapes.** Press **Turned shape** under **Basic**, and choose a vase, a goblet, a chess
 piece or a bowl under **Start from**. Then drag the points of the outline, which is spun around the
 line in the middle. Press beside the outline to add a point. For something hollow, draw up along
@@ -353,7 +357,7 @@ If a shape is selected, **Own file** puts an image on that shape.
 ## Saving your work
 
 The browser remembers the scene by itself, on this computer and in this browser only.
-Clearing the browser data deletes it.
+Clearing the browser data deletes it. Large models are fine too, as long as the disk has room.
 
 Press **Save scene** under **File** to keep a scene for good or move it to another
 computer. The render settings are saved with it, so the picture looks the same for everyone who
@@ -491,7 +495,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 | The colors have bands or dots              | Set **Colors** to **All**                                 |
 | A new surface changed the whole object     | Undo, press the piece under **Parts** and choose the surface again |
 | An effect ignores the Texture tab          | Its colors are in the **Shape** tab                       |
-| "The scene is too large for the browser to remember" | Use **Save scene**. Large models and their textures fill the space the browser gives the page |
+| "The scene is too large for the browser to remember" | Use **Save scene**. The disk is full, or the window is private |
 | "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
 | The model has too many triangles           | Simplify it in another program, such as with Decimate in Blender |
 | "This browser cannot make videos"          | Use a new version of Chrome, Edge or Firefox on a computer |

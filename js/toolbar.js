@@ -138,6 +138,11 @@ const basic = [
   ...Object.keys(PARTS)
     .filter((n) => !isSmall(n) && !PARTS[n].air)
     .map(partB),
+  ib("Text", '<path d="M5 9V4h18v5M14 4v19M10 23h8"/>', () => {
+    if (busy) return;
+    $("word").showModal();
+    $("wordt").select();
+  }),
   ib("Own file", '<path d="M6 3h11l5 5v17H6zM14 21v-9M10 15l4-4 4 4"/>', () =>
     $("own").click(),
   ),
@@ -399,6 +404,24 @@ const askRender = (video) => {
 };
 $("render").onclick = () => askRender();
 $("cancel").onclick = () => $("rend").close();
+for (const k in WORD_FONTS) $("wordk").append(el("option", { value: k, textContent: WORD_FONTS[k] }));
+$("wordno").onclick = () => $("word").close();
+$("wordf").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("wordt").value.trim();
+  $("word").close();
+  if (!text) return;
+  try {
+    const o = await wordShape(text, $("wordk").value, $("worde").checked);
+    if (busy) throw Error("Wait until the render is finished.");
+    const [X, Z] = spot(bnds([o]));
+    o.p[0] = X;
+    o.p[2] = Z;
+    if (insert([o])) say("Text added. Length under Shape makes the letters thicker.");
+  } catch (e) {
+    say(e.message);
+  }
+};
 $("poseno").onclick = () => $("pose").close();
 $("poseok").onclick = () => $("pose").close("ok");
 $("go").onclick = () => {

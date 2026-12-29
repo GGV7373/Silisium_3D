@@ -501,7 +501,7 @@ view.addEventListener(
   { passive: false },
 );
 addEventListener("keydown", (e) => {
-  if ($("help").open || $("rend").open || $("pose").open) return;
+  if ($("help").open || $("rend").open || $("pose").open || $("word").open) return;
   const k = e.key.toLowerCase(),
     plain = !(e.ctrlKey || e.metaKey || e.altKey);
   if (part) {

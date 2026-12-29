@@ -166,6 +166,7 @@ pages opened from a folder.
 | `pose.js`       | The window that asks which pose to import                            |
 | `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
 | `build.js`      | Shapes as triangles, bend and twist, terrain, and scatter            |
+| `text.js`       | 3D text: finds the edges of drawn letters and makes a model of them  |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows and preview timing                         |
 | `workers.js`    | Spreads the final render over the processor cores                    |
@@ -370,6 +371,9 @@ in the same file that has the same picture. The shape shows it when `mat.tex` is
 | `silisium-fx`         | My effects: a list of `{ n, o }`, name and effect shapes |
 | `silisium-mat`        | My materials: a list of `{ n, m }`, name and `mat` |
 | `silisium-t`          | Set when the tutorial is finished or declined |
+
+A scene that does not fit there, over about 5 MB, goes in IndexedDB instead: database `silisium`,
+store `s`, key `scene`. Then `silisium` only says `{"big":1}`. See `store()` in `history.js`.
 
 To start over as a new user, delete all of them and reload. That also deletes My effects and
 My materials.

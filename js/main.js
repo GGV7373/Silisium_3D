@@ -1,14 +1,17 @@
 "use strict";
 // ---------- start ----------
-function start() {
+async function start() {
   try {
     const v = localStorage.getItem("silisium-v");
     if (VN[v]) layout = v;
   } catch {}
-  let s = null;
+  let s = null,
+    lost = false;
   try {
-    s = JSON.parse(localStorage.getItem("silisium"));
-  } catch {}
+    s = await stowed();
+  } catch {
+    lost = true;
+  }
   try {
     if (s) meshes(s.mesh, s.S);
     load(s?.S?.o ? clean(s.S) : DEMO["Chrome Ball"]());
@@ -24,6 +27,7 @@ function start() {
   demos();
   touch();
   say0();
+  if (lost) say("The browser could not open the scene from last time.");
   try {
     if (!s && !localStorage.getItem("silisium-t")) tourOffer();
   } catch {}
