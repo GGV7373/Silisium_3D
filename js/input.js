@@ -133,8 +133,8 @@ const w2 = (e, v) => {
   return [OV.c[a] + (x * OV.s * c.width) / c.height, OV.c[b] + y * OV.s];
 };
 // makes K ready and returns the ray under the pointer
-function aimRay(e, v) {
-  K = comp({ w: S.w, o: canPick() });
+function aimRay(e, v, on = canPick()) {
+  K = comp({ w: S.w, o: on });
   if (v == "p") {
     const c = cc();
     if (K.fl == "clear") K.fl = "none"; // what is under clear water can be picked too
@@ -171,6 +171,54 @@ function shootAt(e, v) {
   touch();
   return true;
 }
+// Placing: the effects a follow the pointer over the picture until a click puts them there.
+// `added` means they are new, so that undo takes them away in one step.
+function startPlace(a, added) {
+  commit();
+  placing = { a, p: a.map((o) => o.p.slice()), b: bnds(a), n: un.length, was: added ? null : last };
+  touch(); // a finished image makes room for the scene
+}
+const PLACE = "Point in the picture and click to place it, or press Esc to leave it here.";
+// moves them so the middle of their bottom is at q, or back to where they were
+function placeTo(q) {
+  const { a, p, b } = placing,
+    from = [(b[0][0] + b[1][0]) / 2, b[0][1], (b[0][2] + b[1][2]) / 2];
+  a.forEach((o, i) => (o.p = p[i].map((v, k) => (q ? cl(v + q[k] - from[k], -200, 200) : v))));
+  touch();
+}
+function placeAt(e, v) {
+  if (v == "f" || v == "s") {
+    // these views do not show the depth, so it stays the same
+    const { b } = placing,
+      q = [(b[0][0] + b[1][0]) / 2, b[0][1], (b[0][2] + b[1][2]) / 2];
+    w2(e, v).forEach((x, i) => (q[AX[v][i]] = x));
+    return placeTo(q);
+  }
+  const r = aimRay(e, v, inView().filter((o) => o.type != "fx"));
+  if (v == "p" && S.w.floor == "clear") K.fl = "clear"; // on the water, not under it
+  const on = hit(...r);
+  // above the horizon there is nothing to stand on: as far away as what the camera looks at
+  const t = v == "t" ? (on ? hT : r[1]) : on && hT < 60 ? hT : S.cam.dist;
+  placeTo([0, 1, 2].map((i) => r[i] + r[i + 3] * t));
+}
+function endPlace(ok) {
+  const { n, was } = placing;
+  if (!ok) placeTo(null);
+  placing = null;
+  // moving the camera on the way may have made undo steps of places it only passed
+  un.length = Math.min(un.length, n);
+  if (ok && was) {
+    un.push(was);
+    re.length = 0;
+  }
+  mark();
+  commit();
+  $("ff").sync?.();
+  say(ok ? "Placed. Change the color, amount and more under Shape." : "Left where it was.");
+}
+view.addEventListener("pointerleave", () => placing && !pt.size && placeTo(null));
+// using anything outside the picture stops it
+addEventListener("pointerdown", (e) => placing && !view.contains(e.target) && endPlace(false), true);
 const ppu = (v) => OC[v].clientHeight / 2 / OV.s;
 function snapTo(ax, v, refs, thr) {
   let best = thr,
@@ -221,6 +269,7 @@ function begin() {
     n,
     b: bnds(n),
     p: n.map((o) => o.p.slice()),
+    r: n.map(({ rx, ry, rz }) => ({ rx, ry, rz })),
     s: n.map((o) => o.s.slice()),
     tg: T,
     d: [0, 0, 0],
@@ -237,7 +286,7 @@ const put = (d) => {
 view.addEventListener("pointerdown", (e) => {
   if (busy || shown) return;
   const v = paneOf(e);
-  if (!v || (shoot && !e.button && !pt.size && shootAt(e, v))) return;
+  if (!v || (shoot && !placing && !e.button && !pt.size && shootAt(e, v))) return;
   view.setPointerCapture(e.pointerId);
   pt.set(e.pointerId, e);
   sx = e.clientX;
@@ -246,7 +295,7 @@ view.addEventListener("pointerdown", (e) => {
   if (pt.size == 2) {
     if (dr && mode != "orbit" && mode != "pan") {
       put([0, 0, 0]);
-      dr.n.forEach((o, i) => (o.s = dr.s[i].slice()));
+      dr.n.forEach((o, i) => Object.assign(o, dr.r[i], { s: dr.s[i].slice() }));
     }
     const [a, b] = [...pt.values()];
     pd = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -264,11 +313,19 @@ view.addEventListener("pointerdown", (e) => {
     if (v == "p") mode = e.button == 2 ? "look" : "slide";
     return;
   }
+  if (placing) return; // a click places, and a drag moves the view
   const ar = v == "p" && !e.ctrlKey && arrowAt(e);
   if (ar) {
     begin();
     dr.ar = { ...ar, x: e.clientX, y: e.clientY };
     mode = "axis";
+    return;
+  }
+  const ring = v == "p" && !e.ctrlKey && ringUnder(e);
+  if (ring) {
+    begin();
+    dr.ring = { ...ring, m: pivot(n), deg: 0 };
+    mode = "spin";
     return;
   }
   if (n.length && !multi && !e.ctrlKey) {
@@ -311,6 +368,11 @@ view.addEventListener("pointerdown", (e) => {
   }
 });
 view.addEventListener("pointermove", (e) => {
+  if (placing && !pt.size) {
+    const v = paneOf(e);
+    if (v) placeAt(e, v);
+    return;
+  }
   if (!pt.has(e.pointerId)) return;
   pt.set(e.pointerId, e);
   if (mode == "zoom") {
@@ -374,6 +436,25 @@ view.addEventListener("pointermove", (e) => {
       free,
     );
     put(d);
+    touch();
+    $("ff").sync?.();
+  } else if (mode == "spin") {
+    // follows the ring: how many pixels one radian is where the pointer is now
+    const q = dr.ring,
+      g = handles(q.m),
+      [a, b] = [0, 0.01].map((d) => ringAt(g, q.m, q.i, q.a + d).p);
+    if (!a || !b) return;
+    const ux = (b[0] - a[0]) / 0.01,
+      uy = (b[1] - a[1]) / 0.01,
+      // the ends of a ring seen from its side hardly move on the screen
+      t = (dx * ux + dy * uy) / Math.max(ux * ux + uy * uy, (g.len * 0.4) ** 2);
+    q.a += t;
+    q.deg += (t * 180) / PI;
+    const deg = snap && !free ? Math.round(q.deg / 15) * 15 : Math.round(q.deg);
+    put([0, 0, 0]);
+    dr.n.forEach((o, i) => Object.assign(o, dr.r[i]));
+    spinBy(dr.n, q.m, q.i, deg);
+    say("Turned " + deg + "° around " + "XYZ"[q.i] + "." + (snap ? " Hold Alt for single degrees." : ""));
     touch();
     $("ff").sync?.();
   } else if (mode == "pan") {
@@ -459,8 +540,12 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!busy && !mv && !e.button && !["zoom", "axis"].includes(mode) && e.type == "pointerup")
-    select(at(e, pane), e.ctrlKey || e.metaKey);
+  if (!busy && !mv && !e.button && !["zoom", "axis"].includes(mode) && e.type == "pointerup") {
+    if (placing) {
+      placeAt(e, pane);
+      endPlace(true);
+    } else select(at(e, pane), e.ctrlKey || e.metaKey);
+  }
   const m = mode;
   if (!pt.size) {
     mode = "";
@@ -468,7 +553,7 @@ const up = (e) => {
   } else mode = "zoom";
   if (mv) {
     commit();
-    if (["move", "size", "axis"].includes(m)) panel();
+    if (["move", "size", "axis", "spin"].includes(m)) panel();
     else $("secCamera")?.sync?.();
     touch();
   }
@@ -512,6 +597,11 @@ addEventListener("keydown", (e) => {
     }
     return;
   }
+  // only the keys that move the camera can be used while placing
+  if (placing && !["shift", "control", "alt", "meta"].includes(k) && !(plain && Object.hasOwn(FLY, k))) {
+    endPlace(false);
+    if (k == "escape") return;
+  }
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
   if (k == "escape" && shoot) return holeB.click();
@@ -524,6 +614,7 @@ addEventListener("keydown", (e) => {
     return askRender();
   }
   if (plain && k == "f") return center();
+  if (plain && k == "t") return turnB.click();
   if (plain && k == "h") return $("hide").click();
   if (plain && k == "?") return $("help").showModal();
   if (plain && k >= "1" && k <= "5")

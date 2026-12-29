@@ -70,6 +70,12 @@ several, hold Ctrl and click, or turn on **Select multiple**.
 **Move.** In the 3D view, drag a shape to slide it along the floor. Drag one of its
 three arrows to move it in only that direction. The green arrow lifts it.
 
+**Turn.** Press **Turn** under the picture, or T, to get three rings in the 3D view instead of the
+arrows. Drag the red ring to turn around X (sideways), the green around Y (up) and the blue around
+Z (depth). It works for shapes, groups and effects, in steps of 15 degrees. Hold Alt for single
+degrees. For exact numbers, use **Turn**, **Tilt** and **Roll** under **Angle**. Press **Turn**
+again to get the arrows back.
+
 **Resize.** Drag the yellow squares in the top, side or front view, or use the sliders
 under **Shape**.
 
@@ -207,9 +213,16 @@ picture instead.
 
 ## Effects
 
-Smoke, flames, lightning, snow and the others are found under **Effects**. If a shape
-is selected, a new effect is placed on top of it, except weather and other wide effects,
-which cover the scene.
+Smoke, flames, lightning, snow and the others are found under **Effects**. Press one, then point in
+the picture: the effect follows the pointer and stands on whatever is under it, a shape or the
+floor. Click to place it. On a touch screen, tap the place. Point at the sky to hang it in the air.
+In the front and side views the depth stays the same.
+
+You can still drag to look around before you click. Press Esc, or anything outside the picture, to
+leave the effect where it started: on top of the selected shape, or in a free spot on the floor.
+Weather and other wide effects cover the scene, so they need no placing.
+
+To move an effect later, select it and press **Place in the picture** under **Shape**.
 
 Effects have their own settings in the **Shape** tab, not under Texture:
 
@@ -222,7 +235,7 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 
 **Muzzle flash**, **Tracers**, **Splatter**, **Fireball**, **Fire blast**, **Steam jet**, **Welding
 sparks**, **Speed lines** and **Meteor** fly to the right, and **Rocket flame** points down. Turn them under
-**Angle**, or use **Aim at** there to point them at something. Splatter is blood at first; change the
+**Angle**, with the rings of the **Turn** button, or use **Aim at** there to point them at something. Splatter is blood at first; change the
 colors for slime or paint.
 
 **Warp stars** are lines straight ahead, so look along them: from the front they all come from one
@@ -247,7 +260,7 @@ broken sign. Which parts depends on where the shape is, so move it a little to c
 
 ### Make your own effect
 
-1. Under **Effects**, press **Own effect**.
+1. Under **Effects**, press **Own effect** and click where it should be.
 2. Under **Shape**, choose **Movement**, such as Bursts out or Spirals up, and **Dots**: glowing,
    smoke, solid or bubbles.
 3. Adjust **Spread**, **Tail** and **Fall**. Below zero, **Fall** makes the dots rise.
@@ -281,7 +294,7 @@ there and save them again.
 
 **A battle.**
 
-1. Add **Muzzle flash** and move it to the end of the barrel. Turn up its **Light**.
+1. Add **Muzzle flash** and click the end of the barrel. Turn up its **Light**.
 2. Add **Tracers** and choose the target under **Angle > Aim at**. Do the same with the flash.
 3. Where the shots hit, add **Explosion**, **Shockwave** and **Flying debris** in the same place.
 4. Press **Render**, set **Bloom** to **Soft** and press **Start render**.
@@ -411,6 +424,7 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | R                       | Render. Then press Enter to start right away            |
 | Esc                     | Stop rendering, or go back to the scene                 |
 | F                       | Center on the selection, or on the whole scene          |
+| T                       | Rings for turning, or arrows for moving                 |
 | H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
 | W A S D                 | Move the camera. Hold Shift to go faster                |

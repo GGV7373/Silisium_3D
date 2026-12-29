@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, shapesAt, stance, pack, slimMesh, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -247,6 +247,15 @@ for (const sharp of [false, true]) {
       R = D.objC(o).R;
     near(D.objC({ ...o, ...D.anglesOf(R) }).R, R, "angles");
   }
+  // turned around x, y and z of the world, however it stood before
+  [[[0, 0, 1], [0, -1, 0]], [[1, 0, 0], [0, 0, -1]], [[0, 1, 0], [-1, 0, 0]]].forEach(([p, to], k) => {
+    const o = Object.assign(D.O("box", p, [1, 1, 1], "Gold"), { ry: 20, rx: 30, rz: 40 }),
+      was = structuredClone(o);
+    D.spinBy([o], [0, 0, 0], k, 90);
+    near(o.p, to, "spin " + k);
+    D.spinBy([o], [0, 0, 0], k, -90);
+    assert.deepEqual([o.ry, o.rx, o.rz], [was.ry, was.rx, was.rz]);
+  });
   for (const side in axis)
     for (const to of [[3, 2, 1], [-4, -1, 2], [0, 5, 0], [0, -5, 0], [0, 0, -3], [-2, 0, 0]]) {
       const c = [1, 1, 1],

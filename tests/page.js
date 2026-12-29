@@ -143,6 +143,40 @@
     check(S.o[1].p[0] < 1.8, "redo does nothing");
     key("Delete");
     check(S.o.length == 1, "Delete does not delete");
+    // the rings turn a shape around x, y and z, and a group as one piece
+    for (const group of [false, true])
+      for (const i of [0, 1, 2]) {
+        two();
+        if (group) for (const o of S.o) o.g = 1;
+        S.cam.yaw = 35;
+        S.cam.pitch = 30;
+        sel = S.o[0].id;
+        if (!turning) key("t");
+        const m = pivot(selO()),
+          before = copy(S.o),
+          r = view.getBoundingClientRect(),
+          all = rings()[i],
+          // 45 degrees along the near side, from where no other ring is close
+          k0 = all.findIndex(
+            (q, k) =>
+              k + 12 < all.length &&
+              all.slice(k, k + 13).every((p) => p.near) &&
+              ringUnder({ clientX: r.left + q.p[0], clientY: r.top + q.p[1] })?.i == i,
+          ),
+          go = all.slice(k0, k0 + 13).map((q) => [r.left + q.p[0], r.top + q.p[1]]);
+        point("pointerdown", go[0]);
+        for (const q of go) point("pointermove", q);
+        point("pointerup", go.at(-1));
+        const want = before.slice(0, group ? 2 : 1);
+        spinBy(want, m, i, 45);
+        check(
+          want.every((o, k) => ["rx", "ry", "rz"].every((a) => Math.abs(o[a] - S.o[k][a]) < 1e-6) && o.p.every((v, j) => Math.abs(v - S.o[k].p[j]) < 1e-6)),
+          `the ring ${"XYZ"[i]} does not turn ${group ? "a group" : "a shape"} 45 degrees: ` + JSON.stringify(S.o.map((o) => [o.rx, o.ry, o.rz])) + $("stat").textContent,
+        );
+        check(un.length == 1, "turning is not one undo step");
+      }
+    key("t");
+    check(!turning && !rings().length && arrows().length, "T does not bring the arrows back");
     // bullet holes
     two();
     press("Effects", $("sets"));
@@ -153,6 +187,39 @@
     key("Escape");
     click(where([2, 1, 0]));
     check(S.o.length == 4, "Esc does not stop the bullet holes");
+    // an effect follows the pointer, and a click places it
+    // whole pixels are up to 0.3 apart in depth, since the camera looks along the floor
+    const near3 = (o, p) => p.every((v, i) => Math.abs(bnds([o]).reduce((s, b) => s + b[i], 0) / 2 - (i == 1 ? o.s[1] : 0) - v) < (i == 1 ? 0.05 : 0.35));
+    two();
+    sel = null;
+    press("Smoke", $("add"));
+    const start = S.o[2].p.slice();
+    point("pointermove", where([-2, 2, 0]));
+    check(near3(S.o[2], [-2, 2, 0]), "the smoke is not on top of the box: " + S.o[2].p);
+    point("pointermove", where([0, 0, -2]));
+    check(near3(S.o[2], [0, 0, -2]), "the smoke is not on the floor: " + S.o[2].p);
+    view.dispatchEvent(new PointerEvent("pointerleave"));
+    check(S.o[2].p.every((v, i) => v == start[i]), "the smoke does not go back when the pointer leaves");
+    commit();
+    point("pointermove", where([1, 0, -2]));
+    commit(); // as after zooming on the way
+    click(where([0, 0, -2]));
+    check(near3(S.o[2], [0, 0, -2]) && cur() == S.o[2] && !placing, "a click does not place the smoke");
+    check(un.length == 1, "placing is not one undo step");
+    press("Place in the picture");
+    point("pointermove", where([-2, 2, 0]));
+    key("Escape");
+    check(near3(S.o[2], [0, 0, -2]) && !placing && un.length == 1, "Esc does not put the smoke back");
+    press("Place in the picture");
+    click(where([-2, 2, 0]));
+    check(near3(S.o[2], [-2, 2, 0]) && un.length == 2, "the smoke cannot be placed again");
+    $("undo").click();
+    check(S.o.length == 3 && near3(S.o[2], [0, 0, -2]), "undo does not put the smoke back");
+    $("undo").click();
+    check(S.o.length == 2, "undo does not take the smoke away");
+    two();
+    press("Snow", $("add"));
+    check(!placing, "snow follows the pointer");
     // electric arcs between two shapes
     two();
     sel = S.o[0].id;

@@ -409,24 +409,31 @@ function ortho(v, pts) {
 }
 // ---------- move arrows in the 3D view ----------
 const ARROWS = ["#ff5a4a", "#7be05a", "#5ab4ff"];
-// the arrows of the selection, in pixels on the page: start, tip and pixels per unit
-function arrows() {
-  const n = selO();
-  if (!n.length || !persp()) return [];
+// what is needed to draw handles around m: a function from a point to pixels on the page,
+// and the length L of an arrow, which is `len` pixels
+function handles(m) {
   const [W, H] = wh(),
     c = cam(S.cam, W / H),
-    B = bnds(n),
-    m = [0, 1, 2].map((i) => (B[0][i] + B[1][i]) / 2),
     D = m.reduce((s, v, i) => s + (v - c.e[i]) * c.f[i], 0),
     w = ov.clientWidth,
     h = ov.clientHeight,
+    len = cl(h * 0.2, 55, 90),
     px = (p) => {
       const q = proj(c, p);
       return q && [((q[0] + 1) / 2) * w, ((1 - q[1]) / 2) * h];
-    },
-    a = px(m);
-  if (!a || D < 0.5) return [];
-  const L = (cl(h * 0.2, 55, 90) / h) * 2 * c.v * D,
+    };
+  return px(m) && D >= 0.5 && { e: c.e, px, len, L: (len / h) * 2 * c.v * D };
+}
+const midB = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2);
+// the arrows of the selection, in pixels on the page: start, tip and pixels per unit
+function arrows() {
+  const n = selO();
+  if (turning || !n.length || !persp()) return [];
+  const m = midB(bnds(n)),
+    g = handles(m);
+  if (!g) return [];
+  const { px, L } = g,
+    a = px(m),
     out = [];
   for (let i = 0; i < 3; i++) {
     const p = m.slice();
@@ -460,6 +467,70 @@ function arrowAt(e) {
     }
   }
   return out;
+}
+// ---------- rings in the 3D view ----------
+// While `turning` is on, there are rings instead of arrows: red turns around x, green
+// around y and blue around z.
+let turning = false;
+// what the selection turns around
+const pivot = (n) => (n.length == 1 ? n[0].p.slice() : midB(bnds(n)));
+// where ring i around m is at angle a, in pixels, and if that is on the near side
+function ringAt(g, m, i, a) {
+  const p = m.slice(),
+    r = g.L * 1.2;
+  p[(i + 1) % 3] += C(a) * r;
+  p[(i + 2) % 3] += Si(a) * r;
+  const e = g.e.map((v, k) => v - m[k]),
+    near = p.reduce((s, v, k) => s + (v - m[k]) * e[k], 0) > -0.2 * r * Math.hypot(...e);
+  return { i, a, p: g.px(p), near };
+}
+// the rings of the selection, as lists of points
+function rings() {
+  const n = selO();
+  if (!turning || !n.length || !persp()) return [];
+  const m = pivot(n),
+    g = handles(m);
+  if (!g) return [];
+  return [0, 1, 2].map((i) =>
+    Array.from({ length: 97 }, (_, k) => ringAt(g, m, i, (k / 48) * PI)),
+  );
+}
+// the point of a ring under the pointer
+function ringUnder(e) {
+  const r = ov.getBoundingClientRect(),
+    x = e.clientX - r.left,
+    y = e.clientY - r.top;
+  let best = e.pointerType == "touch" ? 20 : 10,
+    out = null;
+  for (const q of rings().flat()) {
+    const d = q.near && q.p ? Math.hypot(x - q.p[0], y - q.p[1]) : best;
+    if (d < best) {
+      best = d;
+      out = q;
+    }
+  }
+  return out;
+}
+function drawRings() {
+  const k = ov.width / (ov.clientWidth || ov.width);
+  ox.save();
+  ox.scale(k, k);
+  for (const l of rings())
+    for (const [col, w] of [
+      ["#000a", 6],
+      [ARROWS[l[0].i], 3],
+    ]) {
+      ox.strokeStyle = col;
+      ox.lineWidth = w;
+      ox.beginPath();
+      let pen = false;
+      for (const { p, near } of l) {
+        if (near && p) pen ? ox.lineTo(...p) : ox.moveTo(...p);
+        pen = near && !!p;
+      }
+      ox.stroke();
+    }
+  ox.restore();
 }
 function drawArrows() {
   const k = ov.width / (ov.clientWidth || ov.width);
@@ -555,4 +626,5 @@ function overlay() {
       line(l);
   }
   drawArrows();
+  drawRings();
 }

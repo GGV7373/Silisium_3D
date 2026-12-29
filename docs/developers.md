@@ -171,7 +171,7 @@ pages opened from a folder.
 | `text.js`       | 3D text: finds the edges of drawn letters and makes a model of them  |
 | `cut.js`        | Cutting shapes with each other, and models with fewer triangles      |
 | `webgl.js`      | The quick preview on the graphics card                               |
-| `viewport.js`   | Views, wireframes, arrows and preview timing                         |
+| `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
 | `workers.js`    | Spreads the final render over the processor cores                    |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |

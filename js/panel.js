@@ -716,29 +716,14 @@ function groupUI(F, n) {
     );
   F.append(h2("Angle"));
   aimUI(F, n);
-  let a0 = 0;
-  slider(
-    F,
-    "Turn",
-    -180,
-    180,
-    1,
-    () => a0,
-    (v) => {
-      const x = mid(0),
-        z = mid(2),
-        d = ((v - a0) * PI) / 180;
+  // each one turns the whole group from where it is now
+  [["Turn (Y)", 1], ["Tilt (X)", 0], ["Roll (Z)", 2]].forEach(([l, k]) => {
+    let a0 = 0;
+    slider(F, l, -180, 180, 1, () => a0, (v) => {
+      spinBy(n, pivot(n), k, v - a0);
       a0 = v;
-      for (const o of n) {
-        const p = o.p[0] - x,
-          q = o.p[2] - z;
-        o.p[0] = x + p * C(d) + q * Si(d);
-        o.p[2] = z - p * Si(d) + q * C(d);
-        o.ry = ((((o.ry + (d * 180) / PI + 540) % 360) + 360) % 360) - 180;
-        if (Math.abs(o.ry - Math.round(o.ry)) < 1e-6) o.ry = Math.round(o.ry);
-      }
-    },
-  );
+    });
+  });
   scatterUI(F, n);
   mirrorUI(F, n);
   arrangeUI(F, n);
@@ -1085,6 +1070,18 @@ function panel() {
   }
   layerUI(F, N);
   if (N.length > 1) groupUI(F, N);
+  if (N.length && N.every((q) => q.type == "fx"))
+    F.append(
+      el("button", {
+        textContent: "Place in the picture",
+        style: "margin-top:12px",
+        onclick() {
+          if (busy) return;
+          startPlace(N, false);
+          say(PLACE);
+        },
+      }),
+    );
   if (N.length > 1 && N.every((q) => q.type == "fx")) keepUI(F, N);
   const solid = N.find((q) => q.type != "fx");
   if (o) {
@@ -1180,7 +1177,7 @@ function panel() {
       aimUI(F, N);
       slider(
         F,
-        "Turn",
+        "Turn (Y)",
         -180,
         180,
         1,
@@ -1189,7 +1186,7 @@ function panel() {
       );
       slider(
         F,
-        "Tilt",
+        "Tilt (X)",
         -180,
         180,
         1,
@@ -1198,7 +1195,7 @@ function panel() {
       );
       slider(
         F,
-        "Roll",
+        "Roll (Z)",
         -180,
         180,
         1,

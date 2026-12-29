@@ -122,7 +122,8 @@ function step(a, b) {
 }
 const cur = () => S.o.find((o) => o.id == sel);
 let solo = false,
-  multi = false;
+  multi = false,
+  placing = null; // the effects that follow the pointer; see startPlace() in input.js
 const ms = new Set(),
   selO = () => {
     if (!S || sel == null) return [];
@@ -164,6 +165,7 @@ function load(s) {
   // or a shape without a layer would follow whichever is first when they are reordered
   for (const o of S.o) o.l = layerOf(o).id;
   S.id = ++loads;
+  placing = null;
   ms.clear();
   solo = false;
   // never lower, since undo can bring back a scene with higher ids

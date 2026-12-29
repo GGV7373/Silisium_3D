@@ -127,6 +127,16 @@ function turnBy(n, c, D) {
     );
   }
 }
+// Turns the shapes n as one piece around c: `deg` degrees around the line of the world that
+// goes along axis k. That is 0 for x, 1 for y and 2 for z.
+function spinBy(n, c, k, deg) {
+  const a = { rx: 0, ry: 0, rz: 0 };
+  a[["rx", "ry", "rz"][k]] = deg;
+  turnBy(n, c, rotOf(a));
+  // whole degrees stay whole, since a shape that stands straight can do more
+  for (const o of n)
+    for (const q in a) if (Math.abs(o[q] - Math.round(o[q])) < 1e-4) o[q] = Math.round(o[q]);
+}
 // Turns the shapes n as one piece around c, so that a side points at `to`. The sides
 // of a group are those of its first piece. Returns false if c is already there.
 function aimAt(n, c, to, side) {

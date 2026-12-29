@@ -64,17 +64,22 @@ function between2(n) {
   });
   return a.length == 2 && a;
 }
-// adds the effects a, which stand around the middle of the floor
+// Adds the effects a, which stand around the middle of the floor. Then they follow the
+// pointer to their place, unless they cover the scene or join two shapes.
 function insertFx(a) {
   const n = selO().filter((q) => q.type != "fx");
-  if (a.every((o) => FX[o.fx.k].wide)) move(a, S.cam.t[0], 0, S.cam.t[2]);
-  else if (a.length == 1 && FX[a[0].fx.k].span && between2(n)) {
+  let free = true;
+  if (a.every((o) => FX[o.fx.k].wide)) {
+    move(a, S.cam.t[0], 0, S.cam.t[2]);
+    free = false;
+  } else if (a.length == 1 && FX[a[0].fx.k].span && between2(n)) {
     // from the middle of one selected shape to the middle of the other
     const [p, q] = between2(n),
       [o] = a;
     o.p = p.map((v, i) => (v + q[i]) / 2);
     o.s[0] = Math.max(Math.hypot(...p.map((v, i) => v - q[i])) / 2, 0.05);
     aimAt(a, o.p, q, "right");
+    free = false;
   } else if (n.length) {
     // on top of the selected shape
     const [lo, hi] = bnds(n);
@@ -83,15 +88,17 @@ function insertFx(a) {
     const [X, Z] = spot(bnds(a));
     move(a, X, 0, Z);
   }
-  return insert(a);
+  if (!insert(a)) return false;
+  if (free) startPlace(a, true);
+  return true;
 }
 const fxB = (k) =>
   ib(FX[k].n, FX[k].icon, () => {
     if (busy) return;
     if (!insertFx([fxObj(k)])) return;
-    if (k == "own") return say("Own effect added. Choose Movement and Dots under Shape, and save it when you like it.");
-    if (FX[k].span) return say(FX[k].n + " added. Select two shapes first to make it jump between them.");
-    say(FX[k].n + " added. Change the color, amount and more under Shape.");
+    const how = placing ? PLACE : "Change the color, amount and more under Shape.";
+    if (FX[k].span && placing) return say(FX[k].n + " added. " + how + " Select two shapes first to make it jump between them.");
+    say(FX[k].n + " added. " + how);
   });
 // turns making bullet holes on and off; see shootAt() in input.js
 let shoot = false;
@@ -209,7 +216,7 @@ const mineB = ({ n, o }) =>
       if (busy) return;
       const g = newG(),
         a = o.map((q) => Object.assign(copy(q), { id: nid++ }, o.length > 1 ? { g, gn: n } : {}));
-      if (insertFx(a)) say(n + " added.");
+      if (insertFx(a)) say(n + " added." + (placing ? " " + PLACE : ""));
     }),
     n,
     () => {
@@ -340,6 +347,19 @@ sb.onclick = () => {
   sb.setAttribute("aria-pressed", snap);
   say(
     snap ? "Shapes snap to each other and to the grid." : "Shapes move freely.",
+  );
+};
+// rings for turning in place of the arrows; see rings() in viewport.js
+const turnB = el("button", { textContent: "Turn", title: "Turn with rings (T)" });
+turnB.setAttribute("aria-pressed", false);
+turnB.onclick = () => {
+  turning = !turning;
+  turnB.setAttribute("aria-pressed", turning);
+  touch();
+  say(
+    turning
+      ? "Drag a ring in the 3D view to turn the selection: red is X, green is Y and blue is Z."
+      : "The arrows for moving are back.",
   );
 };
 $("multi").onclick = () => {
@@ -500,6 +520,7 @@ wb.onclick = () => {
 const tools = el("div", { id: "tools" });
 tools.append(
   wb,
+  turnB,
   sb,
   el("button", { textContent: "Center", id: "center", onclick: center }),
 );
