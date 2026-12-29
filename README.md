@@ -68,13 +68,14 @@ again or to see the keyboard shortcuts.
   when you press **Render**
 - **Lens flare** from the sun and lamps, and **star glints** on chrome
 - **Bullet holes** where you click, and **Neon flicker** for signs that look half broken
+- **Looks** for the whole picture: black and white, sepia, warm, cool and strong contrast
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
 - **Camera flight**: a video that flies from one saved camera to the next, with motion blur if you like
 - **Haze** in the World tab makes far shapes fade like the floor does, as much as you like
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores
-- PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
+- PNG or JPEG images up to 3840 pixels wide, in 256 colors down to 4 or in full
   color, drawn sharp or with chunky pixels
 - Scenes are remembered in the browser, can be saved as files and can be added to each
   other
@@ -91,7 +92,7 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | A texture on the shape you drop it on, or a standing picture    |
 | `.json`        | A scene saved from Silisium 3D                                  |
 
-Models can have up to 200,000 triangles and be up to 60 MB.
+Models can have up to 1,000,000 triangles and be up to 200 MB.
 
 A GLB or OBJ model with colors is split into parts, one for each texture and main color, usually 16 at most. To change one
 color, select the model, press its part under **Parts** and pick a new color under

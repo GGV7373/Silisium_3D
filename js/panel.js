@@ -1561,12 +1561,14 @@ function panel() {
     true,
   );
   out(Y, "Colors", "cols");
+  out(Y, "Look", "look");
   out(Y, "Bloom", "bloom");
   out(Y, "Lens flare", "flare");
   out(Y, "Star glints", "glint");
   out(Y, "Retro filter", "retro");
   out(Z, "File type", "type");
   D = sec(Y, "Quality", "More render settings");
+  out(D, "Speed", "smart");
   out(D, "Smooth edges", "aa");
   out(D, "Reflections", "deep");
   out(D, "Dithering", "dither");

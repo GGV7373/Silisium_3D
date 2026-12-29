@@ -708,7 +708,7 @@ function shadow(ox, oy, oz, d, far, lamp, size) {
   for (let i = 0; i < 16; i++) {
     // ponytail: if 4 spread out rays agree, the other 12 are skipped, so the
     // shadow of something very thin can get lost
-    if (i == 4 && same) return first;
+    if (i == 4 && (same || afar)) return sum / 4;
     const j = (i * 7 + 15) % 16,
       r = Math.sqrt((j + 0.5) / 16) * size,
       a = j * 2.39996 + turn,
@@ -1126,7 +1126,9 @@ function hitFx(ox, oy, oz, dx, dy, dz, T) {
 // ---------- ray tracing ----------
 let MD = 5,
   al = 1, // how solid the last ray is, below 1 only with a transparent background
-  gw = 0; // glow of the surface the last ray hit
+  gw = 0, // glow of the surface the last ray hit
+  farOff = 1e9, // from here on, shadows and blurry reflections get fewer rays
+  afar = false; // the last ray from the camera hit something beyond that
 // How much the last ray should shine in the bloom, from 0 to 1: glowing surfaces,
 // and everything brighter than white, such as sparks and highlights.
 const shine = () => cl(Math.max(gw, (Math.max(r0, g0, b0) - 1) * 6), 0, 1);
@@ -1229,8 +1231,9 @@ function beams(ox, oy, oz, dx, dy, dz, T) {
 // how much of a wet street is under water at u, v: 0 to 1
 const puddle = (u, v) => cl((fbm(u * 0.45 + 20, v * 0.45 + 20, 4) - 0.44) * 9, 0, 1);
 function trace(ox, oy, oz, dx, dy, dz, dep) {
-  const some = hit(ox, oy, oz, dx, dy, dz),
-    // the camera sees neither sky nor floor, but mirrors and glass do
+  const some = hit(ox, oy, oz, dx, dy, dz);
+  if (!dep) afar = hT > farOff;
+  const    // the camera sees neither sky nor floor, but mirrors and glass do
     bare = K.bare && !dep;
   if (!some || (bare && hI == -2)) {
     if (bare) r0 = g0 = b0 = 0;
@@ -1552,7 +1555,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       }
       // fewer rays where they are hard to see: weak reflections, and inside others
       if (blur)
-        smear(X, Y, Z, [a, c, d], N, blur, dep > 1 ? 1 : dep || refl < 0.15 ? 4 : 16, dep + 1);
+        smear(X, Y, Z, [a, c, d], N, blur, dep > 1 ? 1 : dep || afar || refl < 0.15 ? 4 : 16, dep + 1);
       else trace(X, Y, Z, a, c, d, dep + 1);
       const t = I >= 0 && refl > 0.3 && gl < 0.02;
       r = r * (1 - refl) + r0 * refl * (t ? cr : 1);
@@ -1639,6 +1642,7 @@ function between(c, t) {
 function eye(c, u0, v0, n = c.n || (c.lens ? 24 : 12)) {
   let k = c,
     q = ray(c, u0, v0);
+  farOff = c.smart || 1e9;
   // made once for each frame, since making one for every ray is slow
   if (c.to) c.way ||= Array.from({ length: 64 }, (_, i) => between(c, (i + 0.5) / 64));
   if (!c.lens && !c.to) return trace(...c.e, ...q, 0);
@@ -1738,6 +1742,8 @@ function rows(im, W, H, c, y0, y1, aa) {
 }
 // Sharp final image: one ray per pixel, then more (see SUB) only where neighbors
 // differ (edges, tiles, reflections). `cen` keeps the first rays between lines.
+// With `c.smart` only every other pixel on every other line gets a ray at first. The ones
+// between them get one too only if those around them differ.
 function crisp(im, W, H, c, y, cen, aa) {
   let w0 = 0;
   const sub = SUB[aa],
@@ -1755,14 +1761,40 @@ function crisp(im, W, H, c, y, cen, aa) {
       if (!l) {
         cen.set(y, (l = new Float32Array(W * 5)));
         // also the pixels beside the ones to draw, to find the edges
-        for (let x = Math.max(x0 - 1, 0); x < Math.min(x1 + 1, W); x++) {
-          shoot(x + 0.5, y + 0.5);
-          l[x * 5] = r0;
-          l[x * 5 + 1] = g0;
-          l[x * 5 + 2] = b0;
-          l[x * 5 + 3] = al;
-          l[x * 5 + 4] = w0;
-        }
+        const from = Math.max((x0 - 1) & ~1, 0),
+          to = Math.min(x1 + 2, W),
+          odd = y & 1,
+          // the last line and pixel have nothing after them to compare with, and the thin
+          // lines of a grid would get gaps
+          skip = c.smart && K.fl != "grid" && (!odd || y < H - 1),
+          p = skip && odd ? line(y - 1) : l,
+          q = skip && odd ? line(y + 1) : l,
+          // puts the average of the rays around x in l. False if they differ
+          same = (x) => {
+            const a = (x & ~1) * 5,
+              b = a + (x & 1) * 10;
+            if (b >= W * 5) return false;
+            for (let k = 0; k < 5; k++) {
+              const s = p[a + k],
+                t = p[b + k],
+                u = q[a + k],
+                v = q[b + k];
+              if (Math.max(s, t, u, v) - Math.min(s, t, u, v) > 0.02) return false;
+              l[x * 5 + k] = (s + t + u + v) / 4;
+            }
+            return true;
+          },
+          put = (x) => {
+            shoot(x + 0.5, y + 0.5);
+            l[x * 5] = r0;
+            l[x * 5 + 1] = g0;
+            l[x * 5 + 2] = b0;
+            l[x * 5 + 3] = al;
+            l[x * 5 + 4] = w0;
+          };
+        // on even lines every other pixel first, since the rest are compared with them
+        if (!skip || !odd) for (let x = from; x < to; x += skip ? 2 : 1) put(x);
+        if (skip) for (let x = from + 1 - odd; x < to; x += 2 - odd) if (!same(x)) put(x);
       }
       return l;
     },
@@ -1792,8 +1824,8 @@ function crisp(im, W, H, c, y, cen, aa) {
       w = me[i + 4];
     if (edge) {
       for (const [u, v] of sub) {
-        // motion blur has smoothed the edge already, so fewer rays will do
-        shoot(x + u, y + v, c.to && 4);
+        // blur has smoothed the edge already, so fewer rays will do
+        shoot(x + u, y + v, c.to ? 4 : c.smart && c.lens ? 8 : undefined);
         r += r0;
         g += g0;
         l += b0;
@@ -1823,5 +1855,9 @@ const SUB = {
   4: Array.from({ length: 16 }, (_, i) => [
     ((i % 4) + 0.5) / 4,
     ((i >> 2) + 0.5) / 4,
+  ]),
+  8: Array.from({ length: 64 }, (_, i) => [
+    ((i % 8) + 0.5) / 8,
+    ((i >> 3) + 0.5) / 8,
   ]),
 };

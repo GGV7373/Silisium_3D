@@ -24,7 +24,7 @@ async function render(film, area) {
   fit();
   glc.className = "now off";
   const me = ++job,
-    { sharp, scale, aa, deep, cols, dither, bloom, flare, glint, retro } = OUT,
+    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, retro } = OUT,
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
@@ -39,6 +39,8 @@ async function render(film, area) {
     shots = new Map(), // the frames being drawn
     z = document.createElement("canvas"),
     t0 = performance.now();
+  // twice as far away as what the camera looks at
+  if (smart) for (const c of cs) c.smart = c.focus * 2;
   // the scene of frame f, if shapes move
   const moving = film && S.o.some(moves);
   let sceneNow = -1;
@@ -175,7 +177,8 @@ async function render(film, area) {
     if (flare) addFlare(im, cs[f], flare > 2 ? flare - 2 : flare, flare > 2);
     // the filters are for a whole screen, so they would show around the shapes
     if (bare) unmix(im.data);
-    else if (retro != "none") addRetro(im, retro, f);
+    if (look != "none") addLook(im.data, look);
+    if (!bare && retro != "none") addRetro(im, retro, f);
     if (area) {
       // bloom and retro filters are measured from the whole picture, but the colors are
       // chosen for the part
@@ -487,6 +490,22 @@ function addGlints(im, hot, c, power) {
         w = (0.7 + 0.05 * r * (1 - l) ** 2) / r; // thin tips, at least a pixel wide
       lighten(d, k, [1, 1, 1], (1 - l) ** 1.5 * cl(1.5 - Math.min(a, b) / w, 0, 1) + 0.5 * cl(1 - Math.hypot(u, v) * 3, 0, 1) ** 2);
     });
+  }
+}
+// Changes the colors of the finished picture, see `look` in OPT
+function addLook(d, kind) {
+  const [R, G, B] = { sepia: [1.12, 0.96, 0.74], warm: [1.12, 1, 0.82], cool: [0.85, 1, 1.14] }[kind] || [1, 1, 1],
+    gray = kind == "bw" || kind == "sepia";
+  for (let i = 0; i < d.length; i += 4) {
+    if (gray) d[i] = d[i + 1] = d[i + 2] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    if (kind == "bold")
+      for (let c = i; c < i + 3; c++) {
+        const v = d[c] / 255;
+        d[c] = 255 * v * v * (3 - 2 * v);
+      }
+    d[i] *= R;
+    d[i + 1] *= G;
+    d[i + 2] *= B;
   }
 }
 // Scan lines, film grain or VHS on the finished picture. Everything is measured from

@@ -375,7 +375,7 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | Become a texture, or a standing picture                              |
 | `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
-A model can have up to 200,000 triangles and be up to 60 MB. It is scaled to 2.4 units
+A model can have up to 1,000,000 triangles and be up to 200 MB. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
 
 **OBJ models** keep their colors in other files. Select the `.obj`, the `.mtl` and all the
@@ -478,21 +478,23 @@ file. **File type** is beside
 
 | Setting      | Notes                                                                    |
 | ------------ | ------------------------------------------------------------------------ |
-| Shape        | Landscape, widescreen, square, portrait or phone                         |
+| Shape        | Landscape, widescreen, cinema, square, portrait or phone                 |
 | Size         | Multiplies the shape by 1, 2, 3, 4 or 6. Double size has four times the pixels |
 | Detail       | **Sharp** draws every pixel. **Chunky pixels** draws a small picture and enlarges it, which is also much faster |
-| Colors       | 256, 64 or 16 colors chosen to fit the picture, or all of them           |
+| Colors       | From 256 down to 4 colors chosen to fit the picture, or all of them      |
 | Background   | **Transparent** leaves out the sky and the floor, for a logo or a website. It is always saved as PNG |
+| Look         | Black and white, sepia, warm, cool or strong contrast. Can be combined with a retro filter |
 | Bloom        | A halo around glowing and very bright things                             |
 | Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |
 | Star glints  | Small stars on the highlights of shiny shapes, such as chrome and gold   |
 | Retro filter | Scan lines like an old screen, film grain, or a worn VHS tape            |
 | File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
-| Smooth edges | Extra rays along the edges. **Off** is fastest                           |
-| Reflections  | How many times light bounces. Raise it for glass and mirrors facing each other |
+| Speed        | **Smart** uses fewer rays where the picture is even or blurry, and on soft shadows and blurry reflections far away. Very small details can get lost |
+| Smooth edges | Extra rays along the edges. **Off** is fastest, **Smoothest** is slow     |
+| Reflections  | How many times light bounces. **Off** leaves out mirrors and glass. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
+Looks, bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
@@ -542,6 +544,6 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 | An effect ignores the Texture tab          | Its colors are in the **Shape** tab                       |
 | "The scene is too large for the browser to remember" | Use **Save scene**. The disk is full, or the window is private |
 | "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
-| The model has too many triangles           | The limit for a file is 200,000. Simplify it in another program first, such as with Decimate in Blender |
+| The model has too many triangles           | The limit for a file is 1,000,000. Simplify it in another program first, such as with Decimate in Blender |
 | "This browser cannot make videos"          | Use a new version of Chrome, Edge or Firefox on a computer |
 | The preview is coarse                      | The browser lacks WebGL2 or has it turned off. The final render is not affected |

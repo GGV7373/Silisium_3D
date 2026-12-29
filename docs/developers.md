@@ -226,8 +226,8 @@ edit S  →  change()  →  touch()    new preview on the next frame
 replaces that with a ray-traced preview. Without WebGL2, a coarse ray-traced picture is
 used right away.
 
-`render()` hands out strips of the picture to the workers, then adds bloom, star glints, lens flare and
-the retro filter, then limits the colors. If workers fail, it draws on the page itself.
+`render()` hands out strips of the picture to the workers, then adds bloom, star glints, lens flare,
+the look and the retro filter, then limits the colors. If workers fail, it draws on the page itself.
 
 For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
 workers see the frames as one tall picture, so no core has to wait between them. Finished frames

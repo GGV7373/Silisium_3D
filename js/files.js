@@ -359,8 +359,8 @@ async function take(f, on, all = [f]) {
       return say("Opened " + f.name + (j.OUT ? " with its render settings." : "."));
     }
     if (x == "obj" || x == "stl" || x == "glb") {
-      if (f.size > 60e6)
-        throw Error("The file is too large. The limit is 60 MB.");
+      if (f.size > 200e6)
+        throw Error("The file is too large. The limit is 200 MB.");
       say("Reading " + f.name + " …");
       await new Promise((r) => setTimeout(r, 30));
       const name = f.name.replace(/\.\w+$/, "").slice(0, 30);

@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -92,6 +92,29 @@ for (const sharp of [false, true]) {
         want = x >= 9 && x < 31 ? whole.data.slice(b, b + 4) : [0, 0, 0, 0];
       assert.deepEqual([...some.data.slice(a, a + 4)], [...want], `part, sharp ${sharp}, ${x}, ${y}`);
     }
+}
+// smart speed: nearly the same picture with fewer rays, however it is split between the workers
+{
+  const K = D.comp({ w: D.W0({ soft: 0.6 }), o: [...o.slice(0, 6), D.O("sphere", [2, 1, 30], [3, 3, 3], { ...D.MATS.Chrome, blur: 0.5 })] }),
+    view = D.cam(D.CAM(), W / H);
+  for (const lens of [0, 0.3]) {
+    const c = { ...view, lens, smart: view.focus * 2 },
+      job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, sharp: true, aa: 2 },
+      full = D.work({ ...job, K, cs: [{ ...view, lens }] }, 0, H).data,
+      whole = D.work({ ...job, K, cs: [c] }, 0, H).data,
+      off = full.reduce((s, v, i) => s + Math.abs(v - whole[i]), 0) / full.length;
+    assert(off > 0 && off < 1.5, `smart is ${off} away from the full picture`);
+    let got;
+    const send = worker((m) => (got = m.d));
+    send(structuredClone({ ...job, cs: [c] }));
+    for (const [a, b] of [[0, 11], [11, 24], [24, H]]) {
+      send({ y0: a, y1: b });
+      assert.deepEqual(got, whole.slice(a * W * 4, b * W * 4), `smart, lines ${a} to ${b}`);
+    }
+    const some = D.work({ ...job, K, cs: [{ ...c, xs: [9, 31] }] }, 12, 25).data;
+    for (let y = 12; y < 25; y++)
+      assert.deepEqual(some.slice(((y - 12) * W + 9) * 4, ((y - 12) * W + 31) * 4), whole.slice((y * W + 9) * 4, (y * W + 31) * 4), `smart part, line ${y}`);
+  }
 }
 // the frames of a video are the same as single pictures, each with its own camera
 {
@@ -470,6 +493,23 @@ for (const sharp of [false, true]) {
   const full = run(null, [], { num: 5000, vary: 0 });
   assert(full.length > 50 && full.length < 300, "a full floor must stop");
   assert.deepEqual(rock[0].p, [9, 0.3, 9], "the original moved");
+}
+// every look changes the colors, and not how solid they are
+for (const kind of Object.keys(D.OPT.look).filter((k) => k != "none")) {
+  const d = Uint8ClampedArray.from([200, 120, 40, 255, 20, 90, 160, 128, 0, 0, 0, 0]),
+    old = d.slice();
+  D.addLook(d, kind);
+  assert.notDeepEqual(d, old, `${kind} does nothing`);
+  assert.deepEqual([d[3], d[7], ...d.slice(8)], [255, 128, 0, 0, 0, 0], `${kind}: see-through`);
+  if (kind == "bw") assert(d[0] == d[1] && d[1] == d[2] && d[4] == d[6], "black and white has colors");
+}
+// every choice for smooth edges has its rays, and limited colors are never more than chosen
+for (const k in D.OPT.aa) assert.equal(D.SUB[k]?.length || 1, k == 2 ? 4 : k * k, `smooth edges ${k}`);
+for (const n of Object.keys(D.OPT.cols).map(Number).filter(Boolean)) {
+  const im = { width: 64, height: 64, data: Uint8ClampedArray.from({ length: 16384 }, (_, i) => (i % 4 == 3 ? 255 : (i * 37 + (i >> 6) * 11) % 256)) };
+  D.quant(im, n, 1);
+  const used = new Set(Array.from({ length: 4096 }, (_, i) => im.data.slice(i * 4, i * 4 + 3).join()));
+  assert(used.size > 1 && used.size <= n, `${used.size} colors instead of ${n}`);
 }
 // every retro filter changes the picture, the same way each time, at any size
 for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))

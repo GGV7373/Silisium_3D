@@ -1,8 +1,7 @@
 "use strict";
 // ---------- custom models ----------
-// At 200,000 one model without textures still fits in the 5 MB a browser remembers
-// for a page.
-const MAX_TRI = 200000,
+// Every worker gets a copy, about 100 MB each at 1,000,000, so more could use up the memory.
+const MAX_TRI = 1000000,
   TRI_TXT = MAX_TRI.toLocaleString("en");
 const MESH = {};
 const b64 = (u) => {

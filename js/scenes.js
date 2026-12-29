@@ -133,6 +133,7 @@ let S,
     scale: 2,
     sharp: true, // draw every pixel, instead of blocks of scale x scale
     aa: 2, // edge smoothing
+    smart: 0, // fewer rays where the picture is even, blurry or far away
     deep: 5, // how many times light bounces between mirrors and glass
     cols: 256, // 0 = all colors
     dither: 1,
@@ -140,6 +141,7 @@ let S,
     bloom: 0, // soft halo around bright things
     flare: 0, // circles from the sun and lamps
     glint: 0, // stars on shiny highlights
+    look: "none", // the colors of the whole picture
     retro: "none", // old screen, film or video tape
     type: "image/png",
     leg: 3, // seconds from one saved camera to the next in a video
@@ -149,6 +151,7 @@ const OUT0 = { ...OUT }; // the standard values, since OUT itself changes
 const SIZES = {
   "640x480": "Landscape, 4:3",
   "640x360": "Widescreen, 16:9",
+  "640x274": "Cinema, 21:9",
   "512x512": "Square",
   "480x640": "Portrait, 3:4",
   "390x844": "Phone",
@@ -158,14 +161,16 @@ const SIZES = {
 const OPT = {
   size: SIZES,
   scale: { 1: "Tiny", 2: "Standard", 3: "Large", 4: "Extra large", 6: "Huge" },
-  aa: { 1: "Off", 2: "Standard", 4: "Extra smooth" },
-  deep: { 1: "One", 2: "Two", 5: "Standard", 8: "Extra deep" },
-  cols: { 256: "256, like in 1990", 64: "64", 16: "16", 0: "All" },
+  aa: { 1: "Off", 2: "Standard", 4: "Extra smooth", 8: "Smoothest, slow" },
+  smart: { 0: "Full detail", 1: "Smart, faster" },
+  deep: { 0: "Off, fastest", 1: "One", 2: "Two", 5: "Standard", 8: "Extra deep" },
+  cols: { 256: "256, like in 1990", 64: "64", 32: "32", 16: "16", 8: "8", 4: "4", 0: "All" },
   dither: { 1: "On", 0: "Off" },
   back: { world: "The world", clear: "Transparent" },
   bloom: { 0: "Off", 1: "Soft", 2: "Strong" },
   flare: { 0: "Off", 1: "Soft", 2: "Strong", 3: "Soft, only from the sun", 4: "Strong, only from the sun" },
   glint: { 0: "Off", 1: "Soft", 2: "Strong" },
+  look: { none: "Normal", bw: "Black and white", sepia: "Sepia, like an old photo", warm: "Warm", cool: "Cool", bold: "Strong contrast" },
   retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
   leg: { 1: "1 second", 2: "2 seconds", 3: "3 seconds", 5: "5 seconds", 10: "10 seconds" },
   move: { 0: "Off", 50: "Standard", 100: "Strong" },
