@@ -71,6 +71,37 @@ const DEMO = {
       O("sphere", [-2.6, 0.5, -1.6], [0.5, 0.5, 0.5], "Glass"),
     ],
   }),
+  "Volcano Storm": () => {
+    const fx = (k, p, s, f) => {
+        const o = fxObj(k);
+        o.p = p;
+        if (s) o.s = s;
+        Object.assign(o.fx, f);
+        return o;
+      },
+      at = (n, g, x, z) =>
+        build(n, g).map((o) => {
+          o.p[0] += x;
+          o.p[2] += z;
+          return o;
+        });
+    return {
+      name: "volcano-storm",
+      w: W0({ ...WORLDS["Night Grid"], floor: "water", fa: "#1c4f7a", fb: "#0a1836" }),
+      cam: CAM({ yaw: -4, pitch: 5, dist: 11 }),
+      o: [
+        O("sphere", [2.4, 1, 0], [1, 1, 1], "Chrome"),
+        ...at("Volcano", 1, -1.8, 3),
+        ...at("Palm", 2, -3.7, -0.4),
+        ...at("Campfire", 3, 0.1, -1.6),
+        fx("smoke", [-1.4, 4, 3], [0.9, 1.9, 0.9]),
+        fx("sparks", [-1.8, 2.7, 3], [1.3, 1, 1.3]),
+        fx("lightning", [3.6, 3.4, 7], [1.3, 3.4, 1.3]),
+        fx("fog", [0, 0.4, 5], null, { s: 0.7 }),
+        fx("sparks", [0.1, 1.3, -1.6], [0.5, 0.7, 0.5], { v: 4, n: 0.5 }),
+      ],
+    };
+  },
   "Empty Scene": () => ({
     name: "my scene",
     w: W0(),

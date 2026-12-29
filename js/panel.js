@@ -121,7 +121,7 @@ function rowsL() {
       if (seen.has(o.g)) continue;
       seen.add(o.g);
       out.push([o, o.gn || "Group"]);
-    } else out.push([o, TY[o.type]]);
+    } else out.push([o, nameOf(o)]);
   }
   const c = {};
   return out.map(([o, n]) => [
@@ -345,7 +345,7 @@ function groupUI(F, n) {
       { className: "row" },
       ...n.map((o, i) =>
         el("button", {
-          textContent: i + 1 + ". " + TY[o.type],
+          textContent: i + 1 + ". " + nameOf(o),
           onclick() {
             sel = o.id;
             ms.clear();
@@ -353,13 +353,114 @@ function groupUI(F, n) {
             panel();
             overlay();
             say(
-              TY[o.type] +
+              nameOf(o) +
                 " selected on its own. Changes only affect this part.",
             );
           },
         }),
       ),
     ),
+  );
+}
+function effectUI(F, f) {
+  F.append(h2("Effect"));
+  const s = (l, k, a, b, st) =>
+    slider(
+      F,
+      l,
+      a,
+      b,
+      st,
+      () => f[k],
+      (v) => (f[k] = k == "v" ? Math.round(cl(v, 1, 999)) : cl(v, 0.1, 4)),
+    );
+  color(
+    F,
+    "Color",
+    () => f.a,
+    (v) => (f.a = v),
+  );
+  color(
+    F,
+    "Color 2",
+    () => f.b,
+    (v) => (f.b = v),
+  );
+  s("Amount", "n", 0.1, 3, 0.05);
+  s("Dot size", "r", 0.2, 3, 0.05);
+  s("Strength", "s", 0.1, 3, 0.05);
+  s("Variation", "v", 1, 50, 1);
+}
+function materialUI(T, M, al) {
+  pick(
+    T,
+    "Pattern",
+    TX,
+    () => M.tex,
+    al((M, v) => (M.tex = v)),
+  );
+  if (M.tex == "image" && !M.src)
+    T.append(
+      el("p", { textContent: "Choose an image below to fill the shape." }),
+    );
+  color(
+    T,
+    "Color",
+    () => M.a,
+    al((M, v) => (M.a = v)),
+  );
+  if (M.tex != "plain" && M.tex != "image")
+    color(
+      T,
+      "Color 2",
+      () => M.b,
+      al((M, v) => (M.b = v)),
+    );
+  if (M.tex != "plain")
+    slider(
+      T,
+      "Density",
+      0.2,
+      5,
+      0.05,
+      () => M.k,
+      al((M, v) => (M.k = v)),
+    );
+  slider(
+    T,
+    "Reflection",
+    0,
+    1,
+    0.01,
+    () => M.refl,
+    al((M, v) => (M.refl = v)),
+  );
+  slider(
+    T,
+    "Transparency",
+    0,
+    0.98,
+    0.01,
+    () => M.glass,
+    al((M, v) => (M.glass = v)),
+  );
+  slider(
+    T,
+    "Gloss",
+    0,
+    1.2,
+    0.05,
+    () => M.gloss,
+    al((M, v) => (M.gloss = v)),
+  );
+  slider(
+    T,
+    "Glow",
+    0,
+    1,
+    0.05,
+    () => M.glow || 0,
+    al((M, v) => (M.glow = v)),
   );
 }
 function panel() {
@@ -378,6 +479,7 @@ function panel() {
     e.sync = null;
   }
   if (N.length > 1) groupUI(F, N);
+  const solid = N.find((q) => q.type != "fx");
   if (o) {
     if (N.length == 1) {
       const lo = () => bnd(o)[0][1];
@@ -394,6 +496,7 @@ function panel() {
             },
           }),
         );
+      if (o.type == "fx") effectUI(F, o.fx);
       F.append(h2("Position"));
       slider(
         F,
@@ -484,80 +587,17 @@ function panel() {
         (v) => (o.rz = v),
       );
     }
-    const M = o.mat,
+    const M = (solid || o).mat,
       al = (f) => (v) => {
         for (const q of N) f(q.mat, v);
       };
-    pick(
-      T,
-      "Pattern",
-      TX,
-      () => M.tex,
-      al((M, v) => (M.tex = v)),
-    );
-    if (M.tex == "image" && !M.src)
+    if (!solid)
       T.append(
-        el("p", { textContent: "Choose an image below to fill the shape." }),
+        el("p", {
+          textContent: "Effects have their own colors in the Shape tab.",
+        }),
       );
-    color(
-      T,
-      "Color",
-      () => M.a,
-      al((M, v) => (M.a = v)),
-    );
-    if (M.tex != "plain" && M.tex != "image")
-      color(
-        T,
-        "Color 2",
-        () => M.b,
-        al((M, v) => (M.b = v)),
-      );
-    if (M.tex != "plain")
-      slider(
-        T,
-        "Density",
-        0.2,
-        5,
-        0.05,
-        () => M.k,
-        al((M, v) => (M.k = v)),
-      );
-    slider(
-      T,
-      "Reflection",
-      0,
-      1,
-      0.01,
-      () => M.refl,
-      al((M, v) => (M.refl = v)),
-    );
-    slider(
-      T,
-      "Transparency",
-      0,
-      0.98,
-      0.01,
-      () => M.glass,
-      al((M, v) => (M.glass = v)),
-    );
-    slider(
-      T,
-      "Gloss",
-      0,
-      1.2,
-      0.05,
-      () => M.gloss,
-      al((M, v) => (M.gloss = v)),
-    );
-    slider(
-      T,
-      "Glow",
-      0,
-      1,
-      0.05,
-      () => M.glow || 0,
-      al((M, v) => (M.glow = v)),
-    );
+    else materialUI(T, M, al);
   } else {
     F.append(
       el("p", {
@@ -849,6 +889,8 @@ function mats() {
       const b = el("button", {}, thumb(56, 56, w, ball(M), c), n);
       b.onclick = () => {
         if (!cur()) return say("Select a shape first.");
+        if (selO().every((q) => q.type == "fx"))
+          return say("Effects have their own colors in the Shape tab.");
         for (const q of selO()) q.mat = Object.assign({}, M);
         panel();
         change();

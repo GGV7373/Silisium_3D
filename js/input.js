@@ -131,16 +131,21 @@ const w2 = (e, v) => {
 function at(e, v) {
   K = comp(S);
   if (v == "p") {
-    const c = cc();
-    hit(...c.e, ...ray(c, ...uv(e, v)));
+    const c = cc(),
+      d = ray(c, ...uv(e, v));
+    hit(...c.e, ...d);
+    if (hI < 0) return hitFx(...c.e, ...d, hT);
   } else {
     const [x, y] = w2(e, v);
     K.fl = "none";
-    v == "t"
-      ? hit(x, 200, y, 0, -1, 0)
-      : v == "f"
-        ? hit(x, y, -200, 0, 0, 1)
-        : hit(200, y, x, -1, 0, 0);
+    const r =
+      v == "t"
+        ? [x, 200, y, 0, -1, 0]
+        : v == "f"
+          ? [x, y, -200, 0, 0, 1]
+          : [200, y, x, -1, 0, 0];
+    hit(...r);
+    if (hI < 0) return hitFx(...r, hT);
   }
   return hI >= 0 ? K.o[hI].id : null;
 }
@@ -180,7 +185,7 @@ function begin() {
     T = [[], [[0, false]], []],
     sn = new Set();
   for (const o of S.o)
-    if (!k.has(o) && !(o.g && !solo && sn.has(o.g))) {
+    if (o.type != "fx" && !k.has(o) && !(o.g && !solo && sn.has(o.g))) {
       sn.add(o.g);
       const b = o.g && !solo ? bnds(S.o.filter((q) => q.g == o.g)) : bnd(o);
       for (let i = 0; i < 3; i++)

@@ -48,7 +48,7 @@ const say0 = () => {
     n.length
       ? (n.length > 1
           ? n.length + " parts selected. "
-          : TY[n[0].type] + " selected. ") +
+          : nameOf(n[0]) + " selected. ") +
           "Drag to move. The yellow squares in the side views change the size."
       : "Click a shape to select it. Drag the background to look around, or use W A S D to move.",
   );
@@ -219,6 +219,7 @@ const LN = (() => {
     ],
   };
 })();
+LN.fx = LN.box;
 const lines = (o) => (o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type]);
 function wpts(o, ls) {
   const R = objC(o).R;

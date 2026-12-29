@@ -4,11 +4,11 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const src = ["utils", "worlds", "objects", "scenes"]
+const src = ["utils", "worlds", "objects", "effects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
-  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, PARTS, build, DEMO, OUT, OPT, cleanOut };",
+  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, PARTS, build, DEMO, OUT, OPT, cleanOut, FX, fxObj, particles, bundles, PN };",
 )();
 const has = (o, k, msg) =>
   assert(Object.hasOwn(o, k), `${msg}: unknown "${k}"`);
@@ -61,6 +61,37 @@ for (const [n, P] of Object.entries(D.PARTS)) {
     if (typeof (p.mat || P.mat) == "string")
       has(D.MATS, p.mat || P.mat, `object ${n}: material`);
   for (const o of D.build(n, 1)) shape(o, `object ${n}`);
+}
+const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+for (const [k, f] of Object.entries(D.FX)) {
+  const n = `effect ${k}`,
+    o = D.fxObj(k),
+    all = () => D.particles(o, I, [1, 1, 1]);
+  assert(f.n && f.icon, `${n}: needs a name and an icon`);
+  color(f.a, n);
+  color(f.b, n);
+  nums(f.size, n);
+  const a = all();
+  assert(a.length, `${n}: no particles`);
+  for (const p of a)
+    assert(
+      p.length == D.PN && p.every(Number.isFinite) && p[3] > 0,
+      `${n}: bad particle ${p}`,
+    );
+  assert.deepEqual(all(), a, `${n}: must look the same every time`);
+  o.fx.v = 2;
+  if (k != "flash") assert.notDeepEqual(all(), a, `${n}: variation`);
+  // no particle gets lost, and each is inside its bundle
+  const B = D.bundles(a, 1);
+  assert.equal(B.reduce((s, b) => s + b.d.length, 0), a.length * D.PN, n);
+  for (const b of B)
+    for (let i = 0; i < b.d.length; i += D.PN)
+      assert(
+        Math.hypot(b.d[i] - b.x, b.d[i + 1] - b.y, b.d[i + 2] - b.z) +
+          b.d[i + 3] <
+          b.r + 1e-3,
+        `${n}: bundle`,
+      );
 }
 for (const n in D.DEMO) {
   const s = D.DEMO[n]();

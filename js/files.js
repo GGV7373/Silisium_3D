@@ -27,6 +27,18 @@ const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),
   hx6 = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 // group names in scenes saved by the old Norwegian version
 const OLD_GN = { "S\u00f8yle": "Column", Trapp: "Stairs", Gruppe: "Group" };
+function cleanFx(q) {
+  const f = fx0(q.k);
+  return {
+    k: q.k,
+    a: hx6(q.a, f.a),
+    b: hx6(q.b, f.b),
+    n: num(q.n, 0.1, 4, 1),
+    r: num(q.r, 0.1, 4, 1),
+    s: num(q.s, 0, 4, 1),
+    v: Math.round(num(q.v, 1, 999, 1)),
+  };
+}
 function clean(q) {
   const w = W0(),
     c = CAM();
@@ -62,7 +74,12 @@ function clean(q) {
     cam: c,
     o: q.o
       .slice(0, 1000)
-      .filter((o) => TY[o.type] && (o.type != "mesh" || MESH[o.mesh]))
+      .filter(
+        (o) =>
+          Object.hasOwn(TY, o.type) &&
+          (o.type != "mesh" || MESH[o.mesh]) &&
+          (o.type != "fx" || Object.hasOwn(FX, o.fx?.k)),
+      )
       .map((o, i) => {
         const M = o.mat || {};
         return {
@@ -71,6 +88,7 @@ function clean(q) {
           ...(o.type == "mesh"
             ? { mesh: o.mesh, n: String(o.n || "Model").slice(0, 40) }
             : {}),
+          ...(o.type == "fx" ? { fx: cleanFx(o.fx) } : {}),
           ...(Number.isInteger(o.g) && o.g > 0
             ? {
                 g: o.g,
@@ -226,7 +244,7 @@ async function take(f, on) {
     if (f.type.startsWith("image/"))
       return picture(
         f,
-        S.o.find((o) => o.id == on),
+        S.o.find((o) => o.id == on && o.type != "fx"),
       );
     throw Error(
       "Can open images, GLB, OBJ, STL and Silisium scenes, but not ." + x + ".",

@@ -49,6 +49,17 @@ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`
     FB =
       CM +
       `uniform vec2 rs;void main(){vec2 u=gl_FragCoord.xy/rs*2.-1.;O=vec4(gm(env(e,normalize(f+u.x*hv.x*R+u.y*hv.y*U))),1);}`;
+  // particles: squares that face the camera; see haze() in raytracer.js
+  const VP = `#version 300 es
+precision highp float;layout(location=0)in vec4 P;layout(location=1)in vec4 A;layout(location=2)in vec3 Q;uniform vec3 e,f,R,U;uniform vec2 hv;uniform int mode;out vec4 cl;out vec3 q,W;out float r;
+void main(){cl=A;q=Q;r=P.w;W=P.xyz;if(mode==1)W.y=-W.y;W+=P.w*(Q.x*R+Q.y*U);vec3 w=W-e;float d=dot(w,f);gl_Position=vec4(dot(w,R)/hv.x,dot(w,U)/hv.y,d*1.0005-.06,d);}`,
+    FP =
+      CM +
+      `in vec4 cl;in vec3 q,W;in float r;uniform int mode;
+void main(){float d=dot(q.xy,q.xy),a=cl.a;if(d>=1.)discard;vec3 o=q.x*R+q.y*U,c=cl.rgb;if(mode==1){o.y=-o.y;a*=fr;}else if(fl!=5){float y=normalize(W-e).y;if(y<0.)a*=clamp(W.y/-y/r*.5+.5,0.,1.);}
+if(q.z==1.){a*=(1.-d)*(1.-d);O=vec4(c*a,0);return;}
+if(q.z==0.){a*=(1.-d)*(1.-d);c*=.85+.15*o.y+.15*dot(o,sun);}else if(q.z==2.)a*=clamp((1.-d)*6.,0.,1.);
+else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.08+.75*clamp((d-.5)*2.2,0.,1.)*clamp((1.-d)*12.,0.,1.),h);c+=h;}O=vec4(gm(c)*a,a);}`;
   const prog = (v, f) => {
     const p = g.createProgram();
     for (const [t, x] of [
@@ -72,10 +83,11 @@ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`
     }
     return { p, u };
   };
-  let po, pb;
+  let po, pb, pp;
   try {
     po = prog(VS, FO);
     pb = prog(VB, FB);
+    pp = prog(VP, FP);
   } catch (e) {
     console.warn(e);
     return null;
@@ -239,6 +251,49 @@ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`
     ),
   };
   for (const k in GM) GM[k] = mesh(...GM[k]);
+  const pv = g.createVertexArray(),
+    pbuf = g.createBuffer();
+  g.bindVertexArray(pv);
+  g.bindBuffer(g.ARRAY_BUFFER, pbuf);
+  [4, 4, 3].forEach((n, i) => {
+    g.enableVertexAttribArray(i);
+    g.vertexAttribPointer(i, n, g.FLOAT, false, 44, i * 16);
+  });
+  // fills the buffer with all particles: far to near, glowing ones last
+  function fillP(K, cm) {
+    const a = [];
+    for (const { d } of K.fx)
+      for (let i = 0; i < d.length; i += PN)
+        a.push([
+          d[i + 8] == GLOW
+            ? -1e9
+            : (d[i] - cm.e[0]) * cm.f[0] +
+              (d[i + 1] - cm.e[1]) * cm.f[1] +
+              (d[i + 2] - cm.e[2]) * cm.f[2],
+          d,
+          i,
+        ]);
+    a.sort((p, q) => q[0] - p[0]);
+    const v = new Float32Array(a.length * 66);
+    let n = 0;
+    for (const [, d, i] of a)
+      for (const [x, y] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        for (let k = 0; k < 8; k++) v[n++] = d[i + k];
+        v[n++] = x;
+        v[n++] = y;
+        v[n++] = d[i + 8];
+      }
+    g.bindBuffer(g.ARRAY_BUFFER, pbuf);
+    g.bufferData(g.ARRAY_BUFFER, v, g.DYNAMIC_DRAW);
+    return a.length * 6;
+  }
   const MG = new WeakMap(),
     IT = new WeakMap(),
     FI = ["check", "water", "marble", "grid", "plain", "none"],
@@ -332,7 +387,20 @@ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`
       g.bindVertexArray(GM.box.v);
       g.drawArrays(g.TRIANGLES, 0, 3);
       com(po);
-      const u = po.u;
+      const u = po.u,
+        np = K.fx.length ? fillP(K, cm) : 0;
+      const parts = (m) => {
+        if (!np) return;
+        com(pp);
+        g.uniform1i(pp.u.mode, m);
+        g.enable(g.BLEND);
+        g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+        g.depthMask(false);
+        g.bindVertexArray(pv);
+        g.drawArrays(g.TRIANGLES, 0, np);
+        g.depthMask(true);
+        g.useProgram(po.p);
+      };
       g.enable(g.DEPTH_TEST);
       const all = (m) => {
         g.uniform1i(u.mode, m);
@@ -430,11 +498,13 @@ void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`
           all(1);
           g.colorMask(true, true, true, true);
           all(1);
+          parts(1);
         }
         g.clear(g.DEPTH_BUFFER_BIT);
       }
       g.disable(g.BLEND);
       all(0);
+      parts(0);
     },
   };
   return api;

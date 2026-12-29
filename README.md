@@ -28,6 +28,8 @@ again or to see the keyboard shortcuts.
 - Top, side, front and 3D views, with snapping, grouping and undo
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D
 - A **Small world** of low-poly houses, trees, mountains, a volcano and more
+- Particle **Effects** such as smoke, sparks, a flash, lightning, lasers and snow,
+  which also show up in mirrors
 - Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
   your own images
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
@@ -60,7 +62,7 @@ There is no framework and no build step. `index.html` loads the files in `js/` i
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 
-Texture patterns and floor types exist twice: in `js/raytracer.js` for the final
+Texture patterns, floor types and particles exist twice: in `js/raytracer.js` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
 
 ## Publishing

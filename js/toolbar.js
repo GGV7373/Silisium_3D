@@ -46,6 +46,25 @@ const partB = (n) =>
           : "All the parts are grouped."),
     );
   });
+const fxB = (k) =>
+  ib(FX[k].n, FX[k].icon, () => {
+    if (busy) return;
+    const o = fxObj(k),
+      n = selO().filter((q) => q.type != "fx");
+    if (FX[k].wide) {
+      o.p[0] = S.cam.t[0];
+      o.p[2] = S.cam.t[2];
+    } else if (n.length) {
+      // on top of the selected shape
+      const [lo, hi] = bnds(n);
+      move([o], (lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2);
+    } else {
+      const [X, Z] = spot(bnd(o));
+      move([o], X, 0, Z);
+    }
+    insert([o]);
+    say(FX[k].n + " added. Change the color, amount and more under Shape.");
+  });
 const isSmall = (n) => !!PARTS[n].small;
 const basic = [
   ...Object.keys(IC).map((t) =>
@@ -77,6 +96,7 @@ basic.at(-1).id = "ownb";
 const SETS = {
   Basic: basic,
   "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
+  Effects: Object.keys(FX).map(fxB),
 };
 function showSet(k) {
   $("add").replaceChildren(...SETS[k]);
@@ -99,7 +119,7 @@ const spot = (
 ) => {
   const y = (S.cam.yaw * PI) / 180,
     d = S.cam.dist * 0.8 - S.cam.dist,
-    b = S.o.map(bnd);
+    b = S.o.filter((o) => o.type != "fx").map(bnd);
   for (let i = 0; i < 40; i++) {
     const k = (i % 2 ? 1 : -1) * Math.ceil((i % 8) / 2) * 1.75,
       f = d + Math.floor(i / 8) * 1.75,
@@ -137,7 +157,8 @@ function center() {
   if (busy || !S.o.length) return;
   if (shown) leave();
   const n = selO(),
-    B = bnds(n.length ? n : S.o),
+    solid = S.o.filter((o) => o.type != "fx"),
+    B = bnds(n.length ? n : solid.length ? solid : S.o),
     h = Math.max(...[0, 1, 2].map((i) => B[1][i] - B[0][i]));
   OV.c = [0, 1, 2].map((i) => (B[0][i] + B[1][i]) / 2);
   OV.s = cl(h * 0.75, 0.5, 30);

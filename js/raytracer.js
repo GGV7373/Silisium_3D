@@ -102,8 +102,14 @@ function comp(S) {
       P[2] * R[0] - P[0] * R[2],
       P[0] * R[1] - P[1] * R[0],
     ];
+  const light = k.amb.map((v, i) => Math.min(1, v + 0.65 * k.sun[i]));
   return {
-    o: S.o.filter((o) => o.type != "mesh" || MESH[o.mesh]).map(objC),
+    o: S.o
+      .filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh]))
+      .map(objC),
+    fx: S.o
+      .filter((o) => o.type == "fx")
+      .flatMap((o) => bundles(particles(o, objC(o).R, light), o.id)),
     lut,
     mt,
     P,
@@ -568,11 +574,100 @@ function tex(M, o) {
   tg = M.a[1] + (M.b[1] - M.a[1]) * t;
   tb = M.a[2] + (M.b[2] - M.a[2]) * t;
 }
+// ---------- particles ----------
+// adds the particles between the eye and distance T to the color in r0, g0, b0
+function haze(ox, oy, oz, dx, dy, dz, T) {
+  const s = K.sun;
+  let r = 0,
+    g = 0,
+    b = 0,
+    see = 1,
+    ar = 0,
+    ag = 0,
+    ab = 0;
+  for (const B of K.fx) {
+    const X = B.x - ox,
+      Y = B.y - oy,
+      Z = B.z - oz,
+      m = X * dx + Y * dy + Z * dz;
+    if (
+      m + B.r < 0 ||
+      m - B.r > T ||
+      X * X + Y * Y + Z * Z - m * m > B.r * B.r
+    )
+      continue;
+    const d = B.d;
+    for (let i = 0; i < d.length; i += PN) {
+      const x = d[i] - ox,
+        y = d[i + 1] - oy,
+        z = d[i + 2] - oz,
+        R = d[i + 3],
+        t = x * dx + y * dy + z * dz,
+        q = (x * x + y * y + z * z - t * t) / (R * R);
+      if (q >= 1) continue;
+      // fade where the particle meets a surface or the eye
+      let a =
+        d[i + 7] * cl(((T - t) / R) * 0.5 + 0.5, 0, 1) * cl(t / R, 0, 1);
+      if (a <= 0) continue;
+      const kind = d[i + 8];
+      if (kind == GLOW) {
+        a *= (1 - q) * (1 - q);
+        ar += d[i + 4] * a;
+        ag += d[i + 5] * a;
+        ab += d[i + 6] * a;
+        continue;
+      }
+      // from the middle of the particle to the ray, in radii
+      const u = (t * dx - x) / R,
+        v = (t * dy - y) / R,
+        w = (t * dz - z) / R;
+      let l = 1,
+        hi = 0;
+      if (kind == SOFT) {
+        a *= (1 - q) * (1 - q);
+        l = 0.85 + 0.15 * v + 0.15 * (u * s[0] + v * s[1] + w * s[2]);
+      } else if (kind == HARD) a *= cl((1 - q) * 6, 0, 1);
+      else {
+        hi = cl((v * 0.8 - u * 0.6 - 0.45) * 8, 0, 1) * cl((0.7 - q) * 8, 0, 1);
+        a *= Math.max(
+          0.08 + 0.75 * cl((q - 0.5) * 2.2, 0, 1) * cl((1 - q) * 12, 0, 1),
+          hi,
+        );
+      }
+      const k = see * a;
+      r += k * (d[i + 4] * l + hi);
+      g += k * (d[i + 5] * l + hi);
+      b += k * (d[i + 6] * l + hi);
+      see *= 1 - a;
+    }
+  }
+  r0 = r0 * see + r + ar;
+  g0 = g0 * see + g + ag;
+  b0 = b0 * see + b + ab;
+}
+// the nearest effect with a particle close to this ray
+function hitFx(ox, oy, oz, dx, dy, dz, T) {
+  let id = null;
+  for (const { id: n, d } of K.fx)
+    for (let i = 0; i < d.length; i += PN) {
+      const x = d[i] - ox,
+        y = d[i + 1] - oy,
+        z = d[i + 2] - oz,
+        t = x * dx + y * dy + z * dz,
+        R = Math.max(d[i + 3], 0.08);
+      if (t > 0 && t < T && x * x + y * y + z * z - t * t < R * R) {
+        T = t;
+        id = n;
+      }
+    }
+  return id;
+}
 // ---------- ray tracing ----------
 let MD = 5;
 function trace(ox, oy, oz, dx, dy, dz, dep) {
   if (!hit(ox, oy, oz, dx, dy, dz)) {
     sky(dx, dy, dz);
+    if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, 1e9);
     return;
   }
   const T = hT,
@@ -742,6 +837,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   r0 = r;
   g0 = g;
   b0 = b;
+  if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, T);
 }
 const toB = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (Math.pow(v, 0.92) * 255) | 0);
 // ---------- camera ----------

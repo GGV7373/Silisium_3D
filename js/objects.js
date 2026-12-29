@@ -25,6 +25,7 @@ const TY = {
   octa: "Diamond",
   torus: "Ring",
   mesh: "Model",
+  fx: "Effect", // see effects.js
 };
 // pattern, color, color 2, reflection, transparency, gloss, density, glow
 const m = (tex, a, b, refl, glass, gloss, k, glow) => ({
