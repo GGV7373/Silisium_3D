@@ -33,10 +33,10 @@
 
 - [ ] ⭐ **3D text**: type a word and get chrome letters. Nothing says 1990 CGI more than that (medium)
 - [ ] ⭐ **Cut one shape with another**: make holes, windows and tunnels (large)
-- [ ] **Turned shapes**: draw half an outline and spin it into a vase, a chess piece or a goblet (medium)
+- [x] **Turned shapes**: draw half an outline and spin it into a vase, a chess piece or a goblet (medium)
 - [x] **Mirror and align**: build one half and get the other for free (small)
 - [x] **Rows and circles**: place 12 columns in a perfect ring (small)
-- [ ] **More basic shapes**: a tube, a half ball and a box with round edges (small)
+- [x] **More basic shapes**: a tube, a half ball and a box with round edges (small)
 
 ## Surfaces
 

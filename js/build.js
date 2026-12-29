@@ -168,8 +168,181 @@ function landTris(land) {
   return out;
 }
 // the corners of a shape before it is bent, with every triangle facing out
-function baseTris(o) {
-  if (o.type == "land") return landTris(o.land || LAND());
+// ---------- shapes that are made from their settings ----------
+const EDGE_W = 0.25; // how thick a tube is, or how round the edges of a box are
+// Outlines for turned shapes, from the bottom: [distance from the middle, height]. Hollow
+// ones go up on the outside and down on the inside. `h` is the height compared to the width.
+const OUTLINES = {
+  vase: {
+    n: "Vase",
+    h: 1.5,
+    p: [[0.45, -1], [0.85, -0.55], [1, -0.1], [0.6, 0.45], [0.4, 0.7], [0.6, 1], [0.5, 1], [0.3, 0.7], [0.5, 0.4], [0.85, -0.1], [0.7, -0.5], [0, -0.85]],
+  },
+  goblet: {
+    n: "Goblet",
+    h: 1.8,
+    p: [[0.7, -1], [0.7, -0.94], [0.12, -0.85], [0.1, -0.3], [0.2, -0.15], [0.8, 0.1], [1, 0.5], [0.9, 1], [0.82, 1], [0.9, 0.5], [0.7, 0.18], [0, -0.02]],
+  },
+  pawn: {
+    n: "Chess piece",
+    h: 1.9,
+    p: [[1, -1], [1, -0.85], [0.75, -0.7], [0.45, -0.5], [0.3, 0], [0.3, 0.2], [0.6, 0.28], [0.6, 0.36], [0.3, 0.42], [0.5, 0.6], [0.5, 0.8], [0.3, 0.95], [0, 1]],
+  },
+  bowl: {
+    n: "Bowl",
+    h: 0.5,
+    p: [[0.4, -1], [0.4, -0.9], [0.8, -0.4], [1, 1], [0.92, 1], [0.7, -0.3], [0, -0.75]],
+  },
+};
+const MAX_LINE = 24, // points in an outline
+  TURN = (k = "vase") => ({ p: copy(OUTLINES[k].p), smooth: true });
+// the whole outline of a turned shape, from the middle and back to it
+function outline({ p, smooth }) {
+  const top = Math.max(...p.map((q) => q[0])),
+    // never so thin that nothing is left
+    a = top < 0.05 ? p.map(([, y]) => [0.05, y]) : p,
+    ys = a.map((q) => q[1]),
+    lo = Math.min(...ys),
+    hi = Math.max(...ys),
+    out = [[0, a[0][1]], a[0]];
+  for (let i = 1; i < a.length; i++) {
+    const q = [a[i - 2] || a[i - 1], a[i - 1], a[i], a[i + 1] || a[i]];
+    for (let k = 1; k < 6 && smooth; k++) {
+      // a soft curve through all the points, but never outside them
+      const t = k / 6,
+        [r, y] = [0, 1].map(
+          (c) =>
+            (2 * q[1][c] +
+              (q[2][c] - q[0][c]) * t +
+              (2 * q[0][c] - 5 * q[1][c] + 4 * q[2][c] - q[3][c]) * t * t +
+              (3 * q[1][c] - q[0][c] - 3 * q[2][c] + q[3][c]) * t * t * t) /
+            2,
+        );
+      out.push([cl(r, 0, Math.max(top, 0.05)), cl(y, lo, hi)]);
+    }
+    out.push(a[i]);
+  }
+  return [...out, [0, a.at(-1)[1]]];
+}
+// triangles for an outline that is spun around the middle in n steps
+function spin(line, n = 64) {
+  const area = line.reduce((s, [r, y], i) => s + (i ? line[i - 1][0] * y - r * line[i - 1][1] : 0), 0),
+    a = area < 0 ? line.toReversed() : line, // or it would be inside out
+    at = (i, [r, y]) => [r * C(((i % n) * 2 * PI) / n), y, r * Si(((i % n) * 2 * PI) / n)],
+    out = [];
+  for (let j = 1; j < a.length; j++) {
+    const [p, q] = [a[j - 1], a[j]];
+    if (p[0] == q[0] && p[1] == q[1]) continue;
+    for (let i = 0; i < n; i++) {
+      if (p[0] > 0) out.push(...at(i, p), ...at(i, q), ...at(i + 1, p));
+      if (q[0] > 0) out.push(...at(i, q), ...at(i + 1, q), ...at(i + 1, p));
+    }
+  }
+  return out;
+}
+// the same outline as lines: rings, and the outline itself on eight sides
+const spinLines = (line, rings) => [
+  ...rings.filter(([r]) => r > 0).map(([r, y]) => ring(y, r)),
+  ...ring(0, 1, 8).slice(1).map(([x, , z]) => line.map(([r, y]) => [r * x, y, r * z])),
+];
+const tubeLine = (e) => {
+    const r = 1 - Math.min(e, 0.98);
+    return [[1, -1], [1, 1], [r, 1], [r, -1], [1, -1]];
+  },
+  domeLine = () => [
+    [0, -1],
+    ...Array.from({ length: 16 }, (_, i) => [C((i / 32) * PI), Si((i / 32) * PI) * 2 - 1]),
+    [0, 1],
+  ],
+  // half the size of a box, and the radius of its edges, when it is 1 high
+  boxEdge = (e, rx, rz) => [[rx, 1, rz], e * Math.min(rx, 1, rz)];
+function rboxTris(e, rx, rz) {
+  const [d, r] = boxEdge(e, rx, rz),
+    // each quarter turn has its own steps, with the flat sides between them
+    steps = [0, 1, 2, 3].flatMap((q) => Array.from({ length: 9 }, (_, i) => [((q + i / 8) * PI) / 2, q])),
+    at = ([v, q], [u, c]) => {
+      const flat = (k, side) => side * (d[k] - r),
+        w = Si(v) * r;
+      return [
+        (flat(0, c == 0 || c == 3 ? 1 : -1) + C(u) * w) / d[0],
+        flat(1, q ? -1 : 1) + C(v) * r,
+        (flat(2, c < 2 ? 1 : -1) + Si(u) * w) / d[2],
+      ];
+    },
+    down = steps.slice(0, 18),
+    out = [],
+    quad = (a, b, c, g) => out.push(...a, ...b, ...c, ...a, ...c, ...g);
+  for (let j = 1; j < 18; j++)
+    steps.forEach((u, i) => {
+      const w = steps[(i + 1) % 36];
+      quad(at(down[j - 1], u), at(down[j - 1], w), at(down[j], w), at(down[j], u));
+    });
+  for (const v of [down[0], down[17]]) {
+    const c = [0, 9, 18, 27].map((i) => at(v, steps[i]));
+    quad(...(v[1] ? c : c.reverse()));
+  }
+  // the tips have triangles without a size
+  return out.length ? dropEmpty(out) : out;
+}
+function dropEmpty(p) {
+  const out = [],
+    same = (a, b) => [0, 1, 2].every((k) => Math.abs(p[a + k] - p[b + k]) < 1e-6);
+  for (let i = 0; i < p.length; i += 9)
+    if (!same(i, i + 3) && !same(i + 3, i + 6) && !same(i, i + 6)) out.push(...p.slice(i, i + 9));
+  return out;
+}
+// the edge of each flat side
+function rboxLines(e, rx, rz) {
+  const [d, r] = boxEdge(e, rx, rz),
+    f = d.map((v) => 1 - r / v);
+  return [0, 1, 2].flatMap((k) =>
+    [1, -1].map((side) =>
+      [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => {
+        const v = [0, 0, 0];
+        v[k] = side;
+        v[(k + 1) % 3] = a * f[(k + 1) % 3];
+        v[(k + 2) % 3] = b * f[(k + 2) % 3];
+        return v;
+      }),
+    ),
+  );
+}
+// For each type: its settings, its triangles and its lines. rx and rz are the width and
+// length compared to the height. `smooth` gives the exact way out at a point, if the
+// triangles alone would make flat sides look round.
+const BUILT = {
+  land: { set: (o) => o.land || LAND(), tris: landTris, lines: landLines },
+  tube: { set: (o) => o.edge ?? EDGE_W, tris: (e) => spin(tubeLine(e)), lines: (e) => spinLines(tubeLine(e), tubeLine(e)) },
+  dome: { set: () => 0, tris: () => spin(domeLine()), lines: () => spinLines(domeLine(), domeLine().filter((_, i) => i % 5 == 1)) },
+  rbox: {
+    set: (o) => o.edge ?? EDGE_W,
+    tris: rboxTris,
+    lines: rboxLines,
+    smooth(p, e, rx, rz) {
+      const [d, r] = boxEdge(e, rx, rz);
+      return p.map((v, k) => v * d[k] - cl(v * d[k], r - d[k], d[k] - r));
+    },
+  },
+  turn: { set: (o) => o.turn || TURN(), tris: (t) => spin(outline(t), 48), lines: (t) => spinLines(outline(t), t.p) },
+};
+// Makes an outline fill its box again after a change, and gives the shape o the size and
+// place that keep it looking the same.
+function fitTurn(o) {
+  const t = o.turn,
+    ys = t.p.map((q) => q[1]),
+    r = Math.max(0.05, ...t.p.map((q) => q[0])),
+    lo = Math.min(...ys),
+    hi = Math.max(...ys),
+    mid = (lo + hi) / 2,
+    h = Math.max((hi - lo) / 2, 0.05),
+    R = rotOf(o);
+  t.p = t.p.map(([a, y]) => [a / r, (y - mid) / h]);
+  o.p = o.p.map((v, k) => v + R[k * 3 + 1] * mid * o.s[1]);
+  o.s = [o.s[0] * r, o.s[1] * h, o.s[2] * r];
+}
+function baseTris(o, rx, rz) {
+  const B = BUILT[o.type];
+  if (B) return B.tris(B.set(o), rx, rz);
   if (o.type == "mesh") return Array.from(MESH[o.mesh].P);
   const [p, n] = TRI[o.type],
     out = [];
@@ -236,20 +409,21 @@ const isBent = (o) => !!(o.twist || o.curve) && canBend(o);
 // ponytail: only the 100 models used last are kept. A scene with more different bent
 // shapes than that makes them all again at every change, so raise it if that is slow.
 const MADE = new Map();
-// The model for terrain and for bent or twisted shapes, or null for all others. It is
+// The model for the types in BUILT and for bent or twisted shapes, or null for all others. It is
 // made from the settings each time, so only those are saved.
 function made(o) {
-  const bent = isBent(o);
-  if (!bent && o.type != "land") return null;
+  const bent = isBent(o),
+    B = BUILT[o.type];
+  if (!bent && !B) return null;
   // only the proportions matter, not the size
   const rx = +(o.s[0] / o.s[1]).toPrecision(3),
     rz = +(o.s[2] / o.s[1]).toPrecision(3),
-    land = o.type == "land" && (o.land || LAND()),
-    key = [o.type, o.mesh, land.v, land.n, bent && o.twist, bent && o.curve, rx, rz].join();
+    set = B?.set(o),
+    key = [o.type, o.mesh, JSON.stringify(set), bent && o.twist, bent && o.curve, rx, rz].join();
   let D = MADE.get(key);
   if (D) MADE.delete(key);
   else {
-    let p = baseTris(o),
+    let p = baseTris(o, rx, rz),
       skin = o.type == "mesh" ? MESH[o.mesh].skin : null;
     const dim = [rx, 1, rz];
     if (bent) {
@@ -268,6 +442,12 @@ function made(o) {
       q = Int16Array.from(p, (v) => Math.round((v / k) * 32767)),
       far = [];
     D = meshOf(null, new Uint8Array(q.buffer), dim, k, skin);
+    if (B?.smooth && !bent)
+      for (let i = 0; i < p.length; i += 3) {
+        const m = B.smooth(p.slice(i, i + 3), set, rx, rz),
+          l = Math.hypot(...m) || 1;
+        for (let c = 0; c < 3; c++) D.N[i + c] = (m[c] / l) * dim[c];
+      }
     // the outermost points in 26 directions, to find the bounds quickly
     for (let d = 0; d < 27; d++) {
       const e = [(d % 3) - 1, (((d / 3) | 0) % 3) - 1, ((d / 9) | 0) - 1];

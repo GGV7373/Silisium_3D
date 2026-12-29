@@ -331,6 +331,141 @@ function bendUI(F, o) {
   slider(F, "Bend", -180, 180, 1, () => o.curve || 0, (v) => (o.curve = cl(v, -360, 360)));
   slider(F, "Twist", -360, 360, 1, () => o.twist || 0, (v) => (o.twist = cl(v, -1080, 1080)));
 }
+// the drawing of half an outline, which is spun around the line in the middle
+function turnUI(F, o) {
+  F.append(h2("Turned shape"));
+  const t = (o.turn ||= TURN()),
+    NS = "http://www.w3.org/2000/svg",
+    put = (tag, at, to) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in at) e.setAttribute(k, at[k]);
+      to.append(e);
+      return e;
+    };
+  pick(F, "Start from", { "": "Choose …", ...Object.fromEntries(Object.entries(OUTLINES).map(([k, q]) => [k, q.n])) }, () => "", (k) => {
+    if (!k) return;
+    o.turn = TURN(k);
+    const h = o.s[0] * OUTLINES[k].h;
+    o.p[1] += h - o.s[1]; // the bottom stays
+    o.s[1] = h;
+  });
+  const svg = document.createElementNS(NS, "svg"),
+    draw = el("div", { className: "turn" }),
+    remove = el("button", { textContent: "Remove point" });
+  svg.setAttribute("viewBox", "-1.35 -1.35 2.7 2.7");
+  svg.setAttribute("role", "group");
+  svg.setAttribute("aria-label", "Outline. Arrow keys move a point, Delete removes it.");
+  put("path", { d: "M0-1.35V1.35", class: "mid" }, svg);
+  const other = put("polyline", { class: "other" }, svg),
+    line = put("polyline", {}, svg),
+    dots = put("g", {}, svg);
+  let on = -1,
+    held = false;
+  const show = () => {
+    const a = outline(t);
+    line.setAttribute("points", a.map(([r, y]) => r + "," + -y).join(" "));
+    other.setAttribute("points", a.map(([r, y]) => -r + "," + -y).join(" "));
+    while (dots.children.length > t.p.length) dots.lastChild.remove();
+    while (dots.children.length < t.p.length) put("circle", { r: 0.065, tabindex: 0, role: "button" }, dots);
+    t.p.forEach(([r, y], i) => {
+      const c = dots.children[i];
+      c.setAttribute("cx", r);
+      c.setAttribute("cy", -y);
+      c.setAttribute("aria-label", `Point ${i + 1} of ${t.p.length}: ${r.toFixed(2)} out, ${y.toFixed(2)} up`);
+      c.classList.toggle("on", i == on);
+    });
+    remove.disabled = on < 0 || t.p.length < 3;
+  };
+  // after a change: fill the box again, so the size is still right
+  const done = () => {
+    fitTurn(o);
+    show();
+    change();
+    F.sync?.();
+  };
+  const place = (i, r, y) => (t.p[i] = [cl(r, 0, 1.3), cl(y, -1.3, 1.3)]);
+  const drop = () => {
+    if (on < 0 || t.p.length < 3) return;
+    t.p.splice(on, 1);
+    on = Math.min(on, t.p.length - 1);
+    done();
+    dots.children[on].focus();
+  };
+  const at = (e) => {
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    return [Math.max(q.x, 0), -q.y];
+  };
+  svg.onpointerdown = (e) => {
+    if (e.button || held) return;
+    const [r, y] = at(e),
+      far = t.p.map((q) => Math.hypot(q[0] - r, q[1] - y)),
+      near = Math.min(...far);
+    if (near < 0.13) on = far.indexOf(near);
+    else {
+      if (t.p.length >= MAX_LINE) return say("An outline can have at most " + MAX_LINE + " points.");
+      // a new point goes into the piece of the outline that is nearest
+      const cost = t.p.map((b, i) => {
+          const a = t.p[i - 1];
+          if (!a) return 1e9;
+          const l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1,
+            k = cl(((r - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l, 0, 1);
+          return Math.hypot(a[0] + (b[0] - a[0]) * k - r, a[1] + (b[1] - a[1]) * k - y);
+        }),
+        best = Math.min(...cost);
+      on = cost.indexOf(best);
+      // or before the first or after the last one
+      if (far[0] <= best) on = 0;
+      else if (far.at(-1) <= best) on = t.p.length;
+      t.p.splice(on, 0, [0, 0]);
+      place(on, r, y);
+    }
+    held = true;
+    svg.setPointerCapture(e.pointerId);
+    show();
+    dots.children[on].focus();
+    e.preventDefault();
+    touch();
+  };
+  svg.onpointermove = (e) => {
+    if (!held) return;
+    place(on, ...at(e));
+    show();
+    touch();
+  };
+  svg.onlostpointercapture = () => {
+    if (!held) return;
+    held = false;
+    done();
+  };
+  dots.addEventListener("focusin", (e) => {
+    on = [...dots.children].indexOf(e.target);
+    show();
+  });
+  svg.onkeydown = (e) => {
+    on = [...dots.children].indexOf(e.target);
+    const s = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (on < 0 || held || (!s && e.key != "Delete" && e.key != "Backspace")) return;
+    // these keys would move or delete the whole shape
+    e.preventDefault();
+    e.stopPropagation();
+    if (!s) return drop();
+    const k = e.shiftKey ? 0.1 : 0.02;
+    place(on, t.p[on][0] + s[0] * k, t.p[on][1] + s[1] * k);
+    done();
+  };
+  remove.onclick = drop;
+  draw.append(svg);
+  F.append(
+    el("p", { textContent: "Drag the points. Press beside the line to add one." }),
+    draw,
+    remove,
+  );
+  check(F, "Soft curves", () => t.smooth, (v) => {
+    t.smooth = v;
+    show();
+  });
+  show();
+}
 function landUI(F, o) {
   F.append(h2("Terrain"));
   o.land ||= LAND();
@@ -874,6 +1009,11 @@ function panel() {
         keepUI(F, N);
       }
       if (o.type == "land") landUI(F, o);
+      if (o.type == "turn") turnUI(F, o);
+      if (o.type == "tube" || o.type == "rbox") {
+        F.append(h2(TY[o.type]));
+        slider(F, o.type == "tube" ? "Wall" : "Rounding", 0.02, 1, 0.01, () => o.edge ?? EDGE_W, (v) => (o.edge = cl(v, 0.02, 1)));
+      }
       F.append(h2("Position"));
       slider(
         F,

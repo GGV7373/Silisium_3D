@@ -160,6 +160,8 @@ function clean(q) {
           ...(o.type == "land"
             ? { land: { v: num(o.land?.v, 1, 999, 1), n: num(o.land?.n, 0.5, 12, 3) } }
             : {}),
+          ...(o.type == "tube" || o.type == "rbox" ? { edge: num(o.edge, 0.02, 1, EDGE_W) } : {}),
+          ...(o.type == "turn" ? { turn: cleanTurn(o.turn) } : {}),
           ...(Number.isInteger(o.g) && o.g > 0
             ? {
                 g: o.g,
@@ -183,6 +185,13 @@ function clean(q) {
         };
       }),
   };
+}
+function cleanTurn(t) {
+  const p = (Array.isArray(t?.p) ? t.p : [])
+    .slice(0, MAX_LINE)
+    .filter(Array.isArray)
+    .map(([r, y]) => [num(r, 0, 1.5, 0), num(y, -1.5, 1.5, 0)]);
+  return p.length > 1 ? { p, smooth: t.smooth !== false } : TURN();
 }
 function meshes(m, S) {
   const map = {};

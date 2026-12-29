@@ -180,6 +180,40 @@
     check(S.o.length == 60 && new Set(S.o.map((o) => o.g)).size == 12 && selO().length == 60, "no ring of 12 columns");
     press("Group");
     check(new Set(S.o.map((o) => o.g)).size == 1, "the ring cannot be grouped");
+    // the outline of a turned shape: move, add and remove a point, with mouse and keys
+    fresh([O("turn", [0, 1, 0], [0.6, 1, 0.6], "Marble")]);
+    sel = S.o[0].id;
+    panel();
+    {
+      const svg = document.querySelector(".turn svg"),
+        dot = (i) => svg.querySelectorAll("circle")[i],
+        n = S.o[0].turn.p.length,
+        go = (type, x, y) => {
+          const q = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+          svg.dispatchEvent(new PointerEvent(type, { clientX: q.x, clientY: q.y, pointerId: 1, bubbles: true, cancelable: true }));
+        },
+        key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })),
+        // a made-up pointer cannot be captured
+        grab = svg.setPointerCapture;
+      svg.setPointerCapture = () => {};
+      svg.scrollIntoView();
+      go("pointerdown", 1, 0.1);
+      go("pointermove", 1.25, 0.1);
+      svg.onlostpointercapture();
+      check(S.o[0].turn.p.length == n && Math.abs(S.o[0].s[0] - 0.75) < 0.02, "dragging a point does not make the shape wider: " + S.o[0].s);
+      go("pointerdown", 1.2, -1.2);
+      svg.onlostpointercapture();
+      check(S.o[0].turn.p.length == n + 1 && svg.querySelectorAll("circle").length == n + 1, "no new point");
+      key("Delete");
+      check(S.o.length == 1 && S.o[0].turn.p.length == n, "Delete does not remove the point only");
+      dot(2).focus();
+      const was = S.o[0].turn.p[3][0],
+        x = S.o[0].p[0];
+      dot(3).focus();
+      key("ArrowRight");
+      check(S.o[0].turn.p[3][0] > was && S.o[0].p[0] == x, "the arrow keys do not move the point");
+      svg.setPointerCapture = grab;
+    }
     // every slider and menu in the panel can be changed
     fresh([O("box", [0, 1, 0], [1, 1, 1], "Neon")]);
     for (const id of ["ff", "ft", "fw"]) {

@@ -89,6 +89,14 @@ piece under **Parts** first.
 **Terrain.** Press **Terrain** under **Basic** to add hills. **Hills** sets how many there are,
 **Variation** gives you another landscape, and **Height** makes them steeper.
 
+**Turned shapes.** Press **Turned shape** under **Basic**, and choose a vase, a goblet, a chess
+piece or a bowl under **Start from**. Then drag the points of the outline, which is spun around the
+line in the middle. Press beside the outline to add a point. For something hollow, draw up along
+the outside and down again on the inside. Turn off **Soft curves** for straight pieces.
+
+**Tube, half ball and round box.** **Wall** sets how thick a tube is, and **Rounding** how round
+the edges of a box are.
+
 **Scatter.** Select a rock, a tree or anything else, open **Scatter** at the bottom of
 **Shape**, and choose what to cover under **Scatter over**. The copies become one group, and
 the original stays selected. To try again, press Undo and scatter once more.

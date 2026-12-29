@@ -9,6 +9,10 @@ const IC = {
   octa: '<path d="M14 2l9 12-9 12L5 14zM5 14l8 3 10-3M14 2l-1 15 1 9"/>',
   torus:
     '<ellipse cx="14" cy="14" rx="12" ry="8"/><ellipse cx="14" cy="13" rx="5" ry="2.5"/>',
+  tube: '<ellipse cx="14" cy="7" rx="9" ry="4"/><ellipse cx="14" cy="7" rx="5" ry="2"/><path d="M5 7v14q9 7 18 0V7"/>',
+  dome: '<path d="M3 19a11 11 0 0 1 22 0q-11 7-22 0zM3 19q11-6 22 0"/>',
+  rbox: '<rect x="4" y="6" width="20" height="17" rx="6"/><path d="M5 10q9 4 18 0"/>',
+  turn: '<path d="M10 3h8q-3 5 1 8 5 5-1 14h-8q-6-9-1-14 4-3 1-8zM7 15q7 3 14 0"/>',
   land: '<path d="M2 22L9 9l5 7 4-5 8 11zM2 22l8-3 4-3 5 3 7 3"/>',
 };
 const ib = (n, icon, f) => {
@@ -117,9 +121,11 @@ const basic = [
       const s =
           t == "torus"
             ? [0.9, 0.25, 0.9]
-            : t == "cyl" || t == "cone" || t == "pyr"
+            : ["cyl", "cone", "pyr", "tube", "turn"].includes(t)
               ? [0.6, 0.9, 0.6]
-              : [0.7, 0.7, 0.7],
+              : t == "dome"
+                ? [0.8, 0.4, 0.8]
+                : [0.7, 0.7, 0.7],
         [X, Z] = spot(),
         mat = ["Plastic", "Gold", "Marble", "Checker", "Chrome"][
           S.o.length % 5

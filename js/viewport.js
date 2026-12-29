@@ -224,9 +224,13 @@ function lines(o) {
   const D = made(o);
   if (!D) return o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type];
   if (o.type == "mesh") return D.L;
+  const B = BUILT[o.type],
+    rx = o.s[0] / o.s[1],
+    rz = o.s[2] / o.s[1];
+  if (B && !isBent(o)) return (D.W ||= B.lines(B.set(o), rx, rz));
   // the lines are bent too, in short pieces
-  const f = warp(o, o.s[0] / o.s[1], o.s[2] / o.s[1]);
-  return (D.W ||= (LN[o.type] || landLines(o.land || LAND())).map((l) =>
+  const f = warp(o, rx, rz);
+  return (D.W ||= (LN[o.type] || B.lines(B.set(o), rx, rz)).map((l) =>
     l.flatMap((p, i) =>
       i
         ? Array.from({ length: 8 }, (_, k) =>

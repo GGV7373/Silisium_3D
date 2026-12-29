@@ -333,6 +333,8 @@ layer that new shapes go in.
 | `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation) and `n` (hills, 0.5 to 12)               |
+| `edge`           | How thick a tube is, or how round the edges of a round box are, 0.02 to 1 |
+| `turn`           | For a turned shape: `p`, up to 24 points `[out, up]` that fill 0 to 1 and -1 to 1, and `smooth` |
 | `light`          | Lamp strength, 0 to 16                                               |
 | `lc`, `reach`    | Lamp color, if not that of the shape, and how far it shines, 1 to 200 |
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |

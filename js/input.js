@@ -446,7 +446,7 @@ view.addEventListener("pointermove", (e) => {
       const l = ax != 1 && o.ry % 180 ? 2 - ax : ax;
       o.s[l] = z / 2;
       if (o.type == "sphere" && round) o.s = [z / 2, z / 2, z / 2];
-      else if (round && ax != 1 && ["cyl", "cone", "torus"].includes(o.type))
+      else if (round && ax != 1 && ["cyl", "cone", "torus", "tube", "dome", "turn"].includes(o.type))
         o.s[0] = o.s[2] = z / 2;
       o.p[ax] = op + (h * z) / 2;
       if (o.type == "sphere" && round && ax != 1) o.p[1] = dr.b[0][1] + z / 2;

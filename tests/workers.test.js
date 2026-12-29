@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -358,7 +358,7 @@ for (const sharp of [false, true]) {
       const o = Object.assign(D.O(type, [0, 0, 0], [0.5, 1, 0.4], "Gold"), { twist, curve }),
         M = D.made(o),
         name = `${type}, twist ${twist}, bend ${curve}`;
-      if (type != "land" && !twist && !curve) {
+      if (!D.BUILT[type] && !twist && !curve) {
         assert.equal(M, null, `${name}: must stay a simple shape`);
         continue;
       }
@@ -383,6 +383,59 @@ for (const sharp of [false, true]) {
   const o = Object.assign(D.O("box", [0, 0, 0], [0.1, 1, 0.1], "Gold"), { curve: 90 }),
     top = D.made(o).far[0].map((p) => p[0] * 0.1);
   assert(Math.abs(Math.max(...top) - 4 / Math.PI) < 0.01, "wrong bend");
+}
+// the shapes made from settings are where they should be
+{
+  const w = D.W0({ floor: "none" }),
+    ray = (o, a, d) => D.hit(D.comp({ w, o: [o] }), a, d),
+    s = [1, 1, 1],
+    down = (o, x, z = 0) => ray(o, [x, 5, z], [0, -1, 0]);
+  const tube = { ...D.O("tube", [0, 0, 0], s, "Marble"), edge: 0.3 };
+  assert.equal(down(tube, 0.6), null, "the tube is closed");
+  assert(Math.abs(down(tube, 0.8).t - 4) < 1e-3, "the tube has no wall");
+  const dome = D.O("dome", [0, 0, 0], s, "Marble");
+  assert(Math.abs(down(dome, 0.6).t - (6 - 2 * 0.8)) < 0.01, "the half ball is not round");
+  assert(Math.abs(ray(dome, [0.9, -5, 0], [0, 1, 0]).t - 4) < 1e-3, "the half ball is not flat below");
+  // the edges of a box are as round whatever its proportions, and its sides are flat
+  const box = { ...D.O("rbox", [0, 0, 0], [3, 1, 0.5], "Marble"), edge: 0.4 },
+    at = (x) => 5 - down(box, x).t;
+  assert(Math.abs(at(2.7) - 1) < 1e-3 && Math.abs(at(2.9) - (0.8 + Math.sqrt(0.04 - 0.01))) < 3e-3, "wrong edges");
+  assert(down(box, 2.5, 0.2).n[1] > 0.9999, "a flat side is shaded as if it was round");
+  assert(Math.abs(down(box, 2.9).n[0] - 0.5) < 0.02, "a round edge is shaded wrongly");
+  // every outline is closed and fills its box, and drawing it the other way changes nothing
+  const vol = (P) => {
+    let v = 0;
+    for (let i = 0; i < P.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => P.slice(i + k, i + k + 3));
+      v += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    }
+    return v / 6;
+  };
+  for (const k in D.OUTLINES)
+    for (const smooth of [true, false]) {
+      const o = { ...D.O("turn", [0, 0, 0], s, "Marble"), turn: { ...D.TURN(k), smooth } },
+        M = D.made(o),
+        back = D.made({ ...o, turn: { smooth, p: o.turn.p.toReversed() } });
+      for (const c of [0, 1, 2]) {
+        const v = M.P.filter((_, i) => i % 3 == c);
+        assert(Math.abs(Math.max(...v) - 1) < 1e-3 && Math.abs(Math.min(...v) + 1) < 1e-3, `${k} does not fill its box`);
+      }
+      assert(vol(M.P) > 0.1 && Math.abs(vol(M.P) - vol(back.P)) < 1e-3, `${k} is inside out`);
+    }
+  // a cylinder has the volume of a cylinder, and odd outlines do not break anything
+  assert(Math.abs(vol(D.made({ ...D.O("turn", [0, 0, 0], s, "Marble"), turn: { p: [[1, -1], [1, 1]] } }).P) - 2 * Math.PI) < 0.03);
+  for (const p of [[[0, 0], [0, 1]], [[1, 0], [0.5, 0]], [[0, 0], [0, 0]], [[1, 1], [1, 1], [0, 0]]])
+    assert(D.made({ ...D.O("turn", [0, 0, 0], s, "Marble"), turn: { p, smooth: true } }).P.every(Number.isFinite), "bad outline " + p);
+  // fitting an outline to its box does not move the shape
+  const o = { ...D.O("turn", [1, 2, 3], [0.5, 0.8, 0.5], "Marble", 30, 40), turn: { p: [[0.8, -0.6], [1.2, 0.3], [0.5, 1.3]], smooth: false } },
+    old = structuredClone(o);
+  D.fitTurn(o);
+  assert(Math.max(...o.turn.p.map((q) => q[0])) == 1 && Math.max(...o.turn.p.map((q) => q[1])) == 1);
+  for (let i = 0; i < 50; i++) {
+    const a = [1 + Math.sin(i * 7.1) * 0.6, 2 + Math.sin(i * 3.7) * 0.8, -9],
+      [p, q] = [old, o].map((k) => ray(k, a, [0, 0, 1]));
+    if (p && q) assert(Math.abs(p.t - q.t) < 2e-3, "fitting moved the shape");
+  }
 }
 // scatter: on top of the target, apart from each other and outside other shapes
 {
@@ -663,6 +716,20 @@ for (const sharp of [true, false]) {
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
   assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
   assert.deepEqual((({ lc, reach }) => [lc, reach])(P.clean({ o: [{ type: "box", lc: "#0000ff", reach: 900 }] }).o[0]), ["#0000ff", 200]);
+  // settings of the shapes that are made from them
+  {
+    const [a, b, c, d] = P.clean({
+      o: [
+        { type: "tube", edge: 7 },
+        { type: "turn", turn: { p: [[0.5, -9], ["x", 1], 3, [9, 0]], smooth: false } },
+        { type: "turn", turn: { p: "no" } },
+        { type: "box", edge: 0.5, turn: {} },
+      ],
+    }).o;
+    assert.equal(a.edge, 1);
+    assert.deepEqual(b.turn, { p: [[0.5, -1.5], [0, 1], [1.5, 0]], smooth: false });
+    assert(c.turn.p.length > 2 && !("edge" in d) && !("turn" in d));
+  }
   // own effects keep their settings, and bad ones are replaced
   {
     const own = (fx) => P.clean({ o: [{ type: "fx", fx: { k: "own", ...fx } }] }).o[0].fx,

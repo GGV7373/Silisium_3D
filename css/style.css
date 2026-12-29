@@ -692,3 +692,36 @@ dialog > h2:first-child {
 #res.bare {
   background: repeating-conic-gradient(#8a8a8a 0 25%, #b4b4b4 0 50%) 0 0 / 20px 20px;
 }
+/* the outline of a turned shape */
+.turn svg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  background: var(--well);
+  border: 2px solid var(--lo);
+  touch-action: none;
+  cursor: crosshair;
+}
+.turn polyline,
+.turn path {
+  fill: none;
+  stroke: var(--pet);
+  stroke-width: 0.03;
+}
+.turn .other,
+.turn .mid {
+  stroke: var(--lo);
+  stroke-width: 0.015;
+}
+.turn circle {
+  fill: var(--pet);
+  cursor: grab;
+}
+.turn circle.on {
+  fill: var(--hot);
+}
+.turn circle:focus {
+  outline: none;
+  stroke: var(--ink);
+  stroke-width: 0.03;
+}
