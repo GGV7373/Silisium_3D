@@ -96,6 +96,7 @@ const O = (type, p, s, mat, ry, rx) => ({
 // icon:    SVG drawn on a 28 x 28 grid
 // small:   true to show the button under Small world instead of Basic
 // mat:     material for all pieces, a name in MATS or paint(color, glow)
+// air:     true for things that hang around the camera; the button is under Effects
 // stretch: true if Height should stretch the middle and keep top and bottom
 // wide:    true if Width and Length should be separate even with round pieces
 // pieces:  type  a key in TY
@@ -174,6 +175,25 @@ const PARTS = {
       { type: "box", at: [0, 0.4, 0], size: [0.8, 3.4, 0.8] },
       { type: "pyr", at: [0, 3.8, 0], size: [0.8, 0.7, 0.8], mat: "Gold" },
     ],
+  },
+  "Floating shapes": {
+    air: true,
+    icon: '<circle cx="7" cy="8" r="4"/><path d="M20 3l5 9H15zM4 18l5-2 5 2v6l-5 2-5-2zM4 18l5 2 5-2M9 20v6"/><circle cx="21" cy="20" r="3"/>',
+    mat: "Chrome",
+    pieces: Array.from({ length: 24 }, (_, i) => {
+      const a = i * 2.39996,
+        d = 0.9 + 0.75 * Math.sqrt(i),
+        s = 0.18 + 0.05 * ((i * 7) % 5);
+      return {
+        type: ["sphere", "cone", "box"][i % 3],
+        at: [C(a) * d, 0.5 + ((i * 11) % 24) * 0.17, Si(a) * d],
+        size: [s, s, s],
+        mat: i % 4 ? "Chrome" : "Gold",
+        turn: i * 40,
+        tilt: i * 25,
+        roll: i * 15,
+      };
+    }),
   },
   // ---------- small world: little low-poly things, also for the background ----------
   House: {

@@ -24,7 +24,7 @@ async function render(film, area) {
   fit();
   glc.className = "now off";
   const me = ++job,
-    { sharp, scale, aa, deep, cols, dither, bloom, retro } = OUT,
+    { sharp, scale, aa, deep, cols, dither, bloom, flare, glint, retro } = OUT,
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
     cs = film ? filmShots(S.cams, OUT.leg, OUT.move, W / H) : [cam(S.cam, W / H)],
@@ -151,6 +151,8 @@ async function render(film, area) {
   }
   function finish(im, f) {
     if (bloom) addBloom(im, im.hot, bloom);
+    if (glint) addGlints(im, im.hot, cs[f], glint);
+    if (flare) addFlare(im, cs[f], flare);
     if (retro != "none") addRetro(im, retro, f);
     if (area) {
       // bloom and retro filters are measured from the whole picture, but the colors are
@@ -345,6 +347,113 @@ function addBloom(im, hot, power) {
         d[k + c] = 255 - (255 - d[k + c]) * (1 - Math.min(g, 1));
       }
     }
+  }
+}
+// lightens pixel k with color c, from 0 to 1, without going past white
+function lighten(d, k, c, a) {
+  for (let i = 0; i < 3; i++) d[k + i] = 255 - (255 - d[k + i]) * (1 - Math.min(c[i] * a, 1));
+}
+// calls f(place in the data, x, y) for the pixels up to r from X, Y; x and y go from -1 to 1
+function around({ width: W, height: H }, X, Y, r, f) {
+  for (let y = Math.max(Math.ceil(Y - r), 0); y <= Math.min(Y + r, H - 1); y++)
+    for (let x = Math.max(Math.ceil(X - r), 0); x <= Math.min(X + r, W - 1); x++)
+      f((y * W + x) * 4, (x - X) / r, (y - Y) / r);
+}
+// Lens flare from the sun and the lamps that camera c can see: a glow with rays, and
+// circles on the line through the middle of the picture.
+function addFlare(im, c, power) {
+  const { width: W, height: H, data: d } = im,
+    lights = K.lamps.map((l) => ({ ...l, far: Math.hypot(...l.p.map((v, i) => v - c.e[i])) })),
+    [sx, sy, sz] = K.sun,
+    turn = (Math.atan2(sx, sz) / (2 * PI) + 1) % 1;
+  // not behind the mountains or the planet
+  if (sy > K.mt[Math.round(turn * 2048)] && !(K.pr > 0.01 && sx * K.P[0] + sy * K.P[1] + sz * K.P[2] > K.pc))
+    lights.push({ p: K.sun.map((v, i) => c.e[i] + v * 1e4), c: K.sc.map((v) => v * 4), far: 1e4, sun: true });
+  for (const L of lights) {
+    const at = proj(c, L.p),
+      top = Math.max(...L.c);
+    if (!at || top <= 0) continue;
+    // several rays, so it fades when the light goes behind something in a video
+    let see = 0;
+    for (let i = 0; i < 9; i++) {
+      const q = L.p.map((v, k) => (v - c.e[k]) / L.far + (i ? 0.006 * (C(i * 0.785) * c.R[k] + Si(i * 0.785) * c.U[k]) : 0)),
+        l = Math.hypot(...q);
+      hit(...c.e, ...q.map((v) => v / l));
+      if (hT >= L.far * 0.99 || (hI >= 0 && K.o[hI].lit)) see += 1 / 9;
+    }
+    const [u, v] = at,
+      s = power * see * Math.min(top / 4, 1) * cl((1.3 - Math.max(Math.abs(u), Math.abs(v))) / 0.3, 0, 1) * (L.sun ? 1 : 1 / (1 + (L.far / 25) ** 2));
+    if (s < 0.01) continue;
+    const col = L.c.map((v) => v / top),
+      X = (u * W) / 2,
+      Y = (-v * H) / 2,
+      put = (t, r, f) => around(im, W / 2 + X * t - 0.5, H / 2 + Y * t - 0.5, r * H, f);
+    put(1, 0.42, (k, x, y) => {
+      const r = Math.hypot(x, y);
+      if (r >= 1) return;
+      const a = Math.atan2(y, x),
+        rays = 0.6 + 0.4 * C(a * 6 + 0.5) * C(a * 10);
+      lighten(d, k, col, s * (0.35 * (1 - r) ** 3 * rays + 0.9 * cl(1 - r * 7, 0, 1) ** 1.5));
+    });
+    // place on the line (1 is the light, -1 the opposite side), size, strength and tint
+    for (const [t, r, a, tint] of [
+      [0.62, 0.035, 0.3, [1, 0.75, 0.4]],
+      [0.4, 0.07, 0.16, [0.5, 1, 0.6]],
+      [0.18, 0.022, 0.35, [0.5, 0.8, 1]],
+      [-0.22, 0.045, 0.24, [1, 0.5, 0.4]],
+      [-0.45, 0.1, 0.13, [0.4, 0.7, 1]],
+      [-0.72, 0.03, 0.32, [0.8, 0.5, 1]],
+      [-1.05, 0.17, 0.12, [0.5, 1, 0.8]],
+    ]) {
+      const e = tint.map((v, i) => v * (0.4 + 0.6 * col[i]));
+      put(t, r, (k, x, y) => {
+        const q = Math.hypot(x, y);
+        // evenly filled, with a brighter edge
+        lighten(d, k, e, s * a * (0.55 + 0.6 * q ** 8) * cl((1 - q) * r * H * 0.6, 0, 1));
+      });
+    }
+  }
+}
+// Four-pointed stars on the highlights of shiny shapes. `hot` marks what shines.
+function addGlints(im, hot, c, power) {
+  const { width: W, height: H, data: d } = im,
+    done = new Uint8Array(W * H),
+    spots = [];
+  for (let i = 0; i < hot.length; i++) {
+    if (hot[i] < 100 || done[i]) continue;
+    // all shining pixels that touch each other are one highlight
+    const a = [i];
+    done[i] = 1;
+    for (let j = 0; j < a.length; j++) {
+      const x = a[j] % W;
+      for (const k of [x ? a[j] - 1 : -1, x < W - 1 ? a[j] + 1 : -1, a[j] - W, a[j] + W])
+        if (hot[k] >= 100 && !done[k]) {
+          done[k] = 1;
+          a.push(k);
+        }
+    }
+    const mx = a.reduce((s, k) => s + (k % W), 0) / a.length,
+      my = a.reduce((s, k) => s + ((k / W) | 0), 0) / a.length,
+      far = (k) => (k % W - mx) ** 2 + (((k / W) | 0) - my) ** 2,
+      k = a.reduce((b, k) => (far(k) < far(b) ? k : b)),
+      x = k % W,
+      y = (k / W) | 0;
+    // only on something shiny, not on glowing shapes or sparks
+    if (!hit(...c.e, ...ray(c, ((x + 0.5) / W) * 2 - 1, 1 - ((y + 0.5) / H) * 2)) || hI < 0) continue;
+    const M = K.o[hI].m;
+    if (M.gloss >= 0.8 && M.refl >= 0.1 && !M.glow) spots.push({ x, y, n: a.length });
+  }
+  spots.sort((p, q) => q.n - p.n);
+  for (const { x, y, n } of spots.slice(0, 24)) {
+    // larger highlights get larger stars
+    const r = H * 0.045 * power ** 0.5 * cl(0.5 + Math.sqrt(n) / (H * 0.02), 0.5, 2);
+    around(im, x, y, r, (k, u, v) => {
+      const a = Math.abs(u),
+        b = Math.abs(v),
+        l = Math.max(a, b),
+        w = (0.7 + 0.05 * r * (1 - l) ** 2) / r; // thin tips, at least a pixel wide
+      lighten(d, k, [1, 1, 1], (1 - l) ** 1.5 * cl(1.5 - Math.min(a, b) / w, 0, 1) + 0.5 * cl(1 - Math.hypot(u, v) * 3, 0, 1) ** 2);
+    });
   }
 }
 // Scan lines, film grain or VHS on the finished picture. Everything is measured from

@@ -124,6 +124,8 @@ let S,
     cols: 256, // 0 = all colors
     dither: 1,
     bloom: 0, // soft halo around bright things
+    flare: 0, // circles from the sun and lamps
+    glint: 0, // stars on shiny highlights
     retro: "none", // old screen, film or video tape
     type: "image/png",
     leg: 3, // seconds from one saved camera to the next in a video
@@ -147,6 +149,8 @@ const OPT = {
   cols: { 256: "256, like in 1990", 64: "64", 16: "16", 0: "All" },
   dither: { 1: "On", 0: "Off" },
   bloom: { 0: "Off", 1: "Soft", 2: "Strong" },
+  flare: { 0: "Off", 1: "Soft", 2: "Strong" },
+  glint: { 0: "Off", 1: "Soft", 2: "Strong" },
   retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
   leg: { 1: "1 second", 2: "2 seconds", 3: "3 seconds", 5: "5 seconds", 10: "10 seconds" },
   move: { 0: "Off", 50: "Standard", 100: "Strong" },

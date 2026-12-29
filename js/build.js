@@ -291,6 +291,21 @@ function made(o) {
   if (MADE.size > 100) MADE.delete(MADE.keys().next().value);
   return D;
 }
+// ---------- bullet holes ----------
+// a bullet hole where this ray hits a shape, and the id of that shape; null if it misses
+function holeAt(ray) {
+  if (!hit(...ray) || hI < 0) return null;
+  const { id } = K.o[hI],
+    r = cl(Math.sqrt(K.b[hI * 4 + 3]) * 0.12, 0.04, 0.3),
+    o = fxObj("hole"),
+    // out of the surface, on the side that was hit
+    side = hx * ray[3] + hy * ray[4] + hz * ray[5] > 0 ? -1 : 1,
+    n = [hx * side, hy * side, hz * side];
+  o.s = [r, r * 0.17, r];
+  o.p = n.map((v, i) => ray[i] + ray[i + 3] * hT + v * o.s[1]);
+  Object.assign(o, aimAngles(n, "top"));
+  return { id, o };
+}
 // ---------- scatter ----------
 // Spreads copies of the shapes n, with bounds B, over the shapes `on` inside bounds A,
 // or over the floor if `on` is null. Copies never stand inside each other or inside

@@ -27,6 +27,7 @@ function matC(M) {
     gloss: M.gloss,
     k: M.k,
     glow: M.glow || 0,
+    flick: M.flick || 0,
     bend: M.bend || BEND,
     blur: M.blur || 0,
     bump: M.rise > 0 && M.bump != "none" ? M.bump : "",
@@ -162,10 +163,82 @@ const dirOf = (az, al) => {
   return [Si(az) * C(al), Si(al), C(az) * C(al)];
 };
 // The shapes that rays can hit, as `o`, and x, y, z and squared radius of each in one
-// list, `b`, which is much quicker to look through.
+// list, `b`, which is much quicker to look through. `tree` sorts them by place.
 function solids(a) {
   const o = a.filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh])).map(objC);
-  return { o, b: Float64Array.from(o.flatMap((q) => [...q.p, q.br])) };
+  return { o, b: Float64Array.from(o.flatMap((q) => [...q.p, q.br])), tree: treeOf(o) };
+}
+// Boxes inside boxes, so a ray can skip most shapes, like the tree of a model in meshOf().
+// Each node has 6 numbers in `bb`, its box, and 3 in `nd`: the second child, the first place
+// in `id` and the number of shapes. A node with children has -1, -2 or -3 there, for a split
+// along x, y or z, and its first child comes right after it.
+function treeOf(o) {
+  const id = o.map((_, i) => i),
+    bb = [],
+    nd = [],
+    // half the size of the box around each shape. Bent shapes can reach outside `s`
+    half = o.map(({ type, R, s, br }) =>
+      [0, 3, 6].map((k) =>
+        type == "mesh"
+          ? Math.sqrt(br)
+          : Math.abs(R[k]) * s[0] + Math.abs(R[k + 1]) * s[1] + Math.abs(R[k + 2]) * s[2],
+      ),
+    );
+  (function go(a, b) {
+    const me = nd.length,
+      n = id.slice(a, b),
+      lo = [0, 1, 2].map((k) => Math.min(...n.map((i) => o[i].p[k] - half[i][k]))),
+      hi = [0, 1, 2].map((k) => Math.max(...n.map((i) => o[i].p[k] + half[i][k])));
+    nd.push(0, a, b - a);
+    // a little larger, so rounding never hides an edge
+    bb.push(...lo.map((v) => v - 1e-3), ...hi.map((v) => v + 1e-3));
+    if (b - a <= 4) return;
+    const e = hi.map((v, k) => v - lo[k]),
+      ax = e.indexOf(Math.max(...e)),
+      m = (a + b) >> 1;
+    id.splice(a, b - a, ...n.sort((p, q) => o[p].p[ax] - o[q].p[ax]));
+    nd[me + 2] = -1 - ax;
+    go(a, m);
+    nd[me] = nd.length / 3;
+    go(m, b);
+  })(0, o.length);
+  return { id: Int32Array.from(id), bb: Float64Array.from(bb), nd: Int32Array.from(nd) };
+}
+// Fills `near` with the shapes whose boxes a ray meets before `far`, and returns how many.
+// The nearest boxes come first. meshHit() has a stack of its own.
+const near = new Int32Array(1024),
+  stack = new Int32Array(64);
+function meets(ox, oy, oz, dx, dy, dz, far) {
+  const { id, bb, nd } = K.tree,
+    ix = 1 / dx,
+    iy = 1 / dy,
+    iz = 1 / dz;
+  let n = 0,
+    sp = 1;
+  stack[0] = 0;
+  while (sp) {
+    const k = stack[--sp],
+      b = k * 6,
+      x0 = (bb[b] - ox) * ix,
+      x1 = (bb[b + 3] - ox) * ix,
+      y0 = (bb[b + 1] - oy) * iy,
+      y1 = (bb[b + 4] - oy) * iy,
+      z0 = (bb[b + 2] - oz) * iz,
+      z1 = (bb[b + 5] - oz) * iz;
+    if (
+      Math.max(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), 0) >
+      Math.min(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), far)
+    )
+      continue;
+    const c = nd[k * 3 + 2];
+    if (c < 0) {
+      const two = nd[k * 3],
+        first = (c == -1 ? dx : c == -2 ? dy : dz) >= 0;
+      stack[sp++] = first ? two : k + 1;
+      stack[sp++] = first ? k + 1 : two;
+    } else for (let i = nd[k * 3 + 1], e = i + c; i < e; i++) near[n++] = id[i];
+  }
+  return n;
 }
 function comp(S) {
   const w = S.w,
@@ -467,11 +540,12 @@ function hit(ox, oy, oz, dx, dy, dz) {
       hz = 0;
     }
   }
-  // ponytail: looks at every shape. With 1,000 of them that is most of the time, so
-  // sort them in a tree like the triangles in meshOf() if big scenes get common
-  const B = K.b;
-  for (let i = 0, j = 0; j < B.length; i++, j += 4) {
-    const x = ox - B[j],
+  const B = K.b,
+    n = meets(ox, oy, oz, dx, dy, dz, hT);
+  for (let m = 0; m < n; m++) {
+    const i = near[m],
+      j = i * 4,
+      x = ox - B[j],
       y = oy - B[j + 1],
       z = oz - B[j + 2],
       b = x * dx + y * dy + z * dz,
@@ -489,7 +563,8 @@ function hit(ox, oy, oz, dx, dy, dz) {
       ez = (R[2] * dx + R[5] * dy + R[8] * dz) / s[2];
     cM = o.mesh;
     const t = loc(o.type, ax, ay, az, ex, ey, ez, hT, false);
-    if (t < hT) {
+    // where two shapes touch, the first in the list shows
+    if (t < hT || (t == hT && t < 1e9 && i < hI)) {
       hT = t;
       hI = i;
       lx = ax + t * ex;
@@ -524,9 +599,12 @@ function shade(ox, oy, oz, d, far, lamp) {
   if (!K.shad) return 1;
   let L = 1;
   const B = K.b,
-    [dx, dy, dz] = d;
-  for (let i = 0, j = 0; j < B.length; i++, j += 4) {
-    const x = ox - B[j],
+    [dx, dy, dz] = d,
+    n = meets(ox, oy, oz, dx, dy, dz, far);
+  for (let m = 0; m < n; m++) {
+    const i = near[m],
+      j = i * 4,
+      x = ox - B[j],
       y = oy - B[j + 1],
       z = oz - B[j + 2],
       b = x * dx + y * dy + z * dz,
@@ -1052,6 +1130,9 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     gl = M.glass;
     gs = M.gloss;
     glow = M.glow;
+    // a broken sign: some places along it are dark
+    if (M.flick)
+      glow *= cl((noise(x * 2.3 + z * 1.7 + 40, y * 2.3 + z * 0.9 + 40) - M.flick) * 8 + 0.5, 0, 1);
     bend = M.bend;
     blur = M.blur;
     gs *= 1 - 0.6 * blur;

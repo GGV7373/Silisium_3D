@@ -19,16 +19,21 @@ The tests need [Node.js](https://nodejs.org) and nothing else. GitHub uses versi
 node tests/data.test.js
 node tests/glb.test.js
 node tests/workers.test.js
+node tests/browser.test.js
 ```
 
 | Test              | What it checks                                                            |
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, poses, placement and error messages           |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, retro filters the camera flight and motion blur |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, lens flare, star glints, bullet holes, neon flicker, retro filters the camera flight and motion blur |
+| `browser.test.js` | The preview looks like the ray tracer: every pattern, bump, floor and shape type. Also the buttons, mouse, keyboard, sliders and a render |
 
-There are no tests for the panel, the mouse or the WebGL preview. Check those in a
-browser.
+`browser.test.js` opens the page in Firefox or Chrome, without a window and with an empty profile
+of its own. It is skipped if there is no browser, or if the browser has no WebGL2 for the preview.
+The checks are in `tests/page.js`, which runs inside the page. If you add a pattern, bump, floor or
+shape type, it is compared by itself. For anything else that both renderers draw, add a line to
+`cases` there. Layers, scatter, camera flights and opening files are not tested in the browser.
 
 Every push to `main` runs the tests and publishes the site if they pass.
 
@@ -71,6 +76,7 @@ In `PARTS` in [js/objects.js](../js/objects.js).
 - A piece can also have `turn`, `tilt` and `roll`, in degrees.
 - `stretch: true` makes the Height slider stretch the middle and keep the ends.
 - `wide: true` gives separate Width and Length sliders, even with round pieces.
+- `air: true` puts the button under Effects, and the object around the camera's target.
 - Pieces cannot start as lamps. The user turns up **Light** afterwards.
 
 ### A world or sky
@@ -115,6 +121,7 @@ embers: {
 - `wide: true` is for weather that covers the scene.
 - `aim: "right"` is for effects that fly to the right instead of up, so **Aim at** turns them
   the right way.
+- `span: true` stretches the effect between two selected shapes. It must also have `aim: "right"`.
 
 ### A ready-made scene
 
@@ -161,7 +168,7 @@ pages opened from a folder.
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows and preview timing                         |
 | `workers.js`    | Spreads the final render over the processor cores                    |
-| `render.js`     | The Render button, bloom, retro filters, colors                        |
+| `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The four tabs and the image settings                                 |
@@ -189,6 +196,17 @@ working, so search before you name something.
 | `cl`      | Keep a number between two limits                                            |
 | `C`, `Si` | `Math.cos` and `Math.sin`                                                   |
 
+To be fast, the ray tracer gives its answers in global variables. The next call overwrites them, so
+copy what you need before you call anything else:
+
+| After                | Read                                                                  |
+| -------------------- | --------------------------------------------------------------------- |
+| `hit()`              | `hT` distance, `hI` place in `K.o` (-1 nothing, -2 the floor), `hx` `hy` `hz` which way the surface faces, `lx` `ly` `lz` the place on the shape |
+| `sky()`, `trace()`   | `r0` `g0` `b0` the color. After `trace()` also `gw`, how much it glows |
+| `tex()`, `texel()`   | `tr` `tg` `tb` the color                                              |
+| `bump()`             | `ux` `uy` `uz` how the surface tilts                                  |
+| `meets()`            | The list `near`, with as many places in `K.o` as it returns            |
+
 x is sideways, y is up and z points away from the viewer. The floor is at y = 0.
 
 ### From change to picture
@@ -202,7 +220,7 @@ edit S  →  change()  →  touch()    new preview on the next frame
 replaces that with a ray-traced preview. Without WebGL2, a coarse ray-traced picture is
 used right away.
 
-`render()` hands out strips of the picture to the workers, then adds bloom and
+`render()` hands out strips of the picture to the workers, then adds bloom, star glints, lens flare and
 the retro filter, then limits the colors. If workers fail, it draws on the page itself.
 
 For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
@@ -316,7 +334,7 @@ layer that new shapes go in.
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation) and `n` (hills, 0.5 to 12)               |
 | `light`          | Lamp strength, 0 to 16                                               |
-| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
+| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |
 | `clear`          | `true` if haze does not touch it                                     |

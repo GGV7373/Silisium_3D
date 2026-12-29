@@ -13,6 +13,7 @@ const workerCode = () => {
       tsd,
       loc,
       meshHit,
+      meets,
       hit,
       shade,
       fan,
@@ -35,7 +36,7 @@ const workerCode = () => {
     data = { TS, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
   return [
     '"use strict";',
-    "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128);",
+    "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128), near = new Int32Array(1024), stack = new Int32Array(64);",
     "let G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, ux, uy, uz, gw = 0;",
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),

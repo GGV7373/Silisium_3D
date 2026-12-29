@@ -132,26 +132,43 @@ const w2 = (e, v) => {
     [a, b] = AX[v];
   return [OV.c[a] + (x * OV.s * c.width) / c.height, OV.c[b] + y * OV.s];
 };
-function at(e, v) {
+// makes K ready and returns the ray under the pointer
+function aimRay(e, v) {
   K = comp({ w: S.w, o: canPick() });
   if (v == "p") {
-    const c = cc(),
-      d = ray(c, ...uv(e, v));
-    hit(...c.e, ...d);
-    if (hI < 0) return hitFx(...c.e, ...d, hT);
-  } else {
-    const [x, y] = w2(e, v);
-    K.fl = "none";
-    const r =
-      v == "t"
-        ? [x, 200, y, 0, -1, 0]
-        : v == "f"
-          ? [x, y, -200, 0, 0, 1]
-          : [200, y, x, -1, 0, 0];
-    hit(...r);
-    if (hI < 0) return hitFx(...r, hT);
+    const c = cc();
+    return [...c.e, ...ray(c, ...uv(e, v))];
   }
-  return hI >= 0 ? K.o[hI].id : null;
+  const [x, y] = w2(e, v);
+  K.fl = "none";
+  return v == "t"
+    ? [x, 200, y, 0, -1, 0]
+    : v == "f"
+      ? [x, y, -200, 0, 0, 1]
+      : [200, y, x, -1, 0, 0];
+}
+function at(e, v) {
+  const r = aimRay(e, v);
+  hit(...r);
+  return hI < 0 ? hitFx(...r, hT) : K.o[hI].id;
+}
+// Bullet holes: while `shoot` is on, a click on a shape makes one. The hole joins the
+// group of the shape, so they move together. False if the click missed.
+function shootAt(e, v) {
+  const h = holeAt(aimRay(e, v));
+  if (!h) return false;
+  if (!hasRoom(1)) return true;
+  const t = S.o.find((o) => o.id == h.id);
+  if (!t.g) {
+    t.g = newG();
+    t.gn = t.n || nameOf(t);
+  }
+  h.o.fx.v = 1 + (S.o.length % 50);
+  S.o.push(Object.assign(h.o, { g: t.g, gn: t.gn, l: t.l }));
+  commit();
+  panel();
+  touch();
+  return true;
 }
 const ppu = (v) => OC[v].clientHeight / 2 / OV.s;
 function snapTo(ax, v, refs, thr) {
@@ -219,7 +236,7 @@ const put = (d) => {
 view.addEventListener("pointerdown", (e) => {
   if (busy || shown) return;
   const v = paneOf(e);
-  if (!v) return;
+  if (!v || (shoot && !e.button && !pt.size && shootAt(e, v))) return;
   view.setPointerCapture(e.pointerId);
   pt.set(e.pointerId, e);
   sx = e.clientX;
@@ -465,7 +482,7 @@ view.addEventListener("mousedown", (e) => {
   if (e.button == 1) e.preventDefault();
 });
 view.addEventListener("dblclick", (e) => {
-  if (!busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
+  if (!shoot && !busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
 });
 view.addEventListener(
   "wheel",
@@ -496,6 +513,7 @@ addEventListener("keydown", (e) => {
   }
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
+  if (k == "escape" && shoot) return holeB.click();
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
   flyFast = e.shiftKey;
   if (plain && Object.hasOwn(FLY, k)) return hold(k);

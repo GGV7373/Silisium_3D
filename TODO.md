@@ -21,7 +21,7 @@
 ## Faster work
 
 - [x] ⭐ **Render just one part**: Only a part, in the window that Render opens (medium)
-- [ ] **Speed with many shapes**: each ray checks every shape. Use a tree like the one models have (medium)
+- [x] **Speed with many shapes**: each ray checks every shape. Use a tree like the one models have (medium)
 - [ ] **Room for bigger scenes**: large scenes come close to the limit of what the browser remembers. IndexedDB gives much more space (medium)
 
 ## Fun extras
@@ -64,9 +64,9 @@
 - [x] **Splatter**: drops and strings flying one way, for blood, slime or paint (small)
 - [x] ⭐ **Shockwave**: a flat ring of dust racing outwards, great with Explosion (small)
 - [x] **Flying debris**: chunks of rock and metal thrown out from a blast (small)
-- [ ] **Electric arcs**: short lightning jumping between two shapes (medium)
+- [x] **Electric arcs**: short lightning jumping between two shapes (medium)
 - [x] **Speed lines**: streaks behind something fast (small)
-- [ ] **Bullet holes**: small marks on the shape you click (large)
+- [x] **Bullet holes**: small marks on the shape you click (large)
 
 ## Effects: space and sci-fi
 
@@ -74,24 +74,24 @@
 - [x] **Rocket flame**: a long blue and orange jet with bright rings in it (small)
 - [x] **Galaxy**: a spiral of stars to hang in the sky (small)
 - [x] **Meteor**: a burning rock with a long tail (small)
-- [ ] **Hologram**: a cone of light with floating lines (medium)
-- [ ] **Force field**: a thin bubble with a hexagon pattern (medium)
+- [x] **Hologram**: a cone of light with floating lines (medium)
+- [x] **Force field**: a thin bubble with a hexagon pattern (medium)
 
 ## Effects: nature
 
-- [ ] **Northern lights**: glowing curtains across the sky (medium)
+- [x] **Northern lights**: glowing curtains across the sky (medium)
 - [x] **Falling leaves or petals** (small)
 - [x] **Embers**: slow glowing dots over a fire. The code is already an example in the developer guide (small)
 - [x] **Sandstorm**: drifting sand, perfect for Mars (small)
 
 ## Effects: pure 1990
 
-- [ ] ⭐ **Lens flare**: a row of colored circles from the sun or a lamp. Added to the finished picture, like bloom, so it is not an entry in `FX` (medium)
-- [ ] **Star glints**: small four-pointed stars on shiny chrome, also added to the finished picture (medium)
+- [x] ⭐ **Lens flare**: a row of colored circles from the sun or a lamp. Added to the finished picture, like bloom, so it is not an entry in `FX` (medium)
+- [x] **Star glints**: small four-pointed stars on shiny chrome, also added to the finished picture (medium)
 
 ## Effects: magic
 
-- [ ] ⭐ **Magic circle**: glowing rings and runes on the floor, good for spells (medium)
+- [x] ⭐ **Magic circle**: glowing rings and runes on the floor, good for spells (medium)
 - [x] **Fireball**: a burning ball with a tail, ready to throw (small)
 - [x] **Soul wisps**: pale ghost trails that curl upwards (small)
 - [x] **Healing glow**: soft green sparks rising around someone (small)
@@ -101,13 +101,13 @@
 
 - [x] **Steam jet**: a thin, hard blast from a pipe (small)
 - [x] **Welding sparks**: a tight spray that falls and bounces (small)
-- [ ] **Neon flicker**: makes a glowing sign look half broken (small)
+- [x] **Neon flicker**: makes a glowing sign look half broken (small)
 - [x] **Searchlights**: long beams sweeping the sky (small)
 - [x] **Fireworks**: big round bursts in several colors (small)
 
 ## Effects: dreamy 1990
 
 - [x] ⭐ **Warp stars**: stars stretched into lines, like jumping to light speed (small)
-- [ ] **Data rain**: falling green signs (medium)
-- [ ] **Floating shapes**: tiny chrome balls, cones and cubes hanging in the air (small)
-- [ ] **Underwater**: bubbles, light rays and drifting specks in one button (medium)
+- [x] **Data rain**: falling green signs (medium)
+- [x] **Floating shapes**: tiny chrome balls, cones and cubes hanging in the air (small)
+- [x] **Underwater**: bubbles, light rays and drifting specks in one button (medium)

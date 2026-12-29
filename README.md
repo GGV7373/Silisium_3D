@@ -39,7 +39,7 @@ again or to see the keyboard shortcuts.
 - **Bend** and **Twist** for shapes and small models
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D
 - A **Small world** of low-poly houses, trees, mountains, a volcano and more
-- Particle **Effects** such as smoke, fire, a water splash, fireworks, a portal, a galaxy, lightning and snow,
+- Particle **Effects** such as smoke, fire, a water splash, fireworks, a portal, a force field, northern lights, a magic circle, lightning and snow,
   which also show up in mirrors
 - Chrome, brushed steel, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or
   your own images. Save the ones you make under **My materials**
@@ -48,6 +48,8 @@ again or to see the keyboard shortcuts.
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, one of the choices you get
   when you press **Render**
+- **Lens flare** from the sun and lamps, and **star glints** on chrome
+- **Bullet holes** where you click, and **Neon flicker** for signs that look half broken
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
 - **Camera flight**: a video that flies from one saved camera to the next, with motion blur if you like

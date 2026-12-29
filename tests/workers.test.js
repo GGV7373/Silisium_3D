@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -34,7 +34,7 @@ D.MESH[skinned].pic.px = {
 // every pattern, shape and effect, on every floor
 const o = [];
 Object.keys(D.TX).forEach((t, i) =>
-  o.push(D.O("sphere", [i - 5, 0.5, 2], [0.5, 0.5, 0.5], { ...D.MATS.Glass, tex: t, blur: i % 3 ? 0 : 0.4, bump: Object.keys(D.BUMPS)[i % 4], glow: i % 2 ? 0.3 : 0 })),
+  o.push(D.O("sphere", [i - 5, 0.5, 2], [0.5, 0.5, 0.5], { ...D.MATS.Glass, tex: t, flick: i % 2 ? 0.5 : 0, blur: i % 3 ? 0 : 0.4, bump: Object.keys(D.BUMPS)[i % 4], glow: i % 2 ? 0.3 : 0 })),
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
@@ -440,6 +440,82 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.equal(red(16, 15), red(24, 15), "the halo is not even");
   assert.equal(red(20, 11), red(20, 19), "the halo is not even");
 }
+// lens flare: from a light in view, but not behind a shape, behind the camera or below the hills
+{
+  const flare = (saz, salt, o = [], w = {}) => {
+    const im = { width: 80, height: 60, data: new Uint8ClampedArray(80 * 60 * 4) };
+    D.set(D.comp({ w: D.W0({ planet: 0, mount: 0, saz, salt, ...w }), o }));
+    D.addFlare(im, D.cam(D.CAM({ yaw: 0, pitch: 0 }), 4 / 3), 1);
+    return im.data.reduce((s, v) => s + v, 0);
+  };
+  assert(flare(10, 10) > 0, "no flare from the sun");
+  assert.equal(flare(190, 10), 0, "flare from behind the camera");
+  assert.equal(flare(10, 10, [D.O("box", [0, 5, 5], [20, 20, 1], "Marble")]), 0, "flare through a wall");
+  assert.equal(flare(10, 10, [], { planet: 0.5, paz: 10, palt: 10 }), 0, "flare through the planet");
+  assert(flare(190, 10, [{ ...D.O("sphere", [1, 2, 0], [0.3, 0.3, 0.3], "Neon"), light: 2 }]) > 0, "no flare from a lamp");
+}
+// star glints: on a highlight of something shiny, and not on what glows or is dull
+{
+  const glint = (mat) => {
+    const im = { width: 80, height: 60, data: new Uint8ClampedArray(80 * 60 * 4) },
+      hot = new Uint8Array(80 * 60);
+    hot[30 * 80 + 40] = 255;
+    D.set(D.comp({ w: D.W0(), o: [D.O("box", [0, 1.55, 2], [2, 2, 2], mat)] }));
+    D.addGlints(im, hot, D.cam(D.CAM(), 4 / 3), 1);
+    return im.data.reduce((s, v) => s + v, 0);
+  };
+  assert(glint("Chrome") > 0, "no star on chrome");
+  for (const m of ["Neon", "Marble"]) assert.equal(glint(m), 0, "a star on " + m);
+}
+// the tree finds the same shape as looking at every one, also in an empty scene
+{
+  let s = 5;
+  const q = () => (s = (s * 16807) % 2147483647) / 2147483647,
+    types = ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus"],
+    o = Array.from({ length: 300 }, (_, i) => ({
+      ...D.O(types[i % 7], [q() * 16 - 8, q() * 6, q() * 16 - 8], [0.1 + q(), 0.1 + q(), 0.1 + q()], "Glass", q() * 360, q() * 90),
+      twist: i % 9 ? 0 : 120,
+    })),
+    K = D.comp({ w: D.W0({ floor: "none" }), o }),
+    // one leaf with every shape in it
+    all = { ...K, tree: { id: Int32Array.from(o.keys()), bb: Float64Array.of(-99, -99, -99, 99, 99, 99), nd: Int32Array.of(0, 0, 300) } };
+  let hits = 0;
+  for (let i = 0; i < 3000; i++) {
+    // every third ray is straight along an axis
+    const d = i % 3 ? [q() - 0.5, q() - 0.5, q() - 0.5] : [0, 0, 0].map((_, k) => (k == (i / 3) % 3 ? 1 : 0)),
+      l = Math.hypot(...d),
+      ray = [[q() * 20 - 10, q() * 6, q() * 20 - 10], d.map((v) => v / l)],
+      a = D.hit(K, ...ray);
+    assert.deepEqual(a, D.hit(all, ...ray), "the tree hides a shape");
+    assert(Math.abs(D.shade(K, ...ray) - D.shade(all, ...ray)) < 1e-12, "the tree hides a shadow");
+    if (a) hits++;
+  }
+  assert(hits > 500 && hits < 3000, "the rays test nothing");
+  assert.equal(D.hit(D.comp({ w: D.W0({ floor: "none" }), o: [] }), [0, 1, 0], [0, 0, 1]), null);
+}
+// a bullet hole lies on the surface, faces the one who shoots, and misses the floor
+{
+  D.set(D.comp({ w: D.W0(), o: [D.O("box", [0, 1, 0], [1, 1, 1], "Marble", 30)] }));
+  const { id, o } = D.holeAt([0, 1, -9, 0, 0, 1]),
+    q = D.objC(o),
+    out = [q.R[1], q.R[4], q.R[7]];
+  assert.equal(id, D.K().o[0].id);
+  assert(out[2] < -0.8 && Math.abs(out[1]) < 1e-9, "the hole faces the wrong way");
+  const under = o.p.map((v, i) => v - out[i] * o.s[1]);
+  assert(Math.abs(under[0]) < 1e-9 && Math.abs(under[2] + 1 / Math.cos(Math.PI / 6)) < 1e-6, "the hole is not on the surface");
+  assert.equal(D.holeAt([5, 3, 0, 0, -1, 0]), null, "a hole in the floor");
+}
+// neon flicker: some of the sign is dark and some is not, and 0 leaves it alone
+{
+  const line = (flick) => {
+    const K = D.comp({ w: D.W0(), o: [D.O("box", [0, 1, 0], [9, 0.2, 0.2], { ...D.MATS.Neon, flick })] });
+    return Array.from({ length: 80 }, (_, i) => D.at(K, [i / 5 - 8, 1, -5], [0, 0, 1]));
+  };
+  const on = line(0),
+    half = line(0.5);
+  assert.deepEqual(line(undefined), on);
+  assert(half.some((v, i) => v < on[i] - 0.1) && half.some((v, i) => Math.abs(v - on[i]) < 1e-9), "no flicker");
+}
 // undo, opening files and dragging; these parts of the page are cut out, since the rest
 // of their files needs a browser
 {
@@ -488,6 +564,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
   // own effects keep their settings, and bad ones are replaced
   {
     const own = (fx) => P.clean({ o: [{ type: "fx", fx: { k: "own", ...fx } }] }).o[0].fx,

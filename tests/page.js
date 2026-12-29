@@ -1,0 +1,189 @@
+"use strict";
+// Runs inside the page, see browser.test.js
+(async () => {
+  const log = [],
+    bad = [],
+    check = (ok, text) => ok || bad.push(text),
+    wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+    until = async (f, ms = 20000) => {
+      for (const t = Date.now(); Date.now() - t < ms; await wait(30)) if (f()) return true;
+      return false;
+    },
+    say = (ok, text) => fetch("/", { method: "POST", body: JSON.stringify({ ok, text }) });
+  try {
+    // ---------- the preview looks like the ray tracer ----------
+    const W = 160,
+      H = 120,
+      LIMIT = [4, 25], // for the average and the largest difference, from 0 to 255
+      N = 8, // compared in squares of N x N pixels, since edges are drawn differently
+      flat = { refl: 0, glass: 0, blur: 0, gloss: 0.4 },
+      quiet = { refl: false, shad: false, clouds: 0, stars: false },
+      pic = el("canvas", { width: W, height: H }).getContext("2d", { willReadFrequently: true });
+    // the average and the largest difference between them, from 0 to 255
+    function differ(w, o, view) {
+      load({ name: "test", w: W0({ ...quiet, ...w }), cam: CAM({ yaw: 0, pitch: 12, dist: 7, t: [0, 1.2, 0], ...view }), o });
+      K = comp(S);
+      const c = cam(S.cam, W / H),
+        a = new ImageData(W, H);
+      MD = 2;
+      rows(a, W, H, c, 0, H, 2);
+      glc.width = W;
+      glc.height = H;
+      GLS.draw(K, c);
+      GLS.sharp();
+      GLS.draw(K, c);
+      pic.drawImage(glc, 0, 0);
+      const b = pic.getImageData(0, 0, W, H).data;
+      let sum = 0,
+        top = 0;
+      for (let y = 0; y < H; y += N)
+        for (let x = 0; x < W; x += N)
+          for (let k = 0; k < 3; k++) {
+            let d = 0;
+            for (let j = 0; j < N; j++)
+              for (let i = 0; i < N; i++) {
+                const q = ((y + j) * W + x + i) * 4 + k;
+                d += a.data[q] - b[q];
+              }
+            d = Math.abs(d) / N / N;
+            sum += d;
+            top = Math.max(top, d);
+          }
+      return [sum / ((W * H * 3) / N / N), top];
+    }
+    const three = (m) => [
+        O("sphere", [-2.1, 1, 0], [0.95, 0.95, 0.95], m, 20),
+        O("box", [0, 1, 0], [0.8, 0.8, 0.8], m, 30),
+        O("cyl", [2.1, 1, 0], [0.8, 1, 0.8], m, 10),
+      ],
+      mat = (q) => ({ ...MATS.Plastic, ...flat, a: "#e0b040", b: "#204080", ...q }),
+      cases = {};
+    for (const tex in TX) if (tex != "image" && tex != "own") cases["pattern " + tex] = [{}, three(mat({ tex }))];
+    for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
+    for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
+    for (const type in TY)
+      if (!["mesh", "fx", "land"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+    cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
+    // the preview has no shapes in its reflections, so the floor must not mirror the ball
+    cases.mirror = [{ refl: true, frefl: 0 }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Chrome")]];
+    cases["blurry mirror with no floor"] = [{ refl: true, floor: "none" }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Brushed steel")]];
+    cases.glow = [{ sky: "night" }, three(mat({ glow: 0.8 }))];
+    cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
+    cases.haze = [{ haze: 3 }, three(mat())];
+    cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
+    cases["bent shape"] = [{}, [{ ...O("box", [0, 1.4, 0], [0.5, 1.3, 0.5], mat()), twist: 90, curve: 40 }]];
+    for (const k of ["smoke", "sparks", "confetti", "bubbles"]) cases["effect " + k] = [{}, [fxObj(k)]];
+    if (GLS?.ok) {
+      const all = Object.entries(cases).map(([n, q]) => [n, ...differ(...q)]);
+      for (const [n, mean, top] of all) check(mean < LIMIT[0] && top < LIMIT[1], `The preview differs from the ray tracer: ${n}, ${mean.toFixed(1)} on average and ${top.toFixed(0)} at most`);
+      all.sort((p, q) => q[2] - p[2]);
+      log.push(`Preview compared for ${all.length} things. Largest difference: ` + all.slice(0, 3).map(([n, m, t]) => `${n} ${m.toFixed(1)}/${t.toFixed(0)}`).join(", "));
+    } else log.push("SKIPPED: this browser has no WebGL2, so the preview is not compared.");
+
+    // ---------- the interface ----------
+    window.confirm = () => true;
+    view.setPointerCapture = () => {}; // made up pointers cannot be captured
+    const press = (text, box = document) => {
+        const b = [...box.querySelectorAll("button")].find((b) => b.textContent.trim() == text);
+        if (!b) throw Error(`no button "${text}"`);
+        b.click();
+      },
+      point = (type, [x, y], more) =>
+        view.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y, ...more })),
+      key = (k, more) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...more })),
+      // where point p of the scene is on the screen, in the 3D view
+      where = (p) => {
+        const [u, v] = proj(cc(), p),
+          r = view.getBoundingClientRect();
+        return [r.left + ((u + 1) / 2) * r.width, r.top + ((1 - v) / 2) * r.height];
+      },
+      click = (p) => {
+        point("pointerdown", p);
+        point("pointerup", p);
+      },
+      fresh = (o) => {
+        load({ name: "test", w: W0(quiet), cam: CAM({ yaw: 0, pitch: 10, dist: 9, t: [0, 1, 0] }), o });
+        mark();
+        un.length = re.length = 0;
+        panel();
+      };
+    press("3D", $("vb"));
+    // every button that adds something
+    for (const set of ["Basic", "Small world", "Effects"]) {
+      press(set, $("sets"));
+      for (const b of [...$("add").children]) {
+        const n = b.textContent;
+        if (n == "Own file" || n == "Bullet holes") continue;
+        fresh([]);
+        b.click();
+        check(S.o.length > 0, `"${n}" adds nothing`);
+        check(selO().length == S.o.length, `"${n}" is not selected`);
+        check(un.length == 1, `"${n}" is not one undo step`);
+      }
+    }
+    // selecting, moving and undoing
+    const two = () => fresh([O("box", [-2, 1, 0], [1, 1, 1], "Marble"), O("sphere", [2, 1, 0], [1, 1, 1], "Gold")]);
+    two();
+    click(where([2, 1, 0]));
+    check(cur() == S.o[1], "a click does not select the sphere");
+    const from = where([2, 1, -0.6]);
+    point("pointerdown", from);
+    point("pointermove", [from[0] - 30, from[1]]);
+    point("pointermove", [from[0] - 60, from[1]]);
+    point("pointerup", [from[0] - 60, from[1]]);
+    check(S.o[1].p[0] < 1.8 && S.o[0].p[0] == -2, "dragging does not move just the sphere");
+    $("undo").click();
+    check(S.o[1].p[0] == 2, "undo does not move it back");
+    $("redo").click();
+    check(S.o[1].p[0] < 1.8, "redo does nothing");
+    key("Delete");
+    check(S.o.length == 1, "Delete does not delete");
+    // bullet holes
+    two();
+    press("Effects", $("sets"));
+    press("Bullet holes", $("add"));
+    click(where([-2, 1, -1]));
+    click(where([-2.3, 1.3, -1]));
+    check(S.o.length == 4 && S.o[3].fx?.k == "hole" && S.o[3].g == S.o[0].g, "no bullet holes in the box");
+    key("Escape");
+    click(where([2, 1, 0]));
+    check(S.o.length == 4, "Esc does not stop the bullet holes");
+    // electric arcs between two shapes
+    two();
+    sel = S.o[0].id;
+    ms.add(S.o[1].id);
+    press("Electric arcs", $("add"));
+    check(Math.abs(S.o[2]?.s[0] - 2) < 1e-6, "the arcs do not reach both shapes");
+    // every slider and menu in the panel can be changed
+    fresh([O("box", [0, 1, 0], [1, 1, 1], "Neon")]);
+    for (const id of ["ff", "ft", "fw"]) {
+      const count = $(id).querySelectorAll("input[type=range]").length;
+      check(count > 3, `no sliders in ${id}`);
+      for (let i = 0; i < count; i++) {
+        const s = $(id).querySelectorAll("input[type=range]")[i];
+        if (!s) continue;
+        s.value = (+s.min + +s.max) / 2;
+        s.dispatchEvent(new Event("input", { bubbles: true }));
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    check(S.o[0].mat.flick == 0.5 && S.o[0].mat.refl == 0.5, "the sliders do not change the material");
+    commit();
+    check(JSON.stringify(clean(copy(S)).o[0].mat) == JSON.stringify(cleanMat(S.o[0].mat)), "a material setting is lost when saving");
+    // a finished picture
+    two();
+    Object.assign(OUT, { scale: 1, size: "320x240", bloom: 1, flare: 1, glint: 1, retro: "vhs" });
+    $("render").click();
+    check($("rend").open, "Render does not open the window");
+    $("go").click();
+    check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the render does not finish");
+    $("back").click();
+    check(!$("res") && !shown, "Back to scene does nothing");
+    await wait(600); // the ray-traced preview
+    log.push("Buttons, mouse, keyboard, panel and render checked.");
+  } catch (e) {
+    bad.push("page.js stopped: " + e.message + "\n" + e.stack);
+  }
+  bad.push(...errors.map((e) => "Error in the page: " + e));
+  say(!bad.length, [...bad, ...log, bad.length ? "" : "The page and the preview are OK."].join("\n"));
+})();

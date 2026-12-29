@@ -702,6 +702,15 @@ function materialUI(T, M, al, own) {
     () => M.glow || 0,
     al((M, v) => (M.glow = cl(v, 0, 1))),
   );
+  slider(
+    T,
+    "Neon flicker",
+    0,
+    1,
+    0.05,
+    () => M.flick || 0,
+    al((M, v) => (M.flick = cl(v, 0, 1))),
+  );
 }
 function panel() {
   fid = 0;
@@ -1148,6 +1157,8 @@ function panel() {
   );
   out(Y, "Colors", "cols");
   out(Y, "Bloom", "bloom");
+  out(Y, "Lens flare", "flare");
+  out(Y, "Star glints", "glint");
   out(Y, "Retro filter", "retro");
   out(Z, "File type", "type");
   D = sec(Y, "Quality", "More render settings");

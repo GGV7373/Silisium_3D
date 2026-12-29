@@ -18,6 +18,7 @@ const mixC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // a, b: colors
 // wide: true for weather that covers the scene
 // aim:  the side it flies towards, if that is not the top; see SIDES
+// span: true if it stretches between two selected shapes; it must point right
 // num:  number of steps at normal amount
 // make: called with add, num, random and both colors. Coordinates go from -1 to 1
 //       inside the box. add(x, y, z, radius, color, strength, kind)
@@ -946,6 +947,281 @@ const FX = {
           add(x + (to - x) * t, -0.97 + 1.9 * t, z * t, 0.035 + 0.15 * t, mixC(A, B, t), (0.3 * (1 - t)) / (1 + 2.5 * t), GLOW);
         }
       }
+    },
+  },
+  arcs: {
+    n: "Electric arcs",
+    icon: '<circle cx="4" cy="14" r="2.500"/><circle cx="24" cy="14" r="2.500"/><path d="M6 13l4-5 3 5 3-6 2 5 4 1M6 15l4 4 3-3 4 5 2-5 3-1"/>',
+    size: [4, 0.9, 0.9],
+    a: "#ffffff",
+    b: "#5aa8ff",
+    aim: "right",
+    span: true,
+    num: 5,
+    make(add, n, q, A, B) {
+      for (const x of [-1, 1]) add(x, 0, 0, 0.4, B, 0.6, GLOW);
+      for (let i = 0; i < n; i++) {
+        // out from one end, crooked and bent to one side, and back together at the other
+        const a = q() * 2 * PI,
+          bow = 0.15 + 0.6 * q(),
+          thin = i ? 0.5 + 0.4 * q() : 1,
+          path = Array.from({ length: 25 }, (_, k) => {
+            const w = Si((k / 24) * PI);
+            return [k / 12 - 1, w * (C(a) * bow + (q() - 0.5) * 0.45), w * (Si(a) * bow + (q() - 0.5) * 0.45)];
+          });
+        for (let k = 0; k < 240; k++) {
+          const p = mixC(path[(k / 10) | 0], path[((k / 10) | 0) + 1], (k % 10) / 10);
+          add(...p, 0.03 * thin, A, 0.45, GLOW);
+          if (k % 5 == 0) add(...p, 0.17 * thin, B, 0.2, GLOW);
+        }
+      }
+    },
+  },
+  hologram: {
+    n: "Hologram",
+    icon: '<path d="M12 24L3 5M16 24l9-19M10 25h8"/><ellipse cx="14" cy="5" rx="11" ry="2.500"/><ellipse cx="14" cy="11" rx="8" ry="2"/><ellipse cx="14" cy="17" rx="5" ry="1.500"/>',
+    size: [2.2, 2.8, 2.2],
+    a: "#d8fbff",
+    b: "#25b4ff",
+    num: 15,
+    make(add, n, q, A, B) {
+      const wide = (t) => 0.1 + 0.82 * t;
+      add(0, -0.97, 0, 0.3, B, 0.8, GLOW);
+      add(0, -0.97, 0, 0.12, A, 1, GLOW);
+      // the light, and its edge
+      for (let k = 0; k < 40; k++) {
+        const t = k / 40;
+        add(0, t * 1.93 - 0.97, 0, wide(t) * 1.15, B, 0.05 * (1.2 - t), GLOW);
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i * PI) / 5;
+        for (let k = 0; k < 60; k++) {
+          const t = k / 60;
+          add(C(a) * wide(t), t * 1.93 - 0.97, Si(a) * wide(t), 0.02, B, 0.3 * (1 - t), GLOW);
+        }
+      }
+      // lines around it, each with a gap where the picture is bad
+      for (let i = 0; i < n; i++) {
+        const t = 0.15 + (0.85 * (i + 0.6 * q())) / n,
+          gap = q() * 2 * PI,
+          l = 2 * PI - 1.6 * q(),
+          m = Math.ceil(l * wide(t) * 30),
+          s = 0.25 + 0.4 * q();
+        for (let k = 0; k < m; k++) {
+          const a = gap + (l * k) / m;
+          add(C(a) * wide(t), t * 1.93 - 0.97, Si(a) * wide(t), 0.024, mixC(B, A, 0.4), s, GLOW);
+        }
+      }
+    },
+  },
+  field: {
+    n: "Force field",
+    icon: '<circle cx="14" cy="14" r="11.500"/><path d="M14 9l4.500 2.500v5L14 19l-4.500-2.500v-5zM14 9V2.500M18.500 11.500l5.500-3M18.500 16.500l5.500 3M14 19v6.500M9.500 16.500l-5.500 3M9.500 11.500l-5.500-3"/>',
+    size: [3, 3, 3],
+    a: "#c8f4ff",
+    b: "#2a8cff",
+    num: 3,
+    make(add, n, q, A, B) {
+      // a ball made of 20 triangles, each cut into n x n small ones. Lines from the middle
+      // of every small one to its edges make hexagons.
+      const g = (1 + Math.sqrt(5)) / 2,
+        V = [-1, 1].flatMap((s) => [-g, g].flatMap((t) => [[0, s, t], [s, t, 0], [t, 0, s]])),
+        near = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) < 2.1,
+        mid = (...p) => [0, 1, 2].map((i) => p.reduce((s, v) => s + v[i], 0) / p.length),
+        dots = Math.ceil(20 / n),
+        cell = (...p) => {
+          const m = mid(...p),
+            s = 0.2 + 0.6 * q() ** 2;
+          for (let e = 0; e < 3; e++)
+            for (let k = 0; k < dots; k++) {
+              const d = mixC(m, mid(p[e], p[(e + 1) % 3]), (k + 0.5) / dots),
+                l = 0.97 / Math.hypot(...d);
+              add(...d.map((v) => v * l), 0.015, mixC(B, A, s), s, GLOW);
+            }
+        };
+      V.forEach((a, i) =>
+        V.forEach((b, j) =>
+          V.forEach((c, k) => {
+            if (!(i < j && j < k && near(a, b) && near(b, c) && near(a, c))) return;
+            const at = (x, y) => a.map((v, i) => (v * (n - x - y) + b[i] * x + c[i] * y) / n);
+            for (let x = 0; x < n; x++)
+              for (let y = 0; x + y < n; y++) {
+                cell(at(x, y), at(x + 1, y), at(x, y + 1));
+                if (x + y < n - 1) cell(at(x + 1, y + 1), at(x + 1, y), at(x, y + 1));
+              }
+          }),
+        ),
+      );
+      // the thin film, which is brightest along the edge
+      for (let i = 0; i < 260; i++) {
+        const y = 1 - (2 * (i + 0.5)) / 260,
+          l = Math.sqrt(1 - y * y);
+        add(C(i * 2.39996) * l * 0.95, y * 0.95, Si(i * 2.39996) * l * 0.95, 0.17, B, 0.07, GLOW);
+      }
+    },
+  },
+  aurora: {
+    n: "Northern lights",
+    icon: '<path d="M3 20q4-6 8-3t8-1 6-4M3 20V9M7 16V4M11 17V6M15 18V5M19 16V3M22 14V4M25 12V5"/>',
+    size: [34, 14, 16],
+    a: "#4dffa0",
+    b: "#8a4dff",
+    wide: true,
+    num: 3,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const z = n > 1 ? (i / (n - 1)) * 1.3 - 0.65 : 0,
+          [a, b, c, d] = [q(), q(), q(), q()].map((v) => v * 2 * PI),
+          low = -0.3 + 0.3 * q();
+        for (let j = 0; j < 150; j++) {
+          // folds along the way, and rays that are brighter and taller than others
+          const x = (j / 149) * 2 - 1,
+            ray = 0.5 + 0.25 * Si(x * 31 + c) + 0.25 * Si(x * 53 + d),
+            s = (0.35 + 0.65 * ray) * (1 - x * x) * (0.65 + 0.35 * Si(x * 5 + d)),
+            h = 0.45 + 0.4 * ray,
+            y = low + 0.1 * Si(x * 3 + b);
+          for (let k = 0; k < 9; k++) {
+            const t = k / 9;
+            add(x, y + h * t, z + 0.22 * Si(x * 4 + a) + 0.07 * Si(x * 11 + b), 0.056, mixC(A, B, t ** 0.8), 0.36 * s * (1 - t) ** 1.4 * Math.min(1, t * 6 + 0.3), GLOW);
+          }
+        }
+      }
+    },
+  },
+  circle: {
+    n: "Magic circle",
+    icon: '<ellipse cx="14" cy="16" rx="12" ry="8"/><ellipse cx="14" cy="16" rx="8.500" ry="5.500"/><path d="M14 10.500l7 8H7zM14 21.500l7-8H7zM6 5v3M14 2v3M22 5v3"/>',
+    size: [3.6, 0.9, 3.6],
+    a: "#ffe9a8",
+    b: "#ff6a1e",
+    num: 14,
+    make(add, n, q, A, B) {
+      let i = 0;
+      const dot = (x, z, s = 1) => {
+          add(x, -0.94, z, 0.02 * s, A, 0.55, GLOW);
+          if (i++ % 5 == 0) add(x, -0.9, z, 0.1, B, 0.22, GLOW);
+        },
+        line = ([x, z], [u, v], s) => {
+          const m = Math.ceil(Math.hypot(u - x, v - z) / 0.02) || 1;
+          for (let k = 0; k <= m; k++) dot(x + ((u - x) * k) / m, z + ((v - z) * k) / m, s);
+        },
+        ring = (d) => {
+          const m = Math.ceil((2 * PI * d) / 0.02);
+          for (let k = 0; k < m; k++) dot(C((k * 2 * PI) / m) * d, Si((k * 2 * PI) / m) * d);
+        },
+        turn = q() * PI,
+        tip = (k) => [C(turn + (k * PI) / 3) * 0.7, Si(turn + (k * PI) / 3) * 0.7];
+      [0.97, 0.73, 0.7, 0.33, 0.12].forEach(ring);
+      for (let k = 0; k < 6; k++) line(tip(k), tip(k + 2));
+      // runes: a few strokes between points in a small grid
+      for (let k = 0; k < n; k++) {
+        const a = turn + (k * 2 * PI) / n,
+          at = () => {
+            const u = (Math.floor(q() * 3) - 1) * 0.045,
+              d = 0.85 + (Math.floor(q() * 3) - 1) * 0.065;
+            return [C(a) * d - Si(a) * u, Si(a) * d + C(a) * u];
+          };
+        let p = [C(a) * 0.785, Si(a) * 0.785];
+        line(p, [C(a) * 0.915, Si(a) * 0.915], 0.8);
+        for (let j = 0; j < 3; j++) line(p, (p = at()), 0.8);
+      }
+      // light and sparks that rise from it
+      add(0, -0.9, 0, 0.9, B, 0.12, GLOW);
+      for (let k = 0; k < n * 5; k++) {
+        const a = q() * 2 * PI,
+          d = Math.sqrt(q()) * 0.95,
+          t = q() ** 1.5;
+        add(C(a) * d, t * 1.9 - 0.95, Si(a) * d, 0.018 * (1 - 0.5 * t), A, 0.8 * (1 - 0.6 * t), GLOW);
+      }
+    },
+  },
+  data: {
+    n: "Data rain",
+    icon: '<path d="M4 3h3v4H4zM4 11h3M4 15h3v4H4zM12 7h3v4h-3zM12 15v4h3M12 23h3M20 3v4h3M20 11h3v4h-3zM21 19v5"/>',
+    size: [9, 6, 3],
+    a: "#e4ffe8",
+    b: "#18d848",
+    num: 34,
+    make(add, n, q, A, B) {
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.2 + 0.6 * q()) / n) * 1.94 - 0.97,
+          z = q() * 1.9 - 0.95,
+          len = 7 + Math.floor(q() * 12),
+          low = q() * 1.3 - 0.95;
+        // signs of 4 x 5 dots, the lowest is the newest; divided by the shape of the box
+        for (let j = 0; j < len; j++) {
+          const y = low + j * 0.088;
+          if (y > 0.93) break;
+          for (let k = 0; k < 20; k++)
+            if (q() < 0.55)
+              add(x + (k % 4) * 0.0085, y + (k >> 2) * 0.0128, z, 0.0088, j ? B : A, j ? 0.85 * (1 - j / len) : 1, GLOW);
+        }
+        add(x + 0.013, low + 0.026, z, 0.06, B, 0.4, GLOW);
+      }
+    },
+  },
+  underwater: {
+    n: "Underwater",
+    icon: '<path d="M2 4q3-3 6 0t6 0 6 0 6 0M9 8L4 22M15 8l-3 15"/><circle cx="21" cy="12" r="3"/><circle cx="18" cy="19" r="2"/><circle cx="23" cy="23" r="1.500"/>',
+    size: [12, 7, 10],
+    a: "#d8fbff",
+    b: "#2f8fc0",
+    wide: true,
+    num: 130,
+    make(add, n, q, A, B) {
+      // rays from the surface, all with the same slant
+      for (let i = 0; i < n / 16; i++) {
+        const x = q() * 1.7 - 1,
+          z = q() * 1.8 - 0.9,
+          w = 0.05 + 0.07 * q();
+        for (let k = 0; k < 60; k++) {
+          const t = k / 60;
+          add(x + 0.3 * t, 1 - 2 * t, z, w * (1 + t), mixC(A, B, t), 0.075 * (1 - t) ** 0.8, GLOW);
+        }
+      }
+      // murky water
+      for (let i = 0; i < n / 5; i++) add(q() * 2 - 1, q() * 1.8 - 0.9, q() * 2 - 1, 0.35 + 0.2 * q(), B, 0.09, SOFT);
+      // bubbles in wobbling rows that grow on the way up
+      for (let i = 0; i < n / 22; i++) {
+        const x = q() * 1.7 - 0.85,
+          z = q() * 1.7 - 0.85,
+          a = q() * 2 * PI;
+        for (let k = 0; k < 9; k++) {
+          const t = (k + 0.7 * q()) / 9;
+          add(x + 0.03 * Si(a + t * 9), t * 1.9 - 0.95, z + 0.03 * C(a + t * 9), (0.008 + 0.022 * t) * (0.6 + 0.8 * q()), A, 0.9, BUBBLE);
+        }
+      }
+      for (let i = 0; i < n; i++) add(q() * 2 - 1, q() * 2 - 1, q() * 2 - 1, 0.003 + 0.004 * q(), A, 0.7, SOFT);
+    },
+  },
+  // put where the user clicks, see holeAt() in build.js; its underside is on the surface
+  hole: {
+    n: "Bullet hole",
+    icon: '<circle cx="14" cy="14" r="4"/><path d="M14 10l-1-8M17 11l6-6M18 15l8 2M16 18l3 7M12 18l-5 6M10 15l-8 1M11 11L5 6"/>',
+    size: [0.4, 0.07, 0.4],
+    a: "#c9c2b6",
+    b: "#0b0908",
+    num: 7,
+    make(add, n, q, A, B) {
+      add(0, -0.5, 0, 1.1, B, 0.45, SOFT);
+      // cracks
+      for (let i = 0; i < n; i++) {
+        let a = ((i + 0.7 * q()) / n) * 2 * PI;
+        const l = 0.55 + 0.45 * q();
+        for (let k = 0; k < 26; k++) {
+          const t = k / 26,
+            d = 0.25 + (l - 0.25) * t;
+          a += (q() - 0.5) * 0.09;
+          add(C(a) * d, -0.7, Si(a) * d, 0.1 * (1 - 0.75 * t), B, 0.9, HARD);
+        }
+      }
+      // torn edge around the hole
+      for (let i = 0; i < 26; i++) {
+        const a = (i * 2 * PI) / 26,
+          d = 0.3 + 0.05 * q();
+        add(C(a) * d, 0, Si(a) * d, 0.16 + 0.07 * q(), A.map((v) => v * (0.6 + 0.4 * q())), 1, HARD);
+      }
+      for (let i = 0; i < 12; i++) add(C(i) * 0.12, 0.6, Si(i) * 0.12, 0.32, B, 1, HARD);
     },
   },
   // built by the user: how the dots move, what they look like, tail, fall and spread

@@ -39,7 +39,7 @@ const partB = (n) =>
   ib(n, PARTS[n].icon, () => {
     if (busy) return;
     const a = build(n, newG()),
-      [X, Z] = spot(bnds(a));
+      [X, Z] = PARTS[n].air ? [S.cam.t[0], S.cam.t[2]] : spot(bnds(a));
     move(a, X, 0, Z);
     if (!insert(a)) return;
     say(
@@ -50,11 +50,26 @@ const partB = (n) =>
           : "All the parts are grouped."),
     );
   });
+// the middles of the shapes or groups in n, if there are exactly two
+function between2(n) {
+  const a = [...new Set(n.map((o) => o.g || o))].map((k) => {
+    const [lo, hi] = bnds(n.filter((o) => (o.g || o) == k));
+    return lo.map((v, i) => (v + hi[i]) / 2);
+  });
+  return a.length == 2 && a;
+}
 // adds the effects a, which stand around the middle of the floor
 function insertFx(a) {
   const n = selO().filter((q) => q.type != "fx");
   if (a.every((o) => FX[o.fx.k].wide)) move(a, S.cam.t[0], 0, S.cam.t[2]);
-  else if (n.length) {
+  else if (a.length == 1 && FX[a[0].fx.k].span && between2(n)) {
+    // from the middle of one selected shape to the middle of the other
+    const [p, q] = between2(n),
+      [o] = a;
+    o.p = p.map((v, i) => (v + q[i]) / 2);
+    o.s[0] = Math.max(Math.hypot(...p.map((v, i) => v - q[i])) / 2, 0.05);
+    aimAt(a, o.p, q, "right");
+  } else if (n.length) {
     // on top of the selected shape
     const [lo, hi] = bnds(n);
     move(a, (lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2);
@@ -69,8 +84,22 @@ const fxB = (k) =>
     if (busy) return;
     if (!insertFx([fxObj(k)])) return;
     if (k == "own") return say("Own effect added. Choose Movement and Dots under Shape, and save it when you like it.");
+    if (FX[k].span) return say(FX[k].n + " added. Select two shapes first to make it jump between them.");
     say(FX[k].n + " added. Change the color, amount and more under Shape.");
   });
+// turns making bullet holes on and off; see shootAt() in input.js
+let shoot = false;
+const holeB = ib("Bullet holes", FX.hole.icon, () => {
+  if (busy) return;
+  shoot = !shoot;
+  holeB.setAttribute("aria-pressed", shoot);
+  say(
+    shoot
+      ? "Click a shape to make a hole in it. Press Bullet holes again or Esc to stop."
+      : "No more bullet holes.",
+  );
+});
+holeB.setAttribute("aria-pressed", false);
 const isSmall = (n) => !!PARTS[n].small;
 const basic = [
   ...Object.keys(IC).map((t) =>
@@ -99,7 +128,7 @@ const basic = [
     }),
   ),
   ...Object.keys(PARTS)
-    .filter((n) => !isSmall(n))
+    .filter((n) => !isSmall(n) && !PARTS[n].air)
     .map(partB),
   ib("Own file", '<path d="M6 3h11l5 5v17H6zM14 21v-9M10 15l4-4 4 4"/>', () =>
     $("own").click(),
@@ -185,7 +214,11 @@ function mineSet() {
 const SETS = {
   Basic: basic,
   "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
-  Effects: ["own", ...Object.keys(FX).filter((k) => k != "own")].map(fxB),
+  Effects: [
+    ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].map(fxB),
+    ...Object.keys(PARTS).filter((n) => PARTS[n].air).map(partB),
+    holeB,
+  ],
   "My effects": mineSet,
 };
 function showSet(k) {

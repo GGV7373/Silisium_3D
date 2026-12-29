@@ -183,6 +183,21 @@ colors for slime or paint.
 **Warp stars** are lines straight ahead, so look along them: from the front they all come from one
 point. **Galaxy** starts on the floor. Make it large and move it far up and away.
 
+**Electric arcs** can jump between two shapes: select both, then press the button. If you move the
+shapes, delete the arcs and add them again.
+
+**Bullet holes** is a tool. Press it, then click a shape in any view to make a hole there. Press it
+again or Esc to stop. The holes are grouped with the shape, so they follow it. To change just one
+of them, press it under **Parts**.
+
+**Force field** goes around something: put it in the same place and make it larger. **Amount** gives
+smaller hexagons. **Northern lights** belongs far away, so move it back with **Depth**.
+**Underwater** looks best in a blue world with no floor. **Floating shapes** are real chrome shapes
+in a group, so you change them under **Texture**.
+
+**Neon flicker** is a slider under **Texture**. It makes parts of a glowing shape go dark, like a
+broken sign. Which parts depends on where the shape is, so move it a little to change them.
+
 ### Make your own effect
 
 1. Under **Effects**, press **Own effect**.
@@ -243,6 +258,10 @@ settings**, set **Smooth edges** to **Extra smooth**.
 
 **A worn video tape.** Press **Render**, set **Retro filter** to **VHS tape** and **Bloom** to
 **Soft**, then press **Start render**.
+
+**Lens flare.** Press **Render** and turn on **Lens flare**. It needs the sun or a lamp in view, and
+nothing in front of it. The sun is often behind you, so change its **Direction** under
+**World > Sun** until it is in the picture.
 
 **A camera flight.**
 
@@ -377,13 +396,15 @@ file. **File type** is beside
 | Detail       | **Sharp** draws every pixel. **Chunky pixels** draws a small picture and enlarges it, which is also much faster |
 | Colors       | 256, 64 or 16 colors chosen to fit the picture, or all of them           |
 | Bloom        | A halo around glowing and very bright things                             |
+| Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |
+| Star glints  | Small stars on the highlights of shiny shapes, such as chrome and gold   |
 | Retro filter | Scan lines like an old screen, film grain, or a worn VHS tape            |
 | File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
 | Smooth edges | Extra rays along the edges. **Off** is fastest                           |
 | Reflections  | How many times light bounces. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Bloom, retro filters, limited colors and dithering only show in the finished picture.
+Bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
