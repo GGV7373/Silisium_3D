@@ -154,7 +154,7 @@ pages opened from a folder.
 | `workers.js`    | Spreads the final render over the processor cores                    |
 | `render.js`     | The Render button, bloom, retro filters, colors                        |
 | `history.js`    | Undo, saving in the browser and the selection                        |
-| `panel.js`      | The four tabs                                                        |
+| `panel.js`      | The four tabs and the image settings                                 |
 | `toolbar.js`    | The buttons under the picture                                        |
 | `files.js`      | Opening, saving and checking files                                   |
 | `input.js`      | Mouse, touch and keyboard                                            |

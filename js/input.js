@@ -476,7 +476,7 @@ view.addEventListener(
   { passive: false },
 );
 addEventListener("keydown", (e) => {
-  if ($("help").open) return;
+  if ($("help").open || $("rend").open) return;
   const k = e.key.toLowerCase(),
     plain = !(e.ctrlKey || e.metaKey || e.altKey);
   if (k == "escape" && busy) return render();
@@ -484,7 +484,11 @@ addEventListener("keydown", (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
   flyFast = e.shiftKey;
   if (plain && Object.hasOwn(FLY, k)) return hold(k);
-  if (plain && k == "r") return render();
+  if (plain && k == "r") {
+    // or the same key press could reach the window that opens
+    e.preventDefault();
+    return askRender();
+  }
   if (plain && k == "f") return center();
   if (plain && k == "?") return $("help").showModal();
   if (plain && k >= "1" && k <= "5")

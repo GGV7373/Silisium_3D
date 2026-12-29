@@ -17,7 +17,8 @@ Open <https://ggv7373.github.io/Silisium_3D/>. There is nothing to install.
    **Chrome**.
 4. **Choose a world.** Open the **World** tab and press a picture. This changes the
    sky and floor, not your shapes.
-5. **Make the picture.** Press the red **Render** button and wait.
+5. **Make the picture.** Press the red **Render** button. Choose how the picture should
+   look, or go straight to **Start render**, and wait.
 6. **Keep it.** Press **Save image**, or **Back to scene** to go on working.
 
 Made a mistake? Press **Undo**. It remembers the last 60 changes.
@@ -45,7 +46,8 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
   - **Shape**: position, size and angle, and a list of everything in the scene
   - **Texture**: surfaces and light
   - **World**: sky, planet, sun, floor and camera
-  - **File**: image settings, ready-made scenes, and saving and opening scenes
+  - **File**: saving and opening scenes, and ready-made scenes
+- **Render** opens the [image settings](#image-settings) before it starts
 
 ## Looking around in 3D
 
@@ -111,14 +113,15 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 
 ## Recipes
 
-**Classic chrome ball.** Open **File** and choose **Chrome Ball**. Press **Render**.
+**Classic chrome ball.** Open **File** and choose **Chrome Ball**. Press **Render** and then
+**Start render**.
 
 **A lamp in the dark.**
 
 1. Choose the world **Night Grid**. Under **World > Sun**, set **Height** to 3.
 2. Add a sphere and choose **Neon** under **Texture**.
 3. Turn up **Light** until the floor around it is lit.
-4. Under **File**, set **Bloom** to **Soft** and press **Render**.
+4. Press **Render**, set **Bloom** to **Soft** and press **Start render**.
 
 **A campfire that burns.**
 
@@ -129,13 +132,13 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 **A deep landscape.** Add **Mountain** a few times and move them far away with **Depth**. Turn
 on **Haze on shapes** under **World**, so they fade toward the horizon.
 
-**A modern look.** Under **File**, set **Colors** to **All**. Under **More render
+**A modern look.** Press **Render** and set **Colors** to **All**. Under **More render
 settings**, set **Smooth edges** to **Extra smooth**.
 
-**A worn video tape.** Under **File**, set **Retro filter** to **VHS tape** and **Bloom** to
-**Soft**, then press **Render**.
+**A worn video tape.** Press **Render**, set **Retro filter** to **VHS tape** and **Bloom** to
+**Soft**, then press **Start render**.
 
-**An old game look.** Under **File**, set **Detail** to **Chunky pixels** and **Colors** to
+**An old game look.** Press **Render** and set **Detail** to **Chunky pixels** and **Colors** to
 **16**.
 
 ## Your own files
@@ -166,7 +169,7 @@ computer. **Save image** saves only the picture, which cannot be edited again.
 
 | Key                     | Action                                                  |
 | ----------------------- | ------------------------------------------------------- |
-| R                       | Render                                                  |
+| R                       | Render. Then press Enter to start right away            |
 | Esc                     | Stop rendering, or go back to the scene                 |
 | F                       | Center on the selection, or on the whole scene          |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
@@ -203,7 +206,8 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
 
 ## Image settings
 
-These are in the **File** tab.
+Press **Render** to see these. They are remembered until next time. **File type** is beside
+**Save image** when the picture is finished.
 
 | Setting      | Notes                                                                    |
 | ------------ | ------------------------------------------------------------------------ |
@@ -218,7 +222,7 @@ These are in the **File** tab.
 | Reflections  | How many times light bounces. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Bloom, retro filters, limited colors and dithering are only added when you press **Render**.
+Bloom, retro filters, limited colors and dithering only show in the finished picture.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
@@ -242,7 +246,7 @@ all cost time. Test with **Tiny** size and go up at the end.
 | ------------------------------------------ | --------------------------------------------------------- |
 | I cannot see my shape                      | Select it in the list under **Shape** and press F         |
 | There are no yellow squares                | They only show for one shape that is not tilted, rolled or turned to a slanted angle. Use the sliders under **Size** |
-| The bloom does not show                    | Press **Render**. It also needs something that glows or is very bright |
+| The bloom does not show                    | Start a render. It also needs something that glows or is very bright |
 | My lamp does nothing                       | Use **Light**, not **Glow**. In a bright world, lower the sun |
 | Glass or mirrors look flat inside          | Set **Reflections** to **Extra deep** under **More render settings** |
 | The colors have bands or dots              | Set **Colors** to **All**                                 |

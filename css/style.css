@@ -235,12 +235,21 @@ main {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 6px 0;
+  margin: 10px 0 6px;
 }
 #sets {
   display: flex;
   flex: none;
-  margin-left: auto;
+}
+#done {
+  margin-top: 8px;
+}
+#savepng,
+#go {
+  padding: 8px 24px;
+}
+#fs {
+  width: 310px;
 }
 #sets button {
   min-height: 40px;
@@ -270,6 +279,7 @@ main {
 #stat {
   font-size: 14px;
   min-height: 21px;
+  margin-top: 6px;
 }
 /* shapes on one row, objects and Own file on the next */
 #add {
@@ -429,7 +439,7 @@ input[type="color"] {
   padding: 8px 2px;
   font-size: 15px;
 }
-#acts :is(#drop, #multi) {
+#acts :is(#multi, #group) {
   grid-column: span 3;
 }
 #worlds,
@@ -527,8 +537,22 @@ summary {
   cursor: pointer;
 }
 
-/* ---------- help ---------- */
-#help {
+/* ---------- help and render windows ---------- */
+#rend .foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 0 16px;
+  background: var(--pan);
+  border-top: 2px solid var(--lo);
+}
+#rend p {
+  margin: 0;
+}
+dialog {
   width: min(520px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
@@ -538,10 +562,13 @@ summary {
   border: 3px solid;
   border-color: var(--hi) var(--lo) var(--lo) var(--hi);
 }
-#help::backdrop {
+#rend {
+  padding-bottom: 0;
+}
+dialog::backdrop {
   background: #0009;
 }
-#help h2:first-child {
+dialog > h2:first-child {
   margin-top: 0;
 }
 #help ol {

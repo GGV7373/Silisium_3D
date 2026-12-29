@@ -19,8 +19,8 @@
     <header>
       <h1>Silisium 3D</h1>
       <div class="row">
-        <button id="helpb">Help</button><button id="undo">Undo</button
-        ><button id="redo">Redo</button
+        <button id="undo">Undo</button><button id="redo">Redo</button
+        ><button id="helpb">Help</button
         ><button id="render" class="hot">Render</button>
       </div>
     </header>
@@ -47,14 +47,16 @@
             ><button data-k="d" title="Right (D)" aria-label="Right">→</button>
           </div>
         </div>
-        <div id="vb" aria-label="View"></div>
-        <div id="bar">
-          <div id="stat" role="status">Select a shape to begin.</div>
-          <div id="sets" aria-label="Kind of shapes to add"></div>
+        <div id="stat" role="status">Select a shape to begin.</div>
+        <div id="done" class="row" hidden>
+          <button id="savepng" class="hot">Save image</button>
+          <button id="back">Back to scene</button>
+          <div id="fs"></div>
         </div>
-        <div id="done" class="row" hidden style="margin-bottom: 8px">
-          <button id="savepng" class="hot">Save image</button
-          ><button id="back">Back to scene</button>
+        <div id="vb" role="group" aria-label="View"></div>
+        <div id="bar">
+          <strong>Add</strong>
+          <div id="sets" role="group" aria-label="Kind of shapes to add"></div>
         </div>
         <div id="add" aria-label="Add shape"></div>
       </section>
@@ -69,10 +71,11 @@
           <h2>Shapes in the scene</h2>
           <div id="list"></div>
           <div id="acts">
-            <button id="dup">Duplicate</button
-            ><button id="group">Group</button><button id="del">Delete</button
+            <button id="multi" aria-pressed="false">Select multiple</button
+            ><button id="group">Group</button
+            ><button id="dup">Duplicate</button
             ><button id="drop">Place on floor</button
-            ><button id="multi" aria-pressed="false">Select multiple</button>
+            ><button id="del">Delete</button>
           </div>
           <div id="ff"></div>
         </div>
@@ -94,11 +97,8 @@
           <div id="fw"></div>
         </div>
         <div data-p="file" hidden>
-          <h2>Image</h2>
+          <h2>Your scene</h2>
           <div id="fo"></div>
-          <h2>Start from a ready-made scene</h2>
-          <div id="demos"></div>
-          <h2>Scene file</h2>
           <p>Save the scene to continue on another computer.</p>
           <div class="two">
             <button id="savejson">Save scene</button
@@ -109,9 +109,20 @@
                 accept=".json,application/json"
             /></label>
           </div>
+          <h2>Start from a ready-made scene</h2>
+          <div id="demos"></div>
         </div>
       </section>
     </main>
+    <dialog id="rend" aria-labelledby="rendh">
+      <h2 id="rendh">Make the picture</h2>
+      <p>Choose how it should look, or just press Start render.</p>
+      <div id="fr"></div>
+      <div class="foot">
+        <button id="cancel">Cancel</button
+        ><button id="go" class="hot" autofocus>Start render</button>
+      </div>
+    </dialog>
     <dialog id="help" aria-labelledby="helph">
       <h2 id="helph">How to use Silisium 3D</h2>
       <button id="tourb" class="hot">Start the tutorial</button>
@@ -119,7 +130,8 @@
         <li>Press a shape or object under the picture to add it.</li>
         <li>Drag it to move it. Drag the yellow squares to resize it.</li>
         <li>Pick a surface under Texture and a world under World.</li>
-        <li>Press Render, then Save image.</li>
+        <li>Press Render, choose how it should look, and press Start render.</li>
+        <li>Press Save image to keep the picture.</li>
       </ol>
       <h2>In the 3D view</h2>
       <p>
@@ -141,7 +153,7 @@
       <h2>Keyboard</h2>
       <dl>
         <dt>R</dt>
-        <dd>Render</dd>
+        <dd>Render. Press Enter to start right away</dd>
         <dt>Esc</dt>
         <dd>Stop, or go back to the scene</dd>
         <dt>F</dt>

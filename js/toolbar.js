@@ -247,7 +247,14 @@ document.querySelectorAll("#tabs button").forEach(
 );
 $("undo").onclick = () => step(un, re);
 $("redo").onclick = () => step(re, un);
-$("render").onclick = render;
+// the button opens the picture settings, or stops a render that is running
+const askRender = () => (busy ? render() : $("rend").showModal());
+$("render").onclick = askRender;
+$("cancel").onclick = () => $("rend").close();
+$("go").onclick = () => {
+  $("rend").close();
+  render();
+};
 $("back").onclick = () => {
   leave();
   touch();

@@ -76,6 +76,7 @@ function pick(h, l, opt, get, set, keep) {
   s.onchange = () => {
     set(s.value);
     panel();
+    $(id)?.focus(); // the panel was rebuilt
     if (!keep) change();
   };
   h.append(
@@ -100,7 +101,7 @@ function check(h, l, get, set) {
   h.append(el("label", { className: "ck" }, i, l));
 }
 // folding section; remembers what is open when the panel is rebuilt
-const openS = new Set(["Quality"]);
+const openS = new Set();
 function sec(h, key, title = key) {
   const d = el(
     "details",
@@ -539,8 +540,10 @@ function panel() {
     T = $("ft"),
     w = S.w,
     Q = $("fw"),
-    X = $("fo");
-  for (const e of [F, T, Q, X]) e.replaceChildren();
+    X = $("fo"),
+    Y = $("fr"),
+    Z = $("fs");
+  for (const e of [F, T, Q, X, Y, Z]) e.replaceChildren();
   const N = selO();
   for (const e of [F, T, Q, X]) {
     e.sy = [];
@@ -869,7 +872,9 @@ function panel() {
       n,
     ),
   );
-  const out = (h, l, k, opt = OPT[k], keep) =>
+  // Picture settings, in the window that Render opens. Only the shape shows in the
+  // preview, so changing the others keeps a finished picture on the screen.
+  const out = (h, l, k, opt = OPT[k], keep = true) =>
     pick(
       h,
       l,
@@ -882,7 +887,8 @@ function panel() {
       },
       keep,
     );
-  out(X, "Shape", "size");
+  Y.append(h2("Picture"));
+  out(Y, "Shape", "size", OPT.size, false);
   const px = {};
   for (const k in OPT.scale)
     px[k] =
@@ -891,9 +897,10 @@ function panel() {
       wh()
         .map((v) => v * k)
         .join(" × ");
-  out(X, "Size", "scale", px);
+  out(Y, "Size", "scale", px);
+  Y.append(h2("Style"));
   pick(
-    X,
+    Y,
     "Detail",
     { 1: "Sharp", "": "Chunky pixels" },
     () => (OUT.sharp ? "1" : ""),
@@ -901,13 +908,13 @@ function panel() {
       OUT.sharp = !!v;
       store();
     },
+    true,
   );
-  out(X, "Colors", "cols");
-  out(X, "Bloom", "bloom");
-  out(X, "Retro filter", "retro");
-  // changing the file type keeps the finished picture
-  out(X, "File type", "type", OPT.type, true);
-  D = sec(X, "Quality", "More render settings");
+  out(Y, "Colors", "cols");
+  out(Y, "Bloom", "bloom");
+  out(Y, "Retro filter", "retro");
+  out(Z, "File type", "type");
+  D = sec(Y, "Quality", "More render settings");
   out(D, "Smooth edges", "aa");
   out(D, "Reflections", "deep");
   out(D, "Dithering", "dither");
@@ -924,6 +931,8 @@ function ui() {
   $("redo").disabled = !re.length || busy;
   $("render").textContent = busy ? "Stop" : "Render";
   $("done").hidden = !shown;
+  // the finished picture gets its own buttons instead of the editing ones
+  for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown;
   for (const i of ["dup", "del", "drop"]) $(i).disabled = !sel;
   const n = selO(),
     g = n.length > 1 && n[0].g && n.every((o) => o.g == n[0].g);

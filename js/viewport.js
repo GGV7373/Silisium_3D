@@ -24,7 +24,7 @@ function fit() {
     a = W / H,
     ph = innerWidth < 700,
     mw = $("stage").clientWidth - (ph ? 32 : 24),
-    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - 325);
+    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - 350);
   const w = Math.floor(Math.min(mw, mh * a));
   view.style.width = w + "px";
   view.style.height = w / a + "px";

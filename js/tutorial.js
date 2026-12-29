@@ -60,7 +60,7 @@ const TOUR = [
   },
   {
     t: "Make the picture",
-    text: "Press the red Render button and wait until the picture is finished.",
+    text: "Press the red Render button, then Start render, and wait until the picture is finished.",
     at: "#render",
     watch: () => shown,
   },

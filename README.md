@@ -9,7 +9,7 @@ spheres, checkerboard floors, marble columns, big planets and sunsets.
 ![A chrome sphere, marble columns and a large planet at sunset](docs/render.png)
 
 This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
-**File**, choose **Chrome Ball** and press **Render**.
+**File**, choose **Chrome Ball**, press **Render** and then **Start render**.
 
 ## Start
 
@@ -40,8 +40,8 @@ again or to see the keyboard shortcuts.
 - Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
   your own images
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
-- **Bloom**, a soft halo around bright and glowing things, chosen in the File tab and
-  added when you press **Render**
+- **Bloom**, a soft halo around bright and glowing things, one of the choices you get
+  when you press **Render**
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
 - **Haze on shapes** in the World tab makes far shapes fade like the floor does
