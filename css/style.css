@@ -212,6 +212,22 @@ main {
   margin-top: 8px;
   overflow-x: auto;
 }
+#bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+}
+#sets {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+#sets button {
+  min-height: 40px;
+  font-size: 14px;
+  padding: 6px 12px;
+}
 #views,
 #tools {
   display: flex;
@@ -234,7 +250,6 @@ main {
 }
 #stat {
   font-size: 14px;
-  margin: 8px 0;
   min-height: 21px;
 }
 /* shapes on one row, objects and Own file on the next */
@@ -267,7 +282,7 @@ main {
   #add {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  #add button:last-child {
+  #ownb {
     grid-column: span 2;
   }
 }
@@ -295,7 +310,7 @@ main {
     display: flex;
   }
   #add button {
-    flex: 1 0 66px;
+    flex: 1 0 80px;
   }
   header button {
     font-size: 14px;

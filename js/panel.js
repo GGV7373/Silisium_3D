@@ -549,6 +549,15 @@ function panel() {
       () => M.gloss,
       al((M, v) => (M.gloss = v)),
     );
+    slider(
+      T,
+      "Glow",
+      0,
+      1,
+      0.05,
+      () => M.glow || 0,
+      al((M, v) => (M.glow = v)),
+    );
   } else {
     F.append(
       el("p", {

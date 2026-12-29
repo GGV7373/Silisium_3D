@@ -31,7 +31,23 @@ function insert(a) {
   panel();
   touch();
 }
-$("add").append(
+const partB = (n) =>
+  ib(n, PARTS[n].icon, () => {
+    if (busy) return;
+    const a = build(n, newG()),
+      [X, Z] = spot(bnds(a));
+    move(a, X, 0, Z);
+    insert(a);
+    say(
+      n +
+        " added. " +
+        (PARTS[n].stretch
+          ? "Drag Height to stretch the middle while the top and bottom keep their shape."
+          : "All the parts are grouped."),
+    );
+  });
+const isSmall = (n) => !!PARTS[n].small;
+const basic = [
   ...Object.keys(IC).map((t) =>
     ib(TY[t], IC[t], () => {
       if (busy) return;
@@ -49,26 +65,31 @@ $("add").append(
       say0();
     }),
   ),
-  ...Object.keys(PARTS).map((n) =>
-    ib(n, PARTS[n].icon, () => {
-      if (busy) return;
-      const a = build(n, newG()),
-        [X, Z] = spot(bnds(a));
-      move(a, X, 0, Z);
-      insert(a);
-      say(
-        n +
-          " added. " +
-          (PARTS[n].stretch
-            ? "Drag Height to stretch the middle while the top and bottom keep their shape."
-            : "All the parts are grouped."),
-      );
-    }),
-  ),
+  ...Object.keys(PARTS)
+    .filter((n) => !isSmall(n))
+    .map(partB),
   ib("Own file", '<path d="M6 3h11l5 5v17H6zM14 21v-9M10 15l4-4 4 4"/>', () =>
     $("own").click(),
   ),
+];
+basic.at(-1).id = "ownb";
+// the two pages of buttons under the picture
+const SETS = {
+  Basic: basic,
+  "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
+};
+function showSet(k) {
+  $("add").replaceChildren(...SETS[k]);
+  $("add").scrollLeft = 0;
+  for (const b of $("sets").children)
+    b.setAttribute("aria-pressed", b.textContent == k);
+}
+$("sets").append(
+  ...Object.keys(SETS).map((k) =>
+    el("button", { textContent: k, onclick: () => showSet(k) }),
+  ),
 );
+showSet("Basic");
 // free place on the floor for something with these bounds
 const spot = (
   [lo, hi] = [

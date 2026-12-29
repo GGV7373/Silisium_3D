@@ -11,6 +11,9 @@ const TX = {
   stripes: "Stripes",
   granite: "Granite",
   clouds: "Clouds",
+  water: "Water",
+  fire: "Fire",
+  lava: "Lava",
   image: "Custom image",
 };
 const TY = {
@@ -23,8 +26,8 @@ const TY = {
   torus: "Ring",
   mesh: "Model",
 };
-// pattern, color, color 2, reflection, transparency, gloss, density
-const m = (tex, a, b, refl, glass, gloss, k) => ({
+// pattern, color, color 2, reflection, transparency, gloss, density, glow
+const m = (tex, a, b, refl, glass, gloss, k, glow) => ({
   tex,
   a,
   b,
@@ -32,7 +35,10 @@ const m = (tex, a, b, refl, glass, gloss, k) => ({
   glass,
   gloss,
   k: k || 1,
+  glow: glow || 0,
 });
+// one matte color for a piece of an object
+const paint = (a, glow) => m("plain", a, "#808080", 0.02, 0, 0.2, 1, glow);
 const MATS = {
   Chrome: m("plain", "#e6edff", "#808080", 0.86, 0, 1),
   Gold: m("plain", "#ffbd33", "#a06010", 0.38, 0, 0.9),
@@ -46,6 +52,12 @@ const MATS = {
   Checker: m("check", "#f2efe6", "#1b8f8a", 0.1, 0, 0.6),
   Stripes: m("stripes", "#f6d04a", "#1f2a6b", 0.08, 0, 0.6),
   Clouds: m("clouds", "#3f8ed6", "#ffffff", 0.05, 0, 0.2),
+  Water: m("water", "#2f9fe6", "#e2fbff", 0.2, 0.4, 1),
+  Fire: m("fire", "#ffe257", "#ee2a05", 0, 0.15, 0, 1, 0.95),
+  Lava: m("lava", "#2a1a1c", "#ff7a14", 0.02, 0, 0.2, 1, 0.9),
+  Ice: m("clouds", "#8fd0ee", "#f2fcff", 0.18, 0.4, 1),
+  Neon: m("plain", "#ff3fc8", "#808080", 0.05, 0, 0.6, 1, 0.85),
+  Leaves: m("granite", "#2f8f4a", "#174f33", 0.02, 0, 0.15),
 };
 let nid = 1;
 const O = (type, p, s, mat, ry, rx) => ({
@@ -60,7 +72,8 @@ const O = (type, p, s, mat, ry, rx) => ({
 });
 
 // icon:    SVG drawn on a 28 x 28 grid
-// mat:     material for all pieces, a name in MATS
+// small:   true to show the button under Small world instead of Basic
+// mat:     material for all pieces, a name in MATS or paint(color, glow)
 // stretch: true if Height should stretch the middle and keep top and bottom
 // wide:    true if Width and Length should be separate even with round pieces
 // pieces:  type  a key in TY
@@ -138,6 +151,247 @@ const PARTS = {
       { type: "box", at: [0, 0, 0], size: [1.3, 0.4, 1.3] },
       { type: "box", at: [0, 0.4, 0], size: [0.8, 3.4, 0.8] },
       { type: "pyr", at: [0, 3.8, 0], size: [0.8, 0.7, 0.8], mat: "Gold" },
+    ],
+  },
+  // ---------- small world: little low-poly things, also for the background ----------
+  House: {
+    small: true,
+    icon: '<path d="M3 13L14 4l11 9zM6 13v11h16V13M12 24v-7h4v7"/>',
+    mat: paint("#f0dfc0"),
+    pieces: [
+      { type: "box", at: [0, 0, 0], size: [1.5, 1, 1.2] },
+      { type: "box", at: [0.42, 1.1, 0.15], size: [0.2, 0.65, 0.2], mat: "Granite" },
+      { type: "pyr", at: [0, 1, 0], size: [1.9, 0.85, 1.6], mat: paint("#c0402f") },
+      { type: "box", at: [0, 0, -0.61], size: [0.3, 0.58, 0.06], mat: "Wood" },
+      ...[-0.48, 0.48].map((x) => ({
+        type: "box",
+        at: [x, 0.4, -0.61],
+        size: [0.28, 0.28, 0.06],
+        mat: paint("#ffd76a", 0.9),
+      })),
+    ],
+  },
+  Pine: {
+    small: true,
+    icon: '<path d="M14 2l6 8h-3l5 7h-3l4 5H5l4-5H6l5-7H8zM12 22h4v4h-4z"/>',
+    mat: "Leaves",
+    pieces: [
+      { type: "cyl", at: [0, 0, 0], size: [0.22, 0.4, 0.22], mat: "Wood" },
+      { type: "pyr", at: [0, 0.35, 0], size: [1.2, 0.85, 1.2], turn: 10 },
+      { type: "pyr", at: [0, 0.82, 0], size: [0.95, 0.75, 0.95], turn: 45 },
+      { type: "pyr", at: [0, 1.25, 0], size: [0.65, 0.7, 0.65], turn: 80 },
+    ],
+  },
+  Palm: {
+    small: true,
+    icon: '<path d="M14 9q-1 9-3 17h4q1-9 0-17M14 9Q8 3 3 10q6-2 11-1M14 9q6-6 11 1-6-2-11-1M14 9Q8 9 7 16q3-5 7-7M14 9q6 0 7 7-3-5-7-7"/>',
+    mat: "Leaves",
+    pieces: [
+      ...[0, 1, 2, 3].map((i) => ({
+        type: "cyl",
+        at: [0.03 * i * i, i * 0.45, 0],
+        size: [0.24 - i * 0.025, 0.52, 0.24 - i * 0.025],
+        mat: "Wood",
+        roll: -4 - i * 6,
+      })),
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const a = (i * 2 * PI) / 7;
+        return {
+          type: "octa",
+          at: [0.36 + 0.5 * Si(a), 1.6, 0.5 * C(a)],
+          size: [0.36, 0.12, 1.2],
+          turn: (i * 360) / 7,
+          tilt: 22,
+        };
+      }),
+      { type: "sphere", at: [0.26, 1.58, -0.14], size: [0.18, 0.18, 0.18], mat: "Wood" },
+      { type: "sphere", at: [0.46, 1.56, -0.12], size: [0.18, 0.18, 0.18], mat: "Wood" },
+    ],
+  },
+  Cactus: {
+    small: true,
+    icon: '<path d="M11 25V6q3-5 6 0v19zM11 18H5v-7h3v4h3M17 15h3v-5h3v8h-6"/>',
+    mat: paint("#3f9a55"),
+    pieces: [
+      { type: "cyl", at: [0, 0, 0], size: [0.4, 1.4, 0.4] },
+      { type: "sphere", at: [0, 1.2, 0], size: [0.4, 0.4, 0.4] },
+      ...[
+        [-1, 0.55, 0.45],
+        [1, 0.8, 0.35],
+      ].flatMap(([s, y, h]) => [
+        { type: "box", at: [s * 0.3, y, 0], size: [0.5, 0.2, 0.2] },
+        { type: "cyl", at: [s * 0.48, y, 0], size: [0.24, h, 0.24] },
+        { type: "sphere", at: [s * 0.48, y + h - 0.12, 0], size: [0.24, 0.24, 0.24] },
+      ]),
+      { type: "octa", at: [0, 1.52, 0], size: [0.28, 0.2, 0.28], mat: paint("#ff5fa2") },
+    ],
+  },
+  Mushroom: {
+    small: true,
+    icon: '<path d="M3 15Q4 4 14 4t11 11zM11 15v9h6v-9M9 10h2M15 8h2M19 12h2"/>',
+    mat: paint("#f4ead6"),
+    pieces: [
+      { type: "cyl", at: [0, 0, 0], size: [0.32, 0.75, 0.32] },
+      { type: "sphere", at: [0, 0.5, 0], size: [1.2, 0.7, 1.2], mat: paint("#d42f2f") },
+      ...[0, 1, 2, 3, 4].map((i) => {
+        const a = (i * 2 * PI) / 5 + PI;
+        return {
+          type: "sphere",
+          at: [0.46 * Si(a), 0.99, 0.46 * C(a)],
+          size: [0.2, 0.16, 0.2],
+        };
+      }),
+      { type: "sphere", at: [0, 1.12, 0], size: [0.24, 0.14, 0.24] },
+      { type: "cyl", at: [0.62, 0, -0.25], size: [0.14, 0.32, 0.14] },
+      { type: "sphere", at: [0.62, 0.22, -0.25], size: [0.5, 0.3, 0.5], mat: paint("#d42f2f") },
+    ],
+  },
+  Mountain: {
+    small: true,
+    icon: '<path d="M2 24L11 6l5 10 3-5 7 13zM8 12l2 2 2-2 2 2"/>',
+    mat: "Granite",
+    pieces: [
+      [0, 0, 2.6, 2.2, 0],
+      [1.2, 0.3, 1.8, 1.4, 25],
+      [-1.2, -0.2, 1.6, 1, -20],
+    ].flatMap(([x, z, w, h, turn]) => [
+      { type: "pyr", at: [x, 0, z], size: [w, h, w], turn },
+      {
+        type: "pyr",
+        at: [x, h * 0.7, z],
+        size: [w * 0.33, h * 0.33, w * 0.33],
+        turn,
+        mat: paint("#f4f8ff"),
+      },
+    ]),
+  },
+  Volcano: {
+    small: true,
+    icon: '<path d="M3 25l8-14h6l8 14zM11 11l2 5 2-3 1 4 1-6M14 8V3M10 7L8 4M18 7l2-3"/>',
+    mat: "Lava",
+    pieces: [
+      { type: "cone", at: [0, 0, 0], size: [2.8, 2, 2.8] },
+      { type: "cyl", at: [0, 1.42, 0], size: [0.92, 0.16, 0.92], mat: paint("#2b2326") },
+      { type: "cone", at: [0, 1.56, 0], size: [0.72, 0.9, 0.72], mat: "Fire" },
+      { type: "octa", at: [0.12, 2.5, 0], size: [0.5, 0.4, 0.5], mat: paint("#8b8590"), turn: 20 },
+      { type: "octa", at: [0.4, 2.85, 0.1], size: [0.7, 0.5, 0.7], mat: paint("#a39da8"), turn: 50 },
+    ],
+  },
+  Cloud: {
+    small: true,
+    icon: '<path d="M7 21q-5-1-4-5t5-3q1-6 7-6 5 0 6 6 5 0 5 4t-4 4z"/>',
+    mat: paint("#ffffff", 0.35),
+    pieces: [
+      { type: "octa", at: [0, 2.6, 0], size: [1.5, 0.95, 1], turn: 10 },
+      { type: "octa", at: [-0.62, 2.6, 0.05], size: [1.2, 0.65, 0.9], turn: -15 },
+      { type: "octa", at: [0.66, 2.62, 0], size: [1.2, 0.7, 0.9], turn: 25 },
+      { type: "octa", at: [0.25, 2.55, -0.25], size: [1.3, 0.55, 0.8], turn: 5 },
+    ],
+  },
+  Campfire: {
+    small: true,
+    icon: '<path d="M14 3q6 6 5 11t-5 5-5-5q0-3 2-5l2 3q2-4 1-9zM4 21l20 4M24 21L4 25"/>',
+    mat: "Fire",
+    pieces: [
+      ...[0, 1, 2, 3, 4].map((i) => {
+        const a = (i * 2 * PI) / 5;
+        return {
+          type: "cyl",
+          at: [-0.22 * Si(a), -0.2, -0.22 * C(a)],
+          size: [0.15, 0.8, 0.15],
+          mat: "Wood",
+          turn: i * 72,
+          tilt: 72,
+        };
+      }),
+      ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
+        type: "octa",
+        at: [0.72 * Si((i * PI) / 4), 0, 0.72 * C((i * PI) / 4)],
+        size: [0.34, 0.24, 0.3],
+        mat: "Granite",
+        turn: i * 33,
+      })),
+      { type: "cone", at: [0, 0.15, 0], size: [0.5, 1, 0.5] },
+      { type: "cone", at: [-0.2, 0.15, -0.1], size: [0.32, 0.62, 0.32], roll: 8 },
+      { type: "cone", at: [0.2, 0.15, -0.08], size: [0.32, 0.7, 0.32], roll: -8 },
+    ],
+  },
+  Lighthouse: {
+    small: true,
+    icon: '<path d="M10 25l1-14h6l1 14zM9 11h10M11 11V7h6v4M10 7l4-4 4 4M20 8l5-2M20 10l5 2M8 8L3 6M8 10l-5 2M10.500 18h7"/>',
+    mat: m("stripes", "#f4efe4", "#c8322b", 0.03, 0, 0.4, 0.7),
+    pieces: [
+      { type: "cyl", at: [0, 0, 0], size: [1.1, 0.25, 1.1], mat: "Granite" },
+      { type: "cyl", at: [0, 0.25, 0], size: [0.66, 1.75, 0.66] },
+      { type: "cyl", at: [0, 2, 0], size: [0.9, 0.08, 0.9], mat: paint("#2b2f3a") },
+      { type: "cyl", at: [0, 2.08, 0], size: [0.44, 0.36, 0.44], mat: paint("#ffe27a", 1) },
+      { type: "cone", at: [0, 2.44, 0], size: [0.7, 0.42, 0.7], mat: paint("#c8322b") },
+    ],
+  },
+  Windmill: {
+    small: true,
+    icon: '<path d="M10 25l1-12h6l1 12zM14 11L6 3M14 11l8-8M14 11l-8 8M14 11l8 8"/>',
+    mat: paint("#f4ead6"),
+    pieces: [
+      { type: "box", at: [0, 0, 0], size: [0.8, 1.5, 0.8] },
+      { type: "pyr", at: [0, 1.5, 0], size: [1.05, 0.6, 1.05], mat: paint("#2f6f8f") },
+      { type: "box", at: [0, 0, -0.41], size: [0.26, 0.5, 0.05], mat: "Wood" },
+      { type: "sphere", at: [0, 1.32, -0.6], size: [0.2, 0.2, 0.3], mat: "Wood" },
+      ...[20, 110, 200, 290].map((r) => {
+        const a = (r * PI) / 180;
+        return {
+          type: "box",
+          at: [-0.52 * Si(a), 1.42 + 0.52 * C(a) - 0.45, -0.62],
+          size: [0.22, 0.9, 0.04],
+          mat: paint("#e08a3c"),
+          roll: r,
+        };
+      }),
+    ],
+  },
+  Sailboat: {
+    small: true,
+    icon: '<path d="M3 20h22l-4 5H7zM14 20V3M12 6v11H5zM16 5v12h7z"/>',
+    mat: "Wood",
+    pieces: [
+      { type: "octa", at: [0, 0, 0], size: [2.1, 0.7, 0.8] },
+      { type: "box", at: [0, 0.36, 0], size: [1.1, 0.1, 0.42] },
+      { type: "cyl", at: [0, 0.4, 0], size: [0.07, 1.85, 0.07] },
+      { type: "pyr", at: [0.36, 0.6, 0], size: [0.78, 1.4, 0.06], mat: paint("#fff6e6") },
+      { type: "pyr", at: [-0.34, 0.6, 0], size: [0.6, 1, 0.06], mat: paint("#ff7a4d") },
+      { type: "box", at: [0.14, 2.08, 0], size: [0.28, 0.16, 0.03], mat: paint("#d42f2f") },
+    ],
+  },
+  Crystals: {
+    small: true,
+    icon: '<path d="M14 2l4 6v16h-8V8zM10 14l-5-3-2 5 5 8M18 14l5-4 2 6-5 8M14 2v22"/>',
+    mat: "Ice",
+    pieces: [
+      { type: "octa", at: [0, -0.3, 0], size: [0.6, 2, 0.6], turn: 15 },
+      { type: "octa", at: [-0.38, -0.25, 0], size: [0.42, 1.4, 0.42], roll: 24 },
+      { type: "octa", at: [0.4, -0.3, 0.05], size: [0.46, 1.5, 0.46], roll: -22, turn: 10 },
+      { type: "octa", at: [0.1, -0.2, -0.38], size: [0.32, 0.95, 0.32], tilt: -26, mat: "Neon" },
+      { type: "octa", at: [-0.15, -0.25, 0.36], size: [0.36, 1.2, 0.36], tilt: 24 },
+    ],
+  },
+  Waterfall: {
+    small: true,
+    icon: '<path d="M3 4h8v14H3zM17 4h8v14h-8zM11 6q3-2 6 0M12 8v11M14 7v12M16 8v11M3 23q3-3 6 0t6 0 6 0 4 0"/>',
+    mat: "Granite",
+    pieces: [
+      { type: "box", at: [0, 0, 0.5], size: [1.5, 1.5, 0.7] },
+      { type: "box", at: [-0.68, 0, 0.25], size: [0.6, 1.75, 0.8], turn: 12 },
+      { type: "box", at: [0.7, 0, 0.28], size: [0.6, 1.15, 0.8], turn: -15 },
+      { type: "box", at: [0, 0.05, 0.1], size: [0.72, 1.5, 0.14], mat: "Water" },
+      { type: "box", at: [0, 1.5, 0.45], size: [0.72, 0.05, 0.8], mat: "Water" },
+      { type: "cyl", at: [0, 0, -0.5], size: [1.9, 0.12, 1.4], mat: "Water" },
+      ...[-1.25, -0.75, -0.25, 0.25, 0.75, 1.25].map((a, i) => ({
+        type: "octa",
+        at: [0.98 * Si(a), 0, -0.5 - 0.74 * C(a)],
+        size: [0.42, 0.3, 0.36],
+        turn: i * 37,
+      })),
+      { type: "pyr", at: [-0.68, 1.72, 0.3], size: [0.4, 0.7, 0.4], mat: "Leaves", turn: 20 },
     ],
   },
 };

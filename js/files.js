@@ -61,7 +61,7 @@ function clean(q) {
     w,
     cam: c,
     o: q.o
-      .slice(0, 200)
+      .slice(0, 1000)
       .filter((o) => TY[o.type] && (o.type != "mesh" || MESH[o.mesh]))
       .map((o, i) => {
         const M = o.mat || {};
@@ -91,6 +91,7 @@ function clean(q) {
               glass: num(M.glass, 0, 1, 0),
               gloss: num(M.gloss, 0, 2, 0.5),
               k: num(M.k, 0.05, 20, 1),
+              glow: num(M.glow, 0, 1, 0),
             },
             /^data:image\//.test(M.src) ? { src: M.src } : {},
           ),

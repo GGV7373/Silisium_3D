@@ -26,7 +26,9 @@ again or to see the keyboard shortcuts.
 - Shapes, ready-made objects such as columns and temples, and your own 3D
   models
 - Top, side, front and 3D views, with snapping, grouping and undo
-- Chrome, glass, marble, wood and other materials, or your own images
+- A **Small world** of low-poly houses, trees, mountains, a volcano and more
+- Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
+  your own images
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows, reflections and refraction
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full

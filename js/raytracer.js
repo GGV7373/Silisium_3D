@@ -27,6 +27,7 @@ function matC(M) {
     glass: M.glass,
     gloss: M.gloss,
     k: M.k,
+    glow: M.glow || 0,
     img: M.tex == "image" && M.src ? image(M.src) : null,
   };
 }
@@ -492,6 +493,38 @@ function tex(M, o) {
     case "clouds":
       t = cl((fbm(x * 2 + z + 9, y * 2.4 + z * 0.6 + 4, 5) - 0.4) * 4, 0, 1);
       break;
+    case "water":
+      t = cl(
+        1 -
+          Math.abs(
+            noise(x * 4 + z * 2 + 9, y * 5 + 7) +
+              noise(x * 7 - z * 3 + 40, y * 3 + z * 6 + 30) -
+              1,
+          ) *
+            4,
+        0,
+        1,
+      );
+      t *= t * 0.8;
+      break;
+    case "fire":
+      t = cl(
+        ly * 0.55 +
+          0.5 +
+          (fbm(x * 5 + z * 3 + 20, y * 2.2 - z + 20, 4) - 0.47) * 2.2,
+        0,
+        1,
+      );
+      break;
+    case "lava":
+      t = cl(
+        1.15 -
+          Math.abs(fbm(x * 1.8 + z + 20, y * 1.8 - z * 1.3 + 20, 4) - 0.47) *
+            14,
+        0,
+        1,
+      );
+      break;
     case "image":
       if (M.img) {
         let u, v;
@@ -552,6 +585,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     n3 = hz,
     refl,
     gl = 0,
+    glow = 0,
     gs,
     r,
     g,
@@ -612,6 +646,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     refl = M.refl;
     gl = M.glass;
     gs = M.gloss;
+    glow = M.glow;
   }
   const cr = r,
     cg = g,
@@ -633,6 +668,11 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   r *= K.amb[0] * am + K.sc[0] * df;
   g *= K.amb[1] * am + K.sc[1] * df;
   b *= K.amb[2] * am + K.sc[2] * df;
+  if (glow) {
+    r += (cr * 1.15 - r) * glow;
+    g += (cg * 1.15 - g) * glow;
+    b += (cb * 1.15 - b) * glow;
+  }
   if (dep < MD) {
     if (gl > 0.02) {
       const eta = ins ? 1.35 : 1 / 1.35,

@@ -20,6 +20,7 @@ const TOUR = [
     t: "Add a shape",
     text: "Press Box in the row under the picture. You can remove it later with Undo.",
     at: "#add",
+    prep: () => showSet("Basic"),
     watch: () => S.o.length,
   },
   {
