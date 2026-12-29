@@ -437,7 +437,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
         "let dr = null;\n" +
         cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
         "const ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
-        "return { load, clean, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
+        "return { inView, toLayer, layNow, load, clean, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
     )(),
     scene = (n) => P.clean({ o: Array.from({ length: n }, () => ({ type: "box" })) });
   P.load(scene(8));
@@ -456,6 +456,22 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   const odd = P.clean({ w: { sky: "constructor", floor: "toString" }, o: [{ type: "box", mat: { tex: "constructor" } }] });
   assert.deepEqual([odd.w.sky, odd.w.floor, odd.o[0].mat.tex], ["sunset", "check", "plain"]);
   P.comp(odd);
+  // layers: hidden shapes leave the views, but not the scene
+  P.load(
+    P.clean({
+      layers: [{ id: 1, n: "A" }, { id: 4, n: "B", off: true }, { id: 4 }, { id: "x" }, null],
+      lay: 4,
+      o: [{ type: "box" }, { type: "box", l: 4 }, { type: "box", off: true }, { type: "box", l: 99 }],
+    }),
+  );
+  assert.deepEqual(P.S().layers, [{ id: 1, n: "A" }, { id: 4, n: "B", off: true }]);
+  assert.deepEqual(P.inView().map((o) => o.id), [1, 4], "wrong shapes hidden");
+  assert.equal(P.comp(P.S()).o.length, 4, "a hidden shape is missing in the render");
+  assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
+  P.toLayer([P.S().o[2]]);
+  assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  P.load(scene(1));
+  assert.equal(P.layNow().id, 1, "an old scene has no layer");
   const n = [70, 80].map((x) => ({ p: [x, 0, 0] })),
     x = () => n.map((o) => o.p[0]);
   P.drag(n);

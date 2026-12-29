@@ -42,6 +42,7 @@ function cleanFx(q) {
   };
 }
 const MAX_CAMS = 20, // saved cameras in a scene
+  MAX_LAYERS = 50,
   MAX_SHAPES = 1000;
 // false, with a message, if n more shapes would be lost the next time the scene is opened
 const hasRoom = (n) => {
@@ -49,6 +50,18 @@ const hasRoom = (n) => {
   say("A scene can hold 1,000 shapes, so nothing was added.");
   return false;
 };
+// layers with a name and an id of their own
+function cleanLayers(a) {
+  const ids = new Set();
+  return (Array.isArray(a) ? a : [])
+    .slice(0, MAX_LAYERS)
+    .filter((l) => l?.id > 0 && Number.isInteger(l.id) && !ids.has(l.id) && ids.add(l.id))
+    .map((l) => ({
+      id: l.id,
+      n: String(l.n || "Layer").slice(0, 30),
+      ...(l.off === true ? { off: true } : {}),
+    }));
+}
 const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
 function cleanCam(q) {
   const c = CAM();
@@ -91,6 +104,8 @@ function clean(q) {
       n: String(v?.n ?? "Camera").slice(0, 30),
       ...cleanCam(v),
     })),
+    layers: cleanLayers(q.layers),
+    ...(Number.isInteger(q.lay) ? { lay: q.lay } : {}),
     o: q.o
       .slice(0, MAX_SHAPES)
       .filter(
@@ -117,6 +132,8 @@ function clean(q) {
                 gn: String(OLD_GN[o.gn] || o.gn || "Group").slice(0, 30),
               }
             : {}),
+          ...(Number.isInteger(o.l) ? { l: o.l } : {}),
+          ...(o.off === true ? { off: true } : {}),
           p: v3(o.p, -200, 200, 0),
           s: v3(o.s, 1e-5, 50, 1),
           ry: num(o.ry, -360, 360, 0),
@@ -222,6 +239,7 @@ function picture(f, o) {
         a = i.width / i.height,
         h = a > 1 ? 1.2 / a : 1.2,
         p = O("box", [X, h, Z], [h * a, h, 0.06], "Plastic");
+      toLayer([p]);
       S.o.push(p);
       n = [p];
     }

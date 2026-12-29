@@ -159,6 +159,7 @@ pages opened from a folder.
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The four tabs and the image settings                                 |
+| `layers.js`     | The list of layers and shapes, and hiding                            |
 | `toolbar.js`    | The buttons under the picture                                        |
 | `files.js`      | Opening, saving and checking files                                   |
 | `input.js`      | Mouse, touch and keyboard                                            |
@@ -258,6 +259,7 @@ Watch out for these:
 - **`clean()` drops everything it does not know.** A shape or material setting missing
   there works until the page is reloaded, and is then lost. World settings are read from
   `W0` automatically, but numbers are limited to -360 to 360.
+- **Hidden shapes are still in `S.o`.** The editing views use `inView()`, and the final render uses `S.o`.
 - **Old scenes must look the same.** Give a new setting a standard value that means off.
 - **New shape types go last in `TY`.** The preview uses the order of the list: 0 is a
   sphere, 2 a cylinder, 3 a cone and 6 a ring.
@@ -294,7 +296,9 @@ in everything you leave out. This is a complete file:
 
 Only the list `S.o` is required, and it may hold up to 1,000 shapes. In `cam`, `lens` (0 to 1) is
 the background blur and `focus` the distance to what is sharp, where 0 means `dist`. Saved cameras go in
-`S.cams`: up to 20, each like `cam` with a name in `n`.
+`S.cams`: up to 20, each like `cam` with a name in `n`. Layers go in `S.layers`: up to 50, each with
+`id` (1 or more), `n` (name) and `off` (`true` if hidden while editing). `S.lay` is the id of the
+layer that new shapes go in.
 
 | Field of a shape | Meaning                                                              |
 | ---------------- | -------------------------------------------------------------------- |
@@ -307,6 +311,7 @@ the background blur and `focus` the distance to what is sharp, where 0 means `di
 | `light`          | Lamp strength, 0 to 16                                               |
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
+| `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
 

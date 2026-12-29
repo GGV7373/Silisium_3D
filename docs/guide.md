@@ -43,7 +43,7 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 - **The row under the picture** adds things. It has three pages: **Basic**,
   **Small world** and **Effects**.
 - **The panel** has four tabs:
-  - **Shape**: position, size and angle, and a list of everything in the scene
+  - **Shape**: position, size and angle, and a list of [layers](#layers-and-hiding) with everything in the scene
   - **Texture**: surfaces and light
   - **World**: sky, planet, sun, floor and camera
   - **File**: saving and opening scenes, and ready-made scenes
@@ -104,6 +104,28 @@ Copies are not placed on very steep sides or inside other shapes.
 **Group.** Select several shapes and press **Group**. Objects such as columns and
 houses are already groups. To change one piece, press it under **Parts**. The button
 **Back to the whole …** selects the group again.
+
+## Layers and hiding
+
+Layers keep a crowded scene in order. They are in the list under **Shape**, and every scene
+starts with one.
+
+**Add to a crowded scene.**
+
+1. Press **New layer** and give it a name, such as Effects.
+2. Press **Only this layer**. Everything else is hidden, so you have a clean space.
+3. Add shapes and effects. They go in the layer marked with red.
+4. Press **Show everything**, or just **Render**.
+
+**Hidden things always come back when you render**, in pictures and in videos. They are only
+hidden while you work. Their light and shadows are hidden too, so the preview may look different.
+
+- **The eye** beside a layer or a shape hides it or shows it again. The button **Hide** and the
+  key **H** hide what you have selected
+- **Press a layer** to open it and make it the one that new things go in
+- **Layer** in the settings of a shape moves it to another layer. You see it when there are at
+  least two
+- **Delete layer** keeps the shapes and moves them to the layer next to it
 
 ## Surfaces
 
@@ -255,6 +277,7 @@ saved cameras stay as they are. One **Undo** removes everything that was added.
 | R                       | Render. Then press Enter to start right away            |
 | Esc                     | Stop rendering, or go back to the scene                 |
 | F                       | Center on the selection, or on the whole scene          |
+| H                       | Hide the selection until you render, or show it again    |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
 | W A S D                 | Move the camera. Hold Shift to go faster                |
 | E, Q                    | Camera up, down                                         |

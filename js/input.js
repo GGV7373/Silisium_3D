@@ -133,7 +133,7 @@ const w2 = (e, v) => {
   return [OV.c[a] + (x * OV.s * c.width) / c.height, OV.c[b] + y * OV.s];
 };
 function at(e, v) {
-  K = comp(S);
+  K = comp({ w: S.w, o: inView() });
   if (v == "p") {
     const c = cc(),
       d = ray(c, ...uv(e, v));
@@ -188,7 +188,7 @@ function begin() {
     k = new Set(n),
     T = [[], [[0, false]], []],
     sn = new Set();
-  for (const o of S.o)
+  for (const o of inView())
     if (o.type != "fx" && !k.has(o) && !(o.g && !solo && sn.has(o.g))) {
       sn.add(o.g);
       const b = o.g && !solo ? bnds(S.o.filter((q) => q.g == o.g)) : bnd(o);
@@ -498,6 +498,7 @@ addEventListener("keydown", (e) => {
     return askRender();
   }
   if (plain && k == "f") return center();
+  if (plain && k == "h") return $("hide").click();
   if (plain && k == "?") return $("help").showModal();
   if (plain && k >= "1" && k <= "5")
     return document.querySelectorAll("#vb [data-l]")[k - 1].click();

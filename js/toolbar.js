@@ -23,6 +23,7 @@ const ib = (n, icon, f) => {
 // put new objects in the scene and select them
 function insert(a) {
   if (!hasRoom(a.length)) return false;
+  toLayer(a);
   S.o.push(...a);
   ms.clear();
   solo = false;
@@ -165,11 +166,12 @@ function focus() {
 }
 // aim every view at the selection, or at the whole scene
 function center() {
-  if (busy || !S.o.length) return;
-  if (shown) leave();
   const n = selO(),
-    solid = S.o.filter((o) => o.type != "fx"),
-    B = bnds(n.length ? n : solid.length ? solid : S.o),
+    all = inView(),
+    solid = all.filter((o) => o.type != "fx");
+  if (busy || !(n.length || all.length)) return;
+  if (shown) leave();
+  const B = bnds(n.length ? n : solid.length ? solid : all),
     h = Math.max(...[0, 1, 2].map((i) => B[1][i] - B[0][i]));
   OV.c = [0, 1, 2].map((i) => (B[0][i] + B[1][i]) / 2);
   OV.s = cl(h * 0.75, 0.5, 30);
@@ -239,6 +241,9 @@ $("group").onclick = () => {
     for (const o of n) {
       o.g = g;
       o.gn = "Group";
+      // a group is always in one layer, and hidden or shown as one
+      o.l = layerOf(n[0]).id;
+      delete o.off;
     }
     ms.clear();
     multi = false;

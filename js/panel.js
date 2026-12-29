@@ -130,26 +130,6 @@ function rowsL() {
     (o.type == "mesh" && !o.g && o.n) || n + " " + (c[n] = (c[n] || 0) + 1),
   ]);
 }
-function list() {
-  const n = new Set(selO());
-  $("list").replaceChildren(
-    ...rowsL().map(([o, t]) => {
-      const b = el("button", { textContent: t });
-      b.setAttribute(
-        "aria-pressed",
-        n.has(o) || (!!o.g && [...n].some((q) => q.g == o.g)),
-      );
-      b.onclick = () => {
-        select(o.id);
-        if (!multi) {
-          focus();
-          overlay();
-        }
-      };
-      return b;
-    }),
-  );
-}
 // a menu with everything except n; f gets the bounds, name and shapes of the choice.
 // `floor` is the text for the floor, which has no bounds or shapes.
 function pickShape(F, l, n, f, floor) {
@@ -716,6 +696,7 @@ function panel() {
     e.sy = [];
     e.sync = null;
   }
+  layerUI(F, N);
   if (N.length > 1) groupUI(F, N);
   const solid = N.find((q) => q.type != "fx");
   if (o) {
@@ -1148,6 +1129,9 @@ function ui() {
     g = n.length > 1 && n[0].g && n.every((o) => o.g == n[0].g);
   $("group").textContent = g ? "Ungroup" : "Group";
   $("group").disabled = n.length < 2;
+  $("hide").textContent = n.length && n.every((o) => o.off) ? "Show" : "Hide";
+  // in a hidden layer it is the layer that has to be shown
+  $("hide").disabled = !n.length || n.every((o) => layerOf(o).off);
   $("multi").setAttribute("aria-pressed", multi);
   document
     .querySelectorAll("#vb [data-l]")

@@ -69,11 +69,27 @@
         </div>
         <div data-p="form">
           <h2>Shapes in the scene</h2>
+          <p>
+            New shapes and effects go in the marked layer. Hidden things come back
+            when you render.
+          </p>
           <div id="list"></div>
+          <div class="f w">
+            <label for="layn">Layer name</label
+            ><input type="text" id="layn" maxlength="30" />
+          </div>
+          <div class="two" id="lays">
+            <button id="laynew">New layer</button
+            ><button id="laydel">Delete layer</button
+            ><button id="layonly">Only this layer</button
+            ><button id="layall">Show everything</button>
+          </div>
+          <h2>Selected</h2>
           <div id="acts">
             <button id="multi" aria-pressed="false">Select multiple</button
             ><button id="group">Group</button
             ><button id="dup">Duplicate</button
+            ><button id="hide">Hide</button
             ><button id="drop">Place on floor</button
             ><button id="del">Delete</button>
           </div>
@@ -179,6 +195,8 @@
         <dd>Stop, or go back to the scene</dd>
         <dt>F</dt>
         <dd>Center the views on the selection</dd>
+        <dt>H</dt>
+        <dd>Hide the selection until you render</dd>
         <dt>W A S D</dt>
         <dd>Move the camera. Shift is faster</dd>
         <dt>E, Q</dt>
@@ -216,6 +234,7 @@
     <script src="js/film.js"></script>
     <script src="js/history.js"></script>
     <script src="js/panel.js"></script>
+    <script src="js/layers.js"></script>
     <script src="js/toolbar.js"></script>
     <script src="js/files.js"></script>
     <script src="js/input.js"></script>

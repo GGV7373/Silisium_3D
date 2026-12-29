@@ -1,0 +1,146 @@
+"use strict";
+// ---------- the list of layers and shapes ----------
+const EYE =
+  '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14q11-14 22 0q-11 14-22 0z"/><circle cx="14" cy="14" r="3.5"/>';
+// a button that shows if q, a shape or a layer, can be seen
+function eyeB(name, off, f) {
+  const t = (off ? "Show " : "Hide ") + name,
+    b = el("button", { className: "eye", title: t, onclick: f });
+  b.setAttribute("aria-label", t);
+  b.innerHTML = EYE + (off ? '<path d="M5 24L23 4"/>' : "") + "</svg>";
+  return b;
+}
+function hide(a, off) {
+  for (const q of a) off ? (q.off = true) : delete q.off;
+  if (off && selO().some((o) => !seen(o))) {
+    sel = null;
+    solo = false;
+    ms.clear();
+  }
+  layersDone();
+}
+function layersDone() {
+  commit();
+  panel();
+  touch();
+}
+const wholeOf = (o) => (o.g ? S.o.filter((q) => q.g == o.g) : [o]);
+let lastSel = null;
+function list() {
+  const n = new Set(selO()),
+    on = (o) => n.has(o) || (!!o.g && [...n].some((q) => q.g == o.g)),
+    now = layNow(),
+    rows = new Map(S.layers.map((l) => [l, []])),
+    L = $("list"),
+    top = L.scrollTop;
+  for (const r of rowsL()) rows.get(layerOf(r[0])).push(r);
+  L.replaceChildren(
+    ...S.layers.flatMap((l) => {
+      const a = rows.get(l),
+        b = el(
+          "button",
+          {
+            onclick() {
+              S.lay = l.id;
+              commit();
+              panel();
+              say("New shapes and effects now go in " + l.n + ".");
+            },
+          },
+          el("span", { textContent: l.n }),
+          el("small", { textContent: a.length }),
+        ),
+        // only the chosen layer and the ones with something selected are open
+        open = l == now || a.some(([o]) => on(o));
+      b.setAttribute("aria-current", l == now);
+      b.setAttribute("aria-expanded", open);
+      return [
+        el(
+          "div",
+          { className: "lay" + (l.off ? " off" : "") },
+          eyeB(l.n, l.off, () => hide([l], !l.off)),
+          b,
+        ),
+        ...(open ? a : []).map(([o, t]) => {
+          const s = el("button", { textContent: t });
+          s.setAttribute("aria-pressed", on(o));
+          s.onclick = () => {
+            select(o.id);
+            if (!multi) {
+              focus();
+              overlay();
+            }
+          };
+          const e = eyeB(t, o.off, () => hide(wholeOf(o), !o.off));
+          e.disabled = !!l.off;
+          return el("div", { className: seen(o) ? "" : "off" }, e, s);
+        }),
+      ];
+    }),
+  );
+  L.scrollTop = top;
+  // bring a shape that was picked in the scene into sight
+  const p = sel != lastSel && L.querySelector('[aria-pressed="true"]');
+  lastSel = sel;
+  if (p) {
+    const r = p.getBoundingClientRect(),
+      q = L.getBoundingClientRect();
+    if (r.top < q.top || r.bottom > q.bottom) L.scrollTop += r.top - q.top - L.clientHeight / 2;
+  }
+  $("layn").value = now.n;
+  $("laydel").disabled = S.layers.length < 2;
+  $("laynew").disabled = S.layers.length >= MAX_LAYERS;
+  $("layonly").disabled = S.layers.every((l) => !l.off == (l == now));
+  $("layall").disabled = ![...S.layers, ...S.o].some((q) => q.off);
+}
+// the menu that moves the selection to another layer
+function layerUI(F, n) {
+  if (!n.length || solo || S.layers.length < 2) return;
+  const opt = {};
+  for (const l of S.layers) opt[l.id] = l.n;
+  pick(F, "Layer", opt, () => layerOf(n[0]).id, (v) => {
+    for (const o of n) o.l = +v;
+    say("Moved to " + opt[v] + (layerOf(n[0]).off ? ", which is hidden." : "."));
+  });
+}
+$("laynew").onclick = () => {
+  const id = Math.max(...S.layers.map((l) => l.id)) + 1;
+  S.layers.push({ id, n: "Layer " + id });
+  S.lay = id;
+  layersDone();
+  say("Layer " + id + " added. New shapes and effects go here. Press Only this layer for a clean view.");
+};
+$("laydel").onclick = () => {
+  const l = layNow(),
+    a = S.o.filter((o) => layerOf(o) == l),
+    i = S.layers.indexOf(l),
+    to = S.layers[i ? i - 1 : 1];
+  for (const o of a) o.l = to.id;
+  S.layers.splice(i, 1);
+  S.lay = to.id;
+  layersDone();
+  say(l.n + " deleted." + (a.length ? " Its shapes are now in " + to.n + "." : ""));
+};
+$("layonly").onclick = () => {
+  const l = layNow();
+  delete l.off;
+  hide(S.layers.filter((q) => q != l), true);
+  say("Only " + l.n + " is shown. The rest comes back when you render.");
+};
+$("layall").onclick = () => {
+  hide([...S.layers, ...S.o], false);
+  say("Everything is shown.");
+};
+$("layn").oninput = (e) => {
+  const l = layNow();
+  l.n = e.target.value.trim() || "Layer";
+  $("list").querySelector('[aria-current="true"] span').textContent = l.n;
+  later();
+};
+$("hide").onclick = () => {
+  const n = selO();
+  if (!n.length || $("hide").disabled) return;
+  const off = !n.every((o) => o.off);
+  hide(solo ? wholeOf(n[0]) : n, off);
+  say(off ? "Hidden while you work. It comes back when you render." : "Shown again.");
+};

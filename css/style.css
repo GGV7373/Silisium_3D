@@ -415,7 +415,7 @@ input[type="color"] {
   border: 2px solid;
   border-color: var(--lo) var(--hi) var(--hi) var(--lo);
   background: var(--well);
-  max-height: 190px;
+  max-height: 300px;
   overflow: auto;
 }
 #list button {
@@ -423,23 +423,50 @@ input[type="color"] {
   background: none;
   text-align: left;
 }
+#list > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+#list .eye {
+  padding: 10px;
+}
+#list .off button {
+  color: #6b6558;
+}
+#list .off button[aria-pressed="true"] {
+  color: #fff;
+}
+#list .lay {
+  background: var(--pan);
+  border-top: 1px solid var(--lo);
+}
+#list .lay button + button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#list + .f {
+  margin: 8px 0;
+}
+#list [aria-current="true"] {
+  box-shadow: inset 5px 0 var(--hot);
+}
 #list button[aria-pressed="true"] {
   background: var(--pet);
   color: #fff;
 }
 #acts {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
-  margin-top: 8px;
+  margin-bottom: 8px;
 }
 #acts button {
-  grid-column: span 2;
   padding: 8px 2px;
   font-size: 15px;
-}
-#acts :is(#multi, #group) {
-  grid-column: span 3;
 }
 #worlds,
 #demos {

@@ -75,7 +75,7 @@ function touch() {
   fast = requestAnimationFrame(() => {
     overlay();
     if (wire || !persp()) return;
-    K = comp(S);
+    K = comp({ w: S.w, o: inView() });
     if (GLS?.ok) {
       const [W, H] = wh();
       GLS.draw(K, cam(S.cam, W / H));
@@ -96,7 +96,7 @@ function refine() {
   // wait while a mouse button or finger is down
   if (mode) return (fine = setTimeout(refine, 450));
   const me = ++job;
-  K = comp(S);
+  K = comp({ w: S.w, o: inView() });
   if (GLS?.ok) GLS.sharp();
   const [W, H] = wh(),
     q = layout == "q" ? 1.6 : 1,
@@ -314,7 +314,7 @@ const canSize = (n) =>
     [0, 1],
     [1, 1],
   ];
-// `pts` has the lines of every shape in the scene, from wpts()
+// `pts` has the lines of every shape to draw, from wpts()
 function ortho(v, pts) {
   const c = OC[v],
     x = c.getContext("2d"),
@@ -353,7 +353,7 @@ function ortho(v, pts) {
   }
   const n = new Set(selO());
   for (const on of [0, 1])
-    for (const o of S.o) {
+    for (const o of pts.keys()) {
       if (n.has(o) != !!on) continue;
       x.lineWidth = on ? 1.6 * d : d;
       x.strokeStyle = on ? "#ffe45c" : "#5fc4b8";
@@ -498,8 +498,11 @@ function overlay() {
     c = cam(S.cam, W / H);
   ox.clearRect(0, 0, w, h);
   if (shown || busy) return;
+  const n = new Set(selO()),
+    // a hidden shape that is selected in the list still gets its outline
+    all = S.o.filter((o) => n.has(o) || seen(o));
   if (layout != "p") {
-    const pts = new Map(S.o.map((o) => [o, wpts(o, lines(o))]));
+    const pts = new Map(all.map((o) => [o, wpts(o, lines(o))]));
     for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v, pts);
   }
   if (!persp()) return;
@@ -537,8 +540,7 @@ function overlay() {
       line(b);
     }
   }
-  const n = new Set(selO());
-  for (const o of S.o) {
+  for (const o of all) {
     const on = n.has(o);
     if (!wire && !on) continue;
     ox.lineWidth = on ? (w / (ov.clientWidth || w)) * 1.5 : 1;
