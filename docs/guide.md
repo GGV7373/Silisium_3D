@@ -125,6 +125,8 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 - **The padlock** beside a layer locks it. You still see its shapes, but cannot select, move or
   delete them by mistake, and presses go through to what is behind. Lock a finished background
   first. New shapes cannot go in a locked layer
+- **Lock the others** locks every layer except the marked one. Press it again, now **Unlock all**,
+  to open them
 - **Press a layer** to open it and make it the one that new things go in
 - **Layer** in the settings of a shape moves it to another layer. You see it when at least
   two are unlocked

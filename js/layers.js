@@ -30,6 +30,8 @@ function lockB(l) {
     "</svg>";
   return b;
 }
+// true if the chosen layer is the only one that is not locked
+const alone = () => S.layers.every((l) => !l.lock == (l == layNow()));
 const unpick = () => {
   sel = null;
   solo = false;
@@ -115,6 +117,8 @@ function list() {
   $("laydel").disabled = S.layers.length < 2 || !!now.lock;
   $("laynew").disabled = S.layers.length >= MAX_LAYERS;
   $("layonly").disabled = S.layers.every((l) => !l.off == (l == now));
+  $("laylock").disabled = S.layers.length < 2;
+  $("laylock").textContent = S.layers.length > 1 && alone() ? "Unlock all" : "Lock the others";
   $("layall").disabled = ![...S.layers, ...S.o].some((q) => q.off);
 }
 // the menu that moves the selection to another layer
@@ -155,6 +159,13 @@ $("layonly").onclick = () => {
 $("layall").onclick = () => {
   hide([...S.layers, ...S.o], false);
   say("Everything is shown.");
+};
+$("laylock").onclick = () => {
+  const now = layNow(),
+    all = alone();
+  for (const l of S.layers) all || l == now ? delete l.lock : (l.lock = true);
+  layersDone();
+  say(all ? "All layers are unlocked." : "Only shapes in " + now.n + " can be selected and moved.");
 };
 $("layn").oninput = (e) => {
   const l = layNow();

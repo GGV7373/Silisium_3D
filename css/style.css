@@ -451,6 +451,9 @@ input[type="color"] {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+#laylock {
+  grid-column: 1 / -1;
+}
 #list + .f {
   margin: 8px 0;
 }
