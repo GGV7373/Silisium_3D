@@ -27,7 +27,7 @@
 - [ ] **Motion blur** (medium)
 - [x] **Retro filters**: scan lines, film grain, VHS (small)
 - [x] **Saved cameras**: switch between the wide and shoulder shots (small)
-- [ ] **Camera flight to video** (large)
+- [x] **Camera flight to video**: Preview flight and Make video, under Camera in the World tab (large)
 
 ## What it can take in
 

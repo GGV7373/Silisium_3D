@@ -82,6 +82,9 @@ addEventListener("keyup", (e) => {
   flyFast = e.shiftKey;
 });
 addEventListener("blur", () => held.clear());
+// taking over the camera stops a flight that is being shown
+for (const e of ["pointerdown", "keydown", "wheel"])
+  addEventListener(e, () => stopFlight(), { capture: true, passive: true });
 // ---------- pointers ----------
 const pt = new Map();
 let sx = 0,

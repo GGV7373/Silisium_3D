@@ -126,6 +126,7 @@ let S,
     bloom: 0, // soft halo around bright things
     retro: "none", // old screen, film or video tape
     type: "image/png",
+    leg: 3, // seconds from one saved camera to the next in a video
   };
 const SIZES = {
   "640x480": "Landscape, 4:3",
@@ -145,6 +146,7 @@ const OPT = {
   dither: { 1: "On", 0: "Off" },
   bloom: { 0: "Off", 1: "Soft", 2: "Strong" },
   retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
+  leg: { 1: "1 second", 2: "2 seconds", 3: "3 seconds", 5: "5 seconds", 10: "10 seconds" },
   type: { "image/png": "PNG, best quality", "image/jpeg": "JPEG, small file" },
 };
 // keeps the valid settings from an earlier visit

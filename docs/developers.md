@@ -25,7 +25,7 @@ node tests/workers.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, placement and error messages                  |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom and retro filters |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, retro filters and the camera flight |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -155,6 +155,7 @@ pages opened from a folder.
 | `viewport.js`   | Views, wireframes, arrows and preview timing                         |
 | `workers.js`    | Spreads the final render over the processor cores                    |
 | `render.js`     | The Render button, bloom, retro filters, colors                        |
+| `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The four tabs and the image settings                                 |
 | `toolbar.js`    | The buttons under the picture                                        |
@@ -195,6 +196,10 @@ used right away.
 
 `render()` hands out strips of the picture to the workers, then adds bloom and
 the retro filter, then limits the colors. If workers fail, it draws on the page itself.
+
+For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
+workers see the frames as one tall picture, so no core has to wait between them. Finished frames
+go to the browser's `VideoEncoder` in order, and `webm()` puts the result in a file.
 
 When you change `S` in code, call `change()` afterwards. For something that is one
 finished step, call `commit()` and `touch()` instead. Call `panel()` too if the sliders

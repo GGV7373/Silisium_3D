@@ -1,17 +1,21 @@
 "use strict";
 // ---------- render ----------
-let pic = null; // canvas with the finished image
-function render() {
-  if (busy) {
-    job++;
-    stopCrew();
-    busy = false;
-    fit();
-    ui();
-    touch();
-    say("Render cancelled.");
-    return;
-  }
+let pic = null, // canvas with the finished image, or a finished video
+  movie = null; // the video being made
+function stopRender(why) {
+  job++;
+  stopCrew();
+  movie?.stop();
+  movie = null;
+  busy = false;
+  fit();
+  ui();
+  touch();
+  say(why);
+}
+// `film` makes a video through the saved cameras instead of one picture
+async function render(film) {
+  if (busy) return stopRender("Render cancelled.");
   leave();
   clearTimeout(fine);
   cancelAnimationFrame(fast);
@@ -22,96 +26,179 @@ function render() {
     { sharp, scale, aa, deep, cols, dither, bloom, retro } = OUT,
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
-    cen = new Map(),
-    im = new ImageData(W, H),
-    hot = (im.hot = new Uint8Array(W * H)),
-    c = cam(S.cam, W / H),
+    cs = (film ? filmCams() : [S.cam]).map((c) => cam(c, W / H)),
+    all = H * cs.length, // the frames of a video are numbered as one tall picture
+    shots = new Map(), // the frames being drawn
+    z = document.createElement("canvas"),
     t0 = performance.now();
   K = comp(S);
+  z.width = W * px;
+  z.height = H * px;
   cv.width = W;
   cv.height = H;
   cx.fillStyle = "#000";
   cx.fillRect(0, 0, W, H);
   overlay();
   ui();
+  if (film) {
+    say("Starting the video.");
+    try {
+      const m = await encoder(z.width, z.height, (e) => {
+        if (me == job) stopRender("The video could not be made. " + e.message);
+      });
+      if (me != job) return m.stop();
+      movie = m;
+    } catch (e) {
+      if (me == job) stopRender(e.message);
+      return;
+    }
+  }
+  let turn = 0; // the next frame to finish
+  const shot = (f) => {
+      if (!shots.has(f)) {
+        const im = new ImageData(W, H);
+        im.hot = new Uint8Array(W * H);
+        shots.set(f, { im, left: H });
+      }
+      return shots.get(f);
+    },
+    // n more lines of frame f are drawn
+    drawn = (f, n) => {
+      shot(f).left -= n;
+      while (shots.get(turn)?.left == 0) {
+        finish(shots.get(turn).im, turn);
+        shots.delete(turn++);
+      }
+    },
+    progress = (n) => {
+      if (!film) return say("Rendering line " + n + " of " + H);
+      const s = ((performance.now() - t0) / 1000) * (all / n - 1);
+      say(
+        "Frame " +
+          Math.min(turn + 1, cs.length) +
+          " of " +
+          cs.length +
+          ". About " +
+          (s < 90 ? Math.ceil(s) + " seconds" : Math.round(s / 60) + " minutes") +
+          " left.",
+      );
+    };
   let y = 0,
     ready = 0;
   const strip = (y0, d, h) => {
     if (me != job) return;
+    const f = Math.floor(y0 / H),
+      { im } = shot(f),
+      n = d.length / W / 4;
+    y0 %= H;
     im.data.set(d, y0 * W * 4);
-    hot.set(h, y0 * W);
-    const n = d.length / W / 4;
+    im.hot.set(h, y0 * W);
     ready += n;
-    if (ready == H) return finish();
-    cx.putImageData(im, 0, 0, 0, y0, W, n);
-    cx.fillStyle = "#fff";
-    if (!im.data[(y0 + n) * W * 4 + 3]) cx.fillRect(0, y0 + n, W, 1);
-    say("Rendering line " + ready + " of " + H);
+    if (ready < all) progress(ready);
+    if (!film) {
+      cx.putImageData(im, 0, 0, 0, y0, W, n);
+      cx.fillStyle = "#fff";
+      if (!im.data[(y0 + n) * W * 4 + 3]) cx.fillRect(0, y0 + n, W, 1);
+    }
+    drawn(f, n);
   };
-  const jobData = { G, K: forWorker(K), MD: deep, W, H, c, sharp, aa };
-  if (!crewRender(jobData, strip, go)) go();
+  const jobData = { G, K: forWorker(K), MD: deep, W, H, cs, sharp, aa };
+  if (!crewRender(jobData, strip, alone)) alone();
   // the same on one core, if workers cannot be used
-  function go() {
+  function alone() {
+    shots.clear();
+    y = turn * H;
+    go();
+  }
+  function go(cen = new Map()) {
     if (me != job) return;
     const t = performance.now(),
-      y0 = y;
+      y0 = y % H,
+      f = Math.floor(y / H),
+      { im } = shot(f);
+    let n = 0;
     MD = deep;
-    while (y < H && performance.now() - t < 24) {
-      sharp ? crisp(im, W, H, c, y, cen, aa) : rows(im, W, H, c, y, y + 1, aa);
-      y++;
+    while (y0 + n < H && performance.now() - t < 24) {
+      const l = y0 + n++;
+      sharp ? crisp(im, W, H, cs[f], l, cen, aa) : rows(im, W, H, cs[f], l, l + 1, aa);
     }
-    cx.putImageData(im, 0, 0, 0, y0, W, y - y0);
-    if (y < H) {
+    y += n;
+    if (!film) cx.putImageData(im, 0, 0, 0, y0, W, n);
+    if (y < all) {
       cx.fillStyle = "#fff";
-      cx.fillRect(0, y, W, 1);
-      say("Rendering line " + y + " of " + H);
-      setTimeout(go);
-      return;
+      if (!film) cx.fillRect(0, y, W, 1);
+      progress(y);
+      setTimeout(go, 0, y % H ? cen : undefined);
     }
-    finish();
+    drawn(f, n);
   }
-  function finish() {
-    if (bloom) addBloom(im, hot, bloom);
-    if (retro != "none") addRetro(im, retro);
+  function finish(im, f) {
+    if (bloom) addBloom(im, im.hot, bloom);
+    if (retro != "none") addRetro(im, retro, f);
     if (cols) quant(im, cols, dither);
     cx.putImageData(im, 0, 0);
-    const z = document.createElement("canvas");
-    z.width = W * px;
-    z.height = H * px;
     const q = z.getContext("2d");
     q.imageSmoothingEnabled = false;
     q.drawImage(cv, 0, 0, W * px, H * px);
+    if (film) {
+      try {
+        movie.add(z);
+      } catch (e) {
+        return stopRender("The video could not be made. " + e.message);
+      }
+      if (f == cs.length - 1)
+        movie.end().then(
+          (b) => {
+            if (me != job) return;
+            movie = null;
+            pic = b;
+            done(
+              el("video", { controls: true, loop: true, muted: true, autoplay: true }),
+              URL.createObjectURL(b),
+            );
+          },
+          (e) => {
+            if (me == job) stopRender("The video could not be made. " + e.message);
+          },
+        );
+      return;
+    }
     z.toBlob((b) => {
       pic = z;
-      const f = new FileReader();
-      f.onload = () => {
-        if (me != job) return;
-        busy = false;
-        shown = true;
-        const i = new Image();
-        i.id = "res";
-        i.alt = "Finished render";
-        i.src = f.result;
-        view.append(i);
-        ui();
-        say(
-          "Finished in " +
-            ((performance.now() - t0) / 1000).toFixed(1) +
-            " seconds. " +
-            W * px +
-            " × " +
-            H * px +
-            ", " +
-            (cols || "all") +
-            " colors.",
-        );
+      const r = new FileReader();
+      r.onload = () => {
+        if (me == job) done(new Image(), r.result);
       };
-      f.readAsDataURL(b);
+      r.readAsDataURL(b);
     }, "image/png");
+  }
+  // shows the finished picture or video
+  function done(i, src) {
+    busy = false;
+    shown = true;
+    i.id = "res";
+    if (film) i.setAttribute("aria-label", "Finished video");
+    else i.alt = "Finished render";
+    i.src = src;
+    view.append(i);
+    ui();
+    say(
+      "Finished in " +
+        ((performance.now() - t0) / 1000).toFixed(1) +
+        " seconds. " +
+        W * px +
+        " × " +
+        H * px +
+        ", " +
+        (film ? cs.length + " frames, " : "") +
+        (cols || "all") +
+        " colors.",
+    );
   }
 }
 function leave() {
   shown = false;
+  URL.revokeObjectURL($("res")?.src);
   $("res")?.remove();
   fit();
   ui();
@@ -178,12 +265,12 @@ function addBloom(im, hot, power) {
   }
 }
 // Scan lines, film grain or VHS on the finished picture. Everything is measured from
-// the size of the picture, and the noise is the same every time.
-function addRetro(im, kind) {
+// the size of the picture. The noise only depends on the number of the frame in a video.
+function addRetro(im, kind, frame = 0) {
   const { width: W, height: H, data: d } = im,
     lines = Math.max(2, Math.round(H / 240)),
     dark = (y) => y % lines >= lines / 2;
-  let seed = 7;
+  let seed = 7 + frame * 7919;
   const q = () =>
     ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
   if (kind == "scan") {

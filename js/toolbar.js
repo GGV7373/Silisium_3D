@@ -258,12 +258,22 @@ document.querySelectorAll("#tabs button").forEach(
 $("undo").onclick = () => step(un, re);
 $("redo").onclick = () => step(re, un);
 // the button opens the picture settings, or stops a render that is running
-const askRender = () => (busy ? render() : $("rend").showModal());
-$("render").onclick = askRender;
+let film = false;
+const askRender = (video) => {
+  if (busy) return render();
+  film = !!video;
+  const n = film && filmCams().length;
+  $("rendh").textContent = film ? "Make the video" : "Make the picture";
+  $("rendp").textContent = film
+    ? `${n} frames, ${+(n / FPS).toFixed(1)} seconds. Each frame takes as long as a picture, so try Tiny size first.`
+    : "Choose how it should look, or just press Start render.";
+  $("rend").showModal();
+};
+$("render").onclick = () => askRender();
 $("cancel").onclick = () => $("rend").close();
 $("go").onclick = () => {
   $("rend").close();
-  render();
+  render(film);
 };
 $("back").onclick = () => {
   leave();

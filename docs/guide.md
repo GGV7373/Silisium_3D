@@ -176,6 +176,18 @@ settings**, set **Smooth edges** to **Extra smooth**.
 **A worn video tape.** Press **Render**, set **Retro filter** to **VHS tape** and **Bloom** to
 **Soft**, then press **Start render**.
 
+**A camera flight.**
+
+1. Look around until you like the view. Under **World > Camera**, press **Save this camera**.
+2. Move the camera and save another one. Two are enough, but you can have up to 20.
+3. Choose **Time between cameras** and press **Preview flight** to see it.
+4. Press **Make video**, choose **Tiny** size for a first try and press **Start render**.
+5. Press **Save video**. You get a `.webm` file, which plays in browsers and most video players.
+
+The flight goes through the cameras in the order they are listed. There are 24 frames for each
+second, and each one takes about as long as a picture. The status line shows how much time is left. You can use
+other tabs meanwhile, but keep the page open.
+
 **An old game look.** Press **Render** and set **Detail** to **Chunky pixels** and **Colors** to
 **16**.
 
@@ -318,4 +330,5 @@ all cost time. Test with **Tiny** size and go up at the end.
 | "The scene is too large for the browser to remember" | Use **Save scene**. Large models and their textures fill the space the browser gives the page |
 | "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
 | The model has too many triangles           | Simplify it in another program, such as with Decimate in Blender |
+| "This browser cannot make videos"          | Use a new version of Chrome, Edge or Firefox on a computer |
 | The preview is coarse                      | The browser lacks WebGL2 or has it turned off. The final render is not affected |

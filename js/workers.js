@@ -42,12 +42,17 @@ const workerCode = () => {
     "let J; onmessage = (e) => { if (e.data.K) { J = e.data; G = J.G; return; } const { data: d, hot } = work(J, e.data.y0, e.data.y1); postMessage({ y0: e.data.y0, d, hot }, [d.buffer, hot.buffer]); };",
   ].join("\n");
 };
-// draws lines y0 to y1 of job J; runs inside the worker
+// Draws lines y0 to y1 of job J; runs inside the worker. J.cs has a camera for each
+// frame, and the lines count on from one frame to the next.
 function work(J, y0, y1) {
-  const { W, H, c, sharp, aa } = J,
+  const { W, H, cs, sharp, aa } = J,
+    f = Math.floor(y0 / H),
+    c = cs[f],
     d = new Uint8ClampedArray(W * (y1 - y0) * 4),
-    im = { data: d, top: y0, hot: new Uint8Array(W * (y1 - y0)) },
+    im = { data: d, top: y0 - f * H, hot: new Uint8Array(W * (y1 - y0)) },
     cen = new Map();
+  y0 -= f * H;
+  y1 -= f * H;
   ({ K, MD } = J);
   if (sharp) for (let y = y0; y < y1; y++) crisp(im, W, H, c, y, cen, aa);
   else rows(im, W, H, c, y0, y1, aa);
@@ -79,9 +84,10 @@ function crewRender(job, strip, fail) {
   const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16);
   if (noCrew || n < 2) return false;
   const H = job.H,
+    all = H * job.cs.length,
     step = cl(Math.ceil(H / n / 6), 8, 32);
   let y = 0,
-    left = H;
+    left = all;
   const bad = (e) => {
     console.warn("Rendering on one core instead.", e?.message || e);
     noCrew = true;
@@ -94,9 +100,11 @@ function crewRender(job, strip, fail) {
     for (let i = 0; i < n; i++) crew.push(new Worker(url));
     URL.revokeObjectURL(url);
     const next = (w) => {
-      if (y >= H) return;
-      w.postMessage({ y0: y, y1: Math.min(H, y + step) });
-      y += step;
+      if (y >= all) return;
+      // a strip never holds lines of two frames
+      const y1 = Math.min(y + step, y - (y % H) + H);
+      w.postMessage({ y0: y, y1 });
+      y = y1;
     };
     for (const w of crew) {
       w.onmessage = ({ data: { y0, d, hot } }) => {

@@ -548,6 +548,35 @@ function viewsUI(D) {
         say(n + " saved. You can give it a name of your own.");
       },
     }),
+    h2("Camera flight"),
+  );
+  if (S.cams.length < 2)
+    return D.append(
+      el("p", { textContent: "Save two cameras or more to make a video that flies from one to the next." }),
+    );
+  pick(
+    D,
+    "Time between cameras",
+    OPT.leg,
+    () => OUT.leg,
+    (v) => {
+      OUT.leg = +v;
+      store();
+    },
+    true,
+  );
+  D.append(
+    el(
+      "div",
+      { className: "row" },
+      el("button", { textContent: "Preview flight", onclick: playFlight }),
+      el("button", {
+        textContent: "Make video",
+        onclick() {
+          if (!busy) askRender(true);
+        },
+      }),
+    ),
   );
 }
 // `own` is true if a selected model has a texture of its own
@@ -1099,6 +1128,8 @@ function ui() {
   $("redo").disabled = !re.length || busy;
   $("render").textContent = busy ? "Stop" : "Render";
   $("done").hidden = !shown;
+  $("savepng").textContent = pic instanceof Blob ? "Save video" : "Save image";
+  $("fs").hidden = pic instanceof Blob;
   // the finished picture gets its own buttons instead of the editing ones
   for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown;
   for (const i of ["dup", "del", "drop"]) $(i).disabled = !sel;

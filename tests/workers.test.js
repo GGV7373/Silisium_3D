@@ -4,14 +4,14 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "workers", "render", "history"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "workers", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, ray(c, u, 0)); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, ray(c, u, 0)); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -62,7 +62,7 @@ for (const floor in D.FL)
     const K = D.comp({ w: D.W0({ floor, soft: sharp ? 0.6 : 0 }), o });
     // the picture data normally comes from an <img>, which Node does not have
     K.o.find((q) => q.m.tex == "image").m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
-    const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, c: { ...c, lens: floor == "check" ? 0.5 : 0 }, sharp, aa: 2 },
+    const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, cs: [{ ...c, lens: floor == "check" ? 0.5 : 0 }], sharp, aa: 2 },
       whole = D.work({ ...job, K }, 0, H),
       out = new Uint8ClampedArray(W * H * 4),
       hot = new Uint8Array(W * H);
@@ -77,6 +77,55 @@ for (const floor in D.FL)
     assert(whole.hot.some((v) => v), "nothing shines");
     assert.deepEqual(hot, whole.hot, `shine, floor ${floor}, sharp ${sharp}`);
   }
+// the frames of a video are the same as single pictures, each with its own camera
+{
+  const K = D.comp({ w: D.W0(), o: o.slice(0, 3) }),
+    job = { G: D.G, K, MD: 2, W, H, sharp: true, aa: 2 },
+    cs = [0, 40].map((yaw) => D.cam(D.CAM({ yaw }), W / H)),
+    b = D.work({ ...job, cs }, H + 10, H + 20),
+    alone = D.work({ ...job, cs: [cs[1]] }, 0, H);
+  assert.deepEqual(b.data, alone.data.slice(W * 40, W * 80), "wrong frame");
+}
+// camera flight: passes every saved camera, never goes past them, and turns the short way
+{
+  const cams = [{ yaw: 170, dist: 5 }, { yaw: -170, dist: 9 }, { yaw: -150, dist: 9, t: [4, 1, 0] }, { yaw: 100, dist: 3, focus: 7 }].map(D.CAM),
+    a = D.flight(cams, 10);
+  assert.equal(a.length, 31);
+  cams.forEach((c, i) => {
+    const f = a[i * 10];
+    assert(Math.abs(Math.sin(((f.yaw - c.yaw) * Math.PI) / 360)) < 1e-9, "wrong turn");
+    assert(Math.abs(f.dist - c.dist) < 1e-9 && Math.abs(f.t[0] - c.t[0]) < 1e-9, "misses a camera");
+    assert(Math.abs(f.focus - (c.focus || c.dist)) < 1e-9, "wrong focus");
+  });
+  assert(a.every((f) => f.dist >= 3 - 1e-9 && f.dist <= 9 + 1e-9), "goes past a camera");
+  assert(a.slice(1).every((f, i) => Math.abs(f.yaw - a[i].yaw) < 20), "turns the long way");
+  assert(a[1].yaw - a[0].yaw < a[5].yaw - a[4].yaw, "does not start gently");
+}
+// the video file: every length fits, and the index points at the groups of frames
+{
+  const frames = Array.from({ length: 5 }, (_, i) => ({ d: new Uint8Array(i + 3), key: i % 3 == 0 })),
+    b = Buffer.concat(D.webm(frames, 64, 48, "vp8")),
+    inside = ["18538067", "1549a966", "1654ae6b", "ae", "e0", "1c53bb6b", "bb", "b7", "1f43b675"],
+    seen = {},
+    read = (p, end) => {
+      while (p < end) {
+        const at = p,
+          n = Math.clz32(b[p]) - 23,
+          id = b.toString("hex", p, p + n),
+          size = Number(b.readBigUInt64BE(p + n) & 0xffffffffffffffn);
+        p += n + 8;
+        (seen[id] ||= []).push({ at, p, size });
+        if (inside.includes(id)) read(p, p + size);
+        p += size;
+      }
+      assert.equal(p, end, "a wrong length");
+    };
+  read(0, b.length);
+  assert.equal(seen.a3.length, 5);
+  const start = seen["18538067"][0].p;
+  assert.deepEqual(seen.f1.map((q) => start + Number(b.readBigUInt64BE(q.p))), seen["1f43b675"].map((q) => q.at));
+  assert.equal(b.readDoubleBE(seen["4489"][0].p), Math.round(5000 / D.FPS));
+}
 // a lamp lights the floor, a box in between gives shade, and light 0 changes nothing
 {
   const lamp = D.O("sphere", [0, 2, 0], [0.2, 0.2, 0.2], "Plastic"),

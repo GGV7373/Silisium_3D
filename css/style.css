@@ -127,8 +127,7 @@ main {
   -webkit-user-select: none;
   overflow: hidden;
 }
-#view canvas,
-#view img {
+#view :is(canvas, img, video) {
   position: absolute;
   left: 0;
   top: 0;
@@ -137,10 +136,10 @@ main {
   display: block;
 }
 #cv,
-#view img {
+#view :is(img, video) {
   image-rendering: pixelated;
 }
-#view.sharp :is(#cv, img) {
+#view.sharp :is(#cv, img, video) {
   image-rendering: auto;
 }
 #gl {
