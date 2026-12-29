@@ -342,9 +342,16 @@ $("open").onchange = (e) => {
   e.target.value = "";
   if (f) take(f);
 };
-// one press to start over; the image settings stay, since Undo cannot bring them back
+// Back to factory settings with nothing in the world. Undo brings back the scene only.
 $("blank").onclick = () => {
   if (busy) return;
+  OUT = cleanOut();
+  OV.c = [0, 2, 2];
+  OV.s = 4.6;
+  if (wire) wb.click();
+  if (!snap) sb.click();
+  multi = false;
+  $("addto").checked = false;
   load({
     name: "my scene",
     w: W0({ sky: "day", floor: "none", clouds: 0, stars: false, mount: 0, planet: 0 }),
@@ -353,8 +360,9 @@ $("blank").onclick = () => {
   });
   commit();
   panel();
-  touch();
-  say("The world is blank. Undo brings back the previous scene.");
+  // also leaves a finished picture, and fits the view to the standard shape
+  document.querySelector(`[data-l="${innerWidth < 700 ? "p" : "q"}"]`).click();
+  say("Everything is back to factory settings. Undo brings back your scene, but not the render settings.");
 };
 $("img").onchange = (e) => {
   const f = e.target.files[0];

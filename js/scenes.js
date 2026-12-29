@@ -129,6 +129,7 @@ let S,
     leg: 3, // seconds from one saved camera to the next in a video
     move: 0, // motion blur in a video: how much of each frame the shutter is open, in %
   };
+const OUT0 = { ...OUT }; // the standard values, since OUT itself changes
 const SIZES = {
   "640x480": "Landscape, 4:3",
   "640x360": "Widescreen, 16:9",
@@ -153,7 +154,7 @@ const OPT = {
 };
 // keeps the valid settings from an earlier visit
 const cleanOut = (q) => {
-  const r = { ...OUT };
+  const r = { ...OUT0 };
   for (const k in OPT)
     if (typeof q?.[k] == typeof r[k] && Object.hasOwn(OPT[k], q[k]))
       r[k] = q[k];

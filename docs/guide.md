@@ -237,9 +237,9 @@ computer. **Save image** saves only the picture, which cannot be edited again.
 
 ### Starting over
 
-Press **Blank world** under **File** to remove all shapes and saved cameras and get an empty
-sky with no floor. The view and the world settings are reset too. Your render settings stay,
-and **Undo** brings the old scene back.
+Press **Factory reset** under **File** to remove all shapes and saved cameras and get an empty
+sky with no floor. The view, world and render settings go back to standard too. **Undo**
+brings the old scene back, but not your render settings.
 
 ### Putting scenes together
 
