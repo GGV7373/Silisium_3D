@@ -126,6 +126,8 @@ function comp(S) {
     fb: hex(w.fb),
     fr: w.frefl,
     ft: w.ft,
+    refl: w.refl,
+    shad: w.shad,
   };
 }
 // ---------- sky ----------
@@ -394,6 +396,7 @@ function hit(ox, oy, oz, dx, dy, dz) {
   return hI != -1;
 }
 function shade(ox, oy, oz) {
+  if (!K.shad) return 1;
   const d = K.sun;
   let L = 1;
   for (let i = 0; i < K.o.length; i++) {
@@ -661,7 +664,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       refl += (1 - refl) * Math.pow(1 + dn, 4) * 0.6;
       if (ins) refl = 0;
     }
-    if (refl > 0.02) {
+    if (K.refl && refl > 0.02) {
       trace(
         x + n1 * e,
         y + n2 * e,

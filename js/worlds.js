@@ -143,6 +143,8 @@ const W0 = (o) =>
       fb: "#1a1452", // floor color 2
       frefl: 0.26, // floor reflection, 0 to 1
       ft: 1.1, // tile size
+      refl: true, // reflections on shapes and floor
+      shad: true, // shadows
     },
     o,
   );

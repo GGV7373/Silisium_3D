@@ -560,6 +560,18 @@ function panel() {
   const names = Object.fromEntries(
     Object.entries(SKIES).map(([k, v]) => [k, v.n]),
   );
+  check(
+    Q,
+    "Reflections",
+    () => w.refl,
+    (v) => (w.refl = v),
+  );
+  check(
+    Q,
+    "Shadows",
+    () => w.shad,
+    (v) => (w.shad = v),
+  );
   let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
     D,
@@ -834,7 +846,8 @@ function worlds() {
       const b = el("button", {}, thumb(96, 64, W0(w), ball("Chrome"), c), n);
       b.onclick = () => {
         if (busy) return;
-        S.w = W0(w);
+        // a new world keeps the reflection and shadow switches
+        S.w = Object.assign(W0(w), { refl: S.w.refl, shad: S.w.shad });
         commit();
         panel();
         touch();
