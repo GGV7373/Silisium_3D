@@ -122,9 +122,12 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 
 - **The eye** beside a layer or a shape hides it or shows it again. The button **Hide** and the
   key **H** hide what you have selected
+- **The padlock** beside a layer locks it. You still see its shapes, but cannot select, move or
+  delete them by mistake, and presses go through to what is behind. Lock a finished background
+  first. New shapes cannot go in a locked layer
 - **Press a layer** to open it and make it the one that new things go in
-- **Layer** in the settings of a shape moves it to another layer. You see it when there are at
-  least two
+- **Layer** in the settings of a shape moves it to another layer. You see it when at least
+  two are unlocked
 - **Delete layer** keeps the shapes and moves them to the layer next to it
 
 ## Surfaces

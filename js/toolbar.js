@@ -22,7 +22,7 @@ const ib = (n, icon, f) => {
 };
 // put new objects in the scene and select them
 function insert(a) {
-  if (!hasRoom(a.length)) return false;
+  if (!canAdd(a.length)) return false;
   toLayer(a);
   S.o.push(...a);
   ms.clear();

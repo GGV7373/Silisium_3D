@@ -34,7 +34,7 @@ again or to see the keyboard shortcuts.
 - Shapes, ready-made objects such as columns and temples, and your own 3D
   models
 - Top, side, front and 3D views, with snapping, aiming, grouping and undo
-- **Layers** to sort a crowded scene, and hiding while you work. Hidden things come back in the render
+- **Layers** to sort a crowded scene, with hiding and locking while you work. Hidden things come back in the render
 - **Terrain** with hills you can change, and **Scatter** to spread trees or rocks over it
 - **Bend** and **Twist** for shapes and small models
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D

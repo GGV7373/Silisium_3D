@@ -10,16 +10,38 @@ function eyeB(name, off, f) {
   b.innerHTML = EYE + (off ? '<path d="M5 24L23 4"/>' : "") + "</svg>";
   return b;
 }
+function lockB(l) {
+  const t = (l.lock ? "Unlock " : "Lock ") + l.n,
+    b = el("button", {
+      className: "eye",
+      title: t,
+      onclick() {
+        l.lock ? delete l.lock : (l.lock = true);
+        layersDone();
+        say(l.n + (l.lock ? " is locked. Its shapes cannot be selected or moved." : " is unlocked."));
+      },
+    });
+  b.setAttribute("aria-label", t);
+  b.innerHTML =
+    '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+    (l.lock
+      ? '<path fill="currentColor" d="M6 13h16v11H6z"/><path d="M9 13V9a5 5 0 0 1 10 0v4"/>'
+      : '<path d="M6 13h16v11H6zM9 13V7a5 5 0 0 1 10 0"/>') +
+    "</svg>";
+  return b;
+}
+const unpick = () => {
+  sel = null;
+  solo = false;
+  ms.clear();
+};
 function hide(a, off) {
   for (const q of a) off ? (q.off = true) : delete q.off;
-  if (off && selO().some((o) => !seen(o))) {
-    sel = null;
-    solo = false;
-    ms.clear();
-  }
+  if (off && selO().some((o) => !seen(o))) unpick();
   layersDone();
 }
 function layersDone() {
+  if (selO().some(locked)) unpick();
   commit();
   panel();
   touch();
@@ -59,11 +81,13 @@ function list() {
           "div",
           { className: "lay" + (l.off ? " off" : "") },
           eyeB(l.n, l.off, () => hide([l], !l.off)),
+          lockB(l),
           b,
         ),
         ...(open ? a : []).map(([o, t]) => {
           const s = el("button", { textContent: t });
           s.setAttribute("aria-pressed", on(o));
+          s.disabled = locked(o);
           s.onclick = () => {
             select(o.id);
             if (!multi) {
@@ -88,16 +112,17 @@ function list() {
     if (r.top < q.top || r.bottom > q.bottom) L.scrollTop += r.top - q.top - L.clientHeight / 2;
   }
   $("layn").value = now.n;
-  $("laydel").disabled = S.layers.length < 2;
+  $("laydel").disabled = S.layers.length < 2 || !!now.lock;
   $("laynew").disabled = S.layers.length >= MAX_LAYERS;
   $("layonly").disabled = S.layers.every((l) => !l.off == (l == now));
   $("layall").disabled = ![...S.layers, ...S.o].some((q) => q.off);
 }
 // the menu that moves the selection to another layer
 function layerUI(F, n) {
-  if (!n.length || solo || S.layers.length < 2) return;
+  const open = S.layers.filter((l) => !l.lock);
+  if (!n.length || solo || open.length < 2) return;
   const opt = {};
-  for (const l of S.layers) opt[l.id] = l.n;
+  for (const l of open) opt[l.id] = l.n;
   pick(F, "Layer", opt, () => layerOf(n[0]).id, (v) => {
     for (const o of n) o.l = +v;
     say("Moved to " + opt[v] + (layerOf(n[0]).off ? ", which is hidden." : "."));

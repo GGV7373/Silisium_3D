@@ -427,6 +427,9 @@ input[type="color"] {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
 }
+#list > .lay {
+  grid-template-columns: 44px 44px minmax(0, 1fr);
+}
 #list .eye {
   padding: 10px;
 }
@@ -440,7 +443,7 @@ input[type="color"] {
   background: var(--pan);
   border-top: 1px solid var(--lo);
 }
-#list .lay button + button {
+#list .lay button:last-child {
   display: flex;
   justify-content: space-between;
   align-items: center;

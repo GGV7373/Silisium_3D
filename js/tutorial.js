@@ -13,7 +13,7 @@ const pickTab = (t) => {
     if (layout != "q") document.querySelector('[data-l="q"]').click();
   },
   needShape = () => {
-    if (!cur() && S.o.length) select(S.o.at(-1).id);
+    if (!cur() && canPick().length) select(canPick().at(-1).id);
   };
 const TOUR = [
   {

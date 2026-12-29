@@ -159,7 +159,7 @@ pages opened from a folder.
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The four tabs and the image settings                                 |
-| `layers.js`     | The list of layers and shapes, and hiding                            |
+| `layers.js`     | The list of layers and shapes, hiding and locking                    |
 | `toolbar.js`    | The buttons under the picture                                        |
 | `files.js`      | Opening, saving and checking files                                   |
 | `input.js`      | Mouse, touch and keyboard                                            |
@@ -297,7 +297,8 @@ in everything you leave out. This is a complete file:
 Only the list `S.o` is required, and it may hold up to 1,000 shapes. In `cam`, `lens` (0 to 1) is
 the background blur and `focus` the distance to what is sharp, where 0 means `dist`. Saved cameras go in
 `S.cams`: up to 20, each like `cam` with a name in `n`. Layers go in `S.layers`: up to 50, each with
-`id` (1 or more), `n` (name) and `off` (`true` if hidden while editing). `S.lay` is the id of the
+`id` (1 or more), `n` (name), `off` (`true` if hidden while editing) and `lock` (`true` if its
+shapes cannot be selected). `S.lay` is the id of the
 layer that new shapes go in.
 
 | Field of a shape | Meaning                                                              |

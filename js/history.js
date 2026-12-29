@@ -57,10 +57,8 @@ function step(a, b) {
     S.lay = lay;
   }
   mark();
-  if (!cur()) {
-    sel = null;
-    solo = false;
-  }
+  if (!cur() || locked(cur())) sel = null;
+  if (sel == null) solo = false;
   ms.clear();
   store();
   panel();
@@ -83,11 +81,15 @@ const ms = new Set(),
 // ---------- layers ----------
 // Shapes belong to a layer with `l`, its id. `off` on a shape or a layer hides it while
 // editing. Only the editing views use inView(); a render always has everything.
+// `lock` on a layer keeps its shapes from being selected, and so from being changed.
 const layerOf = (o) => S.layers.find((l) => l.id == o.l) || S.layers[0],
   // the layer that new shapes go in
   layNow = () => S.layers.find((l) => l.id == S.lay) || S.layers.at(-1),
   seen = (o) => !o.off && !layerOf(o).off,
-  inView = () => S.o.filter(seen);
+  inView = () => S.o.filter(seen),
+  locked = (o) => !!layerOf(o).lock,
+  // what a press in the views can hit
+  canPick = () => inView().filter((o) => !locked(o));
 // puts new shapes in the chosen layer, where they can be seen
 function toLayer(a) {
   const l = layNow();
@@ -107,7 +109,7 @@ function load(s) {
   solo = false;
   // never lower, since undo can bring back a scene with higher ids
   nid = Math.max(nid - 1, ...S.o.map((o) => o.id)) + 1;
-  sel = inView()[0]?.id ?? null;
+  sel = canPick()[0]?.id ?? null;
 }
 const change = () => {
   touch();

@@ -437,7 +437,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
         "let dr = null;\n" +
         cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
         "const ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
-        "return { inView, toLayer, layNow, load, clean, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
+        "return { inView, canPick, canAdd, cur, toLayer, layNow, load, clean, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
     )(),
     scene = (n) => P.clean({ o: Array.from({ length: n }, () => ({ type: "box" })) });
   P.load(scene(8));
@@ -470,6 +470,28 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  // a locked layer is seen, but cannot be selected or added to
+  P.load(
+    P.clean({
+      layers: [{ id: 1, n: "A", lock: true }, { id: 2, n: "B", lock: "yes" }],
+      lay: 1,
+      o: [{ type: "box", l: 1 }, { type: "box", l: 2 }],
+    }),
+  );
+  assert.deepEqual(P.S().layers, [{ id: 1, n: "A", lock: true }, { id: 2, n: "B" }], "the lock is not saved");
+  assert.equal(P.inView().length, 2, "a locked shape is hidden");
+  assert.deepEqual(P.canPick().map((o) => o.id), [2], "a locked shape can be pressed");
+  assert.equal(P.cur().id, 2, "a locked shape is selected");
+  assert(!P.canAdd(1), "a shape was added to a locked layer");
+  P.S().lay = 2;
+  assert(P.canAdd(1));
+  // undo back to when the layer of the selected shape was locked
+  P.S().layers[1].lock = true;
+  P.commit();
+  delete P.S().layers[1].lock;
+  P.commit();
+  P.step(P.un(), P.re());
+  assert.equal(P.cur(), undefined, "undo leaves a locked shape selected");
   P.load(scene(1));
   assert.equal(P.layNow().id, 1, "an old scene has no layer");
   const n = [70, 80].map((x) => ({ p: [x, 0, 0] })),

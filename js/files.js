@@ -50,6 +50,12 @@ const hasRoom = (n) => {
   say("A scene can hold 1,000 shapes, so nothing was added.");
   return false;
 };
+// the same for new shapes, which also need an open layer to go in
+const canAdd = (n) => {
+  if (!layNow().lock) return hasRoom(n);
+  say(layNow().n + " is locked, so nothing was added. Unlock it or press another layer under Shape.");
+  return false;
+};
 // layers with a name and an id of their own
 function cleanLayers(a) {
   const ids = new Set();
@@ -60,6 +66,7 @@ function cleanLayers(a) {
       id: l.id,
       n: String(l.n || "Layer").slice(0, 30),
       ...(l.off === true ? { off: true } : {}),
+      ...(l.lock === true ? { lock: true } : {}),
     }));
 }
 const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
@@ -199,7 +206,7 @@ function meshes(m, S) {
 function addScene(q, name) {
   const a = q.o;
   if (!a.length) return say(name + " has no shapes to add.");
-  if (!hasRoom(a.length)) return;
+  if (!canAdd(a.length)) return;
   const G = newG(),
     // smoke and weather may overlap, so they do not count
     box = (n) => {
@@ -222,7 +229,7 @@ function addScene(q, name) {
   say(name + " added beside your shapes and selected. Drag to move it, or press Center to see it.");
 }
 function picture(f, o) {
-  if (!o && !hasRoom(1)) return;
+  if (!o && !canAdd(1)) return;
   const u = URL.createObjectURL(f),
     i = new Image();
   i.onload = () => {

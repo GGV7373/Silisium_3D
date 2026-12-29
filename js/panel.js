@@ -202,7 +202,7 @@ function scatterUI(F, n) {
       if (!out.length) return say("Found no room on " + name + ". Try a smaller shape.");
       const g = newG();
       for (const o of out.flat()) {
-        Object.assign(o, { id: nid++, g, gn: "Scattered" });
+        Object.assign(o, { id: nid++, g, gn: "Scattered", l: layerOf(n[0]).id });
         S.o.push(o);
       }
       say(

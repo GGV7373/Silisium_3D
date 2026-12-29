@@ -133,7 +133,7 @@ const w2 = (e, v) => {
   return [OV.c[a] + (x * OV.s * c.width) / c.height, OV.c[b] + y * OV.s];
 };
 function at(e, v) {
-  K = comp({ w: S.w, o: inView() });
+  K = comp({ w: S.w, o: canPick() });
   if (v == "p") {
     const c = cc(),
       d = ray(c, ...uv(e, v));
