@@ -1,0 +1,294 @@
+# Developer guide
+
+Plain JavaScript, with no framework, build step or dependencies. For how to use the
+program, see the [user guide](guide.md).
+
+- [Get started](#get-started)
+- [Add your own content](#add-your-own-content): easy, one entry in a list
+- [How it works](#how-it-works)
+- [Change the engine](#change-the-engine)
+- [Scene files](#scene-files)
+
+## Get started
+
+Open `index.html` in a browser, edit a file in `js/` and reload.
+
+The tests need [Node.js](https://nodejs.org) and nothing else. GitHub uses version 24.
+
+```
+node tests/data.test.js
+node tests/glb.test.js
+node tests/workers.test.js
+```
+
+| Test              | What it checks                                                            |
+| ----------------- | ------------------------------------------------------------------------- |
+| `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
+| `glb.test.js`     | GLB import: colors, glow, placement and error messages                    |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, haze and bloom      |
+
+There are no tests for the panel, the mouse or the WebGL preview. Check those in a
+browser.
+
+Every push to `main` runs the tests and publishes the site if they pass.
+
+## Add your own content
+
+Each of these is one entry in a list, and gets its own button. Run
+`node tests/data.test.js` afterwards.
+
+### A material
+
+In `MATS` in [js/objects.js](../js/objects.js). The values are pattern, color, color 2,
+reflection, transparency, gloss, density and glow. The last two can be left out.
+
+```js
+"Red glass": m("plain", "#ff3b3b", "#808080", 0.12, 0.8, 1),
+```
+
+The patterns are the keys of `TX` in the same file.
+
+### An object
+
+In `PARTS` in [js/objects.js](../js/objects.js).
+
+```js
+"Street Lamp": {
+  small: true, // under Small world instead of Basic
+  icon: '<path d="M14 25V8M10 25h8M11 3h6v5h-6z"/>', // on a 28 x 28 grid
+  mat: "Black marble", // for pieces without their own
+  pieces: [
+    { type: "cyl", at: [0, 0, 0], size: [0.4, 0.1, 0.4] },
+    { type: "cyl", at: [0, 0.1, 0], size: [0.1, 2, 0.1] },
+    { type: "sphere", at: [0, 2.1, 0], size: [0.4, 0.4, 0.4], mat: paint("#ffe27a", 1) },
+  ],
+},
+```
+
+- `at` is `[sideways, underside above the floor, depth]`, and `size` is the full
+  `[width, height, length]`.
+- A piece can also have `turn`, `tilt` and `roll`, in degrees.
+- `stretch: true` makes the Height slider stretch the middle and keep the ends.
+- `wide: true` gives separate Width and Length sliders, even with round pieces.
+- Pieces cannot start as lamps. The user turns up **Light** afterwards.
+
+### A world or sky
+
+In `WORLDS` in [js/worlds.js](../js/worlds.js). Settings you leave out get the value in
+`W0`, where each one is explained.
+
+```js
+"Desert Night": { sky: "night", floor: "plain", fa: "#8a6a4a", fb: "#5a4030", frefl: 0 },
+```
+
+A new sky goes in `SKIES` in the same file. Use its key as `sky` in a world.
+
+### An effect
+
+In `FX` in [js/effects.js](../js/effects.js).
+
+```js
+embers: {
+  n: "Embers",
+  icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="20" cy="6" r="2"/>',
+  size: [2, 3, 2],
+  a: "#ffd23c",
+  b: "#ff3808",
+  num: 60, // steps at normal amount
+  make(add, n, q, A, B) {
+    for (let i = 0; i < n; i++)
+      add(q() * 2 - 1, q() * 2 - 1, q() * 2 - 1, 0.02 + 0.02 * q(), mixC(A, B, q()), 0.8, GLOW);
+  },
+},
+```
+
+- `add(x, y, z, radius, color, strength, kind)` takes positions from -1 to 1 inside the
+  box.
+- The kinds are `SOFT` (cloudy), `GLOW` (adds light), `HARD` (solid disc) and `BUBBLE`.
+- Use `q()` for random numbers, never `Math.random()`. The same settings must always give
+  the same picture.
+- `wide: true` is for weather that covers the scene.
+
+### A ready-made scene
+
+In `DEMO` in [js/scenes.js](../js/scenes.js).
+
+```js
+"Two Balls": () => ({
+  name: "two-balls",
+  w: W0(WORLDS.Mars),
+  cam: CAM({ yaw: 10, pitch: 6 }),
+  o: [
+    O("sphere", [-1, 1, 0], [1, 1, 1], "Chrome"),
+    O("sphere", [1.2, 0.6, 0], [0.6, 0.6, 0.6], "Gold"),
+  ],
+}),
+```
+
+`O(type, position, size, material, turn, tilt)` uses the **center** and **half** the
+size, unlike `PARTS`.
+
+### A tutorial step
+
+In `TOUR` in [js/tutorial.js](../js/tutorial.js). The fields are explained above the list.
+
+## How it works
+
+### The files
+
+`index.html` loads these in order as classic scripts, because browsers block modules on
+pages opened from a folder.
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
+| `utils.js`      | Short math names, colors and noise                                   |
+| `worlds.js`     | Skies, floors and worlds                                             |
+| `objects.js`    | Patterns, shape types, materials and objects                         |
+| `effects.js`    | Particle effects                                                     |
+| `scenes.js`     | Ready-made scenes, the scene `S` and the image settings `OUT`        |
+| `mesh.js`       | OBJ and STL import, and finding what a ray hits in a model           |
+| `glb.js`        | GLB import                                                           |
+| `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
+| `webgl.js`      | The quick preview on the graphics card                               |
+| `viewport.js`   | Views, wireframes, arrows and preview timing                         |
+| `workers.js`    | Spreads the final render over the processor cores                    |
+| `render.js`     | The Render button, bloom and limited colors                          |
+| `history.js`    | Undo, saving in the browser and the selection                        |
+| `panel.js`      | The four tabs                                                        |
+| `toolbar.js`    | The buttons under the picture                                        |
+| `files.js`      | Opening, saving and checking files                                   |
+| `input.js`      | Mouse, touch and keyboard                                            |
+| `tutorial.js`   | The tutorial                                                         |
+| `main.js`       | Starts everything                                                    |
+
+All files share one scope. Two top-level `const`s with the same name stop the page from
+working, so search before you name something.
+
+### Short names
+
+| Name      | Meaning                                                                     |
+| --------- | --------------------------------------------------------------------------- |
+| `S`       | The scene being edited: `name`, `w` (world), `cam` and `o` (shapes)         |
+| `K`       | The scene made ready for drawing by `comp(S)`                               |
+| `OUT`     | The image settings                                                          |
+| `MESH`    | Imported models, by id                                                      |
+| `sel`, `selO()` | The id of the selected shape, and all selected shapes as a list       |
+| `MD`      | The most times a ray may bounce                                             |
+| `$`, `el` | Find an element by id, and make a new one                                   |
+| `cl`      | Keep a number between two limits                                            |
+| `C`, `Si` | `Math.cos` and `Math.sin`                                                   |
+
+x is sideways, y is up and z points away from the viewer. The floor is at y = 0.
+
+### From change to picture
+
+```
+edit S  →  change()  →  touch()    new preview on the next frame
+                     →  commit()   undo step and saving, 400 ms later
+```
+
+`touch()` calls `comp()` and draws with WebGL. After 450 ms without changes, `refine()`
+replaces that with a ray-traced preview. Without WebGL2, a coarse ray-traced picture is
+used right away.
+
+`render()` hands out strips of the picture to the workers, then adds bloom, then limits
+the colors. If workers fail, it draws on the page itself.
+
+When you change `S` in code, call `change()` afterwards. For something that is one
+finished step, call `commit()` and `touch()` instead. Call `panel()` too if the sliders
+need new values.
+
+### Workers
+
+A page opened from a folder may not load worker files, so `workerCode()` builds the
+worker from the text of functions already on the page. This has three consequences:
+
+- A function used while tracing must be listed in `fns`, and a constant in `data`.
+  Variables go in the `let` line. `tests/workers.test.js` usually finds what is missing.
+- Values in `data` must survive `JSON.stringify`.
+- `K` is copied to each worker, so it cannot hold functions or page elements.
+
+## Change the engine
+
+The final image and the preview are separate programs that must look alike. **What you
+change in `raytracer.js` must usually be changed in `webgl.js` too.**
+
+| To add                | Change these                                                             |
+| --------------------- | ------------------------------------------------------------------------ |
+| A texture pattern     | `TX`, `tex()` in `raytracer.js`, and in `webgl.js` both `tex()` and the pattern numbers in `draw()` |
+| A floor               | `FL`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
+| A shape type          | `TY`, `loc()`, `GM` in `webgl.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
+| A particle kind       | The constants in `effects.js`, `haze()`, `FP` in `webgl.js`, and `data` in `workers.js` |
+| A world setting       | `W0`, `comp()`, `panel()`, and usually a uniform in `webgl.js`           |
+| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, and `panel()`       |
+| An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, and `render()`                |
+
+Watch out for these:
+
+- **`clean()` drops everything it does not know.** A shape or material setting missing
+  there works until the page is reloaded, and is then lost. World settings are read from
+  `W0` automatically, but numbers are limited to -360 to 360.
+- **Old scenes must look the same.** Give a new setting a standard value that means off.
+- **New shape types go last in `TY`.** The preview uses the order of the list: 0 is a
+  sphere, 2 a cylinder, 3 a cone and 6 a ring.
+- **`LAMPS` is 8** because each lamp costs one shadow ray per hit.
+- Comments starting with `ponytail:` mark deliberate shortcuts and what to do if they
+  become a problem.
+
+Ideas for what to build are in [TODO.md](../TODO.md).
+
+## Scene files
+
+A saved scene is a JSON file, so you can write or generate one yourself. `clean()` fills
+in everything you leave out. This is a complete file:
+
+```json
+{
+  "silisium": 1,
+  "S": {
+    "name": "from code",
+    "w": { "sky": "night", "floor": "grid", "fa": "#25d0c4", "fb": "#0a0d24" },
+    "cam": { "yaw": 10, "pitch": 8, "dist": 9, "t": [0, 1, 0] },
+    "o": [
+      {
+        "type": "sphere",
+        "p": [0, 1, 0],
+        "s": [1, 1, 1],
+        "mat": { "tex": "plain", "a": "#e6edff", "refl": 0.86, "gloss": 1 }
+      },
+      { "type": "fx", "p": [0, 3, 0], "s": [0.7, 1, 0.7], "fx": { "k": "smoke" } }
+    ]
+  }
+}
+```
+
+Only the list `S.o` is required, and it may hold up to 1,000 shapes.
+
+| Field of a shape | Meaning                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `type`           | A key in `TY`                                                        |
+| `p`              | Center, `[x, y, z]`                                                  |
+| `s`              | **Half** the width, height and length                                |
+| `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
+| `light`          | Lamp strength, 0 to 16                                               |
+| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density) and `glow`. An image has `tex: "image"` and `src` with a `data:image/` address |
+| `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
+| `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
+| `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
+
+Colors must be written as `#rrggbb`. Shapes with an unknown type are left out, and other
+bad values are replaced with standard ones.
+
+Models are stored beside `S`, as `"mesh": { "m1": { "d": [x, y, z], "q": "…" } }`. `d` is
+half the size of the model, scaled so the longest side is 1. `q` is the corners in base64:
+nine 16-bit whole numbers per triangle, where 32767 is the edge of the model.
+
+### What the browser stores
+
+| Key in `localStorage` | Content                                    |
+| --------------------- | ------------------------------------------ |
+| `silisium`            | The scene, its models and the image settings |
+| `silisium-v`          | The chosen view                            |
+| `silisium-t`          | Set when the tutorial is finished or declined |
+
+To start over as a new user, delete all three and reload.

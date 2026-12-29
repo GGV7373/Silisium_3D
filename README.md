@@ -21,6 +21,13 @@ again or to see the keyboard shortcuts.
 
 ![The editor with top, side, front and 3D views](docs/editor.png)
 
+## Documentation
+
+- [User guide](docs/guide.md): from your first picture to shortcuts, exact control and
+  fixes for common problems
+- [Developer guide](docs/developers.md): add your own materials, objects and effects,
+  how the code works, and the scene file format
+
 ## What it can do
 
 - Shapes, ready-made objects such as columns and temples, and your own 3D
@@ -28,11 +35,11 @@ again or to see the keyboard shortcuts.
 - Top, side, front and 3D views, with snapping, grouping and undo
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D
 - A **Small world** of low-poly houses, trees, mountains, a volcano and more
-- Particle **Effects** such as smoke, sparks, a flash, lightning, lasers and snow,
+- Particle **Effects** such as smoke, dust, sparks, a flash, lightning, lasers and snow,
   which also show up in mirrors
 - Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
   your own images
-- Lamps: any shape or effect can light up what is around it, with the **Light** slider
+- Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, chosen in the File tab and
   added when you press **Render**
 - **Haze on shapes** in the World tab makes far shapes fade like the floor does
@@ -68,6 +75,8 @@ Each file name says what it does.
 
 Texture patterns, floor types, lamps and particles exist twice: in `js/raytracer.js` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
+
+The [developer guide](docs/developers.md) explains the rest.
 
 ## Publishing
 

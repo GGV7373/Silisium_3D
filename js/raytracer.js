@@ -122,18 +122,19 @@ function comp(S) {
       P[0] * R[1] - P[1] * R[0],
     ];
   const light = k.amb.map((v, i) => Math.min(1, v + 0.65 * k.sun[i]));
+  const lamps = S.o
+    .filter((o) => o.light > 0 && (o.type != "mesh" || MESH[o.mesh]))
+    .sort((p, q) => q.light - p.light)
+    .slice(0, LAMPS)
+    .map(lampC);
   return {
-    lamps: S.o
-      .filter((o) => o.light > 0 && (o.type != "mesh" || MESH[o.mesh]))
-      .sort((p, q) => q.light - p.light)
-      .slice(0, LAMPS)
-      .map(lampC),
+    lamps,
     o: S.o
       .filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh]))
       .map(objC),
     fx: S.o
       .filter((o) => o.type == "fx")
-      .flatMap((o) => bundles(particles(o, objC(o).R, light), o.id)),
+      .flatMap((o) => bundles(particles(o, objC(o).R, light, lamps), o.id)),
     lut,
     mt,
     P,

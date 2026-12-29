@@ -93,6 +93,20 @@ for (const [k, f] of Object.entries(D.FX)) {
         `${n}: bundle`,
       );
 }
+// a red lamp makes the near side of smoke redder, and leaves glowing dots alone
+{
+  const lamp = [{ p: [-2, 0, 0], c: [2, 0, 0] }],
+    dim = [0.2, 0.2, 0.2],
+    lit = (k) => {
+      const o = D.fxObj(k),
+        a = D.particles(o, I, dim);
+      return D.particles(o, I, dim, lamp).map((p, i) => [p[0], p[4] - a[i][4], p[5] - a[i][5]]);
+    },
+    smoke = lit("smoke").sort((a, b) => a[0] - b[0]);
+  assert(smoke[0][1] > smoke.at(-1)[1] && smoke.at(-1)[1] > 0, "lamp on smoke");
+  assert(smoke.every((p) => p[2] == 0), "a red lamp added green");
+  assert(lit("sparks").every((p) => p[1] == 0), "lamp on sparks");
+}
 for (const n in D.DEMO) {
   const s = D.DEMO[n]();
   world(s.w, n);

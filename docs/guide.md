@@ -1,0 +1,248 @@
+# User guide
+
+- **New to 3D?** Read [Your first picture](#your-first-picture) and try the
+  [recipes](#recipes). That is all you need to begin.
+- **Used 3D programs before?** Go to [Shortcuts](#shortcuts),
+  [Exact control](#exact-control) and [Image settings](#image-settings).
+- **Something wrong?** See [Problems and fixes](#problems-and-fixes).
+- **Want to change the code?** See the [developer guide](developers.md).
+
+## Your first picture
+
+Open <https://ggv7373.github.io/Silisium_3D/>. There is nothing to install.
+
+1. **Add a shape.** Press **Box** in the row under the picture.
+2. **Move it.** The yellow shape is the selected one. Drag it.
+3. **Give it a surface.** Open the **Texture** tab and press a ball, such as
+   **Chrome**.
+4. **Choose a world.** Open the **World** tab and press a picture. This changes the
+   sky and floor, not your shapes.
+5. **Make the picture.** Press the red **Render** button and wait.
+6. **Keep it.** Press **Save image**, or **Back to scene** to go on working.
+
+Made a mistake? Press **Undo**. It remembers the last 60 changes.
+
+To follow the same steps on the screen, press **Help** and **Start the tutorial**.
+
+## Words you will meet
+
+| Word      | Meaning                                                           |
+| --------- | ----------------------------------------------------------------- |
+| Scene     | Everything you are building: shapes, world and camera             |
+| Render    | To make the finished picture. It takes longer but looks best      |
+| Preview   | The quick picture you see while you work                          |
+| Texture   | The surface of a shape: its color, pattern and shine              |
+| Group     | Several shapes that move as one, such as a column                 |
+| Wireframe | Shapes drawn only as lines                                        |
+
+## The screen
+
+- **The picture** shows the scene from the top, side and front, and in 3D. The buttons
+  below it switch between all four views and just one.
+- **The row under the picture** adds things. It has three pages: **Basic**,
+  **Small world** and **Effects**.
+- **The panel** has four tabs:
+  - **Shape**: position, size and angle, and a list of everything in the scene
+  - **Texture**: surfaces and light
+  - **World**: sky, planet, sun, floor and camera
+  - **File**: image settings, ready-made scenes, and saving and opening scenes
+
+## Looking around in 3D
+
+| To do this         | Mouse                               | Touch               |
+| ------------------ | ----------------------------------- | ------------------- |
+| Look around        | Drag the background                 | Drag the background |
+| Zoom               | Scroll                              | Pinch               |
+| Slide sideways     | Drag with the middle button or Shift | Drag with two fingers |
+| Turn on the spot   | Drag with the right button          |                     |
+| Walk               | W A S D, or the corner buttons      | The corner buttons  |
+| Center on a shape  | Double-click it, or press F         | Press **Center**    |
+
+Moving the camera is not an undo step, so Undo never throws away your view.
+
+## Working with shapes
+
+**Select.** Click a shape in the picture or in the list under **Shape**. To select
+several, hold Ctrl and click, or turn on **Select multiple**.
+
+**Move.** In the 3D view, drag a shape to slide it along the floor. Drag one of its
+three arrows to move it in only that direction. The green arrow lifts it.
+
+**Resize.** Drag the yellow squares in the top, side or front view, or use the sliders
+under **Shape**.
+
+**Stack.** Use **Place on** to put a shape on top of another one, and
+**Place on floor** to put it back down.
+
+**Group.** Select several shapes and press **Group**. Objects such as columns and
+houses are already groups. To change one piece, press it under **Parts**. The button
+**Back to the whole …** selects the group again.
+
+## Surfaces
+
+Press a ready-made surface under **Texture**, then adjust it:
+
+| Slider       | What it does                                                     |
+| ------------ | ---------------------------------------------------------------- |
+| Density      | Makes the pattern finer. Shown for everything except Solid       |
+| Reflection   | How much of a mirror the shape is. Chrome has 0.86               |
+| Transparency | Lets you see through it. Glass has 0.85                          |
+| Gloss        | The strength of the bright highlight                             |
+| Glow         | Makes the shape look lit from inside, but does not light others  |
+| Light        | Turns the shape into a lamp that lights up what is around it     |
+
+To use your own picture, drag an image file onto a shape. It is cropped to a square
+and stored at 256 × 256 pixels. An image dropped on the background becomes a standing
+picture instead.
+
+## Effects
+
+Smoke, flames, lightning, snow and the others are found under **Effects**. If a shape
+is selected, a new effect is placed on top of it, except weather and other wide effects,
+which cover the scene.
+
+Effects have their own settings in the **Shape** tab, not under Texture:
+
+- **Amount**: how many particles
+- **Dot size**: how large each one is
+- **Strength**: how clearly they show
+- **Variation**: another random version of the same effect
+- **Light**: lets the effect light up the scene
+
+## Recipes
+
+**Classic chrome ball.** Open **File** and choose **Chrome Ball**. Press **Render**.
+
+**A lamp in the dark.**
+
+1. Choose the world **Night Grid**. Under **World > Sun**, set **Height** to 3.
+2. Add a sphere and choose **Neon** under **Texture**.
+3. Turn up **Light** until the floor around it is lit.
+4. Under **File**, set **Bloom** to **Soft** and press **Render**.
+
+**A campfire that burns.**
+
+1. Under **Small world**, add **Campfire**.
+2. Turn up **Light** under **Texture**. The glowing pieces share the light.
+3. Keep it selected and add **Sparks** from **Effects**.
+
+**A deep landscape.** Add **Mountain** a few times and move them far away with **Depth**. Turn
+on **Haze on shapes** under **World**, so they fade toward the horizon.
+
+**A modern look.** Under **File**, set **Colors** to **All**. Under **More render
+settings**, set **Smooth edges** to **Extra smooth**.
+
+**An old game look.** Under **File**, set **Detail** to **Chunky pixels** and **Colors** to
+**16**.
+
+## Your own files
+
+Drag a file onto the picture, or press **Own file**.
+
+| File           | Good to know                                                         |
+| -------------- | -------------------------------------------------------------------- |
+| `.glb`         | Keeps colors and glow. Split into up to 16 parts by color. Export without Draco or Meshopt compression |
+| `.obj`, `.stl` | Arrives in marble. OBJ colors are not read                           |
+| Images         | Become a texture, or a standing picture                              |
+| `.json`        | A saved scene. It replaces the one you have open, but Undo brings that back |
+
+A model can have up to 200,000 triangles and be up to 60 MB. It is scaled to 2.4 units
+at its longest. `.gltf` files do not work, so export as `.glb` instead.
+
+If a shape is selected, **Own file** puts an image on that shape.
+
+## Saving your work
+
+The browser remembers the scene by itself, on this computer and in this browser only.
+Clearing the browser data deletes it.
+
+Press **Save scene** under **File** to keep a scene for good or move it to another
+computer. **Save image** saves only the picture, which cannot be edited again.
+
+## Shortcuts
+
+| Key                     | Action                                                  |
+| ----------------------- | ------------------------------------------------------- |
+| R                       | Render                                                  |
+| Esc                     | Stop rendering, or go back to the scene                 |
+| F                       | Center on the selection, or on the whole scene          |
+| 1 to 5                  | Four views, 3D, top, front, side                        |
+| W A S D                 | Move the camera. Hold Shift to go faster                |
+| E, Q                    | Camera up, down                                         |
+| Arrows                  | Move the selection 0.25 units                           |
+| Alt+arrows              | Move it 0.05 units                                      |
+| Shift+up, Shift+down    | Lift, lower                                             |
+| Ctrl+click              | Add to or remove from the selection                     |
+| Ctrl+D                  | Duplicate                                               |
+| Ctrl+Z                  | Undo                                                    |
+| Ctrl+Y, Ctrl+Shift+Z    | Redo                                                    |
+| Delete, Backspace       | Delete                                                  |
+| ?                       | Help                                                    |
+
+On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
+
+## Exact control
+
+- **Type numbers.** The box beside each slider takes exact values, and most go up to
+  four times past the end of the slider.
+- **Units.** One square in the side views is one unit when you are zoomed in, and five
+  when you zoom out. The red line is the floor.
+- **Snapping.** Shapes snap to the edges and centers of other shapes and to a grid of
+  0.25 units. Hold Alt while dragging to move freely, or turn off **Snap**.
+- **Lift by dragging.** Hold Shift while you drag a selected shape in the 3D view.
+- **Uneven shapes.** Turn off **Keep the shape round** to make an egg or a flat disc.
+  **Lock proportions** changes all three sizes together.
+- **Camera.** **World > Camera** has **Lens**, where low values zoom in like a telephoto
+  lens and high values are wide-angle, and **Aim height**.
+
+## Image settings
+
+These are in the **File** tab.
+
+| Setting      | Notes                                                                    |
+| ------------ | ------------------------------------------------------------------------ |
+| Shape        | Landscape, widescreen, square, portrait or phone                         |
+| Size         | Multiplies the shape by 1, 2, 3, 4 or 6. Double size has four times the pixels |
+| Detail       | **Sharp** draws every pixel. **Chunky pixels** draws a small picture and enlarges it, which is also much faster |
+| Colors       | 256, 64 or 16 colors chosen to fit the picture, or all of them           |
+| Bloom        | A halo around glowing and very bright things                             |
+| File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
+| Smooth edges | Extra rays along the edges. **Off** is fastest                           |
+| Reflections  | How many times light bounces. Raise it for glass and mirrors facing each other |
+| Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
+
+Bloom, limited colors and dithering are only added when you press **Render**.
+
+When you stop moving things, the preview is replaced after half a second with a
+ray-traced one. That one shows real shadows and reflections, so wait for it before you
+judge the light.
+
+### What makes a render slow
+
+Large sizes, **Extra smooth** edges, glass, facing mirrors, many lamps and dense effects
+all cost time. Test with **Tiny** size and go up at the end.
+
+### Limits
+
+- Only the 8 strongest lamps shine, and their light reaches about 20 units.
+- Lamps light up smoke and other effects, but shapes do not cast lamp shadows on them.
+- Shadows have hard edges.
+- Models get one color per triangle, so fine details in photo textures are lost.
+- A scene file can hold 1,000 shapes. A house with six pieces counts as six.
+
+## Problems and fixes
+
+| Problem                                    | Try this                                                  |
+| ------------------------------------------ | --------------------------------------------------------- |
+| I cannot see my shape                      | Select it in the list under **Shape** and press F         |
+| There are no yellow squares                | They only show for one shape that is not tilted, rolled or turned to a slanted angle. Use the sliders under **Size** |
+| The bloom does not show                    | Press **Render**. It also needs something that glows or is very bright |
+| My lamp does nothing                       | Use **Light**, not **Glow**. In a bright world, lower the sun |
+| Glass or mirrors look flat inside          | Set **Reflections** to **Extra deep** under **More render settings** |
+| The colors have bands or dots              | Set **Colors** to **All**                                 |
+| A new surface changed the whole object     | Undo, press the piece under **Parts** and choose the surface again |
+| An effect ignores the Texture tab          | Its colors are in the **Shape** tab                       |
+| "The scene is too large for the browser to remember" | Use **Save scene**. Large models fill the space the browser gives the page |
+| "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
+| The model has too many triangles           | Simplify it in another program, such as with Decimate in Blender |
+| The preview is coarse                      | The browser lacks WebGL2 or has it turned off. The final render is not affected |

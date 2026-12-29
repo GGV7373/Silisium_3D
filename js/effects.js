@@ -51,6 +51,24 @@ const FX = {
         add(q() * 2 - 1, q() * 1.2 - 1, q() * 2 - 1, 0.35 + 0.35 * q(), mixC(A, B, q()), 0.16, SOFT);
     },
   },
+  dust: {
+    n: "Dust",
+    icon: '<path d="M3 23h22M5 20q-3-4 2-6 1-5 6-4 4-4 7 1 6 0 4 6 1 2-1 3M10 6h1M16 3h1M22 7h1"/>',
+    size: [3.4, 1.1, 2.8],
+    a: "#8f7452",
+    b: "#d9c29a",
+    num: 110,
+    make(add, n, q, A, B) {
+      // a cloud kicked up from the ground: a low ring of puffs, and grains above it
+      for (let i = 0; i < n; i++) {
+        const a = q() * 2 * PI,
+          d = q() ** 0.6,
+          c = mixC(A, B, q());
+        if (i % 3) add(C(a) * d * 0.8, -0.9 + q() * (0.4 + 0.7 * d), Si(a) * d * 0.8, 0.14 + 0.2 * d, c, 0.3 * (1.1 - 0.6 * d), SOFT);
+        else add(C(a) * d, q() ** 1.5 * 1.9 - 0.95, Si(a) * d, 0.008 + 0.012 * q(), c, 0.9, HARD);
+      }
+    },
+  },
   flames: {
     n: "Flames",
     icon: '<path d="M14 2q8 8 7 15t-7 8-7-8q0-4 3-7l2 4q3-5 2-12z"/>',
@@ -300,9 +318,9 @@ const fxObj = (k) =>
 const nameOf = (o) => (o.type == "fx" ? FX[o.fx.k].n : TY[o.type]);
 // numbers per particle: x, y, z, radius, red, green, blue, strength, kind
 const PN = 9;
-// All particles of an effect in world coordinates, with colors lit by `light`.
-// R is the rotation from objC.
-function particles(o, R, light) {
+// All particles of an effect in world coordinates, with colors lit by `light`
+// and by lamps, which nothing blocks here. R is the rotation from objC.
+function particles(o, R, light, lamps = []) {
   const f = o.fx,
     s = o.s,
     g = Math.cbrt(s[0] * s[1] * s[2]) * f.r,
@@ -319,15 +337,25 @@ function particles(o, R, light) {
       x *= s[0];
       y *= s[1];
       z *= s[2];
-      const l = kind == GLOW ? [1, 1, 1] : light;
-      out.push([
+      const p = [
         o.p[0] + R[0] * x + R[1] * y + R[2] * z,
         o.p[1] + R[3] * x + R[4] * y + R[5] * z,
         o.p[2] + R[6] * x + R[7] * y + R[8] * z,
+      ];
+      if (kind != GLOW) {
+        const l = light.slice();
+        for (const L of lamps) {
+          // fades like in trace(); half, since a cloud catches light from all sides
+          const q = (L.p[0] - p[0]) ** 2 + (L.p[1] - p[1]) ** 2 + (L.p[2] - p[2]) ** 2,
+            f = Math.max(1 / (1 + q) - 0.0025, 0) * 0.5;
+          for (let k = 0; k < 3; k++) l[k] += L.c[k] * f;
+        }
+        c = c.map((v, k) => Math.min(v * l[k], 1));
+      }
+      out.push([
+        ...p,
         r * g,
-        c[0] * l[0],
-        c[1] * l[1],
-        c[2] * l[2],
+        ...c,
         kind == GLOW ? a * f.s : Math.min(a * f.s, 1),
         kind,
       ]);

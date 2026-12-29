@@ -6,11 +6,11 @@
 
 - [x] ⭐ **Glow material**: for the muzzle flash, tracers, eyes and crystals (small)
 - [x] ⭐ **Lamps**: the Light slider on shapes and effects (medium)
-- [ ] **Lamp light on smoke**: lamps light shapes and the floor, but not particles (small)
+- [x] **Lamp light on smoke** (small)
 - [x] ⭐ **Bloom**: a soft halo around bright things (small)
 - [x] **Haze on shapes**: a switch in the World tab, so old scenes look the same (small)
 - [x] **Smoke and fire** (large)
-- [ ] **Dust**: the one effect still missing from the Effects buttons (small)
+- [x] **Dust** (small)
 - [ ] **Soft shadows** (medium)
 
 ## Materials
