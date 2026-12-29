@@ -837,6 +837,7 @@ function panel() {
     },
   );
   out(X, "Colors", "cols");
+  out(X, "Bloom", "bloom");
   // changing the file type keeps the finished picture
   out(X, "File type", "type", OPT.type, true);
   D = sec(X, "Quality", "More render settings");

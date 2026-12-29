@@ -33,6 +33,8 @@ again or to see the keyboard shortcuts.
 - Chrome, glass, marble, water, ice, glowing fire and lava and other materials, or
   your own images
 - Lamps: any shape or effect can light up what is around it, with the **Light** slider
+- **Bloom**, a soft halo around bright and glowing things, chosen in the File tab and
+  added when you press **Render**
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows, reflections and refraction, drawn on all processor cores
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
@@ -50,7 +52,7 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | A texture on the shape you drop it on, or a standing picture    |
 | `.json`        | A scene saved from Silisium 3D                                  |
 
-Models can have up to 80,000 triangles and be up to 60 MB.
+Models can have up to 200,000 triangles and be up to 60 MB.
 
 A GLB model is split into up to 16 parts, one for each main color. To change one
 color, select the model, press its part under **Parts** and pick a new color under

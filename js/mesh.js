@@ -1,6 +1,8 @@
 "use strict";
 // ---------- custom models ----------
-const MAX_TRI = 80000;
+// At 200,000 one model still fits in the 5 MB a browser remembers for a page.
+const MAX_TRI = 200000,
+  TRI_TXT = MAX_TRI.toLocaleString("en");
 const MESH = {};
 const b64 = (u) => {
     let t = "";
@@ -220,7 +222,9 @@ function addMesh(v) {
     throw Error(
       "The model has " +
         n +
-        " triangles. The limit is 80,000, so simplify it first.",
+        " triangles. The limit is " +
+        TRI_TXT +
+        ", so simplify it first.",
     );
   const lo = [1 / 0, 1 / 0, 1 / 0],
     hi = [-1 / 0, -1 / 0, -1 / 0];
@@ -297,6 +301,7 @@ const usedMesh = () =>
   Object.fromEntries(
     [...new Set(S.o.filter((o) => o.mesh).map((o) => o.mesh))].map((k) => [
       k,
-      { d: MESH[k].dim, q: b64(MESH[k].q) },
+      // kept, since the scene is saved after every change
+      { d: MESH[k].dim, q: (MESH[k].t ||= b64(MESH[k].q)) },
     ]),
   );

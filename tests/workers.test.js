@@ -4,13 +4,13 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "workers"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "workers", "render"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, objC, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, objC, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -44,12 +44,18 @@ for (const floor in D.FL)
     K.o.find((q) => q.m.tex == "image").m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
     const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, c, sharp, aa: 2 },
       whole = D.work({ ...job, K }, 0, H),
-      out = new Uint8ClampedArray(W * H * 4);
-    const send = worker((m) => out.set(m.d, m.y0 * W * 4));
+      out = new Uint8ClampedArray(W * H * 4),
+      hot = new Uint8Array(W * H);
+    const send = worker((m) => {
+      out.set(m.d, m.y0 * W * 4);
+      hot.set(m.hot, m.y0 * W);
+    });
     send(structuredClone(job));
     for (let y = 0; y < H; y += 10) send({ y0: y, y1: Math.min(H, y + 10) });
-    assert(new Set(whole).size > 20, "the picture is empty");
-    assert.deepEqual(out, whole, `floor ${floor}, sharp ${sharp}`);
+    assert(new Set(whole.data).size > 20, "the picture is empty");
+    assert.deepEqual(out, whole.data, `floor ${floor}, sharp ${sharp}`);
+    assert(whole.hot.some((v) => v), "nothing shines");
+    assert.deepEqual(hot, whole.hot, `shine, floor ${floor}, sharp ${sharp}`);
   }
 // a lamp lights the floor, a box in between gives shade, and light 0 changes nothing
 {
@@ -65,5 +71,20 @@ for (const floor in D.FL)
   assert(floor(1, [lamp]) > dark + 0.1, "the lamp gives no light");
   assert.equal(floor(1, [lamp, box]), floor(0, [lamp, box]), "the box gives no shade");
   assert.equal(floor(undefined, [lamp]), dark, "scenes from before lamps changed");
+}
+// bloom spreads light evenly from a shining spot, and only from there
+{
+  const im = { width: 41, height: 31, data: new Uint8ClampedArray(41 * 31 * 4) },
+    hot = new Uint8Array(41 * 31),
+    red = (x, y) => im.data[(y * 41 + x) * 4];
+  for (let y = 13; y < 18; y++)
+    for (let x = 18; x < 23; x++) im.data[(y * 41 + x) * 4] = 255;
+  D.addBloom(im, hot, 1);
+  assert.equal(red(16, 15), 0, "bloom from something that does not shine");
+  hot.fill(255);
+  D.addBloom(im, hot, 1);
+  assert(red(16, 15) > red(12, 15) && red(12, 15) > 0, "no halo");
+  assert.equal(red(16, 15), red(24, 15), "the halo is not even");
+  assert.equal(red(20, 11), red(20, 19), "the halo is not even");
 }
 console.log("Workers draw the same picture as the page.");

@@ -7,7 +7,7 @@
 - [x] ⭐ **Glow material**: for the muzzle flash, tracers, eyes and crystals (small)
 - [x] ⭐ **Lamps**: the Light slider on shapes and effects (medium)
 - [ ] **Lamp light on smoke**: lamps light shapes and the floor, but not particles (small)
-- [ ] ⭐ **Bloom**: a soft halo around bright things (small)
+- [x] ⭐ **Bloom**: a soft halo around bright things (small)
 - [ ] **Haze on shapes**: today only the floor fades with distance, so far rocks look too close (small)
 - [x] **Smoke and fire** (large)
 - [ ] **Dust**: the one effect still missing from the Effects buttons (small)
@@ -30,7 +30,7 @@
 
 ## What it can take in
 
-- [ ] **More triangles**: the limit is 80,000 per model (small, ready to start now that rendering uses all cores)
+- [x] **More triangles**: the limit is now 200,000 per model (small)
 - [ ] **OBJ with colors**: they all arrive as marble now (medium)
 - [ ] **Glow from GLB files**: ignored today (small, ready to start now that glow exists)
 - [ ] **Add a scene to a scene**: opening one replaces yours (small)

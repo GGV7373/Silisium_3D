@@ -689,10 +689,15 @@ function hitFx(ox, oy, oz, dx, dy, dz, T) {
   return id;
 }
 // ---------- ray tracing ----------
-let MD = 5;
+let MD = 5,
+  gw = 0; // glow of the surface the last ray hit
+// How much the last ray should shine in the bloom, from 0 to 1: glowing surfaces,
+// and everything brighter than white, such as sparks and highlights.
+const shine = () => cl(Math.max(gw, (Math.max(r0, g0, b0) - 1) * 6), 0, 1);
 function trace(ox, oy, oz, dx, dy, dz, dep) {
   if (!hit(ox, oy, oz, dx, dy, dz)) {
     sky(dx, dy, dz);
+    gw = 0;
     if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, 1e9);
     return;
   }
@@ -900,6 +905,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   r0 = r;
   g0 = g;
   b0 = b;
+  gw = glow;
   if (K.fx.length) haze(ox, oy, oz, dx, dy, dz, T);
 }
 const toB = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (Math.pow(v, 0.92) * 255) | 0);
@@ -938,7 +944,8 @@ const proj = (c, p) => {
         (x * c.U[0] + y * c.U[1] + z * c.U[2]) / d / c.v,
       ];
 };
-// `top` is the first line that im holds, when it is only a strip of the picture
+// `top` is the first line that im holds, when it is only a strip of the picture.
+// `hot`, if there, gets how much each pixel shines in the bloom.
 function rows(im, W, H, c, y0, y1, aa) {
   const d = im.data,
     top = im.top || 0;
@@ -946,7 +953,8 @@ function rows(im, W, H, c, y0, y1, aa) {
     for (let x = 0; x < W; x++) {
       let r = 0,
         g = 0,
-        b = 0;
+        b = 0,
+        w = 0;
       for (let j = 0; j < aa; j++)
         for (let i = 0; i < aa; i++) {
           const q = ray(
@@ -955,6 +963,7 @@ function rows(im, W, H, c, y0, y1, aa) {
             1 - ((y + (j + 0.5) / aa) / H) * 2,
           );
           trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
+          w += shine();
           r += cl(r0, 0, 1);
           g += cl(g0, 0, 1);
           b += cl(b0, 0, 1);
@@ -965,15 +974,18 @@ function rows(im, W, H, c, y0, y1, aa) {
       d[k + 1] = toB(g * n);
       d[k + 2] = toB(b * n);
       d[k + 3] = 255;
+      if (im.hot) im.hot[k / 4] = w * n * 255;
     }
 }
 // Sharp final image: one ray per pixel, then more (see SUB) only where neighbors
 // differ (edges, tiles, reflections). `cen` keeps the first rays between lines.
 function crisp(im, W, H, c, y, cen, aa) {
+  let w0 = 0;
   const sub = SUB[aa],
     shoot = (x, y) => {
       const q = ray(c, (x / W) * 2 - 1, 1 - (y / H) * 2);
       trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
+      w0 = shine();
       r0 = cl(r0, 0, 1);
       g0 = cl(g0, 0, 1);
       b0 = cl(b0, 0, 1);
@@ -982,12 +994,13 @@ function crisp(im, W, H, c, y, cen, aa) {
       y = cl(y, 0, H - 1);
       let l = cen.get(y);
       if (!l) {
-        cen.set(y, (l = new Float32Array(W * 3)));
+        cen.set(y, (l = new Float32Array(W * 4)));
         for (let x = 0; x < W; x++) {
           shoot(x + 0.5, y + 0.5);
-          l[x * 3] = r0;
-          l[x * 3 + 1] = g0;
-          l[x * 3 + 2] = b0;
+          l[x * 4] = r0;
+          l[x * 4 + 1] = g0;
+          l[x * 4 + 2] = b0;
+          l[x * 4 + 3] = w0;
         }
       }
       return l;
@@ -999,9 +1012,9 @@ function crisp(im, W, H, c, y, cen, aa) {
     top = im.top || 0;
   cen.delete(y - 1);
   for (let x = 0; x < W; x++) {
-    const i = x * 3,
-      a = x ? i - 3 : i,
-      b = x < W - 1 ? i + 3 : i;
+    const i = x * 4,
+      a = x ? i - 4 : i,
+      b = x < W - 1 ? i + 4 : i;
     let edge = false;
     for (let k = 0; k < 3 && sub && !edge; k++) {
       const v = me[i + k];
@@ -1013,24 +1026,28 @@ function crisp(im, W, H, c, y, cen, aa) {
     }
     let r = me[i],
       g = me[i + 1],
-      l = me[i + 2];
+      l = me[i + 2],
+      w = me[i + 3];
     if (edge) {
       for (const [u, v] of sub) {
         shoot(x + u, y + v);
         r += r0;
         g += g0;
         l += b0;
+        w += w0;
       }
       const n = sub.length + 1;
       r /= n;
       g /= n;
       l /= n;
+      w /= n;
     }
     const k = ((y - top) * W + x) * 4;
     d[k] = toB(r);
     d[k + 1] = toB(g);
     d[k + 2] = toB(l);
     d[k + 3] = 255;
+    if (im.hot) im.hot[k / 4] = w * 255;
   }
 }
 // extra rays inside a pixel for each edge smoothing setting

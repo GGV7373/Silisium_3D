@@ -17,6 +17,7 @@ const workerCode = () => {
       shade,
       tex,
       haze,
+      shine,
       trace,
       toB,
       ray,
@@ -27,23 +28,23 @@ const workerCode = () => {
   return [
     '"use strict";',
     "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128);",
-    "let G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hx, hy, hz, lx, ly, lz, qx, qy, qz, tr, tg, tb;",
+    "let G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hx, hy, hz, lx, ly, lz, qx, qy, qz, tr, tg, tb, gw = 0;",
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
     `const work = ${work};`,
-    "let J; onmessage = (e) => { if (e.data.K) { J = e.data; G = J.G; return; } const d = work(J, e.data.y0, e.data.y1); postMessage({ y0: e.data.y0, d }, [d.buffer]); };",
+    "let J; onmessage = (e) => { if (e.data.K) { J = e.data; G = J.G; return; } const { data: d, hot } = work(J, e.data.y0, e.data.y1); postMessage({ y0: e.data.y0, d, hot }, [d.buffer, hot.buffer]); };",
   ].join("\n");
 };
 // draws lines y0 to y1 of job J; runs inside the worker
 function work(J, y0, y1) {
   const { W, H, c, sharp, aa } = J,
     d = new Uint8ClampedArray(W * (y1 - y0) * 4),
-    im = { data: d, top: y0 },
+    im = { data: d, top: y0, hot: new Uint8Array(W * (y1 - y0)) },
     cen = new Map();
   ({ K, MD } = J);
   if (sharp) for (let y = y0; y < y1; y++) crisp(im, W, H, c, y, cen, aa);
   else rows(im, W, H, c, y0, y1, aa);
-  return d;
+  return im;
 }
 // only what the ray tracer needs from the scene, since every worker gets a copy
 function forWorker(K) {
@@ -63,7 +64,7 @@ function stopCrew() {
   for (const w of crew) w.terminate();
   crew = [];
 }
-// Hands out the picture in strips. strip(y0, pixels) is called for each finished
+// Hands out the picture in strips. strip(y0, pixels, shine) is called for each finished
 // one, fail() if workers cannot be used. Returns false if it could not start.
 function crewRender(job, strip, fail) {
   stopCrew();
@@ -91,11 +92,11 @@ function crewRender(job, strip, fail) {
       y += step;
     };
     for (const w of crew) {
-      w.onmessage = ({ data: { y0, d } }) => {
+      w.onmessage = ({ data: { y0, d, hot } }) => {
         left -= d.length / job.W / 4;
         next(w);
         if (!left) stopCrew();
-        strip(y0, d);
+        strip(y0, d, hot);
       };
       w.onerror = (e) => {
         e.preventDefault();

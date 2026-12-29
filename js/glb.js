@@ -231,7 +231,9 @@ function glbTriangles(G, images) {
         surf.push(s);
         if (surf.length > MAX_TRI)
           throw Error(
-            "The model has more than 80,000 triangles, so simplify it first.",
+            "The model has more than " +
+              TRI_TXT +
+              " triangles, so simplify it first.",
           );
       };
       if (mode == 4)
