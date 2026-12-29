@@ -11,7 +11,7 @@
 - [x] **Haze on shapes**: a switch in the World tab, so old scenes look the same (small)
 - [x] **Smoke and fire** (large)
 - [x] **Dust** (small)
-- [ ] **Soft shadows** (medium)
+- [x] **Soft shadows**: the slider under Shadows in the World tab (medium)
 
 ## Materials
 
@@ -33,7 +33,7 @@
 - [x] **More triangles**: the limit is now 200,000 per model (small)
 - [ ] **OBJ with colors**: they all arrive as marble now (medium)
 - [x] **Glow from GLB files** (small)
-- [ ] **Add a scene to a scene**: opening one replaces yours (small)
+- [x] **Add a scene to a scene**: a switch in the File tab (small)
 - [ ] **Poses from GLB files**: can select different poses when importing (large)
 
 ## Building tools

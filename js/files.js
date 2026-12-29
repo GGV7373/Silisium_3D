@@ -39,7 +39,8 @@ function cleanFx(q) {
     v: Math.round(num(q.v, 1, 999, 1)),
   };
 }
-const MAX_CAMS = 20; // saved cameras in a scene
+const MAX_CAMS = 20, // saved cameras in a scene
+  MAX_SHAPES = 1000;
 const v3 = (a, l, h, d) => [0, 1, 2].map((i) => num(a?.[i], l, h, d));
 function cleanCam(q) {
   const c = CAM();
@@ -81,7 +82,7 @@ function clean(q) {
       ...cleanCam(v),
     })),
     o: q.o
-      .slice(0, 1000)
+      .slice(0, MAX_SHAPES)
       .filter(
         (o) =>
           Object.hasOwn(TY, o.type) &&
@@ -152,6 +153,34 @@ function meshes(m, S) {
     if (o.type == "mesh")
       o.mesh = Object.hasOwn(map, o.mesh) ? map[o.mesh] : null;
 }
+// Puts the shapes of scene q to the right of the ones that are here, and selects
+// them. The world, camera and name of the open scene stay.
+function addScene(q, name) {
+  const a = q.o;
+  if (!a.length) return say(name + " has no shapes to add.");
+  if (S.o.length + a.length > MAX_SHAPES)
+    return say("That would be more than 1,000 shapes, so nothing was added.");
+  const G = newG(),
+    // smoke and weather may overlap, so they do not count
+    box = (n) => {
+      const solid = n.filter((o) => o.type != "fx");
+      return bnds(solid.length ? solid : n);
+    };
+  for (const o of a) {
+    o.id = nid++;
+    if (o.g) o.g += G;
+  }
+  if (S.o.length) {
+    const x = box(S.o)[1][0] - box(a)[0][0] + 1;
+    // clean() keeps shapes within 200 units, so stay in place if there is no room
+    if (bnds(a)[1][0] + x < 200) move(a, x, 0, 0);
+  }
+  insert(a);
+  for (const o of a.slice(1)) ms.add(o.id);
+  panel();
+  overlay();
+  say(name + " added beside your shapes and selected. Drag to move it, or press Center to see it.");
+}
 function picture(f, o) {
   const u = URL.createObjectURL(f),
     i = new Image();
@@ -208,6 +237,7 @@ async function take(f, on) {
       if (!Array.isArray(j?.S?.o))
         throw Error("That file is not a Silisium scene.");
       meshes(j.mesh, j.S);
+      if ($("addto").checked) return addScene(clean(j.S), f.name);
       load(clean(j.S));
       commit();
       panel();

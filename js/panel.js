@@ -696,12 +696,6 @@ function panel() {
     () => w.shad,
     (v) => (w.shad = v),
   );
-  check(
-    Q,
-    "Haze on shapes",
-    () => w.haze,
-    (v) => (w.haze = v),
-  );
   slider(
     Q,
     "Soft shadows",
@@ -710,6 +704,12 @@ function panel() {
     0.05,
     () => w.soft,
     (v) => (w.soft = cl(v, 0, 1)),
+  );
+  check(
+    Q,
+    "Haze on shapes",
+    () => w.haze,
+    (v) => (w.haze = v),
   );
   let D = sec(Q, "Sky", "Sky, clouds and mountains");
   pick(
@@ -1028,6 +1028,7 @@ function demos() {
         b = el("button", {}, thumb(128, 96, s.w, s.o, s.cam), n);
       b.onclick = () => {
         if (busy) return;
+        if ($("addto").checked) return addScene(make(), n);
         load(make());
         commit();
         panel();

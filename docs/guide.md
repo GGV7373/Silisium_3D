@@ -129,6 +129,10 @@ Effects have their own settings in the **Shape** tab, not under Texture:
 2. Turn up **Light** under **Texture**. The glowing pieces share the light.
 3. Keep it selected and add **Sparks** from **Effects**.
 
+**Soft shadows.** Under **World**, turn up **Soft shadows**, just below **Shadows**. Edges stay
+sharp close to the shape and get blurry further away. While you move things the preview
+shows sharp shadows; stop for a moment to see the soft ones.
+
 **A deep landscape.** Add **Mountain** a few times and move them far away with **Depth**. Turn
 on **Haze on shapes** under **World**, so they fade toward the horizon.
 
@@ -150,7 +154,7 @@ Drag a file onto the picture, or press **Own file**.
 | `.glb`         | Keeps colors and glow. Split into up to 16 parts by color. Export without Draco or Meshopt compression |
 | `.obj`, `.stl` | Arrives in marble. OBJ colors are not read                           |
 | Images         | Become a texture, or a standing picture                              |
-| `.json`        | A saved scene. It replaces the one you have open, but Undo brings that back |
+| `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
 A model can have up to 200,000 triangles and be up to 60 MB. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
@@ -164,6 +168,13 @@ Clearing the browser data deletes it.
 
 Press **Save scene** under **File** to keep a scene for good or move it to another
 computer. **Save image** saves only the picture, which cannot be edited again.
+
+### Putting scenes together
+
+Turn on **Add to my scene instead of replacing it** under **File**, then open a scene file
+or press a ready-made scene. Its shapes are placed to the right of yours and selected, so
+you can drag them into place. Press **Center** to see them. Your own world, camera and
+saved cameras stay as they are. One **Undo** removes everything that was added.
 
 ## Shortcuts
 

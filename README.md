@@ -49,7 +49,8 @@ again or to see the keyboard shortcuts.
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores
 - PNG or JPEG images up to 3840 pixels wide, in 256, 64 or 16 colors or in full
   color, drawn sharp or with chunky pixels
-- Scenes are remembered in the browser and can be saved as files
+- Scenes are remembered in the browser, can be saved as files and can be added to each
+  other
 
 ## Files you can import
 

@@ -832,7 +832,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   const e = 1e-3,
     s = K.sun,
     ndl = n1 * s[0] + n2 * s[1] + n3 * s[2],
-    L = ndl > 0 ? shadow(x + n1 * e, y + n2 * e, z + n3 * e, s, 1e8, false, 0.15) : 0,
+    L = ndl > 0 ? shadow(x + n1 * e, y + n2 * e, z + n3 * e, s, 1e8, false, 0.3) : 0,
     am = 0.75 + 0.25 * n2,
     df = ndl > 0 ? ndl * L : 0;
   // light and highlights from lamps
