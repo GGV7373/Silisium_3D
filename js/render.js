@@ -101,7 +101,11 @@ async function render(film, area) {
       }
     },
     progress = (n) => {
-      if (!film) return say("Rendering line " + n + " of " + h);
+      const few =
+        crew.length && crew.length < cores()
+          ? " Large scene: using " + crew.length + " of " + cores() + " cores to save memory."
+          : "";
+      if (!film) return say("Rendering line " + n + " of " + h + (few && "." + few));
       const s = ((performance.now() - t0) / 1000) * (all / n - 1);
       say(
         "Frame " +
@@ -110,7 +114,8 @@ async function render(film, area) {
           cs.length +
           ". About " +
           (s < 90 ? Math.ceil(s) + " seconds" : Math.round(s / 60) + " minutes") +
-          " left.",
+          " left." +
+          few,
       );
     };
   let y = 0,
@@ -141,6 +146,7 @@ async function render(film, area) {
   if (moving) jobData.meshes = meshes.map(slimMesh);
   else jobData.K = forWorker(K);
   if (!crewRender(jobData, strip, alone, moving && sceneAt)) alone();
+  else if (!film) progress(0);
   // the same on one core, if workers cannot be used
   function alone() {
     shots.clear();

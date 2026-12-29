@@ -69,7 +69,7 @@ function work(J, y0, y1) {
   return im;
 }
 // only what the ray tracer needs from a model, since every worker gets a copy
-const slimMesh = ({ bb, nd, id2, P, N, uv, pic }) => ({ bb, nd, id2, P, N, uv, pic: pic && { px: pic.px } });
+const slimMesh = ({ bb, nd, id2, I, N, k, dim, uv, pic }) => ({ bb, nd, id2, I, N, k, dim, uv, pic: pic && { px: pic.px } });
 function forWorker(K) {
   const m = new Map(),
     slim = (M) => {
@@ -91,6 +91,21 @@ function pack(K, meshes) {
     }),
   };
 }
+// How many bytes the models and pictures take in each worker. The same one in several shapes
+// is copied once. `shapes` can have numbers instead of models, see pack().
+function copyBytes(meshes, shapes) {
+  const all = new Set(shapes.map((o) => o.m.img));
+  for (const M of [...meshes, ...shapes.map((o) => o.mesh)])
+    if (M?.I) for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv, M.pic?.px?.d]) all.add(a);
+  let n = 0;
+  for (const a of all) n += a?.byteLength || 0;
+  return n;
+}
+const COPY_ROOM = 5e8, // bytes for the copies in all workers together
+  // one core is left for the page itself
+  cores = () => cl((navigator.hardwareConcurrency || 2) - 1, 1, 16),
+  // fewer workers for a large scene, or the memory could run out
+  crewSize = (bytes, most) => Math.min(most, Math.max(2, Math.floor(COPY_ROOM / Math.max(bytes, 1))));
 let crew = [],
   noCrew = false;
 function stopCrew() {
@@ -102,9 +117,9 @@ function stopCrew() {
 // in a video, sceneAt(frame) gives the scene of a frame, and job.K is not used.
 function crewRender(job, strip, fail, sceneAt) {
   stopCrew();
-  // one core is left for the page itself
-  const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16);
-  if (noCrew || n < 2) return false;
+  const most = cores();
+  if (noCrew || most < 2) return false;
+  const n = crewSize(copyBytes(job.meshes || [], (job.K || sceneAt(0)).o), most);
   const H = job.H,
     all = job.to;
   let y = job.from,

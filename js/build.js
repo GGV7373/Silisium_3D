@@ -446,7 +446,7 @@ function made(o) {
       for (let i = 0; i < p.length; i += 3) {
         const m = B.smooth(p.slice(i, i + 3), set, rx, rz),
           l = Math.hypot(...m) || 1;
-        for (let c = 0; c < 3; c++) D.N[i + c] = (m[c] / l) * dim[c];
+        for (let c = 0; c < 3; c++) D.N[i + c] = Math.round((m[c] / l) * 32767);
       }
     // the outermost points in 26 directions, to find the bounds quickly
     for (let d = 0; d < 27; d++) {

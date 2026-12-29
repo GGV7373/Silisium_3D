@@ -761,7 +761,7 @@ void main() {
           let q = GM[o.type];
           if (o.mesh) {
             q = MG.get(o.mesh);
-            if (!q) MG.set(o.mesh, (q = mesh(o.mesh.P, o.mesh.N, o.mesh.uv)));
+            if (!q) MG.set(o.mesh, (q = mesh(o.mesh.P, new Float32Array(o.mesh.N).map((v, i) => (v / 32767) * o.mesh.dim[i % 3]), o.mesh.uv)));
           }
           const M = o.m,
             R = o.R;

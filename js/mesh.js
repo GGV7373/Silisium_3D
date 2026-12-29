@@ -49,7 +49,7 @@ function meshOf(name, q, dim, k = 1, skin = null) {
     n = (I.length / 9) | 0,
     P = new Float32Array(n * 9);
   for (let i = 0; i < P.length; i++) P[i] = (I[i] / 32767) * k;
-  const N = new Float32Array(n * 9),
+  const N = new Int16Array(n * 9), // the way each corner faces, where 32767 is 1
     F = new Float32Array(n * 3),
     ids = new Map(), // a number for each point, from its place
     id = new Int32Array(n * 3),
@@ -109,9 +109,9 @@ function meshOf(name, q, dim, k = 1, skin = null) {
         z = F[t * 3 + 2];
       }
       const l = Math.hypot(x, y, z) || 1;
-      N[k] = (x / l) * dim[0];
-      N[k + 1] = (y / l) * dim[1];
-      N[k + 2] = (z / l) * dim[2];
+      N[k] = Math.round((x / l) * 32767);
+      N[k + 1] = Math.round((y / l) * 32767);
+      N[k + 2] = Math.round((z / l) * 32767);
       const w = t * 9 + ((v + 1) % 3) * 3,
         k2 = id[w / 3],
         e = Math.min(key, k2) * at.length + Math.max(key, k2),
@@ -173,7 +173,9 @@ function meshOf(name, q, dim, k = 1, skin = null) {
     q,
     dim,
     n,
-    P,
+    k,
+    I, // the corners as in q
+    P, // and as ordinary numbers
     N,
     L,
     id2,
@@ -191,8 +193,17 @@ let mU = 0, // where in its picture the model was hit
   mV = 0;
 // Finds the nearest triangle closer than `max`, or with `any` the first one it comes across
 function meshHit(M, ox, oy, oz, dx, dy, dz, max, any) {
-  const { bb, nd, id2, P, N, uv } = M,
+  const { bb, nd, id2, I, N, uv, dim } = M,
     pic = uv && M.pic.px,
+    // the ray in the whole numbers of I, which is quicker than changing every corner
+    z = 32767 / M.k,
+    Ox = ox * z,
+    Oy = oy * z,
+    Oz = oz * z,
+    Dx = dx * z,
+    Dy = dy * z,
+    Dz = dz * z,
+    flat = 1e-14 * z * z * z,
     ix = 1 / dx,
     iy = 1 / dy,
     iz = 1 / dz;
@@ -227,30 +238,30 @@ function meshHit(M, ox, oy, oz, dx, dy, dz, max, any) {
     }
     for (let i = nd[k * 3 + 1], e = i + c; i < e; i++) {
       const t = id2[i] * 9,
-        ax = P[t],
-        ay = P[t + 1],
-        az = P[t + 2],
-        ex = P[t + 3] - ax,
-        ey = P[t + 4] - ay,
-        ez = P[t + 5] - az,
-        fx = P[t + 6] - ax,
-        fy = P[t + 7] - ay,
-        fz = P[t + 8] - az,
-        px = dy * fz - dz * fy,
-        py = dz * fx - dx * fz,
-        pz = dx * fy - dy * fx,
+        ax = I[t],
+        ay = I[t + 1],
+        az = I[t + 2],
+        ex = I[t + 3] - ax,
+        ey = I[t + 4] - ay,
+        ez = I[t + 5] - az,
+        fx = I[t + 6] - ax,
+        fy = I[t + 7] - ay,
+        fz = I[t + 8] - az,
+        px = Dy * fz - Dz * fy,
+        py = Dz * fx - Dx * fz,
+        pz = Dx * fy - Dy * fx,
         D = ex * px + ey * py + ez * pz;
-      if (D > -1e-14 && D < 1e-14) continue;
+      if (D > -flat && D < flat) continue;
       const q = 1 / D,
-        tx = ox - ax,
-        ty = oy - ay,
-        tz = oz - az,
+        tx = Ox - ax,
+        ty = Oy - ay,
+        tz = Oz - az,
         u = (tx * px + ty * py + tz * pz) * q;
       if (u < 0 || u > 1) continue;
       const rx = ty * ez - tz * ey,
         ry = tz * ex - tx * ez,
         rz = tx * ey - ty * ex,
-        v = (dx * rx + dy * ry + dz * rz) * q;
+        v = (Dx * rx + Dy * ry + Dz * rz) * q;
       if (v < 0 || u + v > 1) continue;
       const T = (fx * rx + fy * ry + fz * rz) * q;
       if (T > E && T < best) {
@@ -279,9 +290,10 @@ function meshHit(M, ox, oy, oz, dx, dy, dz, max, any) {
     mU = uv[j] * w + uv[j + 2] * bu + uv[j + 4] * bv;
     mV = uv[j + 1] * w + uv[j + 3] * bu + uv[j + 5] * bv;
   }
-  nx = N[bt] * w + N[bt + 3] * bu + N[bt + 6] * bv;
-  ny = N[bt + 1] * w + N[bt + 4] * bu + N[bt + 7] * bv;
-  nz = N[bt + 2] * w + N[bt + 5] * bu + N[bt + 8] * bv;
+  // hit() makes it 1 long
+  nx = (N[bt] * w + N[bt + 3] * bu + N[bt + 6] * bv) * dim[0];
+  ny = (N[bt + 1] * w + N[bt + 4] * bu + N[bt + 7] * bv) * dim[1];
+  nz = (N[bt + 2] * w + N[bt + 5] * bu + N[bt + 8] * bv) * dim[2];
   return best;
 }
 // v: 9 numbers per triangle. uv: 6 per triangle, and src the picture they belong to.

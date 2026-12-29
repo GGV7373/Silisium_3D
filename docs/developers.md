@@ -271,6 +271,11 @@ worker from the text of functions already on the page. This has three consequenc
 - Values in `data` must survive `JSON.stringify`.
 - `K` is copied to each worker, so it cannot hold functions or page elements.
 
+Every worker has its own copy of the models and pictures. `copyBytes()` adds up their size, and
+`crewSize()` starts fewer workers if all the copies together would be larger than `COPY_ROOM`, but
+at least two. The browser uses about twice as much memory as that while it copies. Workers get the
+corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit()` reads those.
+
 ## Change the engine
 
 The final image and the preview are separate programs that must look alike. **What you

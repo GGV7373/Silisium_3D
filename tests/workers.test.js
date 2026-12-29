@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -668,6 +668,23 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     seen.add(right.join());
   }
   assert.equal(seen.size, 3, "nothing moves");
+}
+// how many workers a scene gets: all of them if it is small, fewer if the copies need much memory
+{
+  const { crewSize, COPY_ROOM } = D;
+  assert.equal(crewSize(0, 15), 15);
+  assert.equal(crewSize(COPY_ROOM / 15, 15), 15);
+  assert.equal(crewSize(COPY_ROOM / 6, 15), 6);
+  assert.equal(crewSize(COPY_ROOM / 6, 4), 4, "more workers than cores");
+  assert.equal(crewSize(COPY_ROOM * 5, 15), 2, "at least two");
+  const M = D.MESH[skinned],
+    size = [M.bb, M.nd, M.id2, M.I, M.N, M.uv, M.pic.px.d].reduce((s, a) => s + a.byteLength, 0),
+    img = new Uint8ClampedArray(400),
+    two = [0, 3].map((x) => ({ ...D.O("mesh", [x, 1, 0], [1, 1, 1], "Gold"), mesh: skinned })),
+    K = D.comp({ w: D.W0(), o: [...two, D.O("box", [0, 1, 5], [1, 1, 1], "Gold"), D.O("box", [3, 1, 5], [1, 1, 1], "Gold")] });
+  for (const o of K.o) if (!o.mesh) o.m.img = img;
+  assert.equal(D.copyBytes([], D.forWorker(K).o), size + 400, "the same model or picture is counted twice");
+  assert.equal(D.copyBytes([D.slimMesh(M)], D.pack(K, [M]).o), size + 400, "a video counts differently");
 }
 // clear water: shapes under it are seen, deeper ones less, and foam only around shapes
 {
