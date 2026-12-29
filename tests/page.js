@@ -156,6 +156,30 @@
     ms.add(S.o[1].id);
     press("Electric arcs", $("add"));
     check(Math.abs(S.o[2]?.s[0] - 2) < 1e-6, "the arcs do not reach both shapes");
+    // mirror, line up, rows and circles
+    two();
+    sel = S.o[0].id;
+    panel();
+    press("To the left");
+    check(S.o.length == 3 && Math.abs(S.o[2].p[0] + 4) < 1e-6, "no mirror image to the left");
+    check(cur() == S.o[2] && un.length == 1, "the mirror image is not selected, or not one undo step");
+    two();
+    sel = S.o[0].id;
+    ms.add(S.o[1].id);
+    S.o[1].p[1] = 3;
+    panel();
+    const line = [...$("ff").querySelectorAll("select")].find((s) => s.querySelector('[value="1,1"]'));
+    line.value = "1,1";
+    line.dispatchEvent(new Event("change"));
+    check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.o[0].p[1] == 1, "the tops are not lined up");
+    fresh(build("Column", 1));
+    ARR.ring = true;
+    ARR.num = 12;
+    panel();
+    press("Make the circle");
+    check(S.o.length == 60 && new Set(S.o.map((o) => o.g)).size == 12 && selO().length == 60, "no ring of 12 columns");
+    press("Group");
+    check(new Set(S.o.map((o) => o.g)).size == 1, "the ring cannot be grouped");
     // every slider and menu in the panel can be changed
     fresh([O("box", [0, 1, 0], [1, 1, 1], "Neon")]);
     for (const id of ["ff", "ft", "fw"]) {

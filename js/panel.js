@@ -216,6 +216,109 @@ function scatterUI(F, n) {
     "The floor",
   );
 }
+// puts copies in the scene, one list for each, and selects them; `first` too if it is given
+function addCopies(sets, first = []) {
+  let g = newG();
+  for (const c of sets) {
+    const map = {};
+    for (const q of c) {
+      q.id = nid++;
+      if (solo) {
+        delete q.g;
+        delete q.gn;
+      } else if (q.g) q.g = map[q.g] ||= g++;
+    }
+  }
+  const all = sets.flat();
+  toLayer(all);
+  S.o.push(...all);
+  solo = false;
+  ms.clear();
+  const n = [...first, ...all];
+  sel = n[0].id;
+  if (units(n).length > 1) for (const q of n.slice(1)) ms.add(q.id);
+  commit();
+  panel();
+  touch();
+}
+const MIR = { right: [0, 1], left: [0, 0], back: [2, 1], front: [2, 0], top: [1, 1], bottom: [1, 0] };
+function mirrorUI(F, n) {
+  const D = sec(F, "Mirror");
+  D.append(el("p", { textContent: "Build one half, and make the other as its mirror image." }));
+  const add = (text, f) =>
+    el("button", {
+      textContent: text,
+      onclick() {
+        if (!canAdd(n.length)) return;
+        if (n.some((o) => o.type == "land")) return say("Terrain cannot be mirrored.");
+        const [k, at] = f();
+        addCopies([mirrored(n, k, at)]);
+        say("The mirror image is added and selected.");
+      },
+    });
+  D.append(
+    el("div", { className: "row" }, ...Object.entries(MIR).map(([t, [k, e]]) => add("To the " + t, () => [k, bnds(n)[e][k]]))),
+    add("Across the middle of the world", () => [0, 0]),
+  );
+}
+// how to line up copies; kept while the page is open
+const ARR = { ring: false, num: 6, gap: 2, axis: 0, r: 4, turn: true };
+function arrangeUI(F, n) {
+  const D = sec(F, "Rows", "Rows and circles");
+  pick(D, "Place in", { "": "A row", 1: "A circle" }, () => (ARR.ring ? "1" : ""), (v) => (ARR.ring = !!v), true);
+  slider(D, "How many", 2, 40, 1, () => ARR.num, (v) => (ARR.num = Math.round(cl(v, 2, 200))));
+  if (ARR.ring) {
+    slider(D, "Radius", 0.5, 20, 0.05, () => ARR.r, (v) => (ARR.r = cl(v, 0.1, 80)));
+    check(D, "Turn toward the middle", () => ARR.turn, (v) => (ARR.turn = v));
+  } else {
+    pick(D, "Direction", { 0: "Sideways", 2: "Depth", 1: "Up" }, () => ARR.axis, (v) => (ARR.axis = +v), true);
+    slider(D, "Distance", -10, 10, 0.05, () => ARR.gap, (v) => (ARR.gap = v));
+  }
+  D.append(
+    el("button", {
+      textContent: ARR.ring ? "Make the circle" : "Make the row",
+      onclick() {
+        if (!canAdd(n.length * (ARR.num - 1))) return;
+        const a = arranged(n, bnds(n), ARR);
+        if (a.flat().some((o) => o.p.some((v) => Math.abs(v) > 200)))
+          return say("That goes too far away. Choose fewer copies or a smaller distance.");
+        addCopies(a, n);
+        say(ARR.num + (ARR.ring ? " in a circle" : " in a row") + ", all selected. Press Group to keep them together.");
+      },
+    }),
+  );
+}
+const EDGE = {
+  "0,0": "Left sides",
+  "0,0.5": "Middles, sideways",
+  "0,1": "Right sides",
+  "1,0": "Bottoms",
+  "1,0.5": "Middles, up and down",
+  "1,1": "Tops",
+  "2,0": "Fronts",
+  "2,0.5": "Middles, in depth",
+  "2,1": "Backs",
+};
+function alignUI(F, n) {
+  const a = units(n);
+  if (a.length < 2) return;
+  pick(F, "Line up", { "": "Choose …", ...EDGE }, () => "", (v) => {
+    if (!v) return;
+    const [k, e] = v.split(",").map(Number),
+      at = (u) => {
+        const [lo, hi] = bnds(u);
+        return lo[k] + (hi[k] - lo[k]) * e;
+      },
+      // the shape that was selected first stays
+      to = at(a.find((u) => u.includes(cur())) || a[0]);
+    for (const u of a) {
+      const d = [0, 0, 0];
+      d[k] = to - at(u);
+      move(u, ...d);
+    }
+    say(EDGE[v] + " are lined up.");
+  });
+}
 function bendUI(F, o) {
   if (o.type == "fx") return;
   if (!canBend(o))
@@ -287,6 +390,7 @@ function groupUI(F, n) {
     (v) => move(n, 0, 0, v - mid(2)),
   );
   onTop(F, n);
+  alignUI(F, n);
   F.append(h2("Size"));
   slider(
     F,
@@ -410,6 +514,8 @@ function groupUI(F, n) {
     },
   );
   scatterUI(F, n);
+  mirrorUI(F, n);
+  arrangeUI(F, n);
   F.append(
     h2("Parts"),
     el(
@@ -860,6 +966,8 @@ function panel() {
       );
       bendUI(F, o);
       scatterUI(F, N);
+      mirrorUI(F, N);
+      arrangeUI(F, N);
     }
     const M = (solid || o).mat,
       al = (f) => (v) => {

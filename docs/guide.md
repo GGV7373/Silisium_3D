@@ -266,6 +266,13 @@ settings**, set **Smooth edges** to **Extra smooth**.
 nothing in front of it. The sun is often behind you, so change its **Direction** under
 **World > Sun** until it is in the picture.
 
+**A ring of columns.** Under **Basic**, add **Column**. Under **Shape**, open **Rows and circles**,
+choose **A circle**, set **How many** to 12 and press **Make the circle**. They are all selected, so
+press **Group** to keep them together.
+
+**Half the work.** Build the left half of a gate or a robot and select it. Open **Mirror** under
+**Shape** and press **To the right**.
+
 **A camera flight.**
 
 1. Look around until you like the view. Under **World > Camera**, press **Save this camera**.
@@ -373,6 +380,8 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
   when you zoom out. The red line is the floor.
 - **Snapping.** Shapes snap to the edges and centers of other shapes and to a grid of
   0.25 units. Hold Alt while dragging to move freely, or turn off **Snap**.
+- **Line up.** Select several shapes and choose **Line up** under **Shape**, such as **Tops**. The one
+  you selected first stays, and the others move.
 - **Lift by dragging.** Hold Shift while you drag a selected shape in the 3D view.
 - **Uneven shapes.** Turn off **Keep the shape round** to make an egg or a flat disc.
   **Lock proportions** changes all three sizes together.

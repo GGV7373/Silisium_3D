@@ -52,8 +52,8 @@ const partB = (n) =>
   });
 // the middles of the shapes or groups in n, if there are exactly two
 function between2(n) {
-  const a = [...new Set(n.map((o) => o.g || o))].map((k) => {
-    const [lo, hi] = bnds(n.filter((o) => (o.g || o) == k));
+  const a = units(n).map((u) => {
+    const [lo, hi] = bnds(u);
     return lo.map((v, i) => (v + hi[i]) / 2);
   });
   return a.length == 2 && a;

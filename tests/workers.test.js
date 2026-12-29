@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, OUT, OPT, objC, aimAt, anglesOf, made, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -439,6 +439,69 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert(red(16, 15) > red(12, 15) && red(12, 15) > 0, "no halo");
   assert.equal(red(16, 15), red(24, 15), "the halo is not even");
   assert.equal(red(20, 11), red(20, 19), "the halo is not even");
+}
+// a mirror image is hit in exactly the mirrored place, whatever the shape, turn and bend
+{
+  const w = D.W0({ floor: "none" }),
+    // a crooked model with nothing the same on both sides
+    odd = D.addMesh([-1, -1, 0, 1, -0.6, 0.2, 0.3, 1, -0.4, -1, -1, 0, 0.3, 1, -0.4, -0.2, 0.1, 0.9]);
+  for (const type of Object.keys(D.TY).filter((t) => t != "fx" && t != "land"))
+    for (const bent of [{}, { twist: 70, curve: 50 }]) {
+      const o = { ...D.O(type, [2, 1, 0.5], [0.8, 1.1, 0.5], "Marble", 35, 20), rz: 15, ...bent, ...(type == "mesh" ? { mesh: odd } : {}) },
+        K = D.comp({ w, o: [o] });
+      for (const k of [0, 1, 2]) {
+        const M = D.comp({ w, o: D.mirrored([o], k, 0.25) });
+        let hits = 0,
+          off = 0,
+          edges = 0;
+        for (let i = 0; i < 400; i++) {
+          const a = [2 + Math.sin(i * 7.1), 1 + Math.sin(i * 3.7), -9],
+            d = [0, 0, 1],
+            b = [...a],
+            e = [...d];
+          b[k] = 0.5 - b[k];
+          e[k] *= -1;
+          const p = D.hit(K, a, d),
+            q = D.hit(M, b, e);
+          // rays along the very edge may differ
+          if (!p || !q) {
+            if (!p != !q) edges++;
+            continue;
+          }
+          hits++;
+          const far = Math.abs(p.t - q.t);
+          // bent shapes are made of flat pieces, which are not cut the same way on both sides,
+          // so a few rays may be off. With a wrong bend it is far more than a few.
+          assert(bent.twist || far < 2e-3, `${type} mirrored on ${k}${bent.twist ? ", bent" : ""}: ${p.t} and ${q.t}`);
+          if (far > 0.05) off++;
+        }
+        assert(hits > 20, `${type}: only ${hits} rays hit`);
+        assert(off <= hits * 0.1, `${type} mirrored on ${k}: ${off} of ${hits} are off`);
+        assert(edges <= hits * 0.05, `${type} mirrored on ${k}: another outline`);
+      }
+    }
+  assert.equal(D.flipMesh(D.flipMesh(odd)), odd, "mirrored twice gives a new model");
+  const s = D.MESH[D.flipMesh(skinned)];
+  assert(s.pic == D.MESH[skinned].pic && s.uv.length == D.MESH[skinned].uv.length, "the texture is lost");
+}
+// rows and circles
+{
+  const o = [D.O("box", [1, 2, 0], [0.5, 0.5, 0.5], "Marble")],
+    B = [[0.5, 1.5, -0.5], [1.5, 2.5, 0.5]],
+    row = D.arranged(o, B, { num: 4, gap: 2, axis: 0 }).flat();
+  assert.deepEqual(row.map((q) => q.p), [[3, 2, 0], [5, 2, 0], [7, 2, 0]]);
+  for (const turn of [true, false]) {
+    const all = [...o, ...D.arranged(o, B, { ring: true, num: 12, r: 5, turn }).flat()];
+    assert.equal(all.length, 12);
+    all.forEach((q, i) => {
+      const next = all[(i + 1) % 12];
+      assert(Math.abs(Math.hypot(q.p[0] - 1, q.p[2] - 5) - 5) < 1e-9 && Math.abs(q.p[1] - 2) < 1e-9, "not on the circle");
+      assert(Math.abs(Math.hypot(q.p[0] - next.p[0], q.p[2] - next.p[2]) - 10 * Math.sin(Math.PI / 12)) < 1e-9, "not evenly spread");
+      const f = D.objC(q).R,
+        out = turn ? [(q.p[0] - 1) / 5, (q.p[2] - 5) / 5] : [0, -1];
+      assert(Math.abs(-f[2] - out[0]) < 1e-9 && Math.abs(-f[8] - out[1]) < 1e-9, "faces the wrong way");
+    });
+  }
 }
 // lamp settings: the light can have its own color and reach
 {

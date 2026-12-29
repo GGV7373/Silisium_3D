@@ -291,6 +291,64 @@ function made(o) {
   if (MADE.size > 100) MADE.delete(MADE.keys().next().value);
   return D;
 }
+// ---------- copies ----------
+// the shapes n as a list of groups and single shapes
+const units = (n) => Object.values(Object.groupBy(n, (o) => (o.g ? "g" + o.g : "o" + o.id)));
+// the id of a model that is the mirror image of model k, left to right
+function flipMesh(k) {
+  const M = MESH[k];
+  if (MESH[M.flip]) return M.flip;
+  // the last two corners change places too, or the triangles would face inwards
+  const swap = (a, size) =>
+      a.map((_, i) => {
+        const c = Math.floor(i / size) % 3;
+        return a[i + (c == 1 ? size : c == 2 ? -size : 0)];
+      }),
+    ints = (u) => new Int16Array(u.buffer.slice(u.byteOffset, u.byteOffset + (u.byteLength & ~1))),
+    q = swap(ints(M.q), 3).map((v, i) => (i % 3 ? v : -v)),
+    s = M.skin;
+  let i = 1;
+  while (MESH["m" + i]) i++;
+  meshOf("m" + i, new Uint8Array(q.buffer), M.dim, 1, s && { ...s, t: null, u: new Uint8Array(swap(ints(s.u), 2).buffer), uv: swap(s.uv, 2) });
+  MESH["m" + i].flip = k;
+  return (M.flip = "m" + i);
+}
+// Copies of n seen in a mirror that stands at `at` on axis k: 0 sideways, 1 up, 2 depth.
+function mirrored(n, k, at) {
+  return copy(n).map((o) => {
+    const R = rotOf(o),
+      // the shape itself is flipped left to right, so its rotation stays a real one
+      A = R.map((v, i) => (((i / 3) | 0) == k ? -v : v) * (i % 3 ? 1 : -1));
+    // an effect that flies to the right is turned around instead
+    if (o.type == "fx" && FX[o.fx.k].aim == "right") for (const i of [0, 2, 3, 5, 6, 8]) A[i] *= -1;
+    Object.assign(o, anglesOf(A));
+    o.p[k] = 2 * at - o.p[k];
+    if (o.twist) o.twist *= -1;
+    if (o.curve) o.curve *= -1;
+    if (o.mesh) o.mesh = flipMesh(o.mesh);
+    return o;
+  });
+}
+// Copies of n in a row or a ring, one list for each. `num` counts the first one too. The
+// ring goes away from the viewer, with n in front.
+function arranged(n, B, { ring, num, gap, axis, r, turn }) {
+  const mid = B[0].map((v, k) => (v + B[1][k]) / 2),
+    c = [mid[0], mid[1], mid[2] + r];
+  return Array.from({ length: num - 1 }, (_, i) => {
+    const k = copy(n),
+      a = ((i + 1) * 360) / num;
+    if (!ring) for (const o of k) o.p[axis] += (i + 1) * gap;
+    else {
+      turnBy(k, c, rotOf({ ry: a, rx: 0, rz: 0 }));
+      if (!turn) {
+        // back to the way it faced, around its own middle
+        const m = [c[0] - r * Si((a * PI) / 180), c[1], c[2] - r * C((a * PI) / 180)];
+        turnBy(k, m, rotOf({ ry: -a, rx: 0, rz: 0 }));
+      }
+    }
+    return k;
+  });
+}
 // ---------- bullet holes ----------
 // a bullet hole where this ray hits a shape, and the id of that shape; null if it misses
 function holeAt(ray) {
