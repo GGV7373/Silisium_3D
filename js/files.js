@@ -342,6 +342,20 @@ $("open").onchange = (e) => {
   e.target.value = "";
   if (f) take(f);
 };
+// one press to start over; the image settings stay, since Undo cannot bring them back
+$("blank").onclick = () => {
+  if (busy) return;
+  load({
+    name: "my scene",
+    w: W0({ sky: "day", floor: "none", clouds: 0, stars: false, mount: 0, planet: 0 }),
+    cam: CAM({ t: [0, 1, 0] }),
+    o: [],
+  });
+  commit();
+  panel();
+  touch();
+  say("The world is blank. Undo brings back the previous scene.");
+};
 $("img").onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = "";
