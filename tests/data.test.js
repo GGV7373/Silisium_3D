@@ -61,7 +61,13 @@ for (const [n, P] of Object.entries(D.PARTS)) {
   for (const p of P.pieces)
     if (typeof (p.mat || P.mat) == "string")
       has(D.MATS, p.mat || P.mat, `object ${n}: material`);
-  for (const o of D.build(n, 1)) shape(o, `object ${n}`);
+  for (const o of D.build(n, 1)) {
+    shape(o, `object ${n}`);
+    assert(o.type != "turn" || o.turn.p.every(([r, y]) => r >= 0 && r <= 1 && Math.abs(y) <= 1), `object ${n}: outline`);
+  }
+  // changing one copy must not change the next one
+  for (const o of D.build(n, 1)) if (o.turn) o.turn.p[0][0] = 9;
+  assert(D.build(n, 1).every((o) => !o.turn || o.turn.p[0][0] < 9), `object ${n}: copies share an outline`);
 }
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 for (const [k, f] of Object.entries(D.FX)) {

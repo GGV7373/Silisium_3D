@@ -50,7 +50,7 @@ again or to see the keyboard shortcuts.
 - **Terrain** with hills you can change, and **Scatter** to spread trees or rocks over it
 - **Bend** and **Twist** for shapes and small models
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D
-- A **Small world** of low-poly houses, trees, mountains, a volcano and more
+- A **Small world** of houses, trees, mountains, a volcano and more
 - Particle **Effects** such as smoke, fire, a water splash, fireworks, a portal, a force field, northern lights, a magic circle, lightning and snow,
   which also show up in mirrors
 - Chrome, brushed steel, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or

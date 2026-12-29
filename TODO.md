@@ -53,7 +53,7 @@
 
 ## Models
 
-- [ ] **Remake the Small world models**: new and better versions of the objects under Small world (large)
+- [x] **Remake the Small world models**: new and better versions of the objects under Small world (large)
 
 ## Effects: action
 

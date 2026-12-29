@@ -73,7 +73,9 @@ In `PARTS` in [js/objects.js](../js/objects.js).
 
 - `at` is `[sideways, underside above the floor, depth]`, and `size` is the full
   `[width, height, length]`.
-- A piece can also have `turn`, `tilt` and `roll`, in degrees.
+- A piece can also have `turn`, `tilt` and `roll`, in degrees, and `curve` to bend it.
+- A `turn` piece needs `line`, its outline from the bottom and up as `[width, height]`, and a `land`
+  piece can have `land: { v, n }`. `from()` makes a piece that leans out from a point, like a leaf.
 - `stretch: true` makes the Height slider stretch the middle and keep the ends.
 - `wide: true` gives separate Width and Length sliders, even with round pieces.
 - `air: true` puts the button under Effects, and the object around the camera's target.
