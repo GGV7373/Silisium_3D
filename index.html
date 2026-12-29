@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Silisium 3D</title>
+    <meta
+      name="description"
+      content="A small 3D program in the browser for retro computer graphics from the 80s and 90s. Add spheres, boxes, pyramids and other shapes, ready-made columns and stairs, or your own OBJ and STL models, in four views. Give them chrome, marble, wood or your own images as textures, choose a sky and floor, and render line by line to a 256-color PNG."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Michroma&display=swap"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Silisium 3D</h1>
+      <div class="row">
+        <button id="undo">Undo</button><button id="redo">Redo</button
+        ><button id="render" class="hot">Render</button>
+      </div>
+    </header>
+    <main>
+      <section id="stage" aria-label="Scene">
+        <div id="view">
+          <canvas id="cv" aria-label="3D scene"></canvas
+          ><canvas id="gl"></canvas><canvas id="ov"></canvas
+          ><canvas class="ot" data-v="t" aria-label="Top"></canvas
+          ><canvas class="of" data-v="f" aria-label="Front"></canvas
+          ><canvas class="os" data-v="s" aria-label="Side"></canvas
+          ><span class="tag" style="left: 4px; top: 4px">Top</span
+          ><span class="tag" style="left: calc(50% + 6px); top: 4px">Side</span
+          ><span class="tag" style="left: 4px; top: calc(50% + 6px)"
+            >Front</span
+          >
+        </div>
+        <div id="vb" aria-label="View"></div>
+        <div id="stat" role="status">Select a shape to begin.</div>
+        <div id="done" class="row" hidden style="margin-bottom: 8px">
+          <button id="savepng" class="hot">Save image</button
+          ><button id="back">Back to scene</button>
+        </div>
+        <div id="add" aria-label="Add shape"></div>
+      </section>
+      <section id="panel">
+        <div id="tabs" role="tablist">
+          <button role="tab" data-t="form">Shape</button
+          ><button role="tab" data-t="tex">Texture</button
+          ><button role="tab" data-t="world">World</button
+          ><button role="tab" data-t="file">File</button>
+        </div>
+        <div data-p="form">
+          <h2>Shapes in the scene</h2>
+          <div id="list"></div>
+          <div class="row" style="margin-top: 8px">
+            <button id="dup">Duplicate</button><button id="del">Delete</button
+            ><button id="drop">Place on floor</button
+            ><button id="multi" aria-pressed="false">Select multiple</button
+            ><button id="group">Group</button>
+          </div>
+          <div id="ff"></div>
+        </div>
+        <div data-p="tex" hidden>
+          <h2>Surface</h2>
+          <div id="mats"></div>
+          <h2>Fine-tune</h2>
+          <div id="ft"></div>
+          <h2>Custom image as texture</h2>
+          <p>Choose an image, or drag it straight onto a shape in the scene.</p>
+          <label class="file"
+            >Choose image<input type="file" id="img" accept="image/*"
+          /></label>
+        </div>
+        <div data-p="world" hidden>
+          <h2>Sky</h2>
+          <div id="fw"></div>
+        </div>
+        <div data-p="file" hidden>
+          <h2>Image</h2>
+          <div id="fo"></div>
+          <h2>Start from a ready-made scene</h2>
+          <div class="two" id="demos"></div>
+          <h2>Scene file</h2>
+          <p>Save the scene to continue on another computer.</p>
+          <div class="two">
+            <button id="savejson">Save scene</button
+            ><label class="file"
+              >Open scene<input
+                type="file"
+                id="open"
+                accept=".json,application/json"
+            /></label>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- Order matters: classic scripts sharing one scope, so the page also works from file:// -->
+    <script src="js/utils.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/mesh.js"></script>
+    <script src="js/raytracer.js"></script>
+    <script src="js/webgl.js"></script>
+    <script src="js/viewport.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/panel.js"></script>
+    <script src="js/toolbar.js"></script>
+    <script src="js/files.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

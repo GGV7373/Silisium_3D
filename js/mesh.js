@@ -1,0 +1,301 @@
+"use strict";
+// ---------- custom models ----------
+const MESH = {};
+const b64 = (u) => {
+    let t = "";
+    for (let i = 0; i < u.length; i += 32768)
+      t += String.fromCharCode(...u.subarray(i, i + 32768));
+    return btoa(t);
+  },
+  un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+function meshOf(id, q, dim) {
+  const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
+    n = (I.length / 9) | 0,
+    P = new Float32Array(n * 9);
+  for (let i = 0; i < P.length; i++) P[i] = I[i] / 32767;
+  const N = new Float32Array(n * 9),
+    F = new Float32Array(n * 3),
+    at = new Map();
+  for (let t = 0; t < n; t++) {
+    const k = t * 9,
+      g = (i) => P[k + i] * dim[i % 3],
+      ax = g(3) - g(0),
+      ay = g(4) - g(1),
+      az = g(5) - g(2),
+      bx = g(6) - g(0),
+      by = g(7) - g(1),
+      bz = g(8) - g(2),
+      x = ay * bz - az * by,
+      y = az * bx - ax * bz,
+      z = ax * by - ay * bx,
+      l = Math.hypot(x, y, z) || 1;
+    F[t * 3] = x / l;
+    F[t * 3 + 1] = y / l;
+    F[t * 3 + 2] = z / l;
+    for (let v = 0; v < 3; v++) {
+      const key =
+        I[k + v * 3] + "," + I[k + v * 3 + 1] + "," + I[k + v * 3 + 2];
+      let a = at.get(key);
+      if (!a) at.set(key, (a = []));
+      a.push(t);
+    }
+  }
+  const ed = [],
+    seen = new Map();
+  for (let t = 0; t < n; t++)
+    for (let v = 0; v < 3; v++) {
+      const k = t * 9 + v * 3,
+        key = I[k] + "," + I[k + 1] + "," + I[k + 2],
+        a = at.get(key);
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (let j = 0; j < a.length && j < 40; j++) {
+        const f = a[j] * 3;
+        if (
+          F[f] * F[t * 3] + F[f + 1] * F[t * 3 + 1] + F[f + 2] * F[t * 3 + 2] >
+          0.75
+        ) {
+          x += F[f];
+          y += F[f + 1];
+          z += F[f + 2];
+        }
+      }
+      if (!(x || y || z)) {
+        x = F[t * 3];
+        y = F[t * 3 + 1];
+        z = F[t * 3 + 2];
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      N[k] = (x / l) * dim[0];
+      N[k + 1] = (y / l) * dim[1];
+      N[k + 2] = (z / l) * dim[2];
+      const w = t * 9 + ((v + 1) % 3) * 3,
+        k2 = I[w] + "," + I[w + 1] + "," + I[w + 2],
+        e = key < k2 ? key + "|" + k2 : k2 + "|" + key,
+        o = seen.get(e);
+      if (o === undefined) seen.set(e, [t, k, w]);
+      else if (o) {
+        if (
+          F[o[0] * 3] * F[t * 3] +
+            F[o[0] * 3 + 1] * F[t * 3 + 1] +
+            F[o[0] * 3 + 2] * F[t * 3 + 2] <
+          0.8
+        )
+          ed.push([k, w]);
+        seen.set(e, null);
+      }
+    }
+  for (const o of seen.values()) if (o) ed.push([o[1], o[2]]);
+  const st = Math.max(1, Math.ceil(ed.length / 2500)),
+    v3 = (k) => [P[k], P[k + 1], P[k + 2]];
+  let L = ed.filter((_, i) => i % st == 0).map(([a, b]) => [v3(a), v3(b)]);
+  if (L.length < 12) {
+    const s2 = Math.max(1, Math.ceil(n / 500));
+    for (let t = 0; t < n; t += s2)
+      L.push([v3(t * 9), v3(t * 9 + 3), v3(t * 9 + 6)]);
+  }
+  const id2 = new Int32Array(n).map((_, i) => i),
+    cen = new Float32Array(n * 3);
+  for (let t = 0; t < n; t++)
+    for (let c = 0; c < 3; c++)
+      cen[t * 3 + c] = (P[t * 9 + c] + P[t * 9 + 3 + c] + P[t * 9 + 6 + c]) / 3;
+  const bb = [],
+    nd = [];
+  (function go(a, b) {
+    const me = nd.length / 3;
+    nd.push(0, a, b - a);
+    const lo = [9, 9, 9],
+      hi = [-9, -9, -9];
+    for (let i = a; i < b; i++)
+      for (let j = 0; j < 9; j++) {
+        const v = P[id2[i] * 9 + j],
+          c = j % 3;
+        if (v < lo[c]) lo[c] = v;
+        if (v > hi[c]) hi[c] = v;
+      }
+    bb.push(...lo.map((v) => v - 1e-5), ...hi.map((v) => v + 1e-5));
+    if (b - a <= 5) return;
+    const e = hi.map((v, i) => v - lo[i]),
+      ax = e.indexOf(Math.max(...e));
+    id2.subarray(a, b).sort((p, q) => cen[p * 3 + ax] - cen[q * 3 + ax]);
+    const m = (a + b) >> 1;
+    nd[me * 3 + 2] = 0;
+    go(a, m);
+    nd[me * 3] = nd.length / 3;
+    go(m, b);
+  })(0, n);
+  return (MESH[id] = {
+    q,
+    dim,
+    n,
+    P,
+    N,
+    L,
+    id2,
+    bb: new Float32Array(bb),
+    nd: new Int32Array(nd),
+  });
+}
+const stk = new Int32Array(128);
+function meshHit(M, ox, oy, oz, dx, dy, dz) {
+  const { bb, nd, id2, P, N } = M,
+    ix = 1 / dx,
+    iy = 1 / dy,
+    iz = 1 / dz;
+  let sp = 1,
+    best = 1e9,
+    bt = -1,
+    bu = 0,
+    bv = 0;
+  stk[0] = 0;
+  while (sp) {
+    const k = stk[--sp],
+      b = k * 6,
+      x0 = (bb[b] - ox) * ix,
+      x1 = (bb[b + 3] - ox) * ix,
+      y0 = (bb[b + 1] - oy) * iy,
+      y1 = (bb[b + 4] - oy) * iy,
+      z0 = (bb[b + 2] - oz) * iz,
+      z1 = (bb[b + 5] - oz) * iz;
+    if (
+      Math.max(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), 0) >
+      Math.min(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), best)
+    )
+      continue;
+    const c = nd[k * 3 + 2];
+    if (!c) {
+      stk[sp++] = nd[k * 3];
+      stk[sp++] = k + 1;
+      continue;
+    }
+    for (let i = nd[k * 3 + 1], e = i + c; i < e; i++) {
+      const t = id2[i] * 9,
+        ax = P[t],
+        ay = P[t + 1],
+        az = P[t + 2],
+        ex = P[t + 3] - ax,
+        ey = P[t + 4] - ay,
+        ez = P[t + 5] - az,
+        fx = P[t + 6] - ax,
+        fy = P[t + 7] - ay,
+        fz = P[t + 8] - az,
+        px = dy * fz - dz * fy,
+        py = dz * fx - dx * fz,
+        pz = dx * fy - dy * fx,
+        D = ex * px + ey * py + ez * pz;
+      if (D > -1e-14 && D < 1e-14) continue;
+      const q = 1 / D,
+        tx = ox - ax,
+        ty = oy - ay,
+        tz = oz - az,
+        u = (tx * px + ty * py + tz * pz) * q;
+      if (u < 0 || u > 1) continue;
+      const rx = ty * ez - tz * ey,
+        ry = tz * ex - tx * ez,
+        rz = tx * ey - ty * ex,
+        v = (dx * rx + dy * ry + dz * rz) * q;
+      if (v < 0 || u + v > 1) continue;
+      const T = (fx * rx + fy * ry + fz * rz) * q;
+      if (T > E && T < best) {
+        best = T;
+        bt = t;
+        bu = u;
+        bv = v;
+      }
+    }
+  }
+  if (bt < 0) return 1e9;
+  const w = 1 - bu - bv;
+  nx = N[bt] * w + N[bt + 3] * bu + N[bt + 6] * bv;
+  ny = N[bt + 1] * w + N[bt + 4] * bu + N[bt + 7] * bv;
+  nz = N[bt + 2] * w + N[bt + 5] * bu + N[bt + 8] * bv;
+  return best;
+}
+function addMesh(v) {
+  const n = (v.length / 9) | 0;
+  if (!n) throw Error("No faces found in the file.");
+  if (n > 80000)
+    throw Error(
+      "The model has " +
+        n +
+        " triangles. The limit is 80,000, so simplify it first.",
+    );
+  const lo = [1 / 0, 1 / 0, 1 / 0],
+    hi = [-1 / 0, -1 / 0, -1 / 0];
+  for (let i = 0; i < v.length; i++) {
+    if (!Number.isFinite(v[i]))
+      throw Error("The file contains invalid numbers.");
+    const c = i % 3;
+    lo[c] = Math.min(lo[c], v[i]);
+    hi[c] = Math.max(hi[c], v[i]);
+  }
+  const m = Math.max(...hi.map((h, i) => h - lo[i])) / 2 || 1,
+    dim = lo.map((l, i) => Math.max((hi[i] - l) / 2 / m, 0.004)),
+    q = new Int16Array(v.length);
+  for (let i = 0; i < v.length; i++) {
+    const c = i % 3;
+    q[i] = Math.round(
+      cl((v[i] - (lo[c] + hi[c]) / 2) / m / dim[c], -1, 1) * 32767,
+    );
+  }
+  let id = 1;
+  while (MESH["m" + id]) id++;
+  meshOf("m" + id, new Uint8Array(q.buffer), dim);
+  return "m" + id;
+}
+function readOBJ(t) {
+  const V = [],
+    o = [];
+  for (const l of t.split("\n")) {
+    const w = l.trim().split(/\s+/);
+    if (w[0] == "v") V.push([+w[1], +w[2], -w[3]]);
+    else if (w[0] == "f") {
+      const f = w.slice(1).map((q) => {
+        const i = parseInt(q);
+        return V[i < 0 ? V.length + i : i - 1];
+      });
+      if (f.some((p) => !p))
+        throw Error("The OBJ file refers to points that do not exist.");
+      for (let i = 2; i < f.length; i++) o.push(...f[0], ...f[i], ...f[i - 1]);
+      if (o.length > 9 * 80000) break;
+    }
+  }
+  return o;
+}
+function readSTL(b) {
+  const d = new DataView(b),
+    o = [],
+    n = b.byteLength > 84 ? d.getUint32(80, true) : 0,
+    put = (x, y, z) => o.push(x, z, y);
+  if (
+    n &&
+    84 + n * 50 <= b.byteLength &&
+    (84 + n * 50 == b.byteLength ||
+      !/^\s*solid/.test(new TextDecoder().decode(b.slice(0, 80))))
+  ) {
+    if (n > 80000) return { length: n * 9 };
+    for (let i = 0; i < n; i++)
+      for (let v = 0; v < 3; v++) {
+        const p = 84 + i * 50 + 12 + v * 12;
+        put(
+          d.getFloat32(p, true),
+          d.getFloat32(p + 4, true),
+          d.getFloat32(p + 8, true),
+        );
+      }
+    return o;
+  }
+  for (const m of new TextDecoder()
+    .decode(b)
+    .matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g))
+    put(+m[1], +m[2], +m[3]);
+  return o;
+}
+const usedMesh = () =>
+  Object.fromEntries(
+    [...new Set(S.o.filter((o) => o.mesh).map((o) => o.mesh))].map((k) => [
+      k,
+      { d: MESH[k].dim, q: b64(MESH[k].q) },
+    ]),
+  );

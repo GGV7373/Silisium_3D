@@ -1,0 +1,418 @@
+:root {
+  --pan: #cdc6b8;
+  --hi: #efeadf;
+  --lo: #8c8577;
+  --ink: #1d1b17;
+  --pet: #0f4f57;
+  --hot: #d9452b;
+  --well: #e4dfd3;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  color-scheme: light;
+  background: var(--pan);
+  color: var(--ink);
+  font:
+    16px/1.45 "IBM Plex Sans",
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+button,
+select,
+input[type="text"] {
+  font:
+    500 16px/1.2 "IBM Plex Sans",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--pan);
+  border: 2px solid;
+  border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+  border-radius: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+button {
+  cursor: pointer;
+}
+button:active,
+button[aria-pressed="true"],
+button[aria-selected="true"] {
+  border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+  background: var(--well);
+}
+button:disabled {
+  color: #7d7668;
+  cursor: default;
+}
+select,
+input[type="text"] {
+  width: 100%;
+  background: var(--well);
+  border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+}
+:focus-visible {
+  outline: 3px solid var(--pet);
+  outline-offset: 1px;
+}
+.hot,
+.hot:active {
+  background: var(--hot);
+  color: #fff;
+  border-color: #f39a86 #8a2614 #8a2614 #f39a86;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- header and stage ---------- */
+header {
+  background: var(--pet);
+  color: #f4efe4;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+h1 {
+  font:
+    400 20px/1.1 Michroma,
+    "IBM Plex Sans",
+    sans-serif;
+  margin: 0;
+  flex: 1 1 160px;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 350px);
+  max-width: 1500px;
+  margin: auto;
+}
+#stage {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  padding: 12px;
+  z-index: 2;
+  background: var(--pan);
+}
+#view {
+  position: relative;
+  margin: auto;
+  background: #000;
+  border: 3px solid;
+  border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+#view canvas,
+#view img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#cv,
+#view img {
+  image-rendering: pixelated;
+}
+#gl {
+  transition: opacity 0.25s;
+}
+#gl.off {
+  opacity: 0;
+}
+#gl.now {
+  transition: none;
+}
+.ot,
+.of,
+.os,
+.tag {
+  display: none !important;
+}
+#view.t :is(#cv, #gl, #ov),
+#view.f :is(#cv, #gl, #ov),
+#view.s :is(#cv, #gl, #ov) {
+  display: none;
+}
+#view.t .ot,
+#view.f .of,
+#view.s .os {
+  display: block !important;
+}
+#view.q canvas {
+  width: calc(50% - 1px);
+  height: calc(50% - 1px);
+  display: block !important;
+}
+#view.q :is(.of, #cv, #gl, #ov) {
+  top: calc(50% + 1px);
+}
+#view.q :is(.os, #cv, #gl, #ov) {
+  left: calc(50% + 1px);
+}
+#view.q .os {
+  top: 0;
+}
+#view.q .tag {
+  display: block !important;
+  position: absolute;
+  font-size: 14px;
+  line-height: 1;
+  color: #fff;
+  background: #0009;
+  padding: 4px 6px;
+  pointer-events: none;
+}
+#view.drop::after {
+  content: "Drop an image, 3D model or scene";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: #0f4f57cc;
+  color: #fff;
+  font-weight: 600;
+  border: 4px dashed #ffe45c;
+  text-align: center;
+  pointer-events: none;
+}
+#vb {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  overflow-x: auto;
+}
+#vb button {
+  flex: 1 0 auto;
+  min-height: 40px;
+  font-size: 14px;
+  padding: 6px 9px;
+}
+#view img {
+  touch-action: auto;
+  -webkit-touch-callout: default;
+  z-index: 3;
+}
+#stat {
+  font-size: 14px;
+  margin: 8px 0;
+  min-height: 21px;
+}
+#add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+#add button {
+  flex: 1 0 66px;
+  max-width: 130px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 14px;
+  padding: 6px 4px;
+}
+#add svg {
+  width: 28px;
+  height: 28px;
+}
+@media (max-width: 699px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #stage {
+    padding: 8px 16px;
+    border-bottom: 2px solid var(--lo);
+  }
+  header {
+    padding: 8px 16px;
+  }
+  h1 {
+    font-size: 17px;
+    flex-basis: 100%;
+  }
+  header .row {
+    gap: 6px;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+  #add {
+    flex-wrap: nowrap;
+  }
+  header button {
+    font-size: 14px;
+    padding: 8px;
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- panel ---------- */
+#panel {
+  padding: 12px 16px 40px;
+  border-left: 2px solid var(--lo);
+}
+#tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+#tabs button {
+  padding: 8px 2px;
+  font-size: 15px;
+}
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 20px 0 8px;
+}
+[data-p] > h2:first-child {
+  margin-top: 0;
+}
+.f {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 78px;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+.f input[type="number"] {
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 6px;
+  font:
+    500 16px "IBM Plex Sans",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--well);
+  border: 2px solid;
+  border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+  border-radius: 0;
+}
+input[type="range"] {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--pet);
+  background: none;
+}
+input[type="color"] {
+  width: 100%;
+  height: 44px;
+  padding: 3px;
+  border: 2px solid;
+  border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+  background: var(--well);
+  border-radius: 0;
+}
+.f.w {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+#list {
+  display: grid;
+  border: 2px solid;
+  border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+  background: var(--well);
+  max-height: 190px;
+  overflow: auto;
+}
+#list button {
+  border: 0;
+  background: none;
+  text-align: left;
+}
+#list button[aria-pressed="true"] {
+  background: var(--pet);
+  color: #fff;
+}
+#mats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+#mats button {
+  padding: 4px;
+  font-size: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+#mats canvas {
+  width: 56px;
+  height: 56px;
+  image-rendering: pixelated;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ck {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.ck input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--pet);
+}
+.file {
+  display: block;
+  text-align: center;
+  border: 2px solid;
+  border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+  padding: 10px;
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 44px;
+}
+.file input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.file:focus-within {
+  outline: 3px solid var(--pet);
+}
+p {
+  margin: 6px 0 10px;
+  font-size: 15px;
+}
+@media (max-width: 699px) {
+  #panel {
+    border: 0;
+  }
+}

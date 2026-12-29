@@ -1,0 +1,434 @@
+"use strict";
+// ---------- viewport ----------
+const cv = $("cv"),
+  cx = cv.getContext("2d"),
+  ov = $("ov"),
+  ox = ov.getContext("2d"),
+  view = $("view");
+let wire = false,
+  busy = false,
+  shown = false,
+  layout = innerWidth < 700 ? "p" : "q",
+  fast = 0,
+  fine = 0,
+  job = 0;
+const OC = {
+    t: document.querySelector(".ot"),
+    f: document.querySelector(".of"),
+    s: document.querySelector(".os"),
+  },
+  AX = { t: [0, 2], f: [0, 1], s: [2, 1] },
+  OV = { c: [0, 2, 2], s: 4.6 };
+function fit() {
+  const [W, H] = wh(),
+    a = W / H,
+    ph = innerWidth < 700,
+    mw = $("stage").clientWidth - (ph ? 32 : 24),
+    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - 300);
+  const w = Math.floor(Math.min(mw, mh * a));
+  view.style.width = w + "px";
+  view.style.height = w / a + "px";
+  const L = busy || shown ? "p" : layout;
+  view.className = L;
+  const d = Math.min(devicePixelRatio || 1, 2),
+    k = L == "q" ? 0.5 : 1,
+    cw = Math.round(w * d * k),
+    ch = Math.round((w / a) * d * k);
+  for (const c of [ov, $("gl"), ...Object.values(OC)])
+    if (c.width != cw || c.height != ch) {
+      c.width = cw;
+      c.height = ch;
+    }
+}
+const say = (t) => ($("stat").textContent = t);
+const say0 = () => {
+  const n = selO();
+  say(
+    n.length
+      ? (n.length > 1
+          ? n.length + " parts selected. "
+          : TY[n[0].type] + " selected. ") +
+          "Drag to move. The yellow squares in the side views change the size."
+      : "Click a shape to select it. Drag the background to move the view.",
+  );
+};
+function draw(q, md) {
+  const [W, H] = wh(),
+    w = Math.max(24, Math.round(W / q)),
+    h = Math.max(24, Math.round(H / q));
+  if (cv.width != w || cv.height != h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  const im = cx.createImageData(w, h);
+  return { im, w, h, c: cam(S.cam, W / H), md };
+}
+const glc = $("gl"),
+  persp = () => layout == "p" || layout == "q";
+function touch() {
+  if (busy || !S) return;
+  if (shown) leave();
+  cancelAnimationFrame(fast);
+  clearTimeout(fine);
+  job++;
+  fast = requestAnimationFrame(() => {
+    overlay();
+    if (wire || !persp()) return;
+    K = comp(S);
+    if (GLS?.ok) {
+      const [W, H] = wh();
+      GLS.draw(K, cam(S.cam, W / H));
+      glc.className = "now";
+    } else {
+      MD = 1;
+      const d = draw(3);
+      rows(d.im, d.w, d.h, d.c, 0, d.h, 1);
+      cx.putImageData(d.im, 0, 0);
+      glc.className = "now off";
+    }
+    fine = setTimeout(refine, 450);
+  });
+}
+function refine() {
+  if (busy || shown || wire || mode || !persp()) return;
+  const me = ++job;
+  K = comp(S);
+  if (GLS?.ok) {
+    GLS.sharp();
+    K = comp(S);
+  }
+  const [W, H] = wh(),
+    q = layout == "q" ? 1.6 : 1,
+    w = Math.round(W / q),
+    h = Math.round(H / q),
+    im = new ImageData(w, h),
+    c = cam(S.cam, W / H),
+    k = K;
+  let y = 0;
+  (function go() {
+    if (me != job || busy) return;
+    const t = performance.now();
+    K = k;
+    MD = 3;
+    while (y < h && performance.now() - t < 14) {
+      rows(im, w, h, c, y, y + 1, 1);
+      y++;
+    }
+    if (y < h) setTimeout(go);
+    else {
+      cv.width = w;
+      cv.height = h;
+      cx.putImageData(im, 0, 0);
+      glc.className = "off";
+    }
+  })();
+}
+// wireframe
+const ring = (y, r, n = 24) =>
+  Array.from({ length: n + 1 }, (_, i) => [
+    C((i / n) * 2 * PI) * r,
+    y,
+    Si((i / n) * 2 * PI) * r,
+  ]);
+const LN = (() => {
+  const q = (y, r) => [
+      [-r, y, -r],
+      [r, y, -r],
+      [r, y, r],
+      [-r, y, r],
+      [-r, y, -r],
+    ],
+    sp = [],
+    to = [],
+    oc = [
+      [1, 0, 0],
+      [0, 0, 1],
+      [-1, 0, 0],
+      [0, 0, -1],
+      [1, 0, 0],
+    ];
+  for (let i = 1; i < 6; i++) sp.push(ring(C((i / 6) * PI), Si((i / 6) * PI)));
+  for (let k = 0; k < 6; k++)
+    sp.push(
+      ring(0, 1).map(([a, , b]) => [
+        a * C((k * PI) / 6),
+        b,
+        a * Si((k * PI) / 6),
+      ]),
+    );
+  for (let k = 0; k < 12; k++) {
+    const a = (k * PI) / 6;
+    to.push(
+      ring(0, 1, 12).map(([u, , v]) => {
+        const l = 0.72 + 0.28 * u;
+        return [l * C(a), v, l * Si(a)];
+      }),
+    );
+  }
+  to.push(ring(0, 1), ring(0, 0.44), ring(1, 0.72), ring(-1, 0.72));
+  return {
+    sphere: sp,
+    torus: to,
+    box: [
+      q(-1, 1),
+      q(1, 1),
+      ...[
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ].map(([a, b]) => [
+        [a, -1, b],
+        [a, 1, b],
+      ]),
+    ],
+    pyr: [
+      q(-1, 1),
+      ...[
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ].map(([a, b]) => [
+        [a, -1, b],
+        [0, 1, 0],
+      ]),
+    ],
+    octa: [
+      oc,
+      ...oc.slice(0, 4).flatMap((p) => [
+        [p, [0, 1, 0]],
+        [p, [0, -1, 0]],
+      ]),
+    ],
+    cyl: [
+      ring(-1, 1),
+      ring(1, 1),
+      ...ring(0, 1, 8).map((p) => [
+        [p[0], -1, p[2]],
+        [p[0], 1, p[2]],
+      ]),
+    ],
+    cone: [
+      ring(-1, 1),
+      ...ring(0, 1, 8).map((p) => [
+        [p[0], -1, p[2]],
+        [0, 1, 0],
+      ]),
+    ],
+  };
+})();
+const lines = (o) => (o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type]);
+function wpts(o, ls) {
+  const R = objC(o).R;
+  return ls.map((l) =>
+    l.map((q) => {
+      const x = q[0] * o.s[0],
+        y = q[1] * o.s[1],
+        z = q[2] * o.s[2];
+      return [
+        o.p[0] + R[0] * x + R[1] * y + R[2] * z,
+        o.p[1] + R[3] * x + R[4] * y + R[5] * z,
+        o.p[2] + R[6] * x + R[7] * y + R[8] * z,
+      ];
+    }),
+  );
+}
+function bnd(o) {
+  const lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9];
+  if (o.type == "sphere") {
+    const R = objC(o).R;
+    for (let i = 0; i < 3; i++) {
+      const e = Math.hypot(
+        R[i * 3] * o.s[0],
+        R[i * 3 + 1] * o.s[1],
+        R[i * 3 + 2] * o.s[2],
+      );
+      lo[i] = o.p[i] - e;
+      hi[i] = o.p[i] + e;
+    }
+  } else
+    for (const l of wpts(
+      o,
+      o.rx || o.ry % 90 ? (o.type == "mesh" ? lines(o) : LN[o.type]) : LN.box,
+    ))
+      for (const p of l)
+        for (let i = 0; i < 3; i++) {
+          lo[i] = Math.min(lo[i], p[i]);
+          hi[i] = Math.max(hi[i], p[i]);
+        }
+  return [lo, hi];
+}
+const bnds = (a) => {
+  const b = a.map(bnd);
+  return [
+    [0, 1, 2].map((i) => Math.min(...b.map((q) => q[0][i]))),
+    [0, 1, 2].map((i) => Math.max(...b.map((q) => q[1][i]))),
+  ];
+};
+const no = (v) => String(+v.toFixed(2));
+let guide = [];
+const o2 = (v, p) => {
+  const c = OC[v],
+    k = c.height / 2 / OV.s,
+    [a, b] = AX[v];
+  return [
+    c.width / 2 + (p[a] - OV.c[a]) * k,
+    c.height / 2 - (p[b] - OV.c[b]) * k,
+  ];
+};
+const canSize = (n) => n.length == 1 && !n[0].rx && n[0].ry % 90 == 0,
+  HN = [
+    [-1, -1],
+    [0, -1],
+    [1, -1],
+    [-1, 0],
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ];
+function ortho(v) {
+  const c = OC[v],
+    x = c.getContext("2d"),
+    w = c.width,
+    h = c.height,
+    [a, b] = AX[v],
+    k = h / 2 / OV.s,
+    d = c.clientWidth ? w / c.clientWidth : 1;
+  x.fillStyle = "#06191e";
+  x.fillRect(0, 0, w, h);
+  x.lineWidth = 1;
+  const st = k < 14 * d ? 5 : 1,
+    x0 = OV.c[a] - w / 2 / k,
+    x1 = OV.c[a] + w / 2 / k,
+    y0 = OV.c[b] - OV.s,
+    y1 = OV.c[b] + OV.s;
+  const L = (p, q, s, r) => {
+    x.strokeStyle = s;
+    x.beginPath();
+    x.moveTo(p, q);
+    x.lineTo(...r);
+    x.stroke();
+  };
+  for (let i = Math.ceil(x0 / st) * st; i <= x1; i += st) {
+    const p = w / 2 + (i - OV.c[a]) * k;
+    L(p, 0, i % 5 ? "#0f3038" : "#1a4a54", [p, h]);
+  }
+  for (let i = Math.ceil(y0 / st) * st; i <= y1; i += st) {
+    const p = h / 2 - (i - OV.c[b]) * k;
+    L(0, p, i % 5 ? "#0f3038" : "#1a4a54", [w, p]);
+  }
+  if (b == 1) {
+    const p = h / 2 + OV.c[1] * k;
+    x.lineWidth = 2 * d;
+    L(0, p, "#d9452b", [w, p]);
+  }
+  const n = new Set(selO());
+  for (const on of [0, 1])
+    for (const o of S.o) {
+      if (n.has(o) != !!on) continue;
+      x.lineWidth = on ? 1.6 * d : d;
+      x.strokeStyle = on ? "#ffe45c" : "#5fc4b8";
+      x.beginPath();
+      for (const l of wpts(o, lines(o)))
+        l.forEach((p, i) =>
+          i ? x.lineTo(...o2(v, p)) : x.moveTo(...o2(v, p)),
+        );
+      x.stroke();
+    }
+  x.lineWidth = d;
+  for (const q of guide) {
+    x.setLineDash([6 * d, 4 * d]);
+    if (q[0] == a) {
+      const p = w / 2 + (q[1] - OV.c[a]) * k;
+      L(p, 0, "#ff7a66", [p, h]);
+    }
+    if (q[0] == b) {
+      const p = h / 2 - (q[1] - OV.c[b]) * k;
+      L(0, p, "#ff7a66", [w, p]);
+    }
+    x.setLineDash([]);
+  }
+  const m = [...n];
+  if (m.length) {
+    const B = bnds(m),
+      p = o2(v, B[0]),
+      q = o2(v, B[1]);
+    x.font = `600 ${13 * d}px "IBM Plex Sans",sans-serif`;
+    const t = no(B[1][a] - B[0][a]) + " × " + no(B[1][b] - B[0][b]),
+      tw = x.measureText(t).width,
+      tx = cl((p[0] + q[0] - tw) / 2, 4, w - tw - 4),
+      ty = cl(p[1] + 20 * d, 34 * d, h - 6 * d);
+    x.fillStyle = "#06191ecc";
+    x.fillRect(tx - 4, ty - 14 * d, tw + 8, 18 * d);
+    x.fillStyle = "#ffe45c";
+    x.fillText(t, tx, ty);
+    if (canSize(m)) {
+      x.fillStyle = "#ffe45c";
+      for (const [i, j] of HN) {
+        const X = (p[0] + q[0]) / 2 + (i * (q[0] - p[0])) / 2,
+          Y = (p[1] + q[1]) / 2 + (j * (q[1] - p[1])) / 2;
+        x.fillRect(X - 3.5 * d, Y - 3.5 * d, 7 * d, 7 * d);
+      }
+    }
+  }
+}
+function overlay() {
+  const w = ov.width,
+    h = ov.height,
+    [W, H] = wh(),
+    c = cam(S.cam, W / H);
+  ox.clearRect(0, 0, w, h);
+  if (shown || busy) return;
+  if (layout != "p")
+    for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v);
+  if (!persp()) return;
+  if (wire) {
+    ox.fillStyle = "#04141a";
+    ox.fillRect(0, 0, w, h);
+  }
+  const line = (ps) => {
+    ox.beginPath();
+    let pen = false;
+    for (const p of ps) {
+      const s = proj(c, p);
+      if (!s) {
+        pen = false;
+        continue;
+      }
+      const x = ((s[0] + 1) / 2) * w,
+        y = ((1 - s[1]) / 2) * h;
+      pen ? ox.lineTo(x, y) : ox.moveTo(x, y);
+      pen = true;
+    }
+    ox.stroke();
+  };
+  if (wire) {
+    ox.lineWidth = 1;
+    ox.strokeStyle = "#1f5f68";
+    for (let i = -10; i <= 10; i++) {
+      const a = [],
+        b = [];
+      for (let j = -10; j <= 10; j++) {
+        a.push([i, 0, j]);
+        b.push([j, 0, i]);
+      }
+      line(a);
+      line(b);
+    }
+  }
+  const n = new Set(selO());
+  for (const o of S.o) {
+    const on = n.has(o);
+    if (!wire && !on) continue;
+    ox.lineWidth = on ? (w / (ov.clientWidth || w)) * 1.5 : 1;
+    ox.strokeStyle = on ? "#ffe45c" : "#6fe0d2";
+    for (const l of wpts(
+      o,
+      !wire && (n.size > 1 || o.type == "mesh") ? LN.box : lines(o),
+    ))
+      line(l);
+  }
+}

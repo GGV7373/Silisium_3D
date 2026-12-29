@@ -1,0 +1,749 @@
+"use strict";
+// ---------- scene compilation ----------
+const IMGS = new Map();
+function image(src) {
+  let i = IMGS.get(src);
+  if (i) return i.d;
+  IMGS.set(src, (i = { d: null }));
+  const e = new Image();
+  e.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    x.drawImage(e, 0, 0, 128, 128);
+    i.d = x.getImageData(0, 0, 128, 128).data;
+    touch();
+    mats();
+  };
+  e.src = src;
+  return null;
+}
+function matC(M) {
+  return {
+    tex: M.tex,
+    a: hex(M.a),
+    b: hex(M.b),
+    refl: M.refl,
+    glass: M.glass,
+    gloss: M.gloss,
+    k: M.k,
+    img: M.tex == "image" && M.src ? image(M.src) : null,
+  };
+}
+function objC(o) {
+  const a = (o.ry * PI) / 180,
+    b = (o.rx * PI) / 180,
+    ca = C(a),
+    sa = Si(a),
+    cb = C(b),
+    sb = Si(b);
+  const R = [ca, sa * sb, sa * cb, 0, cb, -sb, -sa, ca * sb, ca * cb],
+    s = o.s.slice();
+  if (o.type == "torus") s[1] /= 0.28;
+  return {
+    id: o.id,
+    type: o.type,
+    mesh: o.mesh && MESH[o.mesh],
+    p: o.p,
+    R,
+    s,
+    br: (o.type == "sphere" ? Math.max(...s) : Math.hypot(...s) * 1.001) ** 2,
+    m: matC(o.mat),
+  };
+}
+const dirOf = (az, al) => {
+  az *= PI / 180;
+  al *= PI / 180;
+  return [Si(az) * C(al), Si(al), C(az) * C(al)];
+};
+function comp(S) {
+  const w = S.w,
+    k = SKIES[w.sky] || SKIES.sunset,
+    lut = new Float32Array(257 * 3),
+    rs = k.r.map((r) => [r[0], hex(r[1])]);
+  for (let i = 0; i <= 256; i++) {
+    const y = (i / 256) * 1.05 - 0.05;
+    let j = 0;
+    while (j < rs.length - 2 && y > rs[j + 1][0]) j++;
+    const t = cl((y - rs[j][0]) / (rs[j + 1][0] - rs[j][0]), 0, 1);
+    for (let c = 0; c < 3; c++)
+      lut[i * 3 + c] = rs[j][1][c] * (1 - t) + rs[j + 1][1][c] * t;
+  }
+  const mt = new Float32Array(2049);
+  for (let i = 0; i <= 2048; i++) {
+    const a = (i / 2048) * 2 * PI,
+      e = Math.min(1, Math.min(i, 2048 - i) / 60);
+    mt[i] =
+      w.mount > 0
+        ? 0.012 +
+          w.mount * 0.24 * Math.max(fbm(a * 4 + 30, 3.3, 6) - 0.33, 0) * e
+        : -1;
+  }
+  const P = dirOf(w.paz, w.palt),
+    l = Math.hypot(P[0], P[2]) || 1,
+    R = [P[2] / l, 0, -P[0] / l],
+    U = [
+      P[1] * R[2] - P[2] * R[1],
+      P[2] * R[0] - P[0] * R[2],
+      P[0] * R[1] - P[1] * R[0],
+    ];
+  return {
+    o: S.o.filter((o) => o.type != "mesh" || MESH[o.mesh]).map(objC),
+    lut,
+    mt,
+    P,
+    R,
+    U,
+    pr: w.planet,
+    pc: Math.cos(w.planet),
+    ps: Si(w.planet),
+    pcol: hex(w.pcol),
+    sun: dirOf(w.saz, w.salt),
+    amb: k.amb,
+    sc: k.sun,
+    cloud: hex(k.cloud),
+    m1: hex(k.m1),
+    m2: hex(k.m2),
+    clouds: w.clouds,
+    stars: w.stars,
+    hz: [lut[36], lut[37], lut[38]],
+    fl: w.floor,
+    fa: hex(w.fa),
+    fb: hex(w.fb),
+    fr: w.frefl,
+    ft: w.ft,
+  };
+}
+// ---------- sky ----------
+let K,
+  r0 = 0,
+  g0 = 0,
+  b0 = 0;
+function sky(x, y, z) {
+  let i = cl(((y + 0.05) / 1.05) * 256, 0, 256) | 0;
+  i *= 3;
+  let r = K.lut[i],
+    g = K.lut[i + 1],
+    b = K.lut[i + 2],
+    pm = false;
+  const cs = x * K.P[0] + y * K.P[1] + z * K.P[2];
+  if (K.pr > 0.01 && cs > K.pc) {
+    pm = true;
+    const px = (x * K.R[0] + y * K.R[1] + z * K.R[2]) / K.ps,
+      py = (x * K.U[0] + y * K.U[1] + z * K.U[2]) / K.ps,
+      pz = Math.sqrt(Math.max(1 - px * px - py * py, 0)),
+      L = cl(-0.75 * px + 0.45 * py + 0.45 * pz, 0, 1) * 0.95,
+      n = cl(
+        (fbm(px * 1.2 + 5, (py + 0.25 * px) * 7 + 20, 4) - 0.3) * 2.8,
+        0,
+        1,
+      );
+    r = r * 0.35 + (K.pcol[0] * (0.5 + 0.5 * n) + 0.35 * n * n) * L;
+    g = g * 0.35 + (K.pcol[1] * (0.5 + 0.5 * n) + 0.3 * n * n) * L;
+    b = b * 0.35 + (K.pcol[2] * (0.6 + 0.4 * n) + 0.2 * n * n) * L;
+  } else if (K.stars && y > 0.28) {
+    const u = Math.atan2(x, z) * 150,
+      v = y * 190;
+    if (G[(Math.floor(u) & 255) | ((Math.floor(v) & 255) << 8)] > 0.9975) {
+      r += 0.6;
+      g += 0.6;
+      b += 0.6;
+    }
+  }
+  if (K.clouds > 0 && y > 0.005) {
+    const q = 0.7 / Math.max(y, 0.02),
+      a =
+        cl((fbm(x * q + 40, z * q + 8, 4) - 0.5) * 4, 0, 1) *
+        Math.min(y * 7, 1) *
+        cl(1.1 - y * 1.7, 0, 1) *
+        K.clouds;
+    r += (K.cloud[0] - r) * a;
+    g += (K.cloud[1] - g) * a;
+    b += (K.cloud[2] - b) * a;
+  }
+  if (y > -0.03 && y < 0.2) {
+    const h = K.mt[(((Math.atan2(x, z) / (2 * PI) + 1) % 1) * 2048) | 0];
+    if (y < h) {
+      const t = cl(y / 0.09, 0, 1);
+      r = K.m1[0] + (K.m2[0] - K.m1[0]) * t;
+      g = K.m1[1] + (K.m2[1] - K.m1[1]) * t;
+      b = K.m1[2] + (K.m2[2] - K.m1[2]) * t;
+    }
+  }
+  r0 = r;
+  g0 = g;
+  b0 = b;
+}
+// ---------- intersections ----------
+const pl = {
+  box: [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ],
+  pyr: [
+    [0, -1, 0],
+    [2, 1, 0],
+    [-2, 1, 0],
+    [0, 1, 2],
+    [0, 1, -2],
+  ],
+  octa: [],
+};
+for (const a of [1, -1])
+  for (const b of [1, -1]) for (const c of [1, -1]) pl.octa.push([a, b, c]);
+const E = 1e-4;
+let nx = 0,
+  ny = 0,
+  nz = 0;
+const tsd = (x, y, z) =>
+  Math.hypot(Math.sqrt(x * x + z * z) - 0.72, y * 0.28) - 0.28;
+let cM = null;
+function loc(ty, ox, oy, oz, dx, dy, dz) {
+  if (ty == "mesh") return meshHit(cM, ox, oy, oz, dx, dy, dz);
+  if (ty == "sphere") {
+    const a = dx * dx + dy * dy + dz * dz,
+      b = ox * dx + oy * dy + oz * dz,
+      D = b * b - a * (ox * ox + oy * oy + oz * oz - 1);
+    if (D < 0) return 1e9;
+    const q = Math.sqrt(D);
+    let t = (-b - q) / a;
+    if (t < E) t = (-b + q) / a;
+    if (t < E) return 1e9;
+    nx = ox + t * dx;
+    ny = oy + t * dy;
+    nz = oz + t * dz;
+    return t;
+  }
+  if (pl[ty]) {
+    let a = -1e9,
+      b = 1e9,
+      ia,
+      ib;
+    for (const p of pl[ty]) {
+      const dn = p[0] * dx + p[1] * dy + p[2] * dz,
+        e = 1 - (p[0] * ox + p[1] * oy + p[2] * oz);
+      if (Math.abs(dn) < 1e-12) {
+        if (e < 0) return 1e9;
+        continue;
+      }
+      const t = e / dn;
+      if (dn < 0) {
+        if (t > a) {
+          a = t;
+          ia = p;
+        }
+      } else if (t < b) {
+        b = t;
+        ib = p;
+      }
+    }
+    if (a > b || b < E) return 1e9;
+    const p = a > E ? ia : ib;
+    nx = p[0];
+    ny = p[1];
+    nz = p[2];
+    return a > E ? a : b;
+  }
+  if (ty == "torus") {
+    const L = Math.hypot(dx, dy * 0.28, dz),
+      a = dx * dx + dy * dy * 0.0784 + dz * dz,
+      b = ox * dx + oy * dy * 0.0784 + oz * dz,
+      D = b * b - a * (ox * ox + oy * oy * 0.0784 + oz * oz - 1.002);
+    if (D < 0) return 1e9;
+    const q = Math.sqrt(D),
+      end = (-b + q) / a;
+    let t = Math.max(E * 4, (-b - q) / a);
+    if (end < t) return 1e9;
+    const sg = tsd(ox + t * dx, oy + t * dy, oz + t * dz) < 0 ? -1 : 1;
+    for (let i = 0; i < 70 && t < end + 0.01; i++) {
+      const d = sg * tsd(ox + t * dx, oy + t * dy, oz + t * dz);
+      if (d < 4e-4) {
+        const x = ox + t * dx,
+          y = oy + t * dy,
+          z = oz + t * dz,
+          l = Math.sqrt(x * x + z * z),
+          f = (l - 0.72) / l;
+        nx = x * f;
+        ny = y * 0.0784;
+        nz = z * f;
+        return t;
+      }
+      t += d / L;
+    }
+    return 1e9;
+  }
+  let best = 1e9;
+  const cone = ty == "cone",
+    k = cone ? (1 - oy) / 2 : 1,
+    dk = cone ? -dy / 2 : 0,
+    a = dx * dx + dz * dz - dk * dk,
+    b = ox * dx + oz * dz - k * dk,
+    D = b * b - a * (ox * ox + oz * oz - k * k);
+  if (D >= 0 && Math.abs(a) > 1e-12) {
+    const q = Math.sqrt(D);
+    for (const t of [(-b - q) / a, (-b + q) / a]) {
+      const y = oy + t * dy;
+      if (t > E && t < best && y >= -1 && y <= 1) {
+        best = t;
+        nx = ox + t * dx;
+        nz = oz + t * dz;
+        ny = cone ? (1 - y) / 4 : 0;
+      }
+    }
+  }
+  for (const y of cone ? [-1] : [-1, 1]) {
+    const t = (y - oy) / dy,
+      x = ox + t * dx,
+      z = oz + t * dz;
+    if (t > E && t < best && x * x + z * z <= 1) {
+      best = t;
+      nx = 0;
+      nz = 0;
+      ny = y;
+    }
+  }
+  return best;
+}
+let hT = 0,
+  hI = -1,
+  hx = 0,
+  hy = 0,
+  hz = 0,
+  lx = 0,
+  ly = 0,
+  lz = 0,
+  qx = 0,
+  qy = 0,
+  qz = 0;
+function hit(ox, oy, oz, dx, dy, dz) {
+  hT = 1e9;
+  hI = -1;
+  if (K.fl != "none" && dy < 0) {
+    const t = -oy / dy;
+    if (t > E) {
+      hT = t;
+      hI = -2;
+      hx = 0;
+      hy = 1;
+      hz = 0;
+    }
+  }
+  for (let i = 0; i < K.o.length; i++) {
+    const o = K.o[i],
+      R = o.R,
+      s = o.s,
+      x = ox - o.p[0],
+      y = oy - o.p[1],
+      z = oz - o.p[2],
+      b = x * dx + y * dy + z * dz,
+      c = x * x + y * y + z * z - o.br;
+    if (c > 0 && (b > 0 || b * b < c)) continue;
+    const ax = (R[0] * x + R[3] * y + R[6] * z) / s[0],
+      ay = (R[1] * x + R[4] * y + R[7] * z) / s[1],
+      az = (R[2] * x + R[5] * y + R[8] * z) / s[2],
+      ex = (R[0] * dx + R[3] * dy + R[6] * dz) / s[0],
+      ey = (R[1] * dx + R[4] * dy + R[7] * dz) / s[1],
+      ez = (R[2] * dx + R[5] * dy + R[8] * dz) / s[2];
+    cM = o.mesh;
+    const t = loc(o.type, ax, ay, az, ex, ey, ez);
+    if (t < hT) {
+      hT = t;
+      hI = i;
+      lx = ax + t * ex;
+      ly = ay + t * ey;
+      lz = az + t * ez;
+      qx = nx;
+      qy = ny;
+      qz = nz;
+    }
+  }
+  if (hI >= 0) {
+    const o = K.o[hI],
+      R = o.R,
+      a = qx / o.s[0],
+      b = qy / o.s[1],
+      c = qz / o.s[2];
+    hx = R[0] * a + R[1] * b + R[2] * c;
+    hy = R[3] * a + R[4] * b + R[5] * c;
+    hz = R[6] * a + R[7] * b + R[8] * c;
+    const l = 1 / (Math.hypot(hx, hy, hz) || 1);
+    hx *= l;
+    hy *= l;
+    hz *= l;
+  }
+  return hI != -1;
+}
+function shade(ox, oy, oz) {
+  const d = K.sun;
+  let L = 1;
+  for (let i = 0; i < K.o.length; i++) {
+    const o = K.o[i],
+      R = o.R,
+      s = o.s,
+      x = ox - o.p[0],
+      y = oy - o.p[1],
+      z = oz - o.p[2],
+      b = x * d[0] + y * d[1] + z * d[2],
+      c = x * x + y * y + z * z - o.br;
+    if (c > 0 && (b > 0 || b * b < c)) continue;
+    cM = o.mesh;
+    if (
+      loc(
+        o.type,
+        (R[0] * x + R[3] * y + R[6] * z) / s[0],
+        (R[1] * x + R[4] * y + R[7] * z) / s[1],
+        (R[2] * x + R[5] * y + R[8] * z) / s[2],
+        (R[0] * d[0] + R[3] * d[1] + R[6] * d[2]) / s[0],
+        (R[1] * d[0] + R[4] * d[1] + R[7] * d[2]) / s[1],
+        (R[2] * d[0] + R[5] * d[1] + R[8] * d[2]) / s[2],
+      ) < 1e8
+    ) {
+      L *= o.m.glass * 0.8;
+      if (L < 0.02) return 0;
+    }
+  }
+  return L;
+}
+// ---------- textures ----------
+let tr = 0,
+  tg = 0,
+  tb = 0;
+function tex(M, o) {
+  let t = 0;
+  const k = M.k,
+    x = lx * o.s[0] * k,
+    y = ly * o.s[1] * k,
+    z = lz * o.s[2] * k;
+  switch (M.tex) {
+    case "marble":
+      t =
+        1 -
+        cl(
+          Math.abs(
+            Si(
+              (x + z) * 3 +
+                y * 2.2 +
+                9 * fbm(x * 1.5 + z + 20, y * 1.5 + 20, 5),
+            ),
+          ) * 2.4,
+          0,
+          1,
+        );
+      t *= 0.75;
+      break;
+    case "wood": {
+      const r =
+        Math.hypot(x, z + 0.35) * 7 + 2.2 * fbm(x + 9, y * 0.7 + z + 9, 3);
+      t = r - Math.floor(r);
+      t = t < 0.8 ? t / 0.8 : (1 - t) * 5;
+      t = t * 0.8 + 0.2 * noise(x * 28, y * 2.5 + z * 3);
+      break;
+    }
+    case "check":
+      if (o.type == "sphere" || o.type == "torus") {
+        const l = Math.hypot(lx, ly, lz) || 1;
+        t =
+          (Math.floor((Math.atan2(lx, lz) / PI + 1) * 6 * k) +
+            Math.floor((Math.acos(cl(ly / l, -1, 1)) / PI) * 6 * k)) &
+          1;
+      } else
+        t =
+          (Math.floor(x * 2 + 1e-3 + 50) +
+            Math.floor(y * 2 + 1e-3 + 50) +
+            Math.floor(z * 2 + 1e-3 + 50)) &
+          1;
+      break;
+    case "stripes":
+      t = Math.floor(y * 4 + 100.001) & 1;
+      break;
+    case "granite":
+      t = cl(
+        (noise(x * 13 + z * 7, y * 13 + z * 5) * 0.6 +
+          noise(x * 29 + z * 11, y * 29 - z * 17) * 0.6 -
+          0.25) *
+          1.5,
+        0,
+        1,
+      );
+      break;
+    case "clouds":
+      t = cl((fbm(x * 2 + z + 9, y * 2.4 + z * 0.6 + 4, 5) - 0.4) * 4, 0, 1);
+      break;
+    case "image":
+      if (M.img) {
+        let u, v;
+        if (o.type == "sphere" || o.type == "torus") {
+          const l = Math.hypot(lx, ly, lz) || 1;
+          u = (Math.atan2(-lx, lz) / PI) * 1 + 0.5;
+          v = Math.acos(cl(ly / l, -1, 1)) / PI;
+        } else if (
+          (o.type == "cyl" || o.type == "cone") &&
+          Math.abs(qy) < 0.9
+        ) {
+          u = -Math.atan2(lx, -lz) / PI + 0.5;
+          v = 0.5 - ly / 2;
+        } else {
+          const X = Math.abs(qx),
+            Y = Math.abs(qy),
+            Z = Math.abs(qz);
+          if (Y > X && Y > Z) {
+            u = lx / 2 + 0.5;
+            v = 0.5 - lz / 2;
+          } else if (X > Z) {
+            u = (qx > 0 ? lz : -lz) / 2 + 0.5;
+            v = 0.5 - ly / 2;
+          } else {
+            u = (qz > 0 ? -lx : lx) / 2 + 0.5;
+            v = 0.5 - ly / 2;
+          }
+        }
+        u = (u - 0.5) * k + 0.5;
+        v = (v - 0.5) * k + 0.5;
+        u -= Math.floor(u);
+        v -= Math.floor(v);
+        const i = (((v * 128) & 127) * 128 + ((u * 128) & 127)) * 4;
+        tr = M.img[i] / 255;
+        tg = M.img[i + 1] / 255;
+        tb = M.img[i + 2] / 255;
+        return;
+      }
+  }
+  tr = M.a[0] + (M.b[0] - M.a[0]) * t;
+  tg = M.a[1] + (M.b[1] - M.a[1]) * t;
+  tb = M.a[2] + (M.b[2] - M.a[2]) * t;
+}
+// ---------- ray tracing ----------
+let MD = 5;
+function trace(ox, oy, oz, dx, dy, dz, dep) {
+  if (!hit(ox, oy, oz, dx, dy, dz)) {
+    sky(dx, dy, dz);
+    return;
+  }
+  const T = hT,
+    I = hI,
+    x = ox + dx * T,
+    y = oy + dy * T,
+    z = oz + dz * T;
+  let n1 = hx,
+    n2 = hy,
+    n3 = hz,
+    refl,
+    gl = 0,
+    gs,
+    r,
+    g,
+    b;
+  if (I == -2) {
+    const f = K.fl,
+      u = x / K.ft,
+      v = z / K.ft;
+    let t = 0;
+    gs = 0.3;
+    refl = K.fr;
+    if (f == "check") t = (Math.floor(u) + Math.floor(v)) & 1;
+    else if (f == "marble")
+      t =
+        (1 -
+          cl(
+            Math.abs(
+              Si((u + v) * 1.4 + 9 * fbm(u * 0.7 + 20, v * 0.7 + 20, 5)),
+            ) * 2.4,
+            0,
+            1,
+          )) *
+        0.75;
+    else if (f == "grid") {
+      const w = 0.03 + T * 0.0022,
+        a = u - Math.floor(u),
+        c = v - Math.floor(v);
+      t = Math.min(a, 1 - a) < w || Math.min(c, 1 - c) < w ? 0 : 1;
+    } else if (f == "water") {
+      const e = 0.35 / (1 + T * 0.05);
+      n1 =
+        (noise(u * 1.6 + 3, v * 3.2) - 0.5) * e +
+        (noise(u * 4, v * 8 + 7) - 0.5) * e * 0.5;
+      n3 = (noise(u * 1.6 + 60, v * 3.2 + 30) - 0.5) * e;
+      n2 = 1;
+      const l = 1 / Math.hypot(n1, 1, n3);
+      n1 *= l;
+      n2 *= l;
+      n3 *= l;
+      t = 0.6;
+      gs = 0.9;
+      refl = K.fr + (1 - K.fr) * Math.pow(1 - Math.abs(dy), 4) * 0.7;
+    }
+    if (f != "water") {
+      const q = Math.exp(-T / 28);
+      t = t * q + 0.5 * (1 - q);
+    }
+    r = K.fa[0] + (K.fb[0] - K.fa[0]) * t;
+    g = K.fa[1] + (K.fb[1] - K.fa[1]) * t;
+    b = K.fa[2] + (K.fb[2] - K.fa[2]) * t;
+  } else {
+    const o = K.o[I],
+      M = o.m;
+    tex(M, o);
+    r = tr;
+    g = tg;
+    b = tb;
+    refl = M.refl;
+    gl = M.glass;
+    gs = M.gloss;
+  }
+  const cr = r,
+    cg = g,
+    cb = b;
+  let dn = dx * n1 + dy * n2 + dz * n3;
+  const ins = dn > 0;
+  if (ins) {
+    n1 = -n1;
+    n2 = -n2;
+    n3 = -n3;
+    dn = -dn;
+  }
+  const e = 1e-3,
+    s = K.sun,
+    ndl = n1 * s[0] + n2 * s[1] + n3 * s[2],
+    L = ndl > 0 ? shade(x + n1 * e, y + n2 * e, z + n3 * e) : 0,
+    am = 0.75 + 0.25 * n2,
+    df = ndl > 0 ? ndl * L : 0;
+  r *= K.amb[0] * am + K.sc[0] * df;
+  g *= K.amb[1] * am + K.sc[1] * df;
+  b *= K.amb[2] * am + K.sc[2] * df;
+  if (dep < MD) {
+    if (gl > 0.02) {
+      const eta = ins ? 1.35 : 1 / 1.35,
+        k = 1 - eta * eta * (1 - dn * dn);
+      if (k > 0) {
+        const q = -eta * dn - Math.sqrt(k);
+        trace(
+          x - n1 * e,
+          y - n2 * e,
+          z - n3 * e,
+          eta * dx + q * n1,
+          eta * dy + q * n2,
+          eta * dz + q * n3,
+          dep + 1,
+        );
+      } else
+        trace(
+          x + n1 * e,
+          y + n2 * e,
+          z + n3 * e,
+          dx - 2 * dn * n1,
+          dy - 2 * dn * n2,
+          dz - 2 * dn * n3,
+          dep + 1,
+        );
+      r = r * (1 - gl) + r0 * cr * gl;
+      g = g * (1 - gl) + g0 * cg * gl;
+      b = b * (1 - gl) + b0 * cb * gl;
+      refl += (1 - refl) * Math.pow(1 + dn, 4) * 0.6;
+      if (ins) refl = 0;
+    }
+    if (refl > 0.02) {
+      trace(
+        x + n1 * e,
+        y + n2 * e,
+        z + n3 * e,
+        dx - 2 * dn * n1,
+        dy - 2 * dn * n2,
+        dz - 2 * dn * n3,
+        dep + 1,
+      );
+      const t = I >= 0 && refl > 0.3 && gl < 0.02;
+      r = r * (1 - refl) + r0 * refl * (t ? cr : 1);
+      g = g * (1 - refl) + g0 * refl * (t ? cg : 1);
+      b = b * (1 - refl) + b0 * refl * (t ? cb : 1);
+    }
+  }
+  if (L > 0 && gs > 0) {
+    let a = s[0] - dx,
+      c = s[1] - dy,
+      d = s[2] - dz;
+    const l = 1 / Math.hypot(a, c, d),
+      h = (n1 * a + n2 * c + n3 * d) * l;
+    if (h > 0) {
+      const q = Math.pow(h, 90) * gs * L;
+      r += q;
+      g += q;
+      b += q;
+    }
+  }
+  if (I == -2) {
+    const f = 1 - Math.exp(-Math.pow(T / 60, 1.5));
+    r += (K.hz[0] - r) * f;
+    g += (K.hz[1] - g) * f;
+    b += (K.hz[2] - b) * f;
+  }
+  r0 = r;
+  g0 = g;
+  b0 = b;
+}
+const toB = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (Math.pow(v, 0.92) * 255) | 0);
+// ---------- camera ----------
+function cam(c, a) {
+  const y = (c.yaw * PI) / 180,
+    p = (c.pitch * PI) / 180,
+    f = [Si(y) * C(p), -Si(p), C(y) * C(p)],
+    R = [C(y), 0, -Si(y)],
+    U = [
+      f[1] * R[2] - f[2] * R[1],
+      f[2] * R[0] - f[0] * R[2],
+      f[0] * R[1] - f[1] * R[0],
+    ],
+    e = [0, 1, 2].map((i) => c.t[i] - f[i] * c.dist);
+  e[1] = Math.max(e[1], 0.08);
+  const v = 0.54 * c.fov * (a < 1 ? Math.min(1 / a, 1.5) : 1);
+  return { e, f, R, U, h: v * a, v };
+}
+const ray = (c, u, v) => {
+  let x = c.f[0] + u * c.h * c.R[0] + v * c.v * c.U[0],
+    y = c.f[1] + v * c.v * c.U[1],
+    z = c.f[2] + u * c.h * c.R[2] + v * c.v * c.U[2];
+  const l = 1 / Math.hypot(x, y, z);
+  return [x * l, y * l, z * l];
+};
+const proj = (c, p) => {
+  const x = p[0] - c.e[0],
+    y = p[1] - c.e[1],
+    z = p[2] - c.e[2],
+    d = x * c.f[0] + y * c.f[1] + z * c.f[2];
+  return d < 0.1
+    ? null
+    : [
+        (x * c.R[0] + z * c.R[2]) / d / c.h,
+        (x * c.U[0] + y * c.U[1] + z * c.U[2]) / d / c.v,
+      ];
+};
+function rows(im, W, H, c, y0, y1, aa) {
+  const d = im.data;
+  for (let y = y0; y < y1; y++)
+    for (let x = 0; x < W; x++) {
+      let r = 0,
+        g = 0,
+        b = 0;
+      for (let j = 0; j < aa; j++)
+        for (let i = 0; i < aa; i++) {
+          const q = ray(
+            c,
+            ((x + (i + 0.5) / aa) / W) * 2 - 1,
+            1 - ((y + (j + 0.5) / aa) / H) * 2,
+          );
+          trace(c.e[0], c.e[1], c.e[2], q[0], q[1], q[2], 0);
+          r += cl(r0, 0, 1);
+          g += cl(g0, 0, 1);
+          b += cl(b0, 0, 1);
+        }
+      const n = 1 / (aa * aa),
+        k = (y * W + x) * 4;
+      d[k] = toB(r * n);
+      d[k + 1] = toB(g * n);
+      d[k + 2] = toB(b * n);
+      d[k + 3] = 255;
+    }
+}

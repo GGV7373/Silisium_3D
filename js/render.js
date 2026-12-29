@@ -1,0 +1,181 @@
+"use strict";
+// ---------- render ----------
+let blob = null;
+function render() {
+  if (busy) {
+    job++;
+    busy = false;
+    fit();
+    ui();
+    touch();
+    say("Render cancelled.");
+    return;
+  }
+  leave();
+  clearTimeout(fine);
+  cancelAnimationFrame(fast);
+  busy = true;
+  fit();
+  glc.className = "now off";
+  const me = ++job,
+    [W, H] = wh(),
+    im = new ImageData(W, H),
+    c = cam(S.cam, W / H),
+    t0 = performance.now();
+  K = comp(S);
+  cv.width = W;
+  cv.height = H;
+  cx.fillStyle = "#000";
+  cx.fillRect(0, 0, W, H);
+  overlay();
+  ui();
+  let y = 0;
+  (function go() {
+    if (me != job) return;
+    const t = performance.now(),
+      y0 = y;
+    MD = 5;
+    while (y < H && performance.now() - t < 24) {
+      rows(im, W, H, c, y, y + 1, 2);
+      y++;
+    }
+    cx.putImageData(im, 0, 0, 0, y0, W, y - y0);
+    if (y < H) {
+      cx.fillStyle = "#fff";
+      cx.fillRect(0, y, W, 1);
+      say("Rendering line " + y + " of " + H);
+      setTimeout(go);
+      return;
+    }
+    if (OUT.cols) quant(im, OUT.cols);
+    cx.putImageData(im, 0, 0);
+    const z = document.createElement("canvas");
+    z.width = W * 2;
+    z.height = H * 2;
+    const q = z.getContext("2d");
+    q.imageSmoothingEnabled = false;
+    q.drawImage(cv, 0, 0, W * 2, H * 2);
+    z.toBlob((b) => {
+      blob = b;
+      const f = new FileReader();
+      f.onload = () => {
+        if (me != job) return;
+        busy = false;
+        shown = true;
+        const i = new Image();
+        i.id = "res";
+        i.alt = "Finished render";
+        i.src = f.result;
+        view.append(i);
+        ui();
+        say(
+          "Finished in " +
+            ((performance.now() - t0) / 1000).toFixed(1) +
+            " seconds. " +
+            W * 2 +
+            " × " +
+            H * 2 +
+            ", " +
+            (OUT.cols || "all") +
+            " colors.",
+        );
+      };
+      f.readAsDataURL(b);
+    }, "image/png");
+  })();
+}
+function leave() {
+  shown = false;
+  $("res")?.remove();
+  fit();
+  ui();
+}
+function quant(im, n) {
+  const d = im.data,
+    N = im.width * im.height,
+    W = im.width,
+    hist = new Map();
+  for (let i = 0; i < N; i++) {
+    const k =
+      ((d[i * 4] >> 3) << 10) |
+      ((d[i * 4 + 1] >> 3) << 5) |
+      (d[i * 4 + 2] >> 3);
+    hist.set(k, (hist.get(k) || 0) + 1);
+  }
+  const mk = (a) => {
+    let lo = [31, 31, 31],
+      hi = [0, 0, 0],
+      c = 0;
+    for (const p of a) {
+      c += p[3];
+      for (let i = 0; i < 3; i++) {
+        lo[i] = Math.min(lo[i], p[i]);
+        hi[i] = Math.max(hi[i], p[i]);
+      }
+    }
+    const e = hi.map((v, i) => v - lo[i]),
+      ch = e.indexOf(Math.max(...e));
+    return { a, c, ch, s: e[ch] * Math.sqrt(c) };
+  };
+  const bx = [
+    mk([...hist].map(([k, c]) => [k >> 10, (k >> 5) & 31, k & 31, c])),
+  ];
+  while (bx.length < n) {
+    let i = 0;
+    bx.forEach((b, j) => {
+      if (b.s > bx[i].s) i = j;
+    });
+    const b = bx[i];
+    if (!b.s) break;
+    b.a.sort((p, q) => p[b.ch] - q[b.ch]);
+    let s = 0,
+      j = 0;
+    while (j < b.a.length - 1 && s + b.a[j][3] <= b.c / 2) s += b.a[j++][3];
+    j = Math.max(1, j);
+    bx.splice(i, 1, mk(b.a.slice(0, j)), mk(b.a.slice(j)));
+  }
+  const pal = bx.map((b) =>
+      [0, 1, 2].map((i) =>
+        Math.min(
+          255,
+          (b.a.reduce((s, p) => s + p[i] * p[3], 0) / b.c) * 8.2258,
+        ),
+      ),
+    ),
+    cache = new Int16Array(32768).fill(-1),
+    er = new Float32Array((W + 2) * 3);
+  let nx = new Float32Array((W + 2) * 3),
+    cu = er;
+  for (let y = 0; y < im.height; y++) {
+    nx.fill(0);
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4,
+        e = (x + 1) * 3,
+        v = [0, 1, 2].map((c) => cl(d[i + c] + cu[e + c], 0, 255)),
+        k = ((v[0] >> 3) << 10) | ((v[1] >> 3) << 5) | (v[2] >> 3);
+      let b = cache[k];
+      if (b < 0) {
+        let m = 1e9;
+        pal.forEach((p, j) => {
+          const q =
+            (p[0] - v[0]) ** 2 + (p[1] - v[1]) ** 2 * 1.6 + (p[2] - v[2]) ** 2;
+          if (q < m) {
+            m = q;
+            b = j;
+          }
+        });
+        cache[k] = b;
+      }
+      for (let c = 0; c < 3; c++) {
+        const q = pal[b][c],
+          f = cl(v[c] - q, -40, 40) / 16;
+        d[i + c] = q;
+        cu[e + 3 + c] += f * 7;
+        nx[e - 3 + c] += f * 3;
+        nx[e + c] += f * 5;
+        nx[e + 3 + c] += f;
+      }
+    }
+    [cu, nx] = [nx, cu];
+  }
+}
