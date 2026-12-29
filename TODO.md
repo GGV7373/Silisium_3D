@@ -18,7 +18,7 @@
 - [ ] **Real textures on models**: today each triangle gets one color (large)
 - [ ] **Bump**: scratches, bark and scales without more triangles (medium)
 - [ ] **Blurry reflections**: brushed metal instead of only mirror (medium)
-- [ ] **Glass strength**: it's fixed now, so water, glass and crystal all bend light the same (small)
+- [x] **Glass strength**: the Bend light slider in the Texture tab (small)
 
 ## Render options
 
@@ -40,4 +40,4 @@
 
 - [ ] **Scatter**: spread rocks or crystals over a surface or other objects (medium)
 - [ ] **Terrain, and bend and twist** (medium)
-- [ ] **Aim at**: point one shape at another, instead of calculating the angle by hand (small)
+- [x] **Aim at**: point one shape at another, under Angle in the Shape tab (small)

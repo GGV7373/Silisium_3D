@@ -28,6 +28,7 @@ function matC(M) {
     gloss: M.gloss,
     k: M.k,
     glow: M.glow || 0,
+    bend: M.bend || BEND,
     img: M.tex == "image" && M.src ? image(M.src) : null,
   };
 }
@@ -70,6 +71,62 @@ function objC(o) {
     m: mt,
     lit,
   };
+}
+// ---------- aiming ----------
+// the sides of a shape that can point at something
+const SIDES = { top: "Top", front: "Front", back: "Back", right: "Right", left: "Left", bottom: "Bottom" };
+// turn, tilt and roll that point a side in direction d, without leaning sideways
+function aimAngles(d, side) {
+  const l = Math.hypot(...d),
+    flip = side == "front" || side == "left" || side == "bottom" ? -1 : 1,
+    [x, y, z] = d.map((v) => (v / l) * flip),
+    deg = (v) => (v * 180) / PI,
+    up = Math.asin(cl(y, -1, 1));
+  return side == "top" || side == "bottom"
+    ? { ry: deg(Math.atan2(x, z)), rx: deg(Math.acos(cl(y, -1, 1))), rz: 0 }
+    : side == "front" || side == "back"
+      ? { ry: deg(Math.atan2(x, z)), rx: deg(-up), rz: 0 }
+      : { ry: deg(Math.atan2(-z, x)), rx: 0, rz: deg(up) };
+}
+// the angles that give rotation R; the opposite of the matrix in objC()
+function anglesOf(R) {
+  const deg = (v) => (v * 180) / PI,
+    rx = Math.asin(cl(-R[5], -1, 1)),
+    flat = Math.abs(C(rx)) < 1e-6; // straight up or down: turn and roll are the same
+  return {
+    ry: deg(flat ? Math.atan2(-R[6], R[0]) : Math.atan2(R[2], R[8])),
+    rx: deg(rx),
+    rz: flat ? 0 : deg(Math.atan2(R[3], R[4])),
+  };
+}
+// Turns the shapes n as one piece around c, so that a side points at `to`. The sides
+// of a group are those of its first piece. Returns false if c is already there.
+function aimAt(n, c, to, side) {
+  const d = to.map((v, i) => v - c[i]);
+  if (Math.hypot(...d) < 1e-6) return false;
+  const a = aimAngles(d, side),
+    A = objC(n[0]).R,
+    B = objC({ ...n[0], ...a }).R,
+    // from the old rotation of the first piece to the new one
+    D = [0, 3, 6].flatMap((r) =>
+      [0, 3, 6].map((k) => B[r] * A[k] + B[r + 1] * A[k + 1] + B[r + 2] * A[k + 2]),
+    );
+  n.forEach((o, i) => {
+    const R = objC(o).R,
+      p = o.p.map((v, k) => v - c[k]);
+    o.p = [0, 3, 6].map((r, k) => c[k] + D[r] * p[0] + D[r + 1] * p[1] + D[r + 2] * p[2]);
+    Object.assign(
+      o,
+      i
+        ? anglesOf(
+            [0, 3, 6].flatMap((r) =>
+              [0, 1, 2].map((k) => D[r] * R[k] + D[r + 1] * R[3 + k] + D[r + 2] * R[6 + k]),
+            ),
+          )
+        : a,
+    );
+  });
+  return true;
 }
 // ---------- lamps ----------
 // Any shape or effect with light above 0 is a lamp that shines from its center.
@@ -756,6 +813,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     refl,
     gl = 0,
     glow = 0,
+    bend = 1,
     gs,
     r,
     g,
@@ -817,6 +875,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     gl = M.glass;
     gs = M.gloss;
     glow = M.glow;
+    bend = M.bend;
   }
   const cr = r,
     cg = g,
@@ -889,7 +948,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
   }
   if (dep < MD) {
     if (gl > 0.02) {
-      const eta = ins ? 1.35 : 1 / 1.35,
+      const eta = ins ? bend : 1 / bend,
         k = 1 - eta * eta * (1 - dn * dn);
       if (k > 0) {
         const q = -eta * dn - Math.sqrt(k);

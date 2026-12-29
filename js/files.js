@@ -120,6 +120,7 @@ function clean(q) {
               gloss: num(M.gloss, 0, 2, 0.5),
               k: num(M.k, 0.05, 20, 1),
               glow: num(M.glow, 0, 1, 0),
+              bend: num(M.bend, 1, 3, BEND),
             },
             /^data:image\//.test(M.src) ? { src: M.src } : {},
           ),

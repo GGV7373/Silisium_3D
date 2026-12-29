@@ -30,7 +30,7 @@ vec3 gm(vec3 c){return pow(clamp(c,0.,1.),vec3(.92));}
 `;
   const FO =
     CM +
-    `in vec3 L,W,Nn,Ln;uniform vec3 ca,cb,siz,es;uniform float refl,gla,glo,k,glw,far;uniform int tx,ty,mode;
+    `in vec3 L,W,Nn,Ln;uniform vec3 ca,cb,siz,es;uniform float refl,gla,glo,k,glw,far,bnd;uniform int tx,ty,mode;
 vec3 tex(){float t=0.;vec3 q=L*siz*k;if(tx==1){t=(1.-clamp(abs(sin((q.x+q.z)*3.+q.y*2.2+9.*fbm(q.x*1.5+q.z+20.,q.y*1.5+20.,5)))*2.4,0.,1.))*.75;}
 else if(tx==2){float r=length(vec2(q.x,q.z+.35))*7.+2.2*fbm(q.x+9.,q.y*.7+q.z+9.,3);t=fract(r);t=t<.8?t/.8:(1.-t)*5.;t=t*.8+.2*ns(q.x*28.,q.y*2.5+q.z*3.);}
 else if(tx==3){if(ty==0||ty==6){float l=length(L);t=float((int(floor((atan(L.x,L.z)/3.14159265+1.)*6.*k))+int(floor(acos(clamp(L.y/l,-1.,1.))/3.14159265*6.*k)))&1);}else{ivec3 i=ivec3(floor(q*2.+50.001));t=float((i.x+i.y+i.z)&1);}}
@@ -44,7 +44,7 @@ else if(tx==10)t=clamp(1.15-abs(fbm(q.x*1.8+q.z+20.,q.y*1.8-q.z*1.3+20.,4)-.47)*
 return mix(ca,cb,t);}
 void main(){if(fl!=5&&e.y>0.&&W.y<-.001)discard;if(mode==2){float a=1.-gla*.8;vec3 lh,ll=lmp(vec3(W.xz-sun.xz*(max(W.y,0.)/max(sun.y,.05)),0).xzy,vec3(0,1,0),vec3(0,-1,0),0.,lh),s=(amb+ll)/(amb+ll+sc*max(sun.y,0.));O=vec4(mix(vec3(1),s,a),1);return;}
 vec3 d=normalize(W-es),n=normalize(Nn);if(dot(n,d)>0.)n=-n;vec3 lh,ll=lmp(W,n,d,glo,lh),c=tex(),b=c*(amb*(.75+.25*n.y)+sc*max(dot(n,sun),0.)+ll);b=mix(b,c*1.15,glw);
-vec3 rd=reflect(d,n),er=env(W+n*.002,rd),eg=env(W,refract(d,n,.8));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
+vec3 rd=reflect(d,n),er=env(W+n*.002,rd),eg=env(W,refract(d,n,min(1.08/bnd,1.)));float rf=refl;if(gla>.02){b=mix(b,eg*c,gla);rf+=(1.-rf)*pow(1.+dot(d,n),4.)*.6;}
 b=mix(b,er*(refl>.3&&gla<.02?c:vec3(1)),rf*ro);b+=pow(max(dot(n,normalize(sun-d)),0.),90.)*glo*step(0.,dot(n,sun))+lh;b=mix(b,hz,far*(1.-exp(-pow(length(W-es)/60.,1.5))));O=vec4(gm(b),mode==1?fr:1.);}`;
   const VB = `#version 300 es
 void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1,1);}`,
@@ -445,6 +445,7 @@ else{float h=clamp((o.y*.8-o.x*.6-.45)*8.,0.,1.)*clamp((.7-d)*8.,0.,1.);a*=max(.
           g.uniform1f(u.glo, M.gloss);
           g.uniform1f(u.k, M.k);
           g.uniform1f(u.glw, M.glow);
+          g.uniform1f(u.bnd, M.bend);
           const im = M.tex == "image";
           g.uniform1i(
             u.tx,

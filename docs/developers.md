@@ -25,7 +25,7 @@ node tests/workers.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB import: colors, glow, placement and error messages                    |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, shadows, haze, bloom and retro filters |
+| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, aiming, shadows, haze, bloom and retro filters |
 
 There are no tests for the panel, the mouse or the WebGL preview. Check those in a
 browser.
@@ -40,7 +40,8 @@ Each of these is one entry in a list, and gets its own button. Run
 ### A material
 
 In `MATS` in [js/objects.js](../js/objects.js). The values are pattern, color, color 2,
-reflection, transparency, gloss, density and glow. The last two can be left out.
+reflection, transparency, gloss, density, glow and how much it bends light. The last three
+can be left out.
 
 ```js
 "Red glass": m("plain", "#ff3b3b", "#808080", 0.12, 0.8, 1),
@@ -272,7 +273,7 @@ Only the list `S.o` is required, and it may hold up to 1,000 shapes. Saved camer
 | `s`              | **Half** the width, height and length                                |
 | `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
 | `light`          | Lamp strength, 0 to 16                                               |
-| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density) and `glow`. An image has `tex: "image"` and `src` with a `data:image/` address |
+| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow` and `bend` (1 to 3). An image has `tex: "image"` and `src` with a `data:image/` address |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |

@@ -27,8 +27,10 @@ const TY = {
   mesh: "Model",
   fx: "Effect", // see effects.js
 };
-// pattern, color, color 2, reflection, transparency, gloss, density, glow
-const m = (tex, a, b, refl, glass, gloss, k, glow) => ({
+// how much see-through materials bend light: 1 = not at all, water 1.33, diamond 2.4
+const BEND = 1.35;
+// pattern, color, color 2, reflection, transparency, gloss, density, glow, bend
+const m = (tex, a, b, refl, glass, gloss, k, glow, bend) => ({
   tex,
   a,
   b,
@@ -37,6 +39,7 @@ const m = (tex, a, b, refl, glass, gloss, k, glow) => ({
   gloss,
   k: k || 1,
   glow: glow || 0,
+  bend: bend || BEND,
 });
 // one matte color for a piece of an object
 const paint = (a, glow) => m("plain", a, "#808080", 0.02, 0, 0.2, 1, glow);
@@ -44,7 +47,8 @@ const MATS = {
   Chrome: m("plain", "#e6edff", "#808080", 0.86, 0, 1),
   Gold: m("plain", "#ffbd33", "#a06010", 0.38, 0, 0.9),
   Copper: m("plain", "#e0784a", "#70301a", 0.35, 0, 0.9),
-  Glass: m("plain", "#d8f4f4", "#808080", 0.12, 0.85, 1),
+  Glass: m("plain", "#d8f4f4", "#808080", 0.12, 0.85, 1, 1, 0, 1.5),
+  Crystal: m("plain", "#eaf6ff", "#808080", 0.2, 0.88, 1.2, 1, 0, 2.2),
   Marble: m("marble", "#eee1dc", "#6e5a68", 0.06, 0, 0.3),
   "Black marble": m("marble", "#23222b", "#cfc6b4", 0.16, 0, 0.6),
   Wood: m("wood", "#b9743a", "#6a3718", 0.04, 0, 0.25),
@@ -53,10 +57,10 @@ const MATS = {
   Checker: m("check", "#f2efe6", "#1b8f8a", 0.1, 0, 0.6),
   Stripes: m("stripes", "#f6d04a", "#1f2a6b", 0.08, 0, 0.6),
   Clouds: m("clouds", "#3f8ed6", "#ffffff", 0.05, 0, 0.2),
-  Water: m("water", "#2f9fe6", "#e2fbff", 0.2, 0.4, 1),
+  Water: m("water", "#2f9fe6", "#e2fbff", 0.2, 0.4, 1, 1, 0, 1.33),
   Fire: m("fire", "#ffe257", "#ee2a05", 0, 0.15, 0, 1, 0.95),
   Lava: m("lava", "#2a1a1c", "#ff7a14", 0.02, 0, 0.2, 1, 0.9),
-  Ice: m("clouds", "#8fd0ee", "#f2fcff", 0.18, 0.4, 1),
+  Ice: m("clouds", "#8fd0ee", "#f2fcff", 0.18, 0.4, 1, 1, 0, 1.31),
   Neon: m("plain", "#ff3fc8", "#808080", 0.05, 0, 0.6, 1, 0.85),
   Leaves: m("granite", "#2f8f4a", "#174f33", 0.02, 0, 0.15),
 };

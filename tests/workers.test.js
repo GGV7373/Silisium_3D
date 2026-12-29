@@ -10,7 +10,7 @@ const src = files
   .join("\n");
 const D = new Function(
   src +
-    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { TX, FL, FX, MATS, TY, O, W0, CAM, fxObj, addMesh, comp, cam, G, forWorker, workerCode, work, addBloom, addRetro, OPT, objC, aimAt, anglesOf, SIDES, BEND, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -104,6 +104,50 @@ for (const floor in D.FL)
     [plain] = see(false);
   assert(Math.abs(far - hz) < Math.abs(plain - hz) * 0.5, "no haze");
   assert.equal(D.W0().haze, false);
+}
+// how much glass bends light: old scenes keep their look, 1 goes straight through
+{
+  const ball = (bend) => {
+      const mat = { ...D.MATS.Glass, a: "#ffffff", refl: 0, glass: 1, gloss: 0, bend };
+      return D.O("sphere", [0, 1, 0], [1, 1, 1], mat);
+    },
+    see = (o) => D.at(D.comp({ w: D.W0({ floor: "grid", shad: false }), o }), [0, 1.4, -5], [0, 0, 1]);
+  assert.equal(see([ball(undefined)]), see([ball(D.BEND)]), "old glass changed");
+  assert.equal(D.BEND, 1.35);
+  assert(Math.abs(see([ball(1)]) - see([])) < 1e-6, "1 must not bend light");
+  assert.notEqual(see([ball(1.33)]), see([ball(2.2)]));
+}
+// aiming: the side points at the target, and groups keep their shape
+{
+  const axis = { top: [0, 1, 0], front: [0, 0, -1], back: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], bottom: [0, -1, 0] },
+    turn = (o, v) => {
+      const R = D.objC(o).R;
+      return [0, 3, 6].map((r) => R[r] * v[0] + R[r + 1] * v[1] + R[r + 2] * v[2]);
+    },
+    near = (a, b, msg) => a.forEach((v, i) => assert(Math.abs(v - b[i]) < 1e-6, `${msg}: ${a} is not ${b}`)),
+    dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  assert.deepEqual(Object.keys(D.SIDES).sort(), Object.keys(axis).sort());
+  for (const [ry, rx, rz] of [[0, 0, 0], [30, 40, 50], [-170, -80, 120], [20, 90, 0], [20, -90, 70]]) {
+    const o = Object.assign(D.O("box", [0, 0, 0], [1, 1, 1], "Gold"), { ry, rx, rz }),
+      R = D.objC(o).R;
+    near(D.objC({ ...o, ...D.anglesOf(R) }).R, R, "angles");
+  }
+  for (const side in axis)
+    for (const to of [[3, 2, 1], [-4, -1, 2], [0, 5, 0], [0, -5, 0], [0, 0, -3], [-2, 0, 0]]) {
+      const c = [1, 1, 1],
+        n = [[1, 1, 1], [2, 1, 0], [1, 3, 2]].map((p, i) => Object.assign(D.O("box", p, [1, 1, 1], "Gold", i * 40, i * 25), { rz: i * 70 })),
+        was = structuredClone(n),
+        way = to.map((v) => v / Math.hypot(...to));
+      assert(D.aimAt(n, c, to.map((v, i) => v + c[i]), side));
+      near(turn(n[0], axis[side]), way, side);
+      for (const i of [1, 2]) {
+        assert(Math.abs(dist(n[i].p, n[0].p) - dist(was[i].p, was[0].p)) < 1e-6, "group came apart");
+        // angles between the pieces stay the same
+        const dot = (g) => turn(g[0], [1, 0, 0]).reduce((s, v, k) => s + v * turn(g[i], [0, 1, 0])[k], 0);
+        assert(Math.abs(dot(n) - dot(was)) < 1e-6, "pieces turned differently");
+      }
+    }
+  assert.equal(D.aimAt([D.O("box", [1, 1, 1], [1, 1, 1], "Gold")], [1, 1, 1], [1, 1, 1], "top"), false);
 }
 // every retro filter changes the picture, the same way each time, at any size
 for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))

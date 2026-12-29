@@ -150,7 +150,8 @@ function list() {
     }),
   );
 }
-function onTop(F, n) {
+// a menu with everything except n; f gets the bounds and the name of the choice
+function pickShape(F, l, n, f) {
   const r = rowsL().filter(
     ([o]) => !n.includes(o) && !(o.g && n.some((q) => q.g == o.g)),
   );
@@ -159,22 +160,40 @@ function onTop(F, n) {
   for (const [o, t] of r) opt[o.id] = t;
   pick(
     F,
-    "Place on",
+    l,
     opt,
     () => "",
     (v) => {
       const t = S.o.find((o) => o.id == v);
-      if (!t) return;
-      const A = bnds(t.g ? S.o.filter((o) => o.g == t.g) : [t]),
-        B = bnds(n);
-      move(
-        n,
-        (A[0][0] + A[1][0] - B[0][0] - B[1][0]) / 2,
-        A[1][1] - B[0][1],
-        (A[0][2] + A[1][2] - B[0][2] - B[1][2]) / 2,
-      );
+      if (t) f(bnds(t.g ? S.o.filter((o) => o.g == t.g) : [t]), opt[v]);
     },
   );
+}
+let aimSide = null; // the last chosen side, or null for one that suits the shape
+function aimUI(F, n) {
+  const side = () =>
+      aimSide || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top"),
+    mid = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2);
+  pick(F, "Point with", SIDES, side, (v) => (aimSide = v), true);
+  pickShape(F, "Aim at", n, (B, name) => {
+    const s = side();
+    say(
+      aimAt(n, n.length > 1 ? mid(bnds(n)) : n[0].p, mid(B), s)
+        ? SIDES[s] + " now points at " + name + ". Aim again if you move something."
+        : "They have the same center, so there is nothing to point at.",
+    );
+  });
+}
+function onTop(F, n) {
+  pickShape(F, "Place on", n, (A) => {
+    const B = bnds(n);
+    move(
+      n,
+      (A[0][0] + A[1][0] - B[0][0] - B[1][0]) / 2,
+      A[1][1] - B[0][1],
+      (A[0][2] + A[1][2] - B[0][2] - B[1][2]) / 2,
+    );
+  });
 }
 const move = (n, x, y, z) => {
   for (const o of n) {
@@ -316,6 +335,7 @@ function groupUI(F, n) {
       },
     );
   F.append(h2("Angle"));
+  aimUI(F, n);
   let a0 = 0;
   slider(
     F,
@@ -515,6 +535,15 @@ function materialUI(T, M, al) {
   );
   slider(
     T,
+    "Bend light",
+    1,
+    2.5,
+    0.01,
+    () => M.bend || BEND,
+    al((M, v) => (M.bend = cl(v, 1, 3))),
+  );
+  slider(
+    T,
     "Gloss",
     0,
     1.2,
@@ -633,6 +662,7 @@ function panel() {
         (v) => (lock = v),
       );
       F.append(h2("Angle"));
+      aimUI(F, N);
       slider(
         F,
         "Turn",

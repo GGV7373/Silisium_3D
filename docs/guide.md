@@ -76,6 +76,11 @@ under **Shape**.
 **Stack.** Use **Place on** to put a shape on top of another one, and
 **Place on floor** to put it back down.
 
+**Aim.** Under **Angle**, choose which side should point under **Point with**, and then a
+shape under **Aim at**. A cone, flame or laser points with its **Top**, and most 3D models
+with their **Front**. It turns once, so aim again if you move something. A group turns as
+one, and its first piece decides which side is which.
+
 **Group.** Select several shapes and press **Group**. Objects such as columns and
 houses are already groups. To change one piece, press it under **Parts**. The button
 **Back to the whole …** selects the group again.
@@ -89,6 +94,7 @@ Press a ready-made surface under **Texture**, then adjust it:
 | Density      | Makes the pattern finer. Shown for everything except Solid       |
 | Reflection   | How much of a mirror the shape is. Chrome has 0.86               |
 | Transparency | Lets you see through it. Glass has 0.85                          |
+| Bend light   | How strongly see-through shapes bend what is behind them. 1 is none, water 1.33, glass 1.5, crystal 2.2 |
 | Gloss        | The strength of the bright highlight                             |
 | Glow         | Makes the shape look lit from inside, but does not light others  |
 | Light        | Turns the shape into a lamp that lights up what is around it     |
