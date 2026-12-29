@@ -1718,11 +1718,14 @@ function worlds() {
     }),
   );
 }
-function demos() {
+async function demos() {
+  const wait = [];
   $("demos").replaceChildren(
     ...Object.entries(DEMO).map(([n, make]) => {
       const s = make(),
-        b = el("button", {}, thumb(128, 96, s.w, s.o, s.cam), n);
+        pic = el("canvas", { width: 128, height: 96 }),
+        b = el("button", {}, pic, n);
+      wait.push(() => pic.replaceWith(thumb(128, 96, { ...s.w, soft: 0 }, s.o, s.cam)));
       b.onclick = () => {
         if (busy) return;
         if ($("addto").checked) return addScene(make(), n);
@@ -1735,4 +1738,9 @@ function demos() {
       return b;
     }),
   );
+  // with a pause after each, so the page can be used while they are drawn
+  for (const draw of wait) {
+    await new Promise((r) => setTimeout(r, 30));
+    draw();
+  }
 }

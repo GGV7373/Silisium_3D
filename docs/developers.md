@@ -130,6 +130,7 @@ embers: {
 ### A ready-made scene
 
 In `DEMO` in [js/scenes.js](../js/scenes.js).
+`stand()` puts in a ready-made object, `fx()` an effect and `shaped()` a turned shape.
 
 ```js
 "Two Balls": () => ({
