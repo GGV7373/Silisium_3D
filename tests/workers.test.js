@@ -556,6 +556,24 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     });
   }
 }
+// your own sky: its colors, and how strong the sun is
+{
+  const w = (q) => D.W0({ sky: "own", top: "#ff0000", mid: "#00ff00", low: "#0000ff", floor: "none", clouds: 0, stars: false, mount: 0, planet: 0, ...q }),
+    look = (q, d) => D.rgb(D.comp({ w: w(q), o: [] }), [0, 1, 0], d);
+  assert.deepEqual(look({}, [0, 1, 0]), [1, 0, 0]);
+  assert.deepEqual(look({}, [0, -1, 0]), [0, 0, 1]);
+  assert(look({}, [0.968, 0.25, 0])[1] > 0.95);
+  const lit = (q) => D.comp({ w: w(q), o: [] });
+  assert.deepEqual(lit({ sunc: "#ff0000", sunp: 2 }).sc, [2, 0, 0]);
+  assert(lit({ top: "#000000", mid: "#000000", low: "#000000" }).amb[2] < lit({}).amb[2], "a dark sky is as light");
+}
+// brick and the like have no seam around a cylinder and use both colors
+for (const tex of ["brick", "tiles", "rust", "carbon", "circuit"]) {
+  const K = D.comp({ w: D.W0({ floor: "none", shad: false, refl: false }), o: [D.O("cyl", [0, 0, 0], [0.83, 1, 0.71], { ...D.MATS.Plastic, tex, a: "#ff0000", b: "#0000ff", refl: 0, gloss: 0 })] }),
+    c = Array.from({ length: 900 }, (_, i) => D.rgb(K, [(i % 30) / 25 - 0.6, Math.floor(i / 30) / 18 - 0.8, -5], [0, 0, 1])),
+    part = c.map(([r, , b]) => b / (r + b));
+  assert(Math.max(...part) > 0.7 && Math.min(...part) < 0.4, `${tex} has one color`);
+}
 // lamp settings: the light can have its own color and reach
 {
   const lit = (q, x = 0) => {

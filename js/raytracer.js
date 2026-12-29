@@ -254,9 +254,29 @@ function fxOf(o, light, lamps) {
   if (DUST.size > 100) DUST.delete(DUST.keys().next().value);
   return a;
 }
+// the sky of world w, in the form of an entry in SKIES
+function skyOf(w) {
+  if (w.sky != "own") return SKIES[w.sky] || SKIES.sunset;
+  const a = [w.top, w.mid, w.low].map(hex),
+    [, mid, low] = a,
+    str = (c) => "#" + c.map((v) => Math.round(cl(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+  return {
+    r: [
+      [0, w.low],
+      [0.25, w.mid],
+      [1, w.top],
+    ],
+    // a dark sky gives little light
+    amb: [0, 1, 2].map((i) => 0.06 + (0.4 * (a[0][i] + a[1][i] + a[2][i])) / 3),
+    sun: hex(w.sunc).map((v) => v * cl(w.sunp, 0, 3)),
+    cloud: str(mixC(low, [1, 1, 1], 0.4 * Math.max(...low))),
+    m1: str(low.map((v) => v * 0.7)),
+    m2: str(mid.map((v) => v * 0.6)),
+  };
+}
 function comp(S) {
   const w = S.w,
-    k = SKIES[w.sky] || SKIES.sunset,
+    k = skyOf(w),
     lut = new Float32Array(257 * 3),
     rs = k.r.map((r) => [r[0], hex(r[1])]);
   for (let i = 0; i <= 256; i++) {
@@ -721,6 +741,22 @@ function texel({ d, w, h }, u, v) {
   tg *= sum;
   tb *= sum;
 }
+// Where x, y, z is on the surface, for patterns that are flat: around round shapes and
+// straight onto the others. A whole number of steps goes around, so there is no seam.
+function across(M, o, x, y, z) {
+  const X = Math.abs(qx),
+    Y = Math.abs(qy),
+    Z = Math.abs(qz),
+    ball = o.type == "sphere" || o.type == "torus";
+  if (ball || ((o.type == "cyl" || o.type == "cone") && Y < 0.9))
+    return [
+      (Math.atan2(lx, lz) / PI) * Math.max(1, Math.floor((o.s[0] + o.s[2]) * M.k * 1.5708 + 0.5)),
+      ball ? Math.asin(cl(ly / (Math.hypot(lx, ly, lz) || 1), -1, 1)) * o.s[1] * M.k : y,
+    ];
+  return Y > X && Y > Z ? [x, z] : X > Z ? [z, y] : [x, y];
+}
+// a fixed random number for square i, j
+const dice = (i, j) => G[(i & 255) | ((j & 255) << 8)];
 function tex(M, o) {
   let t = 0;
   const k = M.k,
@@ -772,6 +808,49 @@ function tex(M, o) {
     case "fade":
       t = cl(0.5 - ly * 0.5 * k, 0, 1);
       break;
+    case "brick":
+    case "tiles": {
+      const brick = M.tex == "brick",
+        [a, c] = across(M, o, x, y, z),
+        v = c * (brick ? 4 : 2),
+        j = Math.floor(v),
+        u = a * 2 + (brick ? 0.5 * (j & 1) : 0),
+        i = Math.floor(u);
+      // color 2 between them, and no two are quite the same
+      t = u - i < (brick ? 0.05 : 0.04) || v - j < (brick ? 0.1 : 0.04) ? 1 : dice(i, j) * (brick ? 0.35 : 0.12);
+      break;
+    }
+    case "rust":
+      t =
+        cl((fbm(x * 2 + z + 30, y * 2 + z * 0.7 + 30, 5) - 0.42) * 6, 0, 1) *
+        (0.7 + 0.3 * noise(x * 17 + z * 9 + 60, y * 17 - z * 5 + 60));
+      break;
+    case "carbon": {
+      // threads that go over two and under two
+      const [a, c] = across(M, o, x, y, z),
+        u = a * 12,
+        v = c * 12,
+        over = ((Math.floor(u) + Math.floor(v)) & 3) < 2;
+      t = 1 - (over ? 1 : 0.5) * Si((over ? v - Math.floor(v) : u - Math.floor(u)) * PI);
+      break;
+    }
+    case "circuit": {
+      const [a, c] = across(M, o, x, y, z),
+        i = Math.floor(a * 4),
+        j = Math.floor(c * 4),
+        u = a * 4 - i - 0.5,
+        v = c * 4 - j - 0.5,
+        // the squares that share a side agree on whether a line crosses it
+        R = dice(i, j) > 0.5,
+        L = dice(i - 1, j) > 0.5,
+        U = dice(i + 91, j + 37) > 0.5,
+        B = dice(i + 91, j + 36) > 0.5,
+        d = Math.hypot(u, v);
+      t = +((Math.abs(v) < 0.07 && (u > 0 ? R : L)) || (Math.abs(u) < 0.07 && (v > 0 ? U : B)));
+      // a line that ends gets a ring to solder in
+      if (R + L + U + B == 1 && d < 0.22) t = +(d > 0.09);
+      break;
+    }
     case "granite":
       t = cl(
         (noise(x * 13 + z * 7, y * 13 + z * 5) * 0.6 +

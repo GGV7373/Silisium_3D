@@ -73,6 +73,7 @@
     cases.haze = [{ haze: 3 }, three(mat())];
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
     cases["lamp settings"] = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 2, lc: "#ff2040", reach: 7 }]];
+    cases["own sky"] = [{ sky: "own", top: "#102030", mid: "#a03060", low: "#ffd080", sunc: "#80ffc0", sunp: 1.6 }, three(mat())];
     cases["bent shape"] = [{}, [{ ...O("box", [0, 1.4, 0], [0.5, 1.3, 0.5], mat()), twist: 90, curve: 40 }]];
     for (const k of ["smoke", "sparks", "confetti", "bubbles"]) cases["effect " + k] = [{}, [fxObj(k)]];
     if (GLS?.ok) {
@@ -214,6 +215,18 @@
       check(S.o[0].turn.p[3][0] > was && S.o[0].p[0] == x, "the arrow keys do not move the point");
       svg.setPointerCapture = grab;
     }
+    // your own sky starts as the sky that was there
+    two();
+    tab = "world";
+    panel();
+    {
+      const pickSky = [...document.querySelectorAll("select")].find((s) => s.querySelector('[value="arctic"]'));
+      pickSky.value = "own";
+      pickSky.dispatchEvent(new Event("change"));
+      check(S.w.sky == "own" && S.w.top == "#080a33" && S.w.low == "#ffad6b" && S.w.sunp == 1, "your own sky does not start as the old one");
+    }
+    tab = "form";
+    panel();
     // every slider and menu in the panel can be changed
     fresh([O("box", [0, 1, 0], [1, 1, 1], "Neon")]);
     for (const id of ["ff", "ft", "fw"]) {

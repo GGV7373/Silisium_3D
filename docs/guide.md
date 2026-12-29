@@ -143,6 +143,13 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 - **Move layer up** and **Move layer down** change the order of the list. The picture stays the same
 - **Delete layer** keeps the shapes and moves them to the layer next to it
 
+## Your own sky
+
+Under **World**, open **Sky, clouds and mountains** and set **Type** to **My own**. It starts with
+the colors you had. Change the color at the **Top**, in the **Middle** and at the **Horizon**, the
+color of the **Sunlight** and the **Sun strength**. A dark sky gives less light on everything, so
+gunfire, lamps and neon stand out more.
+
 ## Surfaces
 
 Press a ready-made surface under **Texture**, then adjust it:

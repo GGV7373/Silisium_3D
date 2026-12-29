@@ -12,7 +12,7 @@
 
 ## Better pictures
 
-- [ ] ⭐ **Your own sky**: choose the sky colors, sun color and sun strength. A darker sky makes gunfire stand out more (medium)
+- [x] ⭐ **Your own sky**: choose the sky colors, sun color and sun strength. A darker sky makes gunfire stand out more (medium)
 - [ ] **Water you can see into**: with waves, and foam around legs and rocks (large)
 - [x] **Lamp settings**: a color and reach of its own, instead of following the color of the shape (small)
 - [x] **Round stars**: they are small squares in big renders (small)
@@ -41,7 +41,7 @@
 ## Surfaces
 
 - [x] ⭐ **Save my own materials**: make a surface once and use it in every scene (small)
-- [ ] **More patterns**: brick, tiles, rust, carbon and circuit board (medium)
+- [x] **More patterns**: brick, tiles, rust, carbon and circuit board (medium)
 - [x] **Fade between two colors**: from top to bottom (small)
 - [x] **Copy a surface**: from one shape to another (small)
 

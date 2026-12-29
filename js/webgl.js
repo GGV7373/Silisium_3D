@@ -169,6 +169,15 @@ uniform float rise;
 uniform int bk;
 uniform float refl, blr, gla, glo, k, glw, flk, own, bnd;
 uniform int tx, ty, mode;
+// see across() in raytracer.js
+vec2 acr(vec3 q) {
+  vec3 a = abs(Ln);
+  bool b = ty == 0 || ty == 6;
+  if (b || ((ty == 2 || ty == 3) && a.y < .9))
+    return vec2(atan(L.x, L.z) / 3.14159265 * max(1., floor((siz.x + siz.z) * k * 1.5708 + .5)),
+                b ? asin(clamp(L.y / length(L), -1., 1.)) * siz.y * k : q.y);
+  return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy;
+}
 vec3 tex() {
   if (tx == 11) {
     vec4 c = texture(uI, uv);
@@ -236,6 +245,33 @@ vec3 tex() {
               0., 1.);
   if (tx == 12)
     t = clamp(.5 - L.y * .5 * k, 0., 1.);
+  else if (tx == 13 || tx == 14) {
+    bool br = tx == 13;
+    vec2 u = acr(q) * vec2(2, br ? 4. : 2.);
+    int j = int(floor(u.y));
+    if (br)
+      u.x += .5 * float(j & 1);
+    vec2 f = fract(u);
+    t = f.x < (br ? .05 : .04) || f.y < (br ? .1 : .04)
+            ? 1.
+            : gg(int(floor(u.x)), j) * (br ? .35 : .12);
+  } else if (tx == 15)
+    t = clamp((fbm(q.x * 2. + q.z + 30., q.y * 2. + q.z * .7 + 30., 5) - .42) * 6., 0., 1.) *
+        (.7 + .3 * ns(q.x * 17. + q.z * 9. + 60., q.y * 17. - q.z * 5. + 60.));
+  else if (tx == 16) {
+    vec2 u = acr(q) * 12., f = fract(u);
+    bool o = ((int(floor(u.x)) + int(floor(u.y))) & 3) < 2;
+    t = 1. - (o ? 1. : .5) * sin((o ? f.y : f.x) * 3.14159265);
+  } else if (tx == 17) {
+    vec2 u = acr(q) * 4., f = fract(u) - .5;
+    int i = int(floor(u.x)), j = int(floor(u.y));
+    bool r = gg(i, j) > .5, l = gg(i - 1, j) > .5, a = gg(i + 91, j + 37) > .5,
+         b = gg(i + 91, j + 36) > .5;
+    float d = length(f);
+    t = (abs(f.y) < .07 && (f.x > 0. ? r : l)) || (abs(f.x) < .07 && (f.y > 0. ? a : b)) ? 1. : 0.;
+    if (int(r) + int(l) + int(a) + int(b) == 1 && d < .22)
+      t = d > .09 ? 1. : 0.;
+  }
   return mix(ca, cb, t);
 }
 // bumps: see height() and bump() in raytracer.js
@@ -569,6 +605,9 @@ void main() {
       const w = S.w,
         k = JSON.stringify([
           w.sky,
+          w.top,
+          w.mid,
+          w.low,
           w.clouds,
           w.stars,
           w.mount,
@@ -701,6 +740,11 @@ void main() {
                     lava: 10,
                     own: px ? 11 : 0,
                     fade: 12,
+                    brick: 13,
+                    tiles: 14,
+                    rust: 15,
+                    carbon: 16,
+                    circuit: 17,
                   }[M.tex],
           );
           g.uniform1i(u.ty, TT.indexOf(o.type));

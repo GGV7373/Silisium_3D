@@ -10,6 +10,11 @@ const TX = {
   check: "Checker",
   stripes: "Stripes",
   fade: "Fade", // color at the top, color 2 at the bottom
+  brick: "Brick",
+  tiles: "Tiles",
+  rust: "Rust",
+  carbon: "Carbon",
+  circuit: "Circuit board",
   granite: "Granite",
   clouds: "Clouds",
   water: "Water",
@@ -84,6 +89,11 @@ const MATS = {
   Neon: m("plain", "#ff3fc8", "#808080", 0.05, 0, 0.6, 1, 0.85),
   Bark: m("wood", "#8a5a36", "#4a2c18", 0.02, 0, 0.15, 1, 0, 0, 0, "bark"),
   Scales: m("plain", "#2f9d6a", "#808080", 0.12, 0, 0.9, 1, 0, 0, 0, "scales"),
+  Brick: m("brick", "#a4492f", "#cfc4b4", 0, 0, 0.1),
+  Tiles: m("tiles", "#e4edf0", "#74838a", 0.18, 0, 0.9),
+  "Rusty metal": m("rust", "#9a9ca4", "#8a3c16", 0.08, 0, 0.35),
+  Carbon: m("carbon", "#565b66", "#0b0c0f", 0.12, 0, 0.9),
+  "Circuit board": m("circuit", "#0f5a35", "#e0b34a", 0.06, 0, 0.6),
   Leaves: m("granite", "#2f8f4a", "#174f33", 0.02, 0, 0.15),
 };
 let nid = 1;

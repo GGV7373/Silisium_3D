@@ -1186,8 +1186,23 @@ function panel() {
     "Type",
     names,
     () => w.sky,
-    (v) => (w.sky = v),
+    (v) => {
+      // starts with the colors of the sky that was there
+      if (v == "own" && w.sky != "own") {
+        const { r, sun } = SKIES[w.sky],
+          at = (h) => r.reduce((a, b) => (Math.abs(b[0] - h) < Math.abs(a[0] - h) ? b : a))[1],
+          p = Math.max(...sun);
+        Object.assign(w, { top: at(1), mid: at(0.25), low: at(0), sunp: p });
+        w.sunc = "#" + sun.map((c) => Math.round((c / p) * 255).toString(16).padStart(2, "0")).join("");
+      }
+      w.sky = v;
+    },
   );
+  if (w.sky == "own") {
+    for (const [k, l] of Object.entries({ top: "Top", mid: "Middle", low: "Horizon", sunc: "Sunlight" }))
+      color(D, l, () => w[k], (v) => (w[k] = v));
+    slider(D, "Sun strength", 0, 3, 0.05, () => w.sunp, (v) => (w.sunp = cl(v, 0, 3)));
+  }
   slider(
     D,
     "Clouds",

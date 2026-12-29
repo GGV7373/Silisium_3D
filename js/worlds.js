@@ -71,6 +71,19 @@ const SKIES = {
     m1: "#58a58c",
     m2: "#17506a",
   },
+  // the user's own colors: skyOf() in raytracer.js makes the rest from them
+  own: {
+    n: "My own",
+    r: [
+      [0, "#4a5f9c"],
+      [1, "#05060f"],
+    ],
+    amb: [0.2, 0.2, 0.25],
+    sun: [1, 1, 1],
+    cloud: "#8090b0",
+    m1: "#304070",
+    m2: "#101830",
+  },
   studio: {
     n: "Black studio",
     r: [
@@ -129,6 +142,11 @@ const W0 = (o) =>
   Object.assign(
     {
       sky: "sunset", // a key in SKIES
+      top: "#05060f", // the colors of the sky "own": straight up,
+      mid: "#1b2350", // a bit above the horizon,
+      low: "#4a5f9c", // and at the horizon
+      sunc: "#ffffff", // sun color, for "own" only
+      sunp: 1, // sun strength, 0 to 3, for "own" only
       clouds: 0.7, // 0 to 1
       stars: true,
       mount: 0.6, // mountain height, 0 to 1.5

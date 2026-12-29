@@ -28,6 +28,8 @@ const workerCode = () => {
       trace,
       toB,
       dot,
+      across,
+      dice,
       ray,
       between,
       eye,
