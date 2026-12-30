@@ -169,18 +169,32 @@ function nmBake(v, M, size) {
   const n = v.length / 9,
     g = nmGrid(n);
   if (g.R < 3) return null;
+  const low = meshOf(null, new Uint8Array(Int16Array.from(v, (w) => Math.round((w / 4) * 32767)).buffer), [1, 1, 1], 4);
+  return { ...g, px: onPage(() => rustBake(v, low.N, M, size, g), () => jsBake(v, low.N, M, size, g)) };
+}
+// the pixels, in Rust and without it. N is which way the corners in v face
+function rustBake(v, N, M, size, { cols, q, W, H, R }) {
+  RS.frame();
+  modelToRust(M);
+  toRust(Float64Array.from(v));
+  toRust(N);
+  const at = RS.normals(...size, cols, q, W, H, R), // before the buffer, which is new when the memory grows
+    px = new Int8Array(RS.memory.buffer, at, W * H * 4).slice();
+  RS = null; // its memory never shrinks, and the model can be large
+  return px;
+}
+function jsBake(v, N, M, size, g) {
   const px = new Int8Array(g.W * g.H * 4),
-    low = meshOf(null, new Uint8Array(Int16Array.from(v, (w) => Math.round((w / 4) * 32767)).buffer), [1, 1, 1], 4),
     most = Math.max(...size) * 0.12, // how far away the finer surface may be
     ray = (p, d) => {
       const t = meshHit(M, ...p.map((w, k) => w / size[k]), ...d.map((w, k) => w / size[k]), most, false);
       return t < most ? { t, n: unit([nx / size[0], ny / size[1], nz / size[2]]) } : null;
     },
     unit = (a) => {
-      const l = Math.hypot(...a) || 1;
+      const l = hyp(...a) || 1;
       return a.map((w) => w / l);
     };
-  for (let t = 0; t < n; t++) {
+  for (let t = 0; t < v.length / 9; t++) {
     const o = t * 9;
     for (let j = 0; j <= g.R + 2; j++)
       for (let i = 0; i + j <= g.R + 2; i++) {
@@ -191,7 +205,7 @@ function nmBake(v, M, size) {
         b = cl(b - over, 0, 1 - a);
         const c = 1 - a - b,
           p = [0, 1, 2].map((k) => v[o + k] * c + v[o + 3 + k] * a + v[o + 6 + k] * b),
-          m = unit([0, 1, 2].map((k) => low.N[o + k] * c + low.N[o + 3 + k] * a + low.N[o + 6 + k] * b)),
+          m = unit([0, 1, 2].map((k) => N[o + k] * c + N[o + 3 + k] * a + N[o + 6 + k] * b)),
           // the nearest side of the finer model that faces the same way
           [q] = [m, m.map((w) => -w)]
             .map((d) => ray(p.map((w, k) => w - d[k] * most * 1e-3), d))
@@ -202,7 +216,7 @@ function nmBake(v, M, size) {
         for (let k = 0; k < 3; k++) px[at + k] = Math.round(w[k] * 127);
       }
   }
-  return { ...g, px };
+  return px;
 }
 // The picture for a model whose size is changed by f along each side: slopes change with it
 function nmFit(m, f) {

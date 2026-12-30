@@ -355,8 +355,9 @@ corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit(
 
 ### Rust
 
-The workers draw with the ray tracer in `rust/src/`. The one in JavaScript is for the page itself, such as
-small pictures, and for browsers without WebAssembly. So **change both**. They must give exactly the
+The workers draw with the ray tracer in `rust/src/`, and the page uses it for small pictures and normal
+maps, through `onPage()`. The one in JavaScript finds what is under the mouse, and takes over in browsers
+without WebAssembly. So **change both**. They must give exactly the
 same pixels, and `workers.test.js` compares them. What comes next is in [the plan](rust.md).
 
 | File         | What it does, and where the same is in JavaScript                          |
@@ -367,9 +368,9 @@ same pixels, and `workers.test.js` compares them. What comes next is in [the pla
 | `trace.rs`   | `trace()`, `hit()`, `loc()`, shadows, floors and water                     |
 | `surface.rs` | `tex()`, `stamp()`, `height()` and `bump()`                                |
 | `sky.rs`     | `sky()`, `noise()` and `fbm()`                                             |
-| `mesh.rs`    | `meshHit()` and `nmRead()`                                                 |
+| `mesh.rs`    | `meshHit()`, `nmRead()` and `nmBake()`                                     |
 | `dust.rs`    | `haze()`                                                                   |
-| `wasm.rs`    | What the workers call. The only file with `unsafe`                         |
+| `wasm.rs`    | What the workers and the page call. The only file with `unsafe`                         |
 | `library.rs` | Reads `data/library.json`, for a program later. Not in the WebAssembly     |
 
 - The scene is one long list of numbers. A new setting must be added in the same place in

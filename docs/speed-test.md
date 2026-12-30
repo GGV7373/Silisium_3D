@@ -63,6 +63,16 @@ core, the best of 3 runs. No pixel is different.
 
 With only `meshHit()` and `haze()` in Rust it was 1.34 all together. Not measured in a browser yet.
 
+## On the page
+
+Small pictures and normal maps, in Node on one core, the best of 3 runs. Every pixel is the same.
+
+| Job                                              | JavaScript | Rust   | Times faster |
+| ------------------------------------------------ | ---------- | ------ | ------------ |
+| The buttons of all materials                     | 243 ms     | 164 ms | 1.48         |
+| The buttons of all ready-made scenes             | 3306 ms    | 744 ms | 4.45         |
+| A normal map, from 44,700 to 2,234 triangles      | 2405 ms    | 739 ms | 3.25         |
+
 ## How it was done
 
 - One core, one version at a time. The functions: the middle of 7 runs after 2 to warm up. Whole

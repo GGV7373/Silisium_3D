@@ -115,6 +115,8 @@
       log.push(`Preview compared for ${all.length} things. Largest difference: ` + all.slice(0, 3).map(([n, m, t]) => `${n} ${m.toFixed(1)}/${t.toFixed(0)}`).join(", "));
     } else log.push("SKIPPED: this browser has no WebGL2, so the preview is not compared.");
 
+    check(!noRust, "the page does not use Rust for small pictures and normal maps");
+
     // ---------- the interface ----------
     window.confirm = () => true;
     view.setPointerCapture = () => {}; // made up pointers cannot be captured

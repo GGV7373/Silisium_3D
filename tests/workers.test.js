@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { WASM_OF, IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { smallPic, nmBake, noRust: (v) => { if (v != null) noRust = v; return noRust; }, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own. It does everything twice, with
 // Rust and with the JavaScript that is used without WebAssembly, and both must give the same
@@ -730,6 +730,22 @@ for (const k in D.LANDS) {
       return s / n;
     };
   assert(D.MESH[map.mesh].nm && !D.MESH[plain.mesh].nm);
+  // the page uses Rust for normal maps and small pictures, and JavaScript gives the same
+  const both = (f, name) => {
+    const a = f();
+    assert(!D.noRust(), `${name}: Rust does not work on the page`);
+    D.noRust(true);
+    const b = f();
+    D.noRust(false);
+    assert.deepEqual(a, b, name);
+  };
+  // also from a model that has a normal map itself, and one with clear parts in its picture
+  for (const M of [D.MESH[id], D.MESH[map.mesh], D.MESH[skinned]]) both(() => D.nmBake(D.MESH[plain.mesh].P, M, [1.4, 0.8, 0.9]), "normal map");
+  for (const n of ["Glass Island", "Neon Rain"]) {
+    const s = D.DEMO[n]();
+    both(() => D.smallPic(D.comp(s), 32, 24, D.cam(s.cam, 4 / 3)), `small picture of ${n}`);
+  }
+  both(() => D.smallPic(D.comp({ w, o: [map] }), 32, 24, D.cam(D.CAM(), 4 / 3)), "small picture of a model");
   assert(far(map) < far(plain) * 0.5, `the normal map does not help: ${far(map)} and ${far(plain)}`);
   const M = D.MESH[map.mesh],
     back = D.nmUnpack(D.nmPack(M.nm), M.n);

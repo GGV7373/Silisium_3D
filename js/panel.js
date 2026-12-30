@@ -1340,17 +1340,8 @@ function select(i, add) {
 const ball = (mat) => [O("sphere", [0, 1, 0], [1, 1, 1], mat)];
 // small ray-traced picture for the material, world and scene buttons
 function thumb(W, H, w, o, c) {
-  const old = K,
-    om = MD,
-    e = el("canvas", { width: W, height: H }),
-    x = e.getContext("2d"),
-    im = x.createImageData(W, H);
-  K = comp({ w, o });
-  MD = 3;
-  rows(im, W, H, cam(c, W / H), 0, H, 2);
-  x.putImageData(im, 0, 0);
-  K = old;
-  MD = om;
+  const e = el("canvas", { width: W, height: H });
+  e.getContext("2d").putImageData(new ImageData(smallPic(comp({ w, o }), W, H, cam(c, W / H)), W, H), 0, 0);
   return e;
 }
 // gives the selected shapes a copy of the material M

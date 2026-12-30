@@ -1,9 +1,9 @@
-//! What the workers call, see "Rust" in js/workers.js. All `unsafe` code is here.
+//! What the workers and the page call, see "Rust" in js/workers.js. All `unsafe` code is here.
 //!
 //! A worker fills some rooms with numbers and then calls mesh(), pic() or scene(), which use them
 //! as they are, without another copy. Every worker has a memory of its own with one thread, so
 //! nothing else can touch it.
-use crate::{Cam, Dust, Job, Mesh, NormalMap, Pic, Picture, Scene, World, draw};
+use crate::{Cam, Dust, Job, Mesh, NormalMap, Pic, Picture, Scene, World, bake, draw};
 use std::{ptr::addr_of_mut, slice::from_raw_parts};
 
 struct State {
@@ -15,7 +15,7 @@ struct State {
     scene: Option<Scene>,
     // how many rooms and meshes stay from one frame of a video to the next. The first room is `G`
     kept: (usize, usize),
-    // the picture from the last draw()
+    // the picture from the last draw() or bake()
     im: Picture,
 }
 static mut STATE: State = State {
@@ -137,6 +137,18 @@ extern "C" fn strip() -> *const u8 {
     };
     s.im = draw(&w, &job);
     s.rooms.pop();
+    s.im.d.as_ptr()
+}
+/// Makes a normal map for the triangles in the last 2 rooms, the corners and the way they face, from
+/// the last model. x, y and z are its size, and the rest is the size of the map: see nmBake() in
+/// detail.js. Gives the place of the pixels
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+extern "C" fn normals(x: f64, y: f64, z: f64, cols: usize, q: usize, w: usize, h: usize, r: f64) -> *const u8 {
+    let s = state();
+    let g = NormalMap { px: &[], cols, q, w, r };
+    let px = bake(s.read(2), s.read(1), s.meshes.last().expect("there is no model"), [x, y, z], &g, h);
+    s.im.d = px.into_iter().map(|v| v as u8).collect();
     s.im.d.as_ptr()
 }
 #[unsafe(no_mangle)]

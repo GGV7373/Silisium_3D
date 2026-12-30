@@ -1,5 +1,5 @@
 //! Models with triangles, see mesh.js and detail.js
-use crate::{E, scene::Pic, through};
+use crate::{E, V3, along, cl, dot, len, scale, scene::Pic, through};
 
 /// A model, see meshOf() in mesh.js
 pub struct Mesh<'a> {
@@ -142,18 +142,66 @@ impl Mesh<'_> {
         [0, 1, 2].map(|c| n[c] * dim[c])
     }
 }
+// the same way, but 1 long
+fn unit(a: V3) -> V3 {
+    let l = len(a);
+    a.map(|v| v / if l > 0.0 { l } else { 1.0 })
+}
+/// The pixels of a normal map for the simple triangles `v`, 9 numbers each, from the `fine` model:
+/// nmBake() in detail.js. `faces` is the way each corner faces, and the size of the picture is in `g`
+pub fn bake(v: &[f64], faces: &[i16], fine: &Mesh, size: V3, g: &NormalMap, h: usize) -> Vec<i8> {
+    let mut px = vec![0; g.w * h * 4];
+    let mut stk = [0; 128];
+    // how far away the finer surface may be
+    let most = crate::max(crate::max(size[0], size[1]), size[2]) * 0.12;
+    let by_size = |a: V3| [a[0] / size[0], a[1] / size[1], a[2] / size[2]];
+    let end = g.r as usize + 2;
+    for (t, (v, n)) in v.chunks_exact(9).zip(faces.chunks_exact(9)).enumerate() {
+        for j in 0..=end {
+            for i in 0..=end - j {
+                let (a, b) = (crate::min(i as f64 / g.r, 1.0), crate::min(j as f64 / g.r, 1.0));
+                let over = crate::max(a + b - 1.0, 0.0) / 2.0;
+                let a = cl(a - over, 0.0, 1.0);
+                let b = cl(b - over, 0.0, 1.0 - a);
+                let c = 1.0 - a - b;
+                let p = [0, 1, 2].map(|k| v[k] * c + v[3 + k] * a + v[6 + k] * b);
+                let m = unit([0, 1, 2].map(|k| n[k] as f64 * c + n[3 + k] as f64 * a + n[6 + k] as f64 * b));
+                // the nearest side of the finer model that faces the same way
+                let mut best = (most, m);
+                for d in [m, scale(m, -1.0)] {
+                    let way = by_size(d);
+                    let from = by_size(along(p, d, -(most * 1e-3)));
+                    if let Some(hit) = fine.hit(&mut stk, from, way, most, false) {
+                        let w = unit(by_size(fine.normal(&hit, way)));
+                        if hit.t < best.0 && dot(w, m) > 0.1 {
+                            best = (hit.t, w);
+                        }
+                    }
+                }
+                let at = g.pixel(t, i, j);
+                for k in 0..3 {
+                    px[at + k] = (best.1[k] * 127.0 + 0.5).floor() as i8;
+                }
+            }
+        }
+    }
+    px
+}
 impl NormalMap<'_> {
+    // where pixel i, j of triangle t is. The second triangle in each square is turned halfway around
+    fn pixel(&self, t: usize, i: usize, j: usize) -> usize {
+        let &NormalMap { cols, q, w, .. } = self;
+        let (s, turned) = (t >> 1, t & 1 == 1);
+        let row = (s / cols) * q + if turned { q - 1 - j } else { j };
+        (row * w + (s % cols) * q + if turned { q - 1 - i } else { i }) * 4
+    }
     fn read(&self, t: usize, u: f64, v: f64) -> [f64; 3] {
-        let &NormalMap { px, cols, q, w, r } = self;
-        let s = t >> 1;
+        let &NormalMap { px, w, r, .. } = self;
         let (x, y) = (u * r, v * r);
         let (i, j) = (x as usize, y as usize);
         let (a, b) = (x - i as f64, y - j as f64);
-        // the second triangle in each square is turned halfway around
-        let turned = t & 1 == 1;
-        let row = (s / cols) * q + if turned { q - 1 - j } else { j };
-        let k = (row * w + (s % cols) * q + if turned { q - 1 - i } else { i }) * 4;
-        let go = |n: usize| if turned { k - n } else { k + n };
+        let k = self.pixel(t, i, j);
+        let go = |n: usize| if t & 1 == 1 { k - n } else { k + n };
         let at = [k, go(4), go(w * 4), go(w * 4 + 4)];
         let c = [(1.0 - a) * (1.0 - b), a * (1.0 - b), (1.0 - a) * b, a * b];
         [0, 1, 2].map(|n| {

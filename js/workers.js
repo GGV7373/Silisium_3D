@@ -69,8 +69,8 @@ const workerCode = () => {
   ].join("\n");
 };
 // ---------- Rust ----------
-// The workers use the ray tracer in rust/src. The one in JavaScript is for the page itself, and
-// for browsers without WebAssembly. They give exactly the same picture in Node, which
+// The workers use the ray tracer in rust/src, and so does the page for small pictures and normal
+// maps. The one in JavaScript finds what is under the mouse, and is for browsers without WebAssembly. They give exactly the same picture in Node, which
 // workers.test.js checks. After a change in rust/, run: node rust/build.js
 let RS = null; // what rust/src/wasm.rs offers, or null
 // Rust gets the places in these lists instead of the names. scene.rs has the same order
@@ -85,6 +85,41 @@ function startRust() {
     const b = Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0));
     RS = new WebAssembly.Instance(new WebAssembly.Module(b)).exports;
   } catch {}
+}
+// Does something on the page itself with rust(), or with js() if WebAssembly does not work
+let noRust = false;
+function onPage(rust, js) {
+  if (!noRust)
+    try {
+      if (!RS) {
+        startRust();
+        toRust(G);
+        RS.keep();
+      }
+      return rust();
+    } catch (e) {
+      console.warn("Using JavaScript instead of Rust.", e);
+      RS = null;
+      noRust = true;
+    }
+  return js();
+}
+// The pixels of a small picture of K, drawn at once
+function smallPic(K1, W, H, c) {
+  const J = { K: K1, W, H, cs: [c], MD: 3, aa: 2 };
+  return onPage(
+    () => {
+      RS.frame();
+      sceneToRust(K1);
+      return rustWork(J, 0, H).data;
+    },
+    () => {
+      const old = [K, MD],
+        { data } = work(J, 0, H);
+      [K, MD] = old;
+      return data;
+    },
+  );
 }
 // Copies some numbers into the memory of the Rust code
 function toRust(a) {

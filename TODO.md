@@ -8,7 +8,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
 - [ ] ⭐ **Measure again**: whole scenes in Chrome, Firefox and the Linux program, before the JavaScript version is removed (small)
-- [ ] **Small pictures and normal maps in Rust** too, and then remove the JavaScript version (medium)
+- [ ] **The rest of the page in Rust**, and then remove the JavaScript version: finding what is under the mouse, painting, scatter, star glints and lens flare, the coarse view without a graphics card, and rendering when workers fail (medium)
 
 ## The program
 
@@ -30,7 +30,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [ ] **Add a 3d modeler in the app**, for making models from scratch, and for cutting, melting and simplifying (large)
 - [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
-- [ ] **Easy animation** in the app, for moving objects, persons and cameras (large)
+- [ ] **Easy animation** in the app, for moving objects, persons(hands, legs, head and more) and cameras (large)
 - [ ] **Make a better renderer that is faster and has more settings** (large) 
 
 ## Mabye later, if there is time
