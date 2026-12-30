@@ -16,7 +16,10 @@ This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
 Open <https://ggv7373.github.io/Silisium_3D/>, or download the project and open
 `index.html` in a browser. There is nothing to install or build.
 
-**On Windows** there will be a program in the next version.
+**On Windows** you can install it as a program of its own. Download
+[silisium-3d-setup.exe](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d-setup.exe) and open it.
+The file is not signed, so Windows may say that it protected your PC. Press **More info** and **Run anyway** if you
+downloaded it from here.
 
 **On Linux** you can install it as a program of its own, without a browser. Download
 [silisium-3d.flatpak](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d.flatpak)
