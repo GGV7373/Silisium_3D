@@ -790,7 +790,8 @@ dialog {
 dialog:modal {
   overscroll-behavior: contain;
 }
-#projects {
+#projects,
+#ask {
   padding-bottom: 0;
 }
 #projlist {
