@@ -15,6 +15,9 @@ const TX = {
   rust: "Rust",
   carbon: "Carbon",
   circuit: "Circuit board",
+  weave: "Woven cloth",
+  denim: "Denim",
+  knit: "Knitted",
   granite: "Granite",
   clouds: "Clouds",
   water: "Water",
@@ -30,7 +33,10 @@ const BUMPS = {
   scratches: "Scratches",
   bark: "Bark",
   scales: "Scales",
+  folds: "Soft folds",
 };
+// patterns with threads, which also show through a logo
+const CLOTH = ["weave", "denim", "knit"];
 // patterns that do not use color 2
 const ONE_COLOR = ["plain", "image", "own"];
 const TY = {
@@ -97,6 +103,10 @@ const MATS = {
   "Rusty metal": m("rust", "#9a9ca4", "#8a3c16", 0.08, 0, 0.35),
   Carbon: m("carbon", "#565b66", "#0b0c0f", 0.12, 0, 0.9),
   "Circuit board": m("circuit", "#0f5a35", "#e0b34a", 0.06, 0, 0.6),
+  Cotton: m("weave", "#ece4d2", "#8d8068", 0, 0, 0.05, 1, 0, 0, 0, "folds"),
+  Denim: m("denim", "#2c4674", "#c9d3e2", 0, 0, 0.08, 1, 0, 0, 0, "folds"),
+  "Knitted wool": m("knit", "#b8393f", "#4f1218", 0, 0, 0.05),
+  Silk: m("plain", "#a8264f", "#808080", 0.12, 0, 0.7, 1, 0, 0, 0.7, "folds"),
   Leaves: m("granite", "#2f8f4a", "#174f33", 0.02, 0, 0.15),
 };
 let nid = 1;

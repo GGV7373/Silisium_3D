@@ -238,6 +238,11 @@ flat in mat3 cR;
 uniform highp sampler2D uN;
 uniform vec3 ca, cb, cc, siz, es, nd;
 uniform bool nm;
+// the logo, see logoC() in raytracer.js
+uniform sampler2D uL;
+uniform bool lgo;
+uniform vec4 lgu, lgv;
+uniform vec3 lgn;
 // the size of this copy, for patterns
 #define SZ (siz * cs)
 uniform vec2 lim;
@@ -254,6 +259,23 @@ vec2 acr(vec3 q) {
     return vec2(atan(L.x, L.z) / 3.14159265 * max(1., floor((SZ.x + SZ.z) * k * 1.5708 + .5)),
                 b ? asin(clamp(L.y / length(L), -1., 1.)) * SZ.y * k : q.y);
   return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy;
+}
+// cloth, see thread() in raytracer.js
+float rnd(float v) {
+  return sqrt(max(sin(fract(v) * 3.14159265), 0.));
+}
+float thr(vec3 q) {
+  vec2 u = acr(q);
+  if (tx == 21) {
+    float a = abs(fract(u.x * 6.) - .5);
+    return 1. - rnd(u.y * 6. - a * 1.6) * rnd(a * 2.);
+  }
+  u *= tx == 20 ? 28. : 20.;
+  int i = int(floor(u.x)), j = int(floor(u.y));
+  if (tx == 20)
+    return (((i + j) & 3) != 0 ? .22 * (1. - rnd(u.x)) : .6 * rnd(u.y)) + .15 * gg(i, j >> 2);
+  bool o = ((i + j) & 1) == 1;
+  return 1. - rnd(o ? u.y : u.x) * (.7 + .3 * rnd(o ? u.x : u.y)) * (.8 + .2 * gg(o ? j : i, o ? 1 : 0));
 }
 vec3 tex() {
   if (tx == 11) {
@@ -356,7 +378,8 @@ vec3 tex() {
     t = (abs(f.y) < .07 && (f.x > 0. ? r : l)) || (abs(f.x) < .07 && (f.y > 0. ? a : b)) ? 1. : 0.;
     if (int(r) + int(l) + int(a) + int(b) == 1 && d < .22)
       t = d > .09 ? 1. : 0.;
-  }
+  } else if (tx > 18)
+    t = thr(q);
   return mix(ca, cb, t);
 }
 // bumps: see height() and bump() in raytracer.js
@@ -375,6 +398,10 @@ float hgt(vec3 q) {
     return (.5 - abs(ns(q.x * 6. + q.y * .4 + 20., q.z * 6. + q.y * .9 + 20.) - .5) +
             .35 * ns(q.x * 15. + q.y * 2. + 5., q.z * 15. - q.y * 3. + 40.)) *
            .16;
+  if (bk == 4)
+    return (ns(q.x * 1.7 + q.z * 1.3 + q.y * .4 + 20., q.y * .5 - q.z * .4 + 20.) +
+            .4 * ns(q.x * 3.1 - q.z * 2.3 - q.y * .9 + 50., q.y * 1.1 + q.z * .8 + 50.)) *
+           .3;
   float u, v;
   vec3 a = abs(Ln);
   bool b = ty == 0 || ty == 6;
@@ -437,7 +464,18 @@ void main() {
   pw = sh;
   vec3 lh, ll = lmp(W, n, d, gs, lh);
   pw = 90.;
-  vec3 c = tex(), b = c * (amb * (.75 + .25 * n.y) + sc * max(dot(n, sun), 0.) + ll);
+  vec3 c = tex();
+  // see stamp() in raytracer.js. The picture is read here, since the size of a step on the
+  // screen is only known outside an if
+  float rfl = refl, gls = gla;
+  vec2 lu = vec2(dot(lgu, vec4(L, 1)), dot(lgv, vec4(L, 1)));
+  vec4 lg = texture(uL, lu);
+  if (lgo && lu == clamp(lu, 0., 1.) && dot(lgn, Ln) >= .05 * length(Ln)) {
+    c = c * (1. - lg.a) + lg.rgb * (tx > 18 ? 1. - .45 * thr(L * SZ * k) : 1.);
+    rfl *= 1. - .7 * lg.a;
+    gls *= 1. - lg.a;
+  }
+  vec3 b = c * (amb * (.75 + .25 * n.y) + sc * max(dot(n, sun), 0.) + ll);
   b = mix(
       b, c * 1.15,
       flk > 0.
@@ -449,12 +487,12 @@ void main() {
   rd -= 2. * min(dot(rd, gn), 0.) * gn;
   vec3 er = blr > 0. ? enb(W + n * .002, rd, blr) : env(W + n * .002, rd),
        eg = env(W, refract(d, n, min(1.08 / bnd, 1.)));
-  float rf = refl;
-  if (gla > .02) {
-    b = mix(b, eg * c, gla);
+  float rf = rfl;
+  if (gls > .02) {
+    b = mix(b, eg * c, gls);
     rf += (1. - rf) * pow(1. + dot(d, n), 4.) * .6;
   }
-  b = mix(b, er * (refl > .3 && gla < .02 ? c : vec3(1)), rf * ro);
+  b = mix(b, er * (rfl > .3 && gls < .02 ? c : vec3(1)), rf * ro);
   b += pow(max(dot(n, normalize(sun - d)), 0.), sh) * gs * step(0., dot(n, sun)) + lh;
   b = mix(b, hz, 1. - exp(-pow(length(W - es) * far * own / 60., 1.5)));
   if (mode == 3) {
@@ -877,6 +915,7 @@ void main() {
         g.uniform1i(u.uS, 1);
         u.uI && g.uniform1i(u.uI, 2);
         u.uN && g.uniform1i(u.uN, 3);
+        u.uL && g.uniform1i(u.uL, 4);
       };
       g.disable(g.DEPTH_TEST);
       g.disable(g.STENCIL_TEST);
@@ -971,6 +1010,9 @@ void main() {
                     carbon: 16,
                     circuit: 17,
                     ground: 18,
+                    weave: 19,
+                    denim: 20,
+                    knit: 21,
                   }[M.tex],
           );
           g.uniform1i(u.ty, TT.indexOf(o.type));
@@ -994,12 +1036,13 @@ void main() {
             g.activeTexture(g.TEXTURE2);
             g.bindTexture(g.TEXTURE_2D, t);
           }
-          if (px) {
-            const t = IT.get(px);
-            g.activeTexture(g.TEXTURE2);
+          // a picture with clear parts, `key` is what stays the same for each one
+          const clearPic = (px, key, unit, wrap) => {
+            const t = IT.get(key);
+            g.activeTexture(g.TEXTURE0 + unit);
             if (t) g.bindTexture(g.TEXTURE_2D, t);
             else {
-              IT.set(px, T(2, g.LINEAR, g.REPEAT));
+              IT.set(key, T(unit, g.LINEAR, wrap));
               // clear pixels must not mix their color into the edges
               g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
               g.texImage2D(
@@ -1017,6 +1060,14 @@ void main() {
               g.generateMipmap(g.TEXTURE_2D);
               g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
             }
+          };
+          if (px) clearPic(px, px, 2, g.REPEAT);
+          g.uniform1i(u.lgo, M.logo ? 1 : 0);
+          if (M.logo) {
+            clearPic(M.logo.px, M.logo.px.d, 4, g.CLAMP_TO_EDGE);
+            g.uniform4fv(u.lgu, M.logo.u);
+            g.uniform4fv(u.lgv, M.logo.v);
+            g.uniform3fv(u.lgn, M.logo.n);
           }
           const nm = o.mesh?.nm;
           g.uniform1i(u.nm, nm && q == MG.get(o.mesh) ? 1 : 0);

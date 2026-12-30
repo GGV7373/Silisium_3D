@@ -91,11 +91,26 @@
       cases["normal map"] = [{}, [o]];
     }
     cases["bent shape"] = [{}, [{ ...O("box", [0, 1.4, 0], [0.5, 1.3, 0.5], mat()), twist: 90, curve: 40 }]];
+    // a logo with clear corners, on cloth and on what mirrors and lets light through
+    const art = el("canvas", { width: 512, height: 512 }),
+      ax = art.getContext("2d");
+    ax.fillStyle = "#e02020";
+    ax.arc(256, 256, 250, 0, 7);
+    ax.fill();
+    ax.fillStyle = "#20c040";
+    ax.fillRect(256, 60, 120, 160);
+    const logo = { src: art.toDataURL(), on: "front", size: 0.8, x: 0.1, y: 0.1, turn: 30 };
+    check(await until(() => image(logo.src, LS)), "the logo does not load");
+    cases.logo = [{}, three(mat({ logo }))];
+    for (const tex of CLOTH) cases["logo on " + tex] = [{}, three(mat({ tex, logo }))];
+    cases["logo on chrome"] = [{ refl: true, floor: "none" }, [O("box", [0, 1.5, 0], [1, 1, 1], { ...MATS.Chrome, logo })]];
+    cases["plain glass"] = [{ floor: "none" }, [O("box", [0, 1.5, 0], [1, 1, 1], { ...MATS.Glass, refl: 0 })]];
+    cases["logo on glass"] = [{ floor: "none" }, [O("box", [0, 1.5, 0], [1, 1, 1], { ...MATS.Glass, refl: 0, logo: { ...logo, size: 1 } })]];
     for (const k of ["smoke", "sparks", "confetti", "bubbles"]) cases["effect " + k] = [{}, [fxObj(k)]];
     if (GLS?.ok) {
       const all = Object.entries(cases).map(([n, q]) => [n, ...differ(...q)]);
-      // the preview of clear water has no foam and does not bend light, so edges may differ more
-      for (const [n, mean, top] of all) check(mean < LIMIT[0] && top < (/clear/.test(n) ? 70 : LIMIT[1]), `The preview differs from the ray tracer: ${n}, ${mean.toFixed(1)} on average and ${top.toFixed(0)} at most`);
+      // the preview of clear water has no foam and does not bend light, and that of glass shows no inside, so they may differ more
+      for (const [n, mean, top] of all) check(mean < LIMIT[0] && top < (/clear|glass/.test(n) ? 70 : LIMIT[1]), `The preview differs from the ray tracer: ${n}, ${mean.toFixed(1)} on average and ${top.toFixed(0)} at most`);
       all.sort((p, q) => q[2] - p[2]);
       log.push(`Preview compared for ${all.length} things. Largest difference: ` + all.slice(0, 3).map(([n, m, t]) => `${n} ${m.toFixed(1)}/${t.toFixed(0)}`).join(", "));
     } else log.push("SKIPPED: this browser has no WebGL2, so the preview is not compared.");
@@ -192,6 +207,30 @@
       }
     key("t");
     check(!turning && !rings().length && arrows().length, "T does not bring the arrows back");
+    // a logo: put on, kept when the surface changes, saved and opened, and removed
+    {
+      two();
+      const f = new DataTransfer();
+      f.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><rect width="80" height="20" fill="red"/></svg>'], "logo.svg", { type: "image/svg+xml" }));
+      sel = S.o[0].id;
+      panel();
+      $("logo").files = f.files;
+      $("logo").dispatchEvent(new Event("change"));
+      check(await until(() => S.o[0].mat.logo), "choosing a logo does nothing");
+      check(un.length == 1 && !S.o[1].mat.logo, "a logo is not one undo step on one shape");
+      wear(MATS.Denim);
+      S.o[0].mat.logo.x = 0.25;
+      const m = clean(copy(S)).o[0].mat;
+      check(m.tex == "denim" && JSON.stringify(m.logo) == JSON.stringify(S.o[0].mat.logo), "the logo is not saved as it is");
+      check(await until(() => image(m.logo.src, LS)), "the saved logo does not load");
+      const d = image(m.logo.src, LS),
+        a = (x, y) => d[(y * LS + x) * 4 + 3];
+      check(a(256, 256) > 250 && a(20, 256) > 250 && !a(256, 100) && !a(256, 400), "the logo lost its shape or clear parts");
+      check(!cleanMat({ logo: { src: "https://example.com/x.png" } }).logo, "a logo from the net is let in");
+      panel();
+      press("Remove logo", $("ft"));
+      check(!S.o[0].mat.logo && S.o[0].mat.tex == "denim", "the logo is not removed");
+    }
     // bullet holes
     two();
     press("Effects", $("sets"));

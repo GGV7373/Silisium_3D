@@ -64,7 +64,9 @@ again or to see the keyboard shortcuts.
   which also show up in mirrors
 - Chrome, brushed steel, glass, crystal, marble, water, ice, glowing fire and lava and other materials, or
   your own images. Save the ones you make under **My materials**
-- **Bumps**: scratches, bark and scales on any shape
+- **Cloth**: cotton, denim, knitted wool and silk, with soft folds
+- **Logos and marks** of your own on top of any surface, on the side you choose
+- **Bumps**: scratches, bark, scales and folds on any shape
 - **Background blur** like a real camera, focused where you choose
 - Lamps: any shape or effect can light up what is around it, smoke too, with the **Light** slider
 - **Bloom**, a soft halo around bright and glowing things, one of the choices you get

@@ -25,6 +25,8 @@ const workerCode = () => {
       smear,
       texel,
       tex,
+      thread,
+      stamp,
       height,
       bump,
       haze,
@@ -44,7 +46,7 @@ const workerCode = () => {
       rows,
       crisp,
     },
-    data = { TS, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
+    data = { TS, CLOTH, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
   return [
     '"use strict";',
     "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128), near = new Int32Array(1024), nearC = new Int32Array(4096), stack = new Int32Array(64);",
@@ -102,7 +104,7 @@ const shapesIn = (K) => [...K.o, ...K.sets.flatMap((q) => q.kit.o)],
 // How many bytes the models and pictures take in each worker. The same one in several shapes
 // is copied once. `shapes` can have numbers instead of models, see pack().
 function copyBytes(meshes, shapes) {
-  const all = new Set(shapes.map((o) => o.m.img));
+  const all = new Set(shapes.flatMap((o) => [o.m.img, o.m.logo?.px.d]));
   for (const M of [...meshes, ...shapes.map((o) => o.mesh)])
     if (M?.I) for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv, M.pic?.px?.d, M.nm?.px]) all.add(a);
   let n = 0;

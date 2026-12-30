@@ -42,6 +42,7 @@
 
 - [x] ⭐ **Save my own materials**: make a surface once and use it in every scene (small)
 - [x] **More patterns**: brick, tiles, rust, carbon and circuit board (medium)
+- [x] **Cloth and logos**: woven, denim and knitted patterns, and a picture on top of any surface (medium)
 - [x] **Fade between two colors**: from top to bottom (small)
 - [x] **Copy a surface**: from one shape to another (small)
 

@@ -225,7 +225,7 @@ Press a ready-made surface under **Texture**, then adjust it:
 | Density      | Makes the pattern finer. Shown for everything except Solid without a Bump |
 | Reflection   | How much of a mirror the shape is. Chrome has 0.86               |
 | Blurry reflection | Makes the reflection blurry, like brushed metal. 0 is a mirror. Only shows if there is some Reflection |
-| Bump         | Scratches, bark or scales. **Density** makes them finer and **Bump height** makes them deeper. The outline of the shape stays smooth |
+| Bump         | Scratches, bark, scales or soft folds, as in cloth. **Density** makes them finer and **Bump height** makes them deeper. The outline of the shape stays smooth |
 | Transparency | Lets you see through it. Glass has 0.85                          |
 | Bend light   | How strongly see-through shapes bend what is behind them. 1 is none, water 1.33, glass 1.5, crystal 2.2 |
 | Gloss        | The strength of the bright highlight                             |
@@ -238,6 +238,21 @@ Press a ready-made surface under **Texture**, then adjust it:
 To keep a surface, select the shape, write a name under **My materials** and press **Save to My
 materials**. It is then there in every scene. Press **×** to delete one. They are kept in this
 browser only.
+
+**Cotton**, **Denim**, **Knitted wool** and **Silk** look like cloth. Set **Pattern** to **Woven
+cloth**, **Denim** or **Knitted** for other colors. **Density** makes the threads finer, and the
+**Soft folds** under **Bump** are the wrinkles.
+
+### Logos and marks
+
+Select a shape and press **Choose logo** under **Texture**. The picture goes on top of the surface and
+keeps its proportions. Use a PNG, WebP or SVG with a clear background, or the background comes along.
+On cloth the threads show through, as if it were printed.
+
+Under **Logo or mark** you choose the **Side** of the shape, the size, the place and the turn. The
+logo stays when you press another surface. Each shape has room for one, stored at 512 × 512 pixels.
+
+### Your own picture as the surface
 
 To use your own picture, drag an image file onto a shape. It is cropped to a square
 and stored at 256 × 256 pixels. An image dropped on the background becomes a standing

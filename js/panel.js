@@ -1013,6 +1013,31 @@ function materialUI(T, a, own) {
   if (BUMPS[M.bump] && M.bump != "none") prop(D, "Bump height", a, "rise", [0, 1, 0.01], [0, 1], 0.5);
   slider(D, "Bend light", 1, 2.5, 0.01, () => M.bend || BEND, (v) => all("bend")(cl(v, 1, 3)));
   prop(D, "Neon flicker", a, "flick", [0, 1, 0.05], [0, 1]);
+  logoUI(T, a);
+}
+// the logo on the materials a
+function logoUI(T, a) {
+  const n = a.filter((M) => M.logo),
+    q = n.map((M) => M.logo);
+  if (!n.length) return;
+  const D = sec(T, "Logo", "Logo or mark");
+  pick(D, "Side", Object.fromEntries(Object.keys(LOGO_SIDES).map((k) => [k, SIDES[k]])), () => q[0].on, (v) => {
+    for (const l of q) l.on = v;
+  });
+  prop(D, "Logo size", q, "size", [0.05, 2, 0.01], [0.05, 3]);
+  prop(D, "Sideways", q, "x", [-1, 1, 0.01], [-1, 1]);
+  prop(D, "Up", q, "y", [-1, 1, 0.01], [-1, 1]);
+  prop(D, "Turn", q, "turn", [-180, 180, 1], [-360, 360]);
+  D.append(
+    el("button", {
+      textContent: "Remove logo",
+      onclick() {
+        if (busy) return;
+        for (const M of n) delete M.logo;
+        settle();
+      },
+    }),
+  );
 }
 // the materials of shape o, which are those of what is copied for a scatter
 const matsOf = (o) => (isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
@@ -1333,10 +1358,9 @@ function wear(M) {
   if (!cur()) return say("Select a shape first.");
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
-  for (const q of selO()) {
-    if (!isScat(q)) q.mat = copy(M);
-    else for (const t of q.scat.of) t.mat = copy(M);
-  }
+  // a logo stays when the cloth under it changes
+  for (const q of selO())
+    for (const t of isScat(q) ? q.scat.of : [q]) t.mat = { ...(t.mat.logo && { logo: t.mat.logo }), ...copy(M) };
   panel();
   change();
 }

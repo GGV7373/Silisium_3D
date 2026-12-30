@@ -11,7 +11,7 @@ const src = files
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -61,6 +61,8 @@ const scatter = (of, on, more) => ({ ...D.O("scat", [0, 0, 0], [4, 1, 4], "Plast
   o.push(D.melted([D.O("sphere", [-3, 1, -1], [0.5, 0.5, 0.5], "Chrome"), D.O("cyl", [-2.5, 1, -1], [0.2, 0.7, 0.2], "Chrome", 0, 60)]));
 }
 o[0].light = 1;
+D.IMGS.set("logo", { d: new Uint8ClampedArray(512 * 512 * 4).map((_, i) => i % 251) });
+for (const q of o) if (D.CLOTH.includes(q.mat.tex) || q.type == "box") q.mat = { ...q.mat, logo: { src: "logo", on: "front", size: 1, x: 0, y: 0, turn: 20 } };
 o.find((q) => q.type == "fx").light = 2;
 const W = 48,
   H = 36,
@@ -1057,6 +1059,34 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     assert(at(62, 12).n[2] < -0.999, "the front is not flat");
   }
 }
+// a logo: the right way up on every side, nowhere else, and where the sliders put it
+{
+  const n = 512,
+    // red, green, blue and clear quarters
+    d = new Uint8ClampedArray(n * n * 4).map((_, i) => {
+      const p = i >> 2,
+        q = (p % n < n / 2 ? 0 : 1) + (p < (n * n) / 2 ? 0 : 2);
+      return i % 4 == 3 ? (q < 3 ? 255 : 0) : i % 4 == q ? 255 : 0;
+    }),
+    src = "data:image/png;base64,logo";
+  D.IMGS.set(src, { d });
+  const see = (at, dir, logo, type = "box", more) => {
+    const mat = { ...D.MATS.Plastic, a: "#000000", refl: 0, gloss: 0, glow: 1, ...more, logo: { src, on: "front", size: 1, x: 0, y: 0, turn: 0, ...logo } },
+      K = D.comp({ w: D.W0({ floor: "none", shad: false }), o: [D.O(type, [0, 0, 0], [2, 1, 1], mat)] }),
+      c = D.rgb(K, at, dir);
+    return Math.max(...c) < 0.3 ? -1 : c.indexOf(Math.max(...c));
+  };
+  for (const [on, [r, u, f]] of Object.entries(D.LOGO_SIDES)) {
+    const look = (x, y, q) => see(r.map((v, i) => v * x + u[i] * y + f[i] * 5), f.map((v) => -v), { on, ...q });
+    assert.deepEqual([look(-0.4, 0.4), look(0.4, 0.4), look(-0.4, -0.4), look(0.4, -0.4)], [0, 1, 2, -1], `logo on ${on}`);
+    assert.equal(see(r.map((v, i) => v * -0.4 + u[i] * 0.4 - f[i] * 5), f, { on }), -1, `the logo on ${on} shows on the other side`);
+    assert.equal(look(-0.4, 0.4, { size: 0.3 }), -1, "size");
+    assert.equal(look(-0.4, -0.4, { turn: 90 }), -1, "turn");
+  }
+  assert.equal(see([-1.4, 0.4, -5], [0, 0, 1], {}), -1, "it is not stretched on a wide shape");
+  assert.equal(see([-1.4, 0.4, -5], [0, 0, 1], { x: -0.5 }), 0, "sideways");
+  assert.equal(see([-0.2, 0.2, -5], [0, 0, 1], {}, "sphere", { tex: "weave", glass: 0.9 }), 0, "on a ball of cloth and glass");
+}
 // your own sky: its colors, and how strong the sun is
 {
   const w = (q) => D.W0({ sky: "own", top: "#ff0000", mid: "#00ff00", low: "#0000ff", floor: "none", clouds: 0, stars: false, mount: 0, planet: 0, ...q }),
@@ -1069,7 +1099,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert(lit({ top: "#000000", mid: "#000000", low: "#000000" }).amb[2] < lit({}).amb[2], "a dark sky is as light");
 }
 // brick and the like have no seam around a cylinder and use both colors
-for (const tex of ["brick", "tiles", "rust", "carbon", "circuit"]) {
+for (const tex of ["brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit"]) {
   const K = D.comp({ w: D.W0({ floor: "none", shad: false, refl: false }), o: [D.O("cyl", [0, 0, 0], [0.83, 1, 0.71], { ...D.MATS.Plastic, tex, a: "#ff0000", b: "#0000ff", refl: 0, gloss: 0 })] }),
     c = Array.from({ length: 900 }, (_, i) => D.rgb(K, [(i % 30) / 25 - 0.6, Math.floor(i / 30) / 18 - 0.8, -5], [0, 0, 1])),
     part = c.map(([r, , b]) => b / (r + b));

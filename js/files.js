@@ -50,6 +50,20 @@ function cleanFx(q) {
       : {}),
   };
 }
+// a logo on top of the pattern, see logoC() in raytracer.js
+const cleanLogo = (q) =>
+  typeof q?.src == "string" && /^data:image\//.test(q.src)
+    ? {
+        logo: {
+          src: q.src,
+          on: Object.hasOwn(LOGO_SIDES, q.on) ? q.on : "front",
+          size: num(q.size, 0.05, 3, 0.6),
+          x: num(q.x, -1, 1, 0),
+          y: num(q.y, -1, 1, 0),
+          turn: num(q.turn, -360, 360, 0),
+        },
+      }
+    : {};
 const cleanMat = (M) => ({
   tex: Object.hasOwn(TX, M.tex) ? M.tex : "plain",
   a: hx6(M.a, "#cccccc"),
@@ -66,6 +80,7 @@ const cleanMat = (M) => ({
   rise: num(M.rise, 0, 1, 0.5),
   ...(M.tex == "ground" ? { c: hx6(M.c, "#f4f8ff"), rock: num(M.rock, 0, 1, 0.5), snow: num(M.snow, 0, 1, 0.8) } : {}),
   ...(/^data:image\//.test(M.src) ? { src: M.src } : {}),
+  ...cleanLogo(M.logo),
 });
 const MAX_CAMS = 20, // saved cameras in a scene
   MAX_LAYERS = 50,
@@ -377,6 +392,33 @@ function picture(f, o) {
   };
   i.src = u;
 }
+// puts the picture f on top of the surface of shape o, with its clear parts and its proportions
+function putLogo(f, o) {
+  const u = URL.createObjectURL(f),
+    i = new Image();
+  i.onload = () => {
+    const c = el("canvas", { width: LS, height: LS }),
+      // an SVG does not always have a size. The edge stays clear
+      w = i.width || LS,
+      h = i.height || LS,
+      s = (LS - 4) / Math.max(w, h);
+    c.getContext("2d").drawImage(i, (LS - w * s) / 2, (LS - h * s) / 2, w * s, h * s);
+    URL.revokeObjectURL(u);
+    // it was deleted while the picture was read
+    if (!S.o.includes(o)) return;
+    const src = c.toDataURL("image/webp", 0.9);
+    // a new picture stays where the old one was
+    for (const M of matsOf(o)) Object.assign(M, cleanLogo({ ...M.logo, src }));
+    openS.add("Logo");
+    settle();
+    say("The logo is on the shape. Move it with the sliders under Logo or mark.");
+  };
+  i.onerror = () => {
+    URL.revokeObjectURL(u);
+    say("Could not read that image.");
+  };
+  i.src = u;
+}
 // an OBJ model comes with other files, so it goes first
 const mainFile = (a) => a.find((f) => /\.obj$/i.test(f.name)) || a[0];
 // `all` has every file that came with f, such as the colors of an OBJ model
@@ -506,6 +548,14 @@ $("img").onchange = (e) => {
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
   picture(f, cur());
+};
+$("logo").onchange = (e) => {
+  const f = e.target.files[0],
+    o = selO().find((q) => q.type != "fx");
+  e.target.value = "";
+  if (!f || busy) return;
+  if (!o) return say("Select a shape first. Effects cannot have a logo.");
+  putLogo(f, o);
 };
 addEventListener("dragover", (e) => {
   if (![...e.dataTransfer.types].includes("Files")) return;

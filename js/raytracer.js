@@ -1,17 +1,17 @@
 "use strict";
 // ---------- scene compilation ----------
 const IMGS = new Map();
-function image(src) {
+function image(src, n = TS) {
   let i = IMGS.get(src);
   if (i) return i.d;
   IMGS.set(src, (i = { d: null }));
   const e = new Image();
   e.onload = () => {
     const c = document.createElement("canvas");
-    c.width = c.height = TS;
+    c.width = c.height = n;
     const x = c.getContext("2d");
-    x.drawImage(e, 0, 0, TS, TS);
-    i.d = x.getImageData(0, 0, TS, TS).data;
+    x.drawImage(e, 0, 0, n, n);
+    i.d = x.getImageData(0, 0, n, n).data;
     touch();
   };
   e.src = src;
@@ -36,6 +36,36 @@ function matC(M) {
     rock: M.rock ?? 0.5,
     snow: M.snow ?? 0.8,
     img: M.tex == "image" && M.src ? image(M.src) : null,
+  };
+}
+// Which way is right and up for someone who looks at each side, and which way it faces
+const LOGO_SIDES = {
+  front: [[1, 0, 0], [0, 1, 0], [0, 0, -1]],
+  back: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  right: [[0, 0, 1], [0, 1, 0], [1, 0, 0]],
+  left: [[0, 0, -1], [0, 1, 0], [-1, 0, 0]],
+  top: [[1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  bottom: [[1, 0, 0], [0, 0, -1], [0, -1, 0]],
+};
+// A logo that is put straight onto one side of a shape with half size h. `u` and `v` turn a
+// place on the shape into a place in the picture, 0 to 1: x, y and z times three numbers,
+// plus the fourth. See stamp(), and main() in webgl.js.
+function logoC(q, s, h) {
+  const d = q && image(q.src, LS);
+  if (!d) return null;
+  const [r, t, n] = LOGO_SIDES[q.on],
+    half = (a) => Math.abs(a[0] * h[0] + a[1] * h[1] + a[2] * h[2]),
+    w = 2 * q.size * Math.min(half(r), half(t)),
+    a = (q.turn * PI) / 180,
+    c = C(a) / w,
+    e = Si(a) / w,
+    X = q.x * half(r),
+    Y = q.y * half(t);
+  return {
+    px: { d, w: LS, h: LS },
+    n,
+    u: [...s.map((k, i) => k * (r[i] * c - t[i] * e)), 0.5 - X * c + Y * e],
+    v: [...s.map((k, i) => -k * (r[i] * e + t[i] * c)), 0.5 + X * e + Y * c],
   };
 }
 // turn * tilt * roll
@@ -67,12 +97,14 @@ function objC(o) {
     D = made(o); // terrain, or a bent or twisted shape
   const mt = matC(o.mat),
     lit = o.light > 0;
+  const mesh = D || (o.mesh && MESH[o.mesh]);
+  mt.logo = logoC(o.mat.logo, s, mesh ? s.map((v, i) => v * mesh.dim[i]) : s);
   // a lamp looks lit itself
   if (lit) mt.glow = Math.max(mt.glow, Math.min(o.light, 1));
   return {
     id: o.id,
     type: D ? "mesh" : o.type,
-    mesh: D || (o.mesh && MESH[o.mesh]),
+    mesh,
     p: o.p,
     R,
     s,
@@ -826,7 +858,8 @@ let tr = 0,
   tg = 0,
   tb = 0;
 // Reads the picture of a model at u, v into tr, tg and tb, mixed from the 4 nearest
-// pixels. Clear pixels do not count, so cut out leaves get no dark edges.
+// pixels. Clear pixels do not count, so cut out leaves get no dark edges. Returns how
+// solid it is, 0 to 1.
 // ponytail: no smaller versions for far away, so fine patterns there can flicker
 // between pixels. Smooth edges hides most of it.
 function texel({ d, w, h }, u, v) {
@@ -845,10 +878,11 @@ function texel({ d, w, h }, u, v) {
       tb += d[k + 2] * a;
       sum += a;
     }
-  sum = 1 / (sum * 255 || 1);
-  tr *= sum;
-  tg *= sum;
-  tb *= sum;
+  const f = 1 / (sum * 255 || 1);
+  tr *= f;
+  tg *= f;
+  tb *= f;
+  return sum / 255;
 }
 // Where x, y, z is on the surface, for patterns that are flat: around round shapes and
 // straight onto the others. A whole number of steps goes around, so there is no seam.
@@ -866,6 +900,44 @@ function across(M, o, x, y, z) {
 }
 // a fixed random number for square i, j
 const dice = (i, j) => G[(i & 255) | ((j & 255) << 8)];
+// How much of color 2 there is in cloth. Mostly that is the shadow between the threads.
+function thread(M, o, x, y, z) {
+  const [a, c] = across(M, o, x, y, z),
+    // how far from the edges of a thread, 0 to 1
+    round = (v) => Math.sqrt(Math.max(Si((v - Math.floor(v)) * PI), 0));
+  if (M.tex == "knit") {
+    // two slanted loops in each stitch
+    const u = Math.abs(a * 6 - Math.floor(a * 6) - 0.5);
+    return 1 - round(c * 6 - u * 1.6) * round(u * 2);
+  }
+  const n = M.tex == "denim" ? 28 : 20,
+    u = a * n,
+    v = c * n,
+    i = Math.floor(u),
+    j = Math.floor(v);
+  // the light threads go over one and under three, a step to the side in each row
+  if (n == 28) return ((i + j) & 3 ? 0.22 * (1 - round(u)) : 0.6 * round(v)) + 0.15 * dice(i, j >> 2);
+  // over one and under one, and no two threads are quite the same
+  const over = (i + j) & 1;
+  return 1 - round(over ? v : u) * (0.7 + 0.3 * round(over ? u : v)) * (0.8 + 0.2 * dice(over ? j : i, over));
+}
+// Puts the logo on top of the color in tr, tg and tb. Returns how solid it is there, 0 to 1.
+function stamp(M, o) {
+  const { px, n, u: a, v: b } = M.logo,
+    u = a[0] * lx + a[1] * ly + a[2] * lz + a[3],
+    v = b[0] * lx + b[1] * ly + b[2] * lz + b[3];
+  if (u < 0 || u > 1 || v < 0 || v > 1 || n[0] * qx + n[1] * qy + n[2] * qz < 0.05 * Math.hypot(qx, qy, qz)) return 0;
+  const r = tr,
+    g = tg,
+    c = tb,
+    s = texel(px, u, v),
+    // printed on cloth, the threads still show
+    f = CLOTH.includes(M.tex) ? s * (1 - 0.45 * thread(M, o, lx * o.s[0] * M.k, ly * o.s[1] * M.k, lz * o.s[2] * M.k)) : s;
+  tr = r * (1 - s) + tr * f;
+  tg = g * (1 - s) + tg * f;
+  tb = c * (1 - s) + tb * f;
+  return s;
+}
 function tex(M, o) {
   let t = 0;
   const k = M.k,
@@ -960,6 +1032,11 @@ function tex(M, o) {
       if (R + L + U + B == 1 && d < 0.22) t = +(d > 0.09);
       break;
     }
+    case "weave":
+    case "denim":
+    case "knit":
+      t = thread(M, o, x, y, z);
+      break;
     case "granite":
       t = cl(
         (noise(x * 13 + z * 7, y * 13 + z * 5) * 0.6 +
@@ -1094,6 +1171,13 @@ function height(M, o, x, y, z) {
       (0.5 - Math.abs(noise(x * 6 + y * 0.4 + 20, z * 6 + y * 0.9 + 20) - 0.5) +
         0.35 * noise(x * 15 + y * 2 + 5, z * 15 - y * 3 + 40)) *
       0.16
+    );
+  // wide and soft, mostly hanging down
+  if (M.bump == "folds")
+    return (
+      (noise(x * 1.7 + z * 1.3 + y * 0.4 + 20, y * 0.5 - z * 0.4 + 20) +
+        0.4 * noise(x * 3.1 - z * 2.3 - y * 0.9 + 50, y * 1.1 + z * 0.8 + 50)) *
+      0.3
     );
   // scales: rows that overlap like roof tiles, around round shapes or flat on the others
   let u, v;
@@ -1508,11 +1592,13 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       M = o.m;
     fades = !o.clear;
     tex(M, o);
+    const print = M.logo ? stamp(M, o) : 0;
     r = tr;
     g = tg;
     b = tb;
-    refl = M.refl;
-    gl = M.glass;
+    // paint hides glass and most of a mirror
+    refl = M.refl * (1 - 0.7 * print);
+    gl = M.glass * (1 - print);
     gs = M.gloss;
     glow = M.glow;
     // a broken sign: some places along it are dark
