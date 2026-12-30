@@ -21,3 +21,18 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 ## Tests
 
 - [ ] **`browser.test.js` on Windows**: it does not find the browser by itself, cannot close it, and two checks of the smoke fail (small)
+
+## Remove
+- [ ] **Remove most of the main features from the JavaScript version**, and remove the JavaScript version itself (medium)
+- [ ] **Simplify the online website** Have most of the features in the app, and remove the JavaScript version itself (medium)
+
+## Add for the app only
+
+- [ ] **Add a 3d modeler in the app**, for making models from scratch, and for cutting, melting and simplifying (large)
+- [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
+- [ ] **Easy animation** in the app, for moving objects, persons and cameras (large)
+- [ ] **Make a better renderer that is faster and has more settings** (large) 
+
+## Mabye later, if there is time
+- [ ] **Simple way for an AI to help you** with making models, textures, animations and scenes (large)
+- [ ] **Make use of folders and projects** in the app, for organizing models, textures, animations and scenes that you make you self (medium)
