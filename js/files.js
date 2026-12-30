@@ -330,7 +330,7 @@ function meshes(m, S, paint) {
       src = Object.hasOwn(m, t) ? m[t].t : t,
       uv = u && /^data:image\//.test(src) && size > 0 && size < 1e6 ? un64(u) : null;
     // 6 numbers for each 9 in q
-    meshOf(id, q, d, 1, uv && uv.length * 3 == q.length * 2 ? skinOf(uv, size, src) : null);
+    meshOf(id, q, d, uv && uv.length * 3 == q.length * 2 ? skinOf(uv, size, src) : null);
     if (typeof m[k].n == "string") MESH[id].nm = nmUnpack(un64(m[k].n), q.length / 18);
     map[k] = id;
   }
@@ -482,7 +482,7 @@ async function take(f, on, all = [f]) {
         const text = await f.text(),
           lost = [];
         T = readOBJ(text, await readMTL(all, lost));
-        if (!T.surf.length) throw Error("No faces found in the file.");
+        if (!T.n) throw Error("No faces found in the file.");
         if (lost.length)
           note = " Could not read " + lost.slice(0, 3).join(", ") + (lost.length > 3 ? " and more" : "") + ".";
         else if (/^\s*mtllib\s/m.test(text) && !all.some((q) => /\.mtl$/i.test(q.name)))
@@ -498,7 +498,7 @@ async function take(f, on, all = [f]) {
           for (const o of a) o.glb.f = id;
         }
       } else {
-        const id = addMesh(T ? T.pos : readSTL(await f.arrayBuffer())),
+        const id = addMesh(T ? glbCorners(T.R)[0] : readSTL(await f.arrayBuffer())),
           s = MESH[id].dim.map((q) => q * 1.2),
           o = O("mesh", [0, s[1], 0], s, "Marble");
         o.mesh = id;

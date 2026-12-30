@@ -75,148 +75,42 @@ const loadBody = () =>
         };
         document.head.append(s);
       }));
-let bodyNow;
-function bodyData() {
-  if (bodyNow) return bodyNow;
-  const { n, size, pieces, joints } = BODY,
-    // the model looks the other way
-    points = (t) => Float32Array.from(new Int16Array(un64(t).buffer), (v, i) => ((v / 32767) * size) * (i % 3 == 2 ? -1 : 1)),
-    shapes = Object.fromEntries(Object.entries(BODY.shapes).map(([k, t]) => [k, points(t)])),
-    parts = Object.fromEntries(
-      Object.entries(BODY.parts).map(([k, t]) => {
-        const q = new Uint16Array(un64(t).buffer),
-          out = new Uint32Array((q.length / 4) * 6);
-        for (let i = 0, o = 0; i < q.length; i += 4) for (const c of [0, 2, 1, 0, 3, 2]) out[o++] = q[i + c];
-        return [k, out];
-      }),
-    ),
-    bones = un64(BODY.bones),
-    // how much each of the 16 pieces moves each point
-    W = new Float32Array(n * pieces.length),
-    stiff = { "": [] },
-    ref = shapes.myoung.map((v, i) => (v + shapes.fyoung[i]) / 2),
-    jointOf = (P, k) => Array.from(P.subarray((n + joints.indexOf(k)) * 3, (n + joints.indexOf(k)) * 3 + 3)),
-    // Where each point is on the body, for hems: `arm` is 1 at the elbow and 2 at the wrist, `leg` the same
-    // for the knee and the ankle, and `up` goes from 0 at the hips to 1 at the neck
-    arm = new Float32Array(n),
-    leg = new Float32Array(n),
-    up = new Float32Array(n),
-    part = (i, r) => [0, 1, 2, 3].reduce((s, q) => s + (r.test(pieces[bones[i * 8 + q]]) ? bones[i * 8 + 4 + q] / 255 : 0), 0),
-    [S, E, Wr, H, K, A] = ["arm.l", "fore.l", "hand.l", "thigh.l", "shin.l", "foot.l"].map((k) => jointOf(ref, k)),
-    neck = jointOf(ref, "neck")[1];
-  for (let i = 0; i < n; i++) {
-    for (let q = 0; q < 4; q++) W[i * pieces.length + bones[i * 8 + q]] += bones[i * 8 + 4 + q] / 255;
-    const p = [Math.abs(ref[i * 3]), ref[i * 3 + 1], ref[i * 3 + 2]],
-      on = (a, b) => dot3(sub3(p, a), sub3(b, a)) / dot3(sub3(b, a), sub3(b, a)),
-      wa = part(i, /^(arm|fore|hand)/),
-      low = part(i, /^(fore|hand)/) > part(i, /^arm/);
-    arm[i] = Math.min(low ? 1 + Math.max(on(E, Wr), 0) : Math.min(on(S, E), 1), wa * 4 - 1);
-    leg[i] = wa > 0.3 ? -1 : p[1] > K[1] ? (H[1] - p[1]) / (H[1] - K[1]) : 1 + (K[1] - p[1]) / (K[1] - A[1]);
-    up[i] = wa > 0.5 ? 0.85 : (p[1] - 0.25 * p[2] - H[1]) / (neck - H[1]);
+// rust/src/people.rs, figure.rs and clothes.rs keep the body in a memory of their own, with the people and clothes
+// that were made last
+let PEOPLE_RUST = null,
+  bodyBox; // the lowest and the highest corner of the body, for paint
+function askBody(name, kinds, lists, numbers = [], more) {
+  if (!PEOPLE_RUST) {
+    PEOPLE_RUST = newRust();
+    [bodyBox] = askIn(PEOPLE_RUST, "body", [F64], [JSON.stringify(BODY)], []);
+    BINDS.clear();
   }
-  // The suit is a little outside the skin. For each of its points: the closest one of the skin, and how much
-  // that counts, since there is no skin in the middle of the body
-  const under = new Map(),
-    own = [...new Set(parts.skin)];
-  for (const i of new Set(parts.tights)) {
-    let j = 0,
-      far = 1e9;
-    for (const q of own) {
-      const d = (ref[i * 3] - ref[q * 3]) ** 2 + (ref[i * 3 + 1] - ref[q * 3 + 1]) ** 2 + (ref[i * 3 + 2] - ref[q * 3 + 2]) ** 2;
-      if (d < far) [j, far] = [q, d];
-    }
-    under.set(i, [j, cl((0.35 - Math.sqrt(far)) / 0.15, 0, 1)]);
+  try {
+    return askIn(PEOPLE_RUST, name, kinds, lists, numbers, more);
+  } catch (e) {
+    PEOPLE_RUST = null; // it is not used again if something goes wrong
+    throw e;
   }
-  // the skin that only one piece moves, by its name, and all the rest
-  for (let t = 0; t < parts.skin.length; t += 3) {
-    const a = parts.skin.subarray(t, t + 3),
-      k = bones[a[0] * 8];
-    (stiff[a.every((i) => bones[i * 8] == k && bones[i * 8 + 4] > 253) ? pieces[k] : ""] ??= []).push(...a);
-  }
-  return (bodyNow = { stiff, hands: BODY.hands.map(points), shapes, parts, bones, ref, jointOf, arm, leg, up, under, W });
 }
-// Only grown-ups get the shape of a man or a woman. Everybody younger grows towards the same plain body
-function bodyShape({ age, sex, wide, grip }) {
-  const { shapes } = bodyData(),
-    grow = sex == "f" && age < 18 ? "m" : sex,
-    old = cl((age - 35) / 55, 0, 1),
-    t = cl((age - 10) / 9, 0, 1),
-    young = age < 10 ? cl((10 - age) / 9, 0, 1) : 0,
-    out = new Float32Array(shapes.myoung.length),
-    add = (k, f) => {
-      if (f) shapes[k].forEach((v, i) => (out[i] += v * f));
-    };
-  add(sex + "baby", young);
-  add(sex + "child", (1 - young) * (1 - t));
-  add(grow + "young", t * (1 - old));
-  add(grow + "old", t * old);
-  const [w, f] = wide > 1 ? ["max", (wide - 1) / 0.6] : ["min", (1 - wide) / 0.3];
-  for (const [k, q] of [[sex + "child", 1 - t], [grow + "young", t]]) {
-    add(k + w, q * f);
-    add(k, -q * f);
-  }
-  // the hands of a child are smaller
-  const { hands, jointOf } = bodyData(),
-    reach = (P) => Math.hypot(...sub3(jointOf(P, "hand.l"), jointOf(P, "fore.l"))),
-    small = reach(out) / reach(hands[0]),
-    [a, b, x] = grip < 0.4 ? [0, 1, grip / 0.4] : [1, 2, (grip - 0.4) / 0.6];
-  return out.map((v, i) => v + (hands[a][i] + (hands[b][i] - hands[a][i]) * x - hands[0][i]) * small);
-}
+// person w for Rust: State::who() in wasm.rs has the same order
+const whoLists = (w) => [[w.sex, w.hair, w.top, w.low, w.shoe, w.face].join(" "), [w.age, w.tall, w.wide, w.grip]],
+  standList = (M) => BODY.pieces.flatMap((k) => [...M[k].R, ...M[k].p]);
 const HANG = { chest: "hips", neck: "chest", head: "neck", arm: "chest", fore: "arm", hand: "fore", thigh: "hips", shin: "thigh", foot: "shin" },
   hangs = (k) => {
     const [n, d] = k.split("."),
       up = HANG[n];
     return up && d && !/^(hips|chest)$/.test(up) ? up + "." + d : up;
   };
-// What only depends on age, sex and size: the points V of the model, how large 1 is there, and where every
-// piece is when the arms and legs hang straight down
+// What only depends on age, sex and size: how large 1 in the model is, the eyes and the joint of the head there, and
+// for every piece its joint J, its middle c and its size s when the arms and legs hang straight down
 const forms = new Map();
 function formOf(w) {
   const key = [w.age, w.sex, w.tall, w.wide, w.grip].join();
   let F = forms.get(key);
   if (F) return F;
-  const D = bodyData(),
-    V = bodyShape(w),
-    H = (w.sex == "m" ? 1.78 : 1.66) * w.tall * along([[3, 0.54], [5, 0.62], [8, 0.73], [11, 0.83], [14, 0.93], [18, 1], [60, 1], [100, 0.95]], w.age);
-  let lo = 1e9,
-    hi = -1e9;
-  for (const i of D.parts.skin) {
-    lo = Math.min(lo, V[i * 3 + 1]);
-    hi = Math.max(hi, V[i * 3 + 1]);
-  }
-  const u = H / (hi - lo),
-    J = (k) => (k == "hips" ? mix3(D.jointOf(V, "thigh.l"), D.jointOf(V, "thigh.r"), 0.5) : D.jointOf(V, k == "chest" ? "waist" : k)),
-    at = {};
-  for (const k of BODY.pieces) {
-    const [n, d] = k.split("."),
-      up = at[hangs(k)],
-      j = J(k),
-      before = up?.base || ONE,
-      next = { arm: "fore.", fore: "hand.", thigh: "shin.", shin: "foot." }[n],
-      // arms and legs hang straight down
-      base = next ? mul3(turnTo(turn3(before, sub3(J(next + d), j)), [0, -1, 0]), before) : n == "hand" ? before : ONE,
-      // the thumbs point ahead
-      A = /^(fore|hand)$/.test(n) ? mul3(rotOf({ rx: 0, ry: (n == "hand" ? 32 : 16) * (d == "l" ? -1 : 1), rz: 0 }), base) : base;
-    at[k] = { j, base, A, J: up ? turn3(up.A, sub3(j, up.j)).map((v, i) => up.J[i] + v * u) : j.map((v, i) => (v - (i == 1 ? lo : 0)) * u), lo: [9, 9, 9], hi: [-9, -9, -9] };
-  }
-  for (const list of [D.parts.skin, D.parts.tights])
-    for (const i of list) {
-      const q = at[BODY.pieces[D.bones[i * 8]]],
-        p = turn3(q.A, [0, 1, 2].map((c) => V[i * 3 + c] - q.j[c])).map((v, c) => q.J[c] + v * u);
-      p.forEach((v, c) => {
-        q.lo[c] = Math.min(q.lo[c], v);
-        q.hi[c] = Math.max(q.hi[c], v);
-      });
-    }
-  // the feet are on the floor
-  const floor = Math.min(at["foot.l"].lo[1], at["foot.r"].lo[1]);
-  for (const q of Object.values(at)) {
-    q.c = mix3(q.lo, q.hi, 0.5);
-    q.s = q.hi.map((v, c) => Math.max((v - q.lo[c]) / 2, 0.01));
-    q.J[1] -= floor;
-    q.c[1] -= floor;
-  }
-  F = { V, u, at };
+  const [a] = askBody("body_form", [F64], whoLists(w)),
+    p = Array.from({ length: (a.length - 1) / 3 }, (_, i) => Array.from(a.subarray(i * 3 + 1, i * 3 + 4)));
+  F = { u: a[0], eyes: [p[0], p[1]], head: p[2], at: Object.fromEntries(BODY.pieces.map((k, i) => [k, { J: p[i * 3 + 3], c: p[i * 3 + 4], s: p[i * 3 + 5] }])) };
   forms.set(key, F);
   if (forms.size > 30) forms.delete(forms.keys().next().value);
   return F;

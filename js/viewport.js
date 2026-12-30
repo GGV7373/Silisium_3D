@@ -264,21 +264,7 @@ function lines(o) {
   const D = made(o);
   if (!D) return o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type];
   if (o.type == "mesh") return D.L;
-  const B = BUILT[o.type],
-    rx = o.s[0] / o.s[1],
-    rz = o.s[2] / o.s[1];
-  if (B && !isBent(o)) return (D.W ||= B.lines(B.set(o), rx, rz));
-  // the lines are bent too, in short pieces
-  const f = warp(o, rx, rz);
-  return (D.W ||= (LN[o.type] || B.lines(B.set(o), rx, rz)).map((l) =>
-    l.flatMap((p, i) =>
-      i
-        ? Array.from({ length: 8 }, (_, k) =>
-            f(p.map((v, j) => l[i - 1][j] + ((v - l[i - 1][j]) * (k + 1)) / 8)),
-          )
-        : [f(p)],
-    ),
-  ));
+  return (D.W ||= shapeLines(o, o.type == "melt" ? meltLines(o.melt) : LN[o.type] || []));
 }
 function wpts(o, ls) {
   const R = rotOf(o);

@@ -1,8 +1,6 @@
 //! Makes a list of triangles ready for the ray tracer, see meshOf() in mesh.js
-use std::{
-    collections::{HashMap, hash_map::Entry},
-    hash::{BuildHasherDefault, Hasher},
-};
+use crate::Numbers;
+use std::collections::hash_map::Entry;
 
 /// A model that is ready. Mesh in mesh.rs tells what each list is
 #[derive(Default)]
@@ -18,29 +16,56 @@ pub struct Built {
     pub edges: Vec<i32>,
 }
 
-/// A quick way to spread whole numbers. The usual one is made to stand up to attacks, and is slower
-#[derive(Default)]
-struct Spread(u64);
-impl Hasher for Spread {
-    fn write(&mut self, _: &[u8]) {
-        unreachable!("only for u64")
-    }
-    fn write_u64(&mut self, v: u64) {
-        let x = (v ^ (v >> 32)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        self.0 = x ^ (x >> 29);
-    }
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-type Numbers<T> = HashMap<u64, T, BuildHasherDefault<Spread>>;
-
 fn dot(a: [f32; 3], b: [f32; 3]) -> f64 {
     (0..3).map(|c| a[c] as f64 * b[c] as f64).sum()
 }
 fn length([x, y, z]: [f64; 3]) -> f64 {
     let l = (x * x + y * y + z * z).sqrt();
     if l > 0.0 { l } else { 1.0 }
+}
+
+/// The triangles `v` as whole numbers for build(): those, half the size of each side when the longest is 1, the places in
+/// the picture as whole numbers, and what 32767 is there. Nothing if some numbers are not finite
+pub fn pack(v: &[f64], uv: &[f64]) -> Option<(Vec<i16>, [f64; 3], Vec<i16>, f64)> {
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for q in v.as_chunks::<3>().0 {
+        for c in 0..3 {
+            lo[c] = lo[c].min(q[c]);
+            hi[c] = hi[c].max(q[c]);
+        }
+    }
+    let wide = [0, 1, 2].map(|c| hi[c] - lo[c]);
+    let m = wide.iter().fold(0.0, |a: f64, w| a.max(*w)) / 2.0;
+    let m = if m == 0.0 { 1.0 } else { m };
+    let dim = wide.map(|w| (w / 2.0 / m).max(0.004));
+    let whole = |v: f64| (v * 32767.0 + 0.5).floor() as i16;
+    let middle = [0, 1, 2].map(|c| (lo[c] + hi[c]) / 2.0);
+    let q = v
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|q| [0, 1, 2].map(|c| whole(crate::cl((q[c] - middle[c]) / m / dim[c], -1.0, 1.0))))
+        .collect();
+    // pictures repeat, so whole steps can be taken away to keep the numbers small
+    let at: Vec<f64> = uv
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .flat_map(|t| {
+            let low = [0, 1].map(|c| t[c].min(t[c + 2]).min(t[c + 4]).floor());
+            [0, 1, 2, 3, 4, 5].map(|i| t[i] - low[i % 2])
+        })
+        .collect();
+    let k = at.iter().fold(1.0, |a: f64, v| a.max(*v));
+    let good = v.iter().chain(uv).all(|v| v.is_finite());
+    good.then(|| (q, dim, at.iter().map(|v| whole(v / k)).collect(), k))
+}
+/// Mirrors a model left to right: its corners, and its places in the picture
+pub fn flip(i: &mut [i16], uv: &mut [i16]) {
+    i.iter_mut().step_by(3).for_each(|v| *v = v.saturating_neg());
+    // the last two corners change places too, or the triangles would face inwards
+    i.as_chunks_mut::<9>().0.iter_mut().for_each(|t| t[3..].rotate_left(3));
+    uv.as_chunks_mut::<6>().0.iter_mut().for_each(|t| t[2..].rotate_left(2));
 }
 
 /// `i` has 9 numbers for each triangle, where 32767 is `k`, and `dim` is the size of the model

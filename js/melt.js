@@ -37,13 +37,13 @@ function meltKind(o) {
   const line = {
     cyl: () => [[0, -1], [1, -1], [1, 1], [0, 1]],
     cone: () => [[0, -1], [1, -1], [0, 1]],
-    tube: () => tubeLine(Math.max(o.edge ?? EDGE_W, 0.2)),
-    dome: domeLine,
+    tube: () => outlineOf("tube", Math.max(o.edge ?? EDGE_W, 0.2)),
+    dome: () => outlineOf("dome"),
     turn: () => filled(outline(o.turn || TURN())),
   }[o.type]();
   return [4, line.flatMap(([r, y]) => [r * wide, y * b])];
 }
-// The surface as triangles, from -1 to 1 in the box b. `N` on the list has the way out at each corner.
+// The surface as triangles, from -1 to 1 in the box b, and the way out at each corner.
 // Small shapes get narrower joints, or fingers would disappear into a body
 function meltTris({ of, b, soft, own, fine }) {
   const most = cl(soft, 0, 1) * 0.6 * Math.cbrt(b[0] * b[1] * b[2]),
@@ -53,9 +53,8 @@ function meltTris({ of, b, soft, own, fine }) {
       const [kind, more] = meltKind(o);
       return [...o.p, ...o.s, ...rotOf(o), Math.max(Math.min(most, part * Math.min(...o.s)), 1e-6), kind, more.length, ...more];
     }),
-    [P, N] = askRust("melt", [Float64Array, Float64Array], [Float64Array.from(v)], ...b, fine);
-  if (!P.length) return Array.from(TRI.octa[0], (v) => v * 0.01); // too small for the steps
-  return Object.assign(Array.from(P), { N });
+    lists = askRust("melt", [F64, F64], [v], ...b, fine);
+  return lists[0].length ? lists : [baseTris({ type: "octa" }).map((v) => v * 0.01)]; // or it is too small for the steps
 }
 // the shapes inside, as lines from -1 to 1
 const meltLines = ({ of, b }) => of.flatMap((q) => wpts(q, lines(q)).map((l) => l.map((p) => p.map((v, k) => v / b[k]))));

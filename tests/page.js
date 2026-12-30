@@ -829,10 +829,9 @@
         check(cleanAct(JSON.parse(JSON.stringify(a[0].act))).act.own.keys.length == 2 && !cleanAct({ k: "own", own: { keys: [{}] } }).act, "a movement is not cleaned");
         // a shirt of one's own: put on a grown-up, it bends with the arm and also fits a child
         {
-          const M = standOf(a[0], new Map(person({ ...WHO() }, 1, "x").map((o) => [o.limb.k, o]))).M,
-            part = lookOf({ ...WHO(), top: "tee" }).soft.find((q) => q.name == "top");
-          check(part?.T.length > 300, "no cloth to try");
-          const id = addMesh(eachCorner(part.T, bend(part.P, part.W, bonesOf(WHO(), M, 1)).P)),
+          const part = smoothPeople(person({ ...WHO(), top: "tee" }, 1, "x")).find((o) => o.type == "flesh" && o.limb.k == "chest");
+          check(part?.flesh.P.length > 900, "no cloth to try");
+          const id = addMesh(Array.from(part.flesh.P, (v, i) => v * part.s[i % 3])),
             shirt = O("mesh", [0, 1, 0], MESH[id].dim.map((v) => v * 0.4), "Marble"),
             size = (l) => {
               const o = l.find((o) => o.id == shirt.id);
@@ -873,7 +872,7 @@
             check(hips.paint == had, "someone who gets older loses the paint");
           }
           const before = smoothPeople(S.o).find((o) => o.id == shirt.id && o.type == "flesh");
-          check(before && before.flesh.tris.every(Number.isFinite), "the shirt is not drawn");
+          check(before && before.flesh.far.flat(2).every(Number.isFinite), "the shirt is not drawn");
           const back = clean(JSON.parse(JSON.stringify(S))).o.find((o) => o.worn);
           check(JSON.stringify(back?.worn) == JSON.stringify(shirt.worn), "the shirt is not saved");
           const tall = size(smoothPeople(S.o));

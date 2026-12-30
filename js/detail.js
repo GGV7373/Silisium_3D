@@ -1,54 +1,12 @@
 "use strict";
 // ---------- simpler models far away, and normal maps ----------
+// rust/src/detail.rs does the work.
 // Moves all corners in the same small box to one place, and drops the triangles that disappear.
 // The boxes divide each side in `g` steps. Every corner keeps its own direction and place in
-// the picture, so the light and the texture stay as they were.
-// P and N have 3 numbers for each corner, and uv 2 if there is any.
+// the picture. P and N have 3 numbers for each corner, and uv 2 if there is any.
 function rough(P, N, uv, g) {
-  const size = [0, 1, 2].map((k) => {
-      let m = 1e-9;
-      for (let i = k; i < P.length; i += 3) m = Math.max(m, Math.abs(P[i]));
-      return m;
-    }),
-    n = P.length / 3,
-    box = new Map(),
-    of = new Int32Array(n),
-    sum = [],
-    cell = (i, k) => cl(Math.floor((P[i * 3 + k] / size[k] / 2 + 0.5) * g[k]), 0, g[k] - 1);
-  for (let i = 0; i < n; i++) {
-    const key = (cell(i, 0) * 1024 + cell(i, 1)) * 1024 + cell(i, 2);
-    let c = box.get(key);
-    if (c === undefined) {
-      box.set(key, (c = sum.length / 4));
-      sum.push(0, 0, 0, 0);
-    }
-    of[i] = c;
-    for (let k = 0; k < 3; k++) sum[c * 4 + k] += P[i * 3 + k];
-    sum[c * 4 + 3]++;
-  }
-  const p = [],
-    q = [],
-    t = uv ? [] : null,
-    had = new Set();
-  for (let i = 0; i < n; i += 3) {
-    const c = [of[i], of[i + 1], of[i + 2]];
-    if (c[0] == c[1] || c[1] == c[2] || c[0] == c[2]) continue;
-    // the same triangle may come from both of two that are close
-    const a = Math.min(...c),
-      j = c.indexOf(a),
-      key = (a * 67108864 + c[(j + 1) % 3] * 8192 + c[(j + 2) % 3]) % 9007199254740991;
-    if (!uv && sum.length < 32768 && had.has(key)) continue;
-    had.add(key);
-    for (let v = 0; v < 3; v++) {
-      const s = c[v] * 4;
-      for (let k = 0; k < 3; k++) {
-        p.push(sum[s + k] / sum[s + 3]);
-        q.push(N[(i + v) * 3 + k]);
-      }
-      if (uv) t.push(uv[(i + v) * 2], uv[(i + v) * 2 + 1]);
-    }
-  }
-  return { P: p, N: q, uv: t };
+  const [p, n, t] = askRust("rough", [F64, Float32Array, Float32Array], [P, N, uv || []].map((a) => Float32Array.from(a)), ...g);
+  return { P: p, N: n, uv: uv && t };
 }
 // steps along each side, so the boxes are about as long as they are wide
 const stepsOf = (dim, g) => dim.map((d) => cl(Math.round((g * d) / Math.max(...dim)), 2, 1000));
@@ -66,14 +24,14 @@ function lessOf(M, g, tree) {
   let L = all.get(g);
   if (!L) {
     const { P, N, uv } = rough(M.P, M.N, M.uv, stepsOf(M.dim, g));
-    L = P.length < 36 || P.length > M.n * 9 * 0.7 ? M : { P, N: Int16Array.from(N), uv: uv && Float32Array.from(uv), dim: M.dim, n: P.length / 9, pic: M.pic };
+    L = P.length < 36 || P.length > M.n * 9 * 0.7 ? M : { P, N: Int16Array.from(N), uv, dim: M.dim, n: P.length / 9, pic: M.pic };
     all.set(g, L);
   }
   if (!tree || L == M) return L;
   if (!L.tree) {
-    const q = Int16Array.from(L.P, (v) => Math.round((v / M.k) * 32767));
-    L.tree = meshOf(null, new Uint8Array(q.buffer), M.dim, M.k, L.uv && { ...M.skin, uv: L.uv, pic: M.pic });
-    L.tree.N = L.N;
+    const I = Int16Array.from(L.P, (v) => Math.round((v / M.k) * 32767)),
+      [P, , id2, bb, nd] = askRust("build", MESH_LISTS, [I], M.k, ...M.dim);
+    L.tree = { ...L, k: M.k, I, P, id2, bb, nd };
   }
   return L.tree;
 }
@@ -122,105 +80,29 @@ function nmGrid(n) {
     q = Math.min(Math.floor(NM_SIZE / cols), 32);
   return { cols, q, R: q - 4, W: cols * q, H: Math.ceil(n / 2 / cols) * q };
 }
-// where pixel i, j of triangle t is
-function nmPixel({ cols, q, W }, t, i, j) {
-  const s = t >> 1,
-    x = (s % cols) * q + (t & 1 ? q - 1 - i : i),
-    y = ((s / cols) | 0) * q + (t & 1 ? q - 1 - j : j);
-  return (y * W + x) * 4;
-}
+// what rust/src/detail.rs needs to know of a normal map
+const nmNumbers = ({ cols, q, W, R }) => [cols, q, W, R];
 // the place in the picture for each corner, for the preview
-function nmPlaces({ cols, q, R, W, H }, n) {
-  const out = new Float32Array(n * 6);
-  for (let t = 0; t < n; t++) {
-    const s = t >> 1,
-      X = (s % cols) * q,
-      Y = ((s / cols) | 0) * q;
-    [[0.5, 0.5], [R + 0.5, 0.5], [0.5, R + 0.5]].forEach(([x, y], c) => {
-      out[t * 6 + c * 2] = (X + (t & 1 ? q - x : x)) / W;
-      out[t * 6 + c * 2 + 1] = (Y + (t & 1 ? q - y : y)) / H;
-    });
-  }
-  return out;
-}
+const nmPlaces = (m, n) => askRust("nm_places", [Float32Array], [], ...nmNumbers(m), m.H, n)[0];
 // Makes a picture for the simple triangles v, 9 numbers each, from the finer model M. Both have
 // the size of the shape, where M is `size` large. Returns it, or null if there are too many.
 function nmBake(v, M, size) {
-  const n = v.length / 9,
-    g = nmGrid(n);
+  const g = nmGrid(v.length / 9);
   if (g.R < 3) return null;
-  const low = meshOf(null, new Uint8Array(Int16Array.from(v, (w) => Math.round((w / 4) * 32767)).buffer), [1, 1, 1], 4);
-  return { ...g, px: rustBake(v, low.N, M, size, g) };
-}
-// the pixels. N is which way the corners in v face
-function rustBake(v, N, M, size, { cols, q, W, H, R }) {
   if (!RS) startPage();
-  const model = modelToRust(M);
-  toRust(Float64Array.from(v));
-  toRust(N);
-  const at = RS.normals(model, ...size, cols, q, W, H, R), // before the buffer, which is new when the memory grows
-    px = new Int8Array(RS.memory.buffer, at, W * H * 4).slice();
+  const model = modelToRust(M),
+    [px] = askIn(RS, "normals", [Int8Array], [F64.from(v)], [model, ...size, g.cols, g.q, g.W, g.H, g.R]);
   RS = null; // its memory never shrinks, and the model can be large
-  return px;
+  return { ...g, px };
 }
 // The picture for a model whose size is changed by f along each side: slopes change with it
-function nmFit(m, f) {
-  const px = m.px;
-  for (let i = 0; i < px.length; i += 4) {
-    const a = [px[i] / f[0], px[i + 1] / f[1], px[i + 2] / f[2]],
-      l = Math.hypot(...a);
-    if (l) for (let k = 0; k < 3; k++) px[i + k] = Math.round((a[k] / l) * 127);
-  }
-  return m;
-}
+const nmFit = (m, f) => ({ ...m, px: askRust("nm_fit", [Int8Array], [m.px], ...f)[0] });
 // Saved with 2 numbers for each pixel: the directions are folded out on a square
-function nmPack({ px }) {
-  const out = new Int8Array(px.length / 2);
-  for (let i = 0; i < px.length; i += 4) {
-    let [x, y, z] = [px[i], px[i + 1], px[i + 2]];
-    const l = Math.abs(x) + Math.abs(y) + Math.abs(z);
-    if (!l) {
-      out[i / 2] = out[i / 2 + 1] = -128;
-      continue;
-    }
-    x /= l;
-    z /= l;
-    if (y < 0) [x, z] = [(1 - Math.abs(z)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (z < 0 ? -1 : 1)];
-    out[i / 2] = Math.round(x * 127);
-    out[i / 2 + 1] = Math.round(z * 127);
-  }
-  return new Uint8Array(out.buffer);
-}
+const nmPack = ({ px }) => askRust("nm_pack", [Uint8Array], [px])[0];
 // the opposite, for a model with n triangles; null if the size is wrong
 function nmUnpack(u, n) {
   const g = nmGrid(n);
-  if (g.R < 3 || u.length != g.W * g.H * 2) return null;
-  const s = new Int8Array(u.buffer, u.byteOffset, u.length),
-    px = new Int8Array(s.length * 2);
-  for (let i = 0; i < s.length; i += 2) {
-    if (s[i] == -128) continue;
-    let x = s[i] / 127,
-      z = s[i + 1] / 127;
-    const y = 1 - Math.abs(x) - Math.abs(z);
-    if (y < 0) [x, z] = [(1 - Math.abs(z)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (z < 0 ? -1 : 1)];
-    const l = Math.hypot(x, y, z) / 127;
-    px[i * 2] = Math.round(x / l);
-    px[i * 2 + 1] = Math.round(y / l);
-    px[i * 2 + 2] = Math.round(z / l);
-  }
-  return { ...g, px };
+  return g.R < 3 || u.length != g.W * g.H * 2 ? null : { ...g, px: askRust("nm_unpack", [Int8Array], [u])[0] };
 }
 // the same picture for the mirror image of a model, where the last two corners change places
-function nmFlip(m, n) {
-  const px = new Int8Array(m.px.length);
-  for (let t = 0; t < n; t++)
-    for (let j = 0; j <= m.R + 2; j++)
-      for (let i = 0; i + j <= m.R + 2; i++) {
-        const a = nmPixel(m, t, i, j),
-          b = nmPixel(m, t, j, i);
-        px[a] = -m.px[b];
-        px[a + 1] = m.px[b + 1];
-        px[a + 2] = m.px[b + 2];
-      }
-  return { ...m, px };
-}
+const nmFlip = (m, n) => ({ ...m, t: null, px: askRust("nm_flip", [Int8Array], [m.px], ...nmNumbers(m), n)[0] });

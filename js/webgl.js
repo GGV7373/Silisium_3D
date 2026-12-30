@@ -685,7 +685,7 @@ void main() {
   };
   alone();
   const GM = {};
-  for (const k in TRI) GM[k] = mesh(...TRI[k]);
+  for (const k of SIMPLE) GM[k] = mesh(...simple(k).slice(0, 2));
   const pv = g.createVertexArray(),
     pbuf = g.createBuffer();
   g.bindVertexArray(pv);
@@ -746,10 +746,10 @@ void main() {
     // Simple shapes and models with few triangles, for copies. See rough() in detail.js
     LOW = new WeakMap(),
     lowOf = (o) => {
-      const key = o.mesh || TRI[o.type];
+      const key = o.mesh || simple(o.type);
       let q = LOW.get(key);
       if (!q) {
-        const [P, N, dim, uv] = o.mesh ? [o.mesh.P, normalsOf(o.mesh), o.mesh.dim, o.mesh.uv] : [...key, [1, 1, 1]];
+        const [P, N, dim, uv] = o.mesh ? [o.mesh.P, normalsOf(o.mesh), o.mesh.dim, o.mesh.uv] : [key[0], key[1], [1, 1, 1]];
         if (P.length <= 900 || o.mesh?.rest) q = modelOf(o);
         else {
           const r = rough(P, N, uv, [6, 6, 6]);

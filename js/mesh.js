@@ -39,21 +39,15 @@ function picOf(src) {
   return p;
 }
 // u holds 2 whole numbers per corner, the place in the picture, where 32767 is k
-const skinOf = (u, k, src) => ({
-  u,
-  k,
-  uv: Float32Array.from(new Int16Array(u.buffer, 0, u.byteLength >> 1), (v) => (v / 32767) * k),
-  pic: picOf(src),
-});
-// q holds the corners as whole numbers, where 32767 is k. Kept in MESH if it has a name.
-// `skin` comes from skinOf(), for models with a texture.
-function meshOf(name, q, dim, k = 1, skin = null) {
-  const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
-    n = (I.length / 9) | 0,
-    // the corners as ordinary numbers, the way each one faces, where 32767 is 1, and the tree
-    [P, N, id2, bb, nd, edges] = askRust("build", [Float32Array, Int16Array, Int32Array, Float32Array, Int32Array, Int32Array], [I], k, ...dim),
-    v3 = (k) => [P[k], P[k + 1], P[k + 2]],
-    // the lines to draw: some of the edges, or some triangles if there are few
+const uvOf = (u, k) => ({ u, k, uv: Float32Array.from(new Int16Array(u.buffer, 0, u.byteLength >> 1), (v) => (v / 32767) * k) }),
+  skinOf = (u, k, src) => ({ ...uvOf(u, k), pic: picOf(src) });
+// What Rust gives for a model: the corners as ordinary numbers, the way each one faces, where 32767 is 1, the tree and the
+// edges. See Built in rust/src/build.rs
+const MESH_LISTS = [Float32Array, Int16Array, Int32Array, Float32Array, Int32Array, Int32Array];
+// the lines to draw: some of the edges, or some triangles if there are few
+function edgeLines(P, edges) {
+  const v3 = (k) => [P[k], P[k + 1], P[k + 2]],
+    n = P.length / 9,
     st = Math.max(1, Math.ceil(edges.length / 2 / 2500)),
     L = [];
   for (let i = 0; i < edges.length; i += 2 * st) L.push([v3(edges[i]), v3(edges[i + 1])]);
@@ -61,10 +55,18 @@ function meshOf(name, q, dim, k = 1, skin = null) {
     const s2 = Math.max(1, Math.ceil(n / 500));
     for (let t = 0; t < n; t += s2) L.push([v3(t * 9), v3(t * 9 + 3), v3(t * 9 + 6)]);
   }
-  // I has the corners as in q
-  const M = { q, dim, n, k, I, P, N, L, id2, bb, nd, skin, uv: skin?.uv, pic: skin?.pic };
-  if (name) MESH[name] = M;
-  return M;
+  return L;
+}
+// A model from those lists. I has the corners as whole numbers, where 32767 is 1. Kept in MESH as `name`.
+// `skin` comes from skinOf(), for models with a texture.
+function keepMesh(name, [P, N, id2, bb, nd, edges], I, dim, skin) {
+  const q = new Uint8Array(I.buffer, 0, I.byteLength);
+  return (MESH[name] = { q, dim, n: (I.length / 9) | 0, k: 1, I, P, N, L: edgeLines(P, edges), id2, bb, nd, skin, uv: skin?.uv, pic: skin?.pic });
+}
+// the same from what is saved: q holds the corners
+function meshOf(name, q, dim, skin) {
+  const I = new Int16Array(q.buffer, 0, q.byteLength >> 1);
+  return keepMesh(name, askRust("build", MESH_LISTS, [I], 1, ...dim), I, dim, skin);
 }
 // v: 9 numbers per triangle. uv: 6 per triangle, and src the picture they belong to.
 function addMesh(v, uv, src) {
@@ -78,41 +80,11 @@ function addMesh(v, uv, src) {
         TRI_TXT +
         ", so simplify it first.",
     );
-  const lo = [1 / 0, 1 / 0, 1 / 0],
-    hi = [-1 / 0, -1 / 0, -1 / 0];
-  for (let i = 0; i < v.length; i++) {
-    if (!Number.isFinite(v[i]))
-      throw Error("The file contains invalid numbers.");
-    const c = i % 3;
-    lo[c] = Math.min(lo[c], v[i]);
-    hi[c] = Math.max(hi[c], v[i]);
-  }
-  const m = Math.max(...hi.map((h, i) => h - lo[i])) / 2 || 1,
-    dim = lo.map((l, i) => Math.max((hi[i] - l) / 2 / m, 0.004)),
-    q = new Int16Array(v.length);
-  for (let i = 0; i < v.length; i++) {
-    const c = i % 3;
-    q[i] = Math.round(
-      cl((v[i] - (lo[c] + hi[c]) / 2) / m / dim[c], -1, 1) * 32767,
-    );
-  }
-  let skin = null;
-  if (uv) {
-    // pictures repeat, so whole steps can be taken away to keep the numbers small
-    const a = Float64Array.from(uv, (_, i) => {
-      const c = i - (i % 6) + (i % 2);
-      return uv[i] - Math.floor(Math.min(uv[c], uv[c + 2], uv[c + 4]));
-    });
-    if (!a.every(Number.isFinite)) throw Error("The file contains invalid numbers.");
-    const k = a.reduce((s, n) => Math.max(s, n), 1);
-    skin = skinOf(
-      new Uint8Array(Int16Array.from(a, (n) => Math.round((n / k) * 32767)).buffer),
-      k,
-      src,
-    );
-  }
+  const lists = askRust("pack", [...MESH_LISTS, Int16Array, F64, Int16Array], [v, uv || []].map((a) => (a instanceof F64 ? a : F64.from(a)))),
+    [I, size, u] = lists.slice(6);
+  if (!I.length) throw Error("The file contains invalid numbers.");
   const id = freeId();
-  meshOf(id, new Uint8Array(q.buffer), dim, 1, skin);
+  keepMesh(id, lists, I, Array.from(size.subarray(0, 3)), uv ? skinOf(new Uint8Array(u.buffer), size[3], src) : null);
   return id;
 }
 // an id that no model has yet
@@ -121,164 +93,55 @@ function freeId() {
   while (MESH["m" + i]) i++;
   return "m" + i;
 }
-// The materials in the .mtl files among `files`, by name, as { s, skin } like in glb.js.
-// Their pictures must be among `files` too; the names of the missing go in `lost`.
+// The materials in the .mtl files among `files`, by name, as { s, skin }: the 7 numbers of a surface
+// and the texture, as in glb.js. Their pictures must be among `files` too; the names of the missing go in `lost`.
 async function readMTL(files, lost) {
-  const raw = new Map(),
+  const texts = await Promise.all(files.filter((f) => /\.mtl$/i.test(f.name)).map((f) => f.text())),
+    [json, looks] = askRust("mtl", [Uint8Array, F64], [texts.join("\n")]),
+    names = JSON.parse(textOf(json)),
     out = new Map(),
     pics = new Map(),
-    find = (n) => files.find((f) => f.name.toLowerCase() == n.toLowerCase()),
     pic = async (n) => {
       if (!n) return null;
       if (!pics.has(n)) {
-        const f = find(n),
+        const f = files.find((f) => f.name.toLowerCase() == n.toLowerCase()),
           px = f ? await pixelsOf(URL.createObjectURL(f)) : null;
         if (!px) lost.push(n);
         pics.set(n, px);
       }
       return pics.get(n);
     };
-  let M;
-  for (const f of files.filter((f) => /\.mtl$/i.test(f.name)))
-    for (const l of (await f.text()).split("\n")) {
-      const [, k, v] = l.trim().match(/^(\S+)\s+(.*)$/) || [];
-      if (k == "newmtl") raw.set(v, (M = {}));
-      else if (M && /^map_(kd|d)$/i.test(k))
-        // options such as "-s 1 1 1" come before the name, and folders do not matter
-        M[k.toLowerCase()] = v
-          .replace(/^(-[a-z]+(\s+(-?[\d.]+(e-?\d+)?|on|off))*\s+)+/i, "")
-          .split(/[\\/]/)
-          .pop();
-      else if (M && k) M[k] = v.split(/\s+/).map(Number);
-    }
-  for (const [name, M] of raw) {
-    let im = await pic(M.map_kd);
-    const one = (k, d) => (Number.isFinite(M[k]?.[0]) ? M[k][0] : d),
-      rgb = (k, d) =>
-        [0, 1, 2].map((i) => (Number.isFinite(M[k]?.[i]) ? Math.max(M[k][i], 0) : one(k, d))),
-      clear = im && M.map_d && M.map_d != M.map_kd ? await pic(M.map_d) : null,
-      glow = rgb("Ke", 0),
-      top = Math.max(...glow),
-      g = Math.min(top, 1),
-      // many programs write a color that is not meant to change the picture
-      color = im ? [1, 1, 1] : rgb("Kd", 0.8).map((v) => Math.min(v, 1)),
-      metal = cl(one("Pm", [3, 5, 8].includes(one("illum")) ? Math.max(...rgb("Ks", 0)) : 0), 0, 1),
-      smooth = cl(M.Pr ? 1 - one("Pr", 1) : Math.sqrt(Math.max(one("Ns", 0), 0) / 1000), 0, 1);
-    let skin = null;
-    if (im) {
-      // a separate picture of the holes becomes the see-through part of the first one
-      if (clear) {
-        // another material may use the same picture without holes
-        im = { data: im.data.slice(), width: im.width, height: im.height };
-        for (let i = 0; i < im.data.length; i += 4) {
-          const p = i / 4,
-            x = (((p % im.width) * clear.width) / im.width) | 0,
-            y = ((((p / im.width) | 0) * clear.height) / im.height) | 0;
-          im.data[i + 3] = clear.data[(y * clear.width + x) * 4];
-        }
-      }
-      skin = { key: name, im, limit: clear || hasHoles(im.data) ? 0.5 : 0 };
+  for (let i = 0; i < names.length / 3; i++) {
+    const [name, color, holes] = names.slice(i * 3),
+      clear = (await pic(color)) && holes != color ? await pic(holes) : null;
+    let im = await pic(color);
+    if (clear) {
+      // a copy, since another material may use the same picture without holes
+      const [data] = askRust("cut_out", [Uint8ClampedArray], [im.data, clear.data], im.width, im.height, clear.width, clear.height);
+      im = { data, width: im.width, height: im.height };
     }
     out.set(name, {
-      s: [
-        ...color.map((v, i) => (g && !im ? v + (glow[i] / top - v) * g : v)),
-        (0.05 + 0.8 * metal) * smooth,
-        cl(1 - one("d", 1 - one("Tr", 0)), 0, 0.9),
-        smooth,
-        g,
-      ],
-      skin,
+      s: Array.from(looks.subarray(i * 14 + (im ? 7 : 0)).subarray(0, 7)),
+      skin: im && { key: name, im, limit: clear || hasHoles(im.data) ? 0.5 : 0 },
     });
   }
   return out;
 }
+// true if a texture is nearly everywhere either clear or solid, and somewhere clear
+const hasHoles = (d) => !!askRust("holes", [Uint8Array], [d])[0][0];
 // Triangles of an OBJ file like glbTriangles() gives them, with colors from the
 // materials `mats` and from the points. `plain` is true if there are no colors at all.
 function readOBJ(t, mats = new Map()) {
-  const V = [],
-    T = [],
-    col = [],
-    pos = [],
-    uv = [],
-    surf = [],
-    none = { s: [0.8, 0.8, 0.8, 0, 0, 0.2, 0], skin: null },
-    at = (a, q, what) => {
-      const i = parseInt(q),
-        p = a[i < 0 ? a.length + i : i - 1];
-      if (!p) throw Error("The OBJ file refers to " + what + " that do not exist.");
-      return p;
-    };
-  let mat = null,
-    plain = true,
-    most = 1; // some programs write colors from 0 to 255
-  for (const l of t.split("\n")) {
-    const w = l.trim().split(/\s+/);
-    if (w[0] == "v") {
-      const p = [+w[1], +w[2], -w[3]],
-        c = w.slice(4, 7).map(Number);
-      V.push(p);
-      if (c.length == 3 && c.every(Number.isFinite)) {
-        p.c = c;
-        most = Math.max(most, ...c);
-      }
-    } else if (w[0] == "vt") T.push([+w[1], 1 - (+w[2] || 0)]);
-    else if (w[0] == "usemtl") mat = mats.get(l.trim().slice(6).trim()) || null;
-    else if (w[0] == "f") {
-      const f = w.slice(1).map((q) => {
-        const [a, b] = q.split("/");
-        return { p: at(V, a, "points"), t: b && mat?.skin ? at(T, b, "texture points") : null };
-      });
-      for (let i = 2; i < f.length; i++) {
-        const k = [f[0], f[i], f[i - 1]],
-          m = mat || none,
-          skin = m.skin && k.every((q) => q.t) ? m.skin : null,
-          tint = k.every((q) => q.p.c);
-        for (const q of k) {
-          pos.push(...q.p);
-          uv.push(...(skin ? q.t : [0, 0]));
-        }
-        if (mat || tint) plain = false;
-        // the colors of the points replace the gray of a missing material
-        col.push(tint ? [0, 1, 2].map((c) => k.reduce((s, q) => s + q.p.c[c], 0) / 3) : null);
-        surf.push({ s: !mat && tint ? [1, 1, 1, ...none.s.slice(3)] : m.s, skin });
-      }
-      if (surf.length > MAX_TRI)
-        throw Error("The model has more than " + TRI_TXT + " triangles, so simplify it first.");
-    }
-  }
-  surf.forEach((q, i) => {
-    if (col[i]) q.s = q.s.map((v, c) => (c < 3 ? v * cl(col[i][c] / (most > 1.001 ? 255 : 1), 0, 1) : v));
-  });
-  return { pos, uv, surf, plain };
+  const R = newRust(),
+    all = [...mats.values()],
+    looks = all.flatMap(({ s, skin }) => [...s, skin ? 1 : 0]),
+    [[n, plain]] = askFile(R, "obj", [F64], [t, [...mats.keys()].join("\n"), looks], MAX_TRI);
+  return { R, n, plain: !!plain, skins: all.map((m) => m.skin) };
 }
+// the corners in an STL file. If there are too many, only their number
 function readSTL(b) {
-  const d = new DataView(b),
-    o = [],
-    n = b.byteLength > 84 ? d.getUint32(80, true) : 0,
-    put = (x, y, z) => o.push(x, z, y);
-  if (
-    n &&
-    84 + n * 50 <= b.byteLength &&
-    (84 + n * 50 == b.byteLength ||
-      !/^\s*solid/.test(new TextDecoder().decode(b.slice(0, 80))))
-  ) {
-    if (n > MAX_TRI) return { length: n * 9 };
-    for (let i = 0; i < n; i++)
-      for (let v = 0; v < 3; v++) {
-        const p = 84 + i * 50 + 12 + v * 12;
-        put(
-          d.getFloat32(p, true),
-          d.getFloat32(p + 4, true),
-          d.getFloat32(p + 8, true),
-        );
-      }
-    return o;
-  }
-  for (const m of new TextDecoder()
-    .decode(b)
-    .matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g))
-    put(+m[1], +m[2], +m[3]);
-  return o;
+  const [v, [n]] = askRust("stl", [F64, F64], [new Uint8Array(b)], MAX_TRI);
+  return n > MAX_TRI ? { length: n * 9 } : v;
 }
 // The models in the scene, ready to be saved. Parts with the same picture store it once:
 // the others have the id of the first one instead.

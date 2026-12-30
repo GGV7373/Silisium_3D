@@ -189,15 +189,8 @@ function blankPaint(o) {
   let lo = [-1, -1, -1],
     hi = [1, 1, 1];
   if (o.limb && !o.worn) {
-    const { ref, parts } = bodyData();
-    lo = [1e9, 1e9, 1e9];
-    hi = [-1e9, -1e9, -1e9];
-    for (const T of [parts.skin, parts.tights, parts.skirt, parts.hair])
-      for (const i of T)
-        for (let c = 0; c < 3; c++) {
-          lo[c] = Math.min(lo[c], ref[i * 3 + c]);
-          hi[c] = Math.max(hi[c], ref[i * 3 + c]);
-        }
+    formOf(o.who); // so the body is there
+    [lo, hi] = [Array.from(bodyBox.subarray(0, 3)), Array.from(bodyBox.subarray(3))];
   } else {
     const M = made(o) || (o.type == "mesh" && MESH[o.mesh]);
     if (M) [lo, hi] = [Array.from(M.bb.slice(0, 3)), Array.from(M.bb.slice(3, 6))];

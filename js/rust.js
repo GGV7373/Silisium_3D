@@ -24,21 +24,37 @@ function toRust(a) {
   const p = RS.room(a.byteLength);
   new Uint8Array(RS.memory.buffer, p, a.byteLength).set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 }
-// Work on shapes, such as cutting, is done by Rust code with a memory of its own, since RS can be busy with a scene,
-// or be the program. `name` in rust/src/wasm.rs gets the lists and the numbers, and gives lists of these kinds back
+// Other work is done by Rust code with a memory of its own, since RS can be busy with a scene, or be the program.
+// `name` in rust/src/wasm.rs gets the lists and the numbers, and gives lists of these kinds back. A list can also be
+// text, or an array of ordinary numbers
 let HELPER = null;
+const F64 = Float64Array;
+function putIn(R, a) {
+  if (typeof a == "string") a = new TextEncoder().encode(a);
+  else if (Array.isArray(a)) a = F64.from(a);
+  const to = R.room(a.byteLength);
+  new a.constructor(R.memory.buffer, to, a.length).set(a);
+}
 function askRust(name, kinds, lists, ...numbers) {
-  const R = (HELPER ||= newRust());
-  for (const a of lists) {
-    const to = R.room(a.byteLength);
-    new a.constructor(R.memory.buffer, to, a.length).set(a);
+  const R = HELPER || newRust();
+  if (!HELPER) {
+    putIn(R, G);
+    R.noise();
   }
-  const at = R[name](...numbers),
-    m = R.memory.buffer,
-    where = new Uint32Array(m, at, kinds.length * 2),
-    out = kinds.map((Kind, i) => new Kind(m, where[i * 2], where[i * 2 + 1]).slice());
+  HELPER = null; // it is not used again if something goes wrong
+  const out = askIn(R, name, kinds, lists, numbers);
   // the memory never shrinks, so after a large model it is let go
-  if (m.byteLength > 1e8) HELPER = null;
+  if (R.memory.buffer.byteLength < 1e8) HELPER = R;
+  return out;
+}
+// The same in the memory of R. If there is `more`, the first list starts with how many times lists of those kinds follow
+function askIn(R, name, kinds, lists, numbers, more = []) {
+  for (const a of lists) putIn(R, a);
+  const at = R[name](...numbers), // before the buffer, which is new when the memory grows
+    m = R.memory.buffer,
+    list = (Kind, i) => new Kind(m, ...new Uint32Array(m, at + i * 8, 2)).slice(),
+    out = kinds.map(list);
+  if (more.length) for (let k = 0; k < out[0][0]; k++) more.forEach((Kind) => out.push(list(Kind, out.length)));
   return out;
 }
 // Moves a model there, and gives its number
