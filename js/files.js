@@ -64,6 +64,7 @@ const cleanMat = (M) => ({
   blur: num(M.blur, 0, 1, 0),
   bump: Object.hasOwn(BUMPS, M.bump) ? M.bump : "none",
   rise: num(M.rise, 0, 1, 0.5),
+  ...(M.tex == "ground" ? { c: hx6(M.c, "#f4f8ff"), rock: num(M.rock, 0, 1, 0.5), snow: num(M.snow, 0, 1, 0.8) } : {}),
   ...(/^data:image\//.test(M.src) ? { src: M.src } : {}),
 });
 const MAX_CAMS = 20, // saved cameras in a scene
@@ -141,52 +142,94 @@ function clean(q) {
     })),
     layers: cleanLayers(q.layers),
     ...(Number.isInteger(q.lay) ? { lay: q.lay } : {}),
-    o: q.o
-      .slice(0, MAX_SHAPES)
-      .filter(
-        (o) =>
-          Object.hasOwn(TY, o.type) &&
-          (o.type != "mesh" || MESH[o.mesh]) &&
-          (o.type != "fx" || Object.hasOwn(FX, o.fx?.k)),
-      )
-      .map((o, i) => {
-        return {
-          id: i + 1,
-          type: o.type,
-          ...(o.type == "mesh"
-            ? { mesh: o.mesh, n: String(o.n || "Model").slice(0, 40) }
-            : {}),
-          ...(o.type == "fx" ? { fx: cleanFx(o.fx) } : {}),
-          ...(o.type == "land"
-            ? { land: { v: num(o.land?.v, 1, 999, 1), n: num(o.land?.n, 0.5, 12, 3) } }
-            : {}),
-          ...(o.type == "tube" || o.type == "rbox" ? { edge: num(o.edge, 0.02, 1, EDGE_W) } : {}),
-          ...(o.type == "turn" ? { turn: cleanTurn(o.turn) } : {}),
-          ...(Number.isInteger(o.g) && o.g > 0
-            ? {
-                g: o.g,
-                gn: String(OLD_GN[o.gn] || o.gn || "Group").slice(0, 30),
-              }
-            : {}),
-          ...(Number.isInteger(o.l) ? { l: o.l } : {}),
-          ...(o.off === true ? { off: true } : {}),
-          ...(o.clear === true ? { clear: true } : {}),
-          ...(o.unseen === true ? { unseen: true } : {}),
-          p: v3(o.p, -200, 200, 0),
-          s: v3(o.s, 1e-5, 50, 1),
-          ry: num(o.ry, -360, 360, 0),
-          rx: num(o.rx, -360, 360, 0),
-          rz: num(o.rz, -360, 360, 0),
-          twist: num(o.twist, -1080, 1080, 0),
-          curve: num(o.curve, -360, 360, 0),
-          light: num(o.light, 0, 16, 0),
-          ...(hx6(o.lc) ? { lc: o.lc } : {}),
-          ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
-          ...cleanAt(o.at),
-          ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
-          mat: cleanMat(o.mat || {}),
-        };
-      }),
+    o: cleanShapes(q.o, MAX_SHAPES),
+  };
+}
+const usable = (o) =>
+  Object.hasOwn(TY, o?.type) &&
+  (o.type != "mesh" || MESH[o.mesh]) &&
+  (o.type != "fx" || Object.hasOwn(FX, o.fx?.k)) &&
+  (o.type != "scat" || partsIn(o.scat).some(usable)) &&
+  (o.type != "melt" || partsIn(o.melt).some((q) => usable(q) && MELTS.includes(q.type)));
+// the shapes inside a scatter or a melted shape, which cannot have such shapes inside again
+const partsIn = (t) => (Array.isArray(t?.of) ? t.of : []).filter((q) => q?.type != "scat");
+function cleanShapes(a, most) {
+  const n = a.slice(0, most).filter(usable),
+    ids = new Map(n.map((o, i) => [o.id, i + 1])),
+    out = n.map(cleanShape);
+  // what scatters stand on has new ids now
+  for (const o of out) if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i)).filter(Boolean);
+  return out;
+}
+const cleanScat = (t) => ({
+  num: Math.round(num(t.num, 1, MAX_COPIES, 40)),
+  size: num(t.size, 0.05, 20, 1),
+  vary: num(t.vary, 0, 1, 0.5),
+  v: Math.round(num(t.v, 1, 999, 1)),
+  lean: t.lean === true,
+  on: (Array.isArray(t.on) ? t.on : []).slice(0, MAX_SHAPES),
+  of: cleanShapes(partsIn(t), MAX_KIT).map((q) => ({ ...q, id: 0 })),
+  ...(goodText(t.mask, MASK_N ** 2) ? { mask: t.mask } : {}),
+});
+const cleanMelt = (t) => ({
+  of: cleanShapes(partsIn(t).filter((q) => MELTS.includes(q?.type)), MAX_MELT).map((q) => ({ ...q, id: 0 })),
+  b: v3(t.b, 0.01, 200, 1),
+  soft: num(t.soft, 0, 1, 0.35),
+  fine: Math.round(num(t.fine, 16, 96, FINE)),
+});
+const cleanLand = (t) => ({
+  v: num(t?.v, 1, 999, 1),
+  n: num(t?.n, 0.5, 12, 3),
+  ...(Object.hasOwn(LANDS, t?.k)
+    ? { k: t.k, r: num(t.r, 0, 1, 0.5), ...(goodText(t.h, (FINE_N + 1) ** 2 * 2) ? { h: t.h } : {}) }
+    : {}),
+});
+// true if t is base64 text with n bytes
+function goodText(t, n) {
+  try {
+    return typeof t == "string" && un64(t).length == n;
+  } catch {
+    return false;
+  }
+}
+function cleanShape(o, i) {
+  return {
+    id: i + 1,
+    type: o.type,
+    ...(o.type == "mesh"
+      ? { mesh: o.mesh, n: String(o.n || "Model").slice(0, 40) }
+      : {}),
+    ...(o.type == "fx" ? { fx: cleanFx(o.fx) } : {}),
+    ...(o.type == "land"
+      ? { land: cleanLand(o.land) }
+      : {}),
+    ...(o.type == "tube" || o.type == "rbox" ? { edge: num(o.edge, 0.02, 1, EDGE_W) } : {}),
+    ...(o.type == "scat" ? { scat: cleanScat(o.scat) } : {}),
+    ...(o.type == "melt" ? { melt: cleanMelt(o.melt) } : {}),
+    ...(o.type == "turn" ? { turn: cleanTurn(o.turn) } : {}),
+    ...(Number.isInteger(o.g) && o.g > 0
+      ? {
+          g: o.g,
+          gn: String(OLD_GN[o.gn] || o.gn || "Group").slice(0, 30),
+        }
+      : {}),
+    ...(Number.isInteger(o.l) ? { l: o.l } : {}),
+    ...(o.off === true ? { off: true } : {}),
+    ...(o.clear === true ? { clear: true } : {}),
+    ...(o.unseen === true ? { unseen: true } : {}),
+    p: v3(o.p, -200, 200, 0),
+    s: v3(o.s, 1e-5, 50, 1),
+    ry: num(o.ry, -360, 360, 0),
+    rx: num(o.rx, -360, 360, 0),
+    rz: num(o.rz, -360, 360, 0),
+    twist: num(o.twist, -1080, 1080, 0),
+    curve: num(o.curve, -360, 360, 0),
+    light: num(o.light, 0, 16, 0),
+    ...(hx6(o.lc) ? { lc: o.lc } : {}),
+    ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
+    ...cleanAt(o.at),
+    ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
+    mat: cleanMat(o.mat || {}),
   };
 }
 // where a model came from, so its pose can be changed
@@ -246,10 +289,11 @@ function meshes(m, S) {
       uv = u && /^data:image\//.test(src) && size > 0 && size < 1e6 ? un64(u) : null;
     // 6 numbers for each 9 in q
     meshOf(id, q, d, 1, uv && uv.length * 3 == q.length * 2 ? skinOf(uv, size, src) : null);
+    if (typeof m[k].n == "string") MESH[id].nm = nmUnpack(un64(m[k].n), q.length / 18);
     map[k] = id;
   }
-  for (const o of S?.o || [])
-    if (o.type == "mesh")
+  for (const o of (S?.o || []).flatMap((o) => (Array.isArray(o?.scat?.of) ? [o, ...o.scat.of] : o)))
+    if (o?.type == "mesh")
       o.mesh = Object.hasOwn(map, o.mesh) ? map[o.mesh] : null;
 }
 // Puts the shapes of scene q to the right of the ones that are here, or in the place they had, and selects
@@ -264,11 +308,14 @@ function addScene(q, name) {
       const solid = n.filter((o) => o.type != "fx");
       return bnds(solid.length ? solid : n);
     };
+  const ids = new Map();
   for (const o of a) {
+    ids.set(o.id, nid);
     o.id = nid++;
     delete o.at; // that scene had other cameras
     if (o.g) o.g += G;
   }
+  remapOn(a, ids);
   const stay = $("stay").checked;
   if (S.o.length && !stay) {
     const x = box(S.o)[1][0] - box(a)[0][0] + 1;

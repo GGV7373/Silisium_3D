@@ -13,19 +13,30 @@ precision highp float;
 layout(location = 0) in vec3 P;
 layout(location = 1) in vec3 N;
 layout(location = 2) in vec2 T;
+// where a copy stands: place and size, and the rows of its rotation
+layout(location = 3) in vec4 cP;
+layout(location = 4) in vec3 c0;
+layout(location = 5) in vec3 c1;
+layout(location = 6) in vec3 c2;
+layout(location = 7) in vec2 T2;
 uniform vec3 e, f, R, U, pos, siz, sun;
 uniform vec2 hv;
 uniform mat3 M;
 uniform int mode;
 out vec3 L, W, Nn;
 out vec3 Ln;
-out vec2 uv;
+out vec2 uv, nuv;
+flat out float cs;
+flat out mat3 cR;
 void main() {
+  nuv = T2;
+  cs = cP.w;
+  cR = transpose(mat3(c0, c1, c2));
   L = P;
   uv = T;
   Ln = N;
-  W = M * (P * siz) + pos;
-  Nn = M * (N / siz);
+  W = cR * (M * (P * siz) + pos) * cs + cP.xyz;
+  Nn = cR * (M * (N / siz));
   vec3 w = W;
   if (mode == 1)
     w.y = -w.y;
@@ -219,8 +230,15 @@ vec3 gm(vec3 c) {
   const FO =
     CM +
     `in vec3 L, W, Nn, Ln;
-in vec2 uv;
-uniform vec3 ca, cb, siz, es;
+in vec2 uv, nuv;
+flat in float cs;
+flat in mat3 cR;
+uniform highp sampler2D uN;
+uniform vec3 ca, cb, cc, siz, es, nd;
+uniform bool nm;
+// the size of this copy, for patterns
+#define SZ (siz * cs)
+uniform vec2 lim;
 uniform mat3 M;
 uniform float rise;
 uniform int bk;
@@ -231,8 +249,8 @@ vec2 acr(vec3 q) {
   vec3 a = abs(Ln);
   bool b = ty == 0 || ty == 6;
   if (b || ((ty == 2 || ty == 3) && a.y < .9))
-    return vec2(atan(L.x, L.z) / 3.14159265 * max(1., floor((siz.x + siz.z) * k * 1.5708 + .5)),
-                b ? asin(clamp(L.y / length(L), -1., 1.)) * siz.y * k : q.y);
+    return vec2(atan(L.x, L.z) / 3.14159265 * max(1., floor((SZ.x + SZ.z) * k * 1.5708 + .5)),
+                b ? asin(clamp(L.y / length(L), -1., 1.)) * SZ.y * k : q.y);
   return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy;
 }
 vec3 tex() {
@@ -241,7 +259,7 @@ vec3 tex() {
     return c.rgb / max(c.a, .01) * ca;
   }
   float t = 0.;
-  vec3 q = L * siz * k;
+  vec3 q = L * SZ * k;
   if (tx == 1) {
     t = (1. - clamp(abs(sin((q.x + q.z) * 3. + q.y * 2.2 +
                             9. * fbm(q.x * 1.5 + q.z + 20., q.y * 1.5 + 20., 5))) *
@@ -300,6 +318,14 @@ vec3 tex() {
   else if (tx == 10)
     t = clamp(1.15 - abs(fbm(q.x * 1.8 + q.z + 20., q.y * 1.8 - q.z * 1.3 + 20., 4) - .47) * 14.,
               0., 1.);
+  if (tx == 18) {
+    float w = fbm(q.x * 1.3 + q.z * .3 + 20., q.z * 1.3 - q.y * .7 + 20., 4) - .47,
+          h = L.y * .5 + .5 + w * .3, up = normalize(Nn).y,
+          p = max(clamp((.74 - up + w * .4) * 5., 0., 1.), clamp((h - lim.x) * 7., 0., 1.)),
+          s = lim.y < 1. ? clamp((h - lim.y) * 9., 0., 1.) * clamp((up - .5) * 6., 0., 1.) : 0.,
+          l = .8 + .25 * ns(q.x * 9. + q.y * 5. + 40., q.z * 9. - q.y * 4. + 40.) + .5 * w;
+    return mix(ca, cb, p) * (1. - s) * l + cc * s;
+  }
   if (tx == 12)
     t = clamp(.5 - L.y * .5 * k, 0., 1.);
   else if (tx == 13 || tx == 14) {
@@ -351,9 +377,9 @@ float hgt(vec3 q) {
   vec3 a = abs(Ln);
   bool b = ty == 0 || ty == 6;
   if (b || ((ty == 2 || ty == 3) && a.y < .9)) {
-    vec3 l = q / siz;
-    u = atan(l.x, l.z) / 3.14159265 * max(2., floor((siz.x + siz.z) * k * 4. + .5));
-    v = b ? asin(clamp(l.y / length(l), -1., 1.)) * siz.y * 5. : q.y * 5.;
+    vec3 l = q / SZ;
+    u = atan(l.x, l.z) / 3.14159265 * max(2., floor((SZ.x + SZ.z) * k * 4. + .5));
+    v = b ? asin(clamp(l.y / length(l), -1., 1.)) * SZ.y * 5. : q.y * 5.;
   } else {
     bool t = a.y > a.x && a.y > a.z;
     u = (t ? q.x : a.x > a.z ? q.z : q.x) * 5.;
@@ -369,12 +395,12 @@ float hgt(vec3 q) {
   return (1. - v / 1.5 - u * u) * .1;
 }
 vec3 bmp(vec3 n, vec3 d, float side) {
-  vec3 q = L * siz * k;
+  vec3 q = L * SZ * k;
   float e = .005, h = hgt(q);
   vec3 g =
       vec3(hgt(q + vec3(e, 0, 0)) - h, hgt(q + vec3(0, e, 0)) - h, hgt(q + vec3(0, 0, e)) - h) *
       2. * rise / e;
-  g = M * g * min(1., 1.2 / max(length(g), 1e-6));
+  g = cR * M * g * min(1., 1.2 / max(length(g), 1e-6));
   n = normalize(n - side * (g - dot(g, n) * n));
   return normalize(n - d * max(dot(d, n) + .02, 0.));
 }
@@ -396,6 +422,13 @@ void main() {
   float side = dot(n, d) > 0. ? -1. : 1.;
   n *= side;
   vec3 gn = n;
+  if (nm) {
+    // from the picture of a finer model, but never facing away. See meshHit() in mesh.js
+    n = side * normalize(cR * (M * (texture(uN, nuv).xyz * nd / siz)));
+    float a = dot(n, d), b = dot(gn, d);
+    if (a > .05 * b)
+      n = normalize(n + gn * (a / min(b, -1e-4) < .05 ? .05 - a / min(b, -1e-4) : 0.));
+  }
   if (bk > 0)
     n = bmp(n, d, side);
   float gs = glo * (1. - .6 * blr), sh = 90. / (1. + 8. * blr);
@@ -577,10 +610,10 @@ void main() {
     Uint8Array.from(G, (v) => v * 255),
   );
   T(1, g.LINEAR, g.REPEAT);
-  const mesh = (p, n, uv) => {
+  const mesh = (p, n, uv, nuv) => {
     const v = g.createVertexArray();
     g.bindVertexArray(v);
-    [p, n, uv].forEach((a, i) => {
+    [p, n, uv, , , , , nuv].forEach((a, i) => {
       if (!a) return;
       g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
       g.bufferData(g.ARRAY_BUFFER, new Float32Array(a), g.STATIC_DRAW);
@@ -589,6 +622,14 @@ void main() {
     });
     return { v, n: p.length / 3 };
   };
+  // a shape that is no copy stands where it is
+  const alone = () => {
+    g.vertexAttrib4f(3, 0, 0, 0, 1);
+    g.vertexAttrib3f(4, 1, 0, 0);
+    g.vertexAttrib3f(5, 0, 1, 0);
+    g.vertexAttrib3f(6, 0, 0, 1);
+  };
+  alone();
   const GM = {};
   for (const k in TRI) GM[k] = mesh(...TRI[k]);
   const pv = g.createVertexArray(),
@@ -624,6 +665,57 @@ void main() {
     g.bufferData(g.ARRAY_BUFFER, v, g.DYNAMIC_DRAW);
     return n / PN;
   }
+  // the places of the copies in a set, in a buffer that is kept as long as they stand there
+  const AT = new WeakMap(),
+    copiesIn = (at) => {
+      let b = AT.get(at);
+      if (!b) {
+        const v = new Float32Array(at.length);
+        for (let i = 0; i < at.length; i++) v[i] = at[i];
+        AT.set(at, (b = g.createBuffer()));
+        g.bindBuffer(g.ARRAY_BUFFER, b);
+        g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW);
+      }
+      return b;
+    },
+    // draws model q once for each copy
+    drawCopies = (q, { at, n }) => {
+      g.bindBuffer(g.ARRAY_BUFFER, copiesIn(at));
+      [4, 3, 3, 3].forEach((size, i) => {
+        g.enableVertexAttribArray(3 + i);
+        g.vertexAttribPointer(3 + i, size, g.FLOAT, false, CN * 4, i ? 16 + (i - 1) * 12 : 0);
+        g.vertexAttribDivisor(3 + i, 1);
+      });
+      g.drawArraysInstanced(g.TRIANGLES, 0, q.n, n);
+      for (let i = 3; i < 7; i++) g.disableVertexAttribArray(i);
+    },
+    // Simple shapes and models with few triangles, for copies. See rough() in detail.js
+    LOW = new WeakMap(),
+    lowOf = (o) => {
+      const key = o.mesh || TRI[o.type];
+      let q = LOW.get(key);
+      if (!q) {
+        const [P, N, dim, uv] = o.mesh ? [o.mesh.P, normalsOf(o.mesh), o.mesh.dim, o.mesh.uv] : [...key, [1, 1, 1]];
+        if (P.length <= 900) q = modelOf(o);
+        else {
+          const r = rough(P, N, uv, [6, 6, 6]);
+          q = r.P.length ? mesh(r.P, r.N, r.uv) : modelOf(o);
+        }
+        LOW.set(key, q);
+      }
+      return q;
+    },
+    normalsOf = (M) => new Float32Array(M.N).map((v, i) => (v / 32767) * M.dim[i % 3]),
+    modelOf = (o) => {
+      if (!o.mesh) return GM[o.type];
+      let q = MG.get(o.mesh);
+      if (!q) {
+        const { nm, n } = o.mesh;
+        MG.set(o.mesh, (q = mesh(o.mesh.P, normalsOf(o.mesh), o.mesh.uv, nm && nmPlaces(nm, n))));
+      }
+      return q;
+    },
+    MANY = 400000; // triangles in all the copies of a set, before they get simple models
   const MG = new WeakMap(),
     IT = new WeakMap(),
     FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street", "clear"],
@@ -730,6 +822,7 @@ void main() {
         g.uniform1i(u.uG, 0);
         g.uniform1i(u.uS, 1);
         u.uI && g.uniform1i(u.uI, 2);
+        u.uN && g.uniform1i(u.uN, 3);
       };
       g.disable(g.DEPTH_TEST);
       g.disable(g.STENCIL_TEST);
@@ -757,12 +850,16 @@ void main() {
       const all = (m) => {
         g.uniform1i(u.mode, m);
         g.uniform3fv(u.es, m == 1 ? [cm.e[0], -cm.e[1], cm.e[2]] : cm.e);
-        for (const o of K.o) {
-          let q = GM[o.type];
-          if (o.mesh) {
-            q = MG.get(o.mesh);
-            if (!q) MG.set(o.mesh, (q = mesh(o.mesh.P, new Float32Array(o.mesh.N).map((v, i) => (v / 32767) * o.mesh.dim[i % 3]), o.mesh.uv)));
-          }
+        const old = K.o.length > 150; // copies from before they were one object
+        for (const o of K.o) one(o, o.many && old ? lowOf(o) : modelOf(o));
+        for (const s of K.sets) {
+          const a = s.kit.o.map(modelOf),
+            full = a.reduce((t, q) => t + q.n / 3, 0) * s.n < MANY;
+          s.kit.o.forEach((o, i) => one(o, full ? a[i] : lowOf(o), s));
+        }
+      };
+      // draws shape o as model q, once or for all the copies in `set`
+      const one = (o, q, set) => {
           const M = o.m,
             R = o.R;
           g.uniformMatrix3fv(u.M, false, [
@@ -780,6 +877,8 @@ void main() {
           g.uniform3fv(u.siz, o.s);
           g.uniform3fv(u.ca, M.a);
           g.uniform3fv(u.cb, M.b);
+          g.uniform3fv(u.cc, M.c);
+          g.uniform2f(u.lim, M.rock, M.snow);
           g.uniform1f(u.refl, M.refl);
           g.uniform1f(u.blr, M.blur);
           g.uniform1i(u.bk, M.bump ? BK.indexOf(M.bump) : 0);
@@ -817,6 +916,7 @@ void main() {
                     rust: 15,
                     carbon: 16,
                     circuit: 17,
+                    ground: 18,
                   }[M.tex],
           );
           g.uniform1i(u.ty, TT.indexOf(o.type));
@@ -864,9 +964,21 @@ void main() {
               g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
             }
           }
+          const nm = o.mesh?.nm;
+          g.uniform1i(u.nm, nm && q == MG.get(o.mesh) ? 1 : 0);
+          if (nm) {
+            g.uniform3fv(u.nd, o.mesh.dim);
+            g.activeTexture(g.TEXTURE3);
+            const t = IT.get(nm);
+            if (t) g.bindTexture(g.TEXTURE_2D, t);
+            else {
+              IT.set(nm, T(3, g.LINEAR, g.CLAMP_TO_EDGE));
+              g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8_SNORM, nm.W, nm.H, 0, g.RGBA, g.BYTE, nm.px);
+            }
+          }
           g.bindVertexArray(q.v);
-          g.drawArrays(g.TRIANGLES, 0, q.n);
-        }
+          if (set) drawCopies(q, set);
+          else g.drawArrays(g.TRIANGLES, 0, q.n);
       };
       g.depthFunc(g.LEQUAL);
       if (K.fl != "none") {

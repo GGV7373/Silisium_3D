@@ -26,14 +26,14 @@ node tests/browser.test.js
 | ----------------- | ------------------------------------------------------------------------- |
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, poses, placement and error messages           |
-| `workers.test.js` | Workers draw the same pixels as the page. Also lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, lens flare, star glints, bullet holes, neon flicker, retro filters the camera flight and motion blur |
+| `workers.test.js` | Workers draw the same pixels as the page. Also copies, terrain kinds, melted shapes, normal maps, lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, lens flare, star glints, bullet holes, neon flicker, retro filters the camera flight and motion blur |
 | `browser.test.js` | The preview looks like the ray tracer: every pattern, bump, floor and shape type. Also the buttons, mouse, keyboard, sliders and a render |
 
 `browser.test.js` opens the page in Firefox or Chrome, without a window and with an empty profile
 of its own. It is skipped if there is no browser, or if the browser has no WebGL2 for the preview.
 The checks are in `tests/page.js`, which runs inside the page. If you add a pattern, bump, floor or
 shape type, it is compared by itself. For anything else that both renderers draw, add a line to
-`cases` there. Layers, scatter, camera flights and opening files are not tested in the browser.
+`cases` there. Layers, camera flights and opening files are not tested in the browser.
 
 Every push to `main` runs the tests and publishes the site if they pass.
 
@@ -92,6 +92,20 @@ In `WORLDS` in [js/worlds.js](../js/worlds.js). Settings you leave out get the v
 ```
 
 A new sky goes in `SKIES` in the same file. Use its key as `sky` in a world.
+
+### A kind of terrain
+
+In `LANDS` in [js/land.js](../js/land.js). `up()` gives the height at each place, and any height is
+fine, since the top is moved to 1. The fields are explained above the list.
+
+```js
+steps: {
+  n: "Steps",
+  tall: 0.15, // compared to the width
+  mat: ["#6b9c48", "#7d7464", "#f4f8ff", 0.5, 0.9], // low, slopes, tops, rock from, snow from
+  up: ({ X, Z, f }) => Math.floor(f(X, Z, 3) * 8) / 8,
+},
+```
 
 ### An effect
 
@@ -169,9 +183,13 @@ pages opened from a folder.
 | `glb.js`        | GLB import, and models in the pose of an animation                    |
 | `pose.js`       | The window that asks which pose to import                            |
 | `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
-| `build.js`      | Shapes as triangles, bend and twist, terrain, and scatter            |
+| `land.js`       | Terrain: the kinds, painting on top of them, and a quick model        |
+| `melt.js`       | Shapes that flow over in each other                                  |
+| `build.js`      | Shapes as triangles, bend and twist, and shapes that are made        |
+| `scatter.js`    | Many copies as one object: where they stand                          |
 | `text.js`       | 3D text: finds the edges of drawn letters and makes a model of them  |
 | `cut.js`        | Cutting shapes with each other, and models with fewer triangles      |
+| `detail.js`     | Simpler models far away, and normal maps                             |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
 | `workers.js`    | Spreads the final render over the processor cores                    |
@@ -179,6 +197,7 @@ pages opened from a folder.
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The tabs and the image settings                                      |
+| `brush.js`      | Painting terrain, and where copies stand                             |
 | `layers.js`     | The list of layers and shapes, hiding and locking                    |
 | `toolbar.js`    | The buttons under the picture                                        |
 | `files.js`      | Opening, saving and checking files                                   |
@@ -243,6 +262,31 @@ finished step, call `settle()` instead. It also gives the sliders their new valu
 `made(o)` in `build.js` turns a bent or twisted shape, or a terrain, into a model. `objC()`
 then hands it on as a normal `mesh`, so the ray tracer, workers and preview need nothing
 special. Only the settings are saved, and the last 100 models are kept in `MADE`.
+
+Terrain with a kind has a model of its own from `landModel()`. All terrain has the same triangles, so
+the tree is made once and only the boxes in it change. That takes a few milliseconds, which is
+quick enough to paint on.
+
+### Scatter
+
+A shape of type `scat` only has settings and the shapes to copy. `spread()` finds where the copies
+stand, always the same for the same settings and surroundings, and keeps the last results. Then:
+
+- `comp()` puts one entry in `K.sets` for each scatter: the places in `at`, a tree over the copies,
+  and `kit`, the shapes that are copied, made ready like the scene itself
+- `among()` and `veil()` in the ray tracer move the ray into the place of a copy, instead of making
+  shapes for every copy. `hO` is what was hit. For a copy it is made on the spot, and is not in `K.o`
+- `webgl.js` draws them with instancing, and with `rough()` models if they have many triangles
+
+`comp({ w, o, all })` needs `all`, every shape in the scene, when `o` leaves some out. Otherwise the
+copies would move when something is hidden.
+
+### Simpler models and normal maps
+
+`lighter()` replaces models that are far from every camera with simpler ones, where no corner moves
+more than a third of a pixel. `simplify()` makes a normal map with `nmBake()` before it drops the old
+model. Each triangle has its own part of the picture, found from its number, so it needs no texture
+coordinates.
 
 ### Textures on models
 
@@ -346,7 +390,9 @@ layer that new shapes go in.
 | `s`              | **Half** the width, height and length                                |
 | `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
-| `land`           | For terrain: `v` (variation) and `n` (hills, 0.5 to 12)               |
+| `land`           | For terrain: `v` (variation), `n` (hills, 0.5 to 12), `k` (a key in `LANDS`), `r` (roughness, 0 to 1) and `h` (what is painted, in base64) |
+| `scat`           | For scatter: `num`, `size`, `vary` (0 to 1), `v` (pattern), `lean`, `on` (the `id` of each shape they stand on, or empty for the floor), `of` (the shapes to copy, with 0, 0, 0 in the middle of their underside) and `mask` (painted, in base64). On the floor, `p` and `s` are the area |
+| `melt`           | For melted shapes: `of` (the shapes, around the middle), `b` (half the size of the box they fill), `soft` (0 to 1) and `fine` (16 to 96) |
 | `edge`           | How thick a tube is, or how round the edges of a round box are, 0.02 to 1 |
 | `turn`           | For a turned shape: `p`, up to 24 points `[out, up]` that fill 0 to 1 and -1 to 1, and `smooth` |
 | `light`          | Lamp strength, 0 to 16                                               |
@@ -360,6 +406,8 @@ layer that new shapes go in.
 | `clear`          | `true` if haze does not touch it                                     |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation). `own` also has `m` (a key in `MOVES`), `d` (a key in `DOTS`), `t` (tail, 0 to 1), `g` (fall, -1 to 1) and `w` (spread, 0 to 1) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
+
+Give shapes an `id` if a scatter stands on them.
 
 Beside `S` there can be `OUT`, the render settings, such as `"OUT": { "size": "640x360", "bloom": 1 }`.
 The keys and values are in `OUT` and `OPT` in `scenes.js`. What you leave out gets the standard
@@ -376,6 +424,8 @@ A model with a texture also has `u`, `k` and `t`. `u` is the place in the pictur
 corner, in base64: six 16-bit whole numbers per triangle, where 32767 is `k` times the width or
 height, counted from the top left. `t` is a `data:image/` address, or the id of another model
 in the same file that has the same picture. The shape shows it when `mat.tex` is `"own"`.
+
+A model with a normal map has `n`: two bytes per pixel in base64, see `nmPack()`.
 
 ### What the browser stores
 

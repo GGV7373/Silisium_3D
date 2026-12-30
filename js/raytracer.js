@@ -32,6 +32,9 @@ function matC(M) {
     blur: M.blur || 0,
     bump: M.rise > 0 && M.bump != "none" ? M.bump : "",
     rise: M.rise,
+    c: hex(M.c || "#f4f8ff"),
+    rock: M.rock ?? 0.5,
+    snow: M.snow ?? 0.8,
     img: M.tex == "image" && M.src ? image(M.src) : null,
   };
 }
@@ -82,6 +85,7 @@ function objC(o) {
     m: mt,
     lit,
     clear: !!o.clear, // no haze
+    many: o.gn == "Scattered", // a copy from before scatter was one object
   };
 }
 // ---------- aiming ----------
@@ -177,8 +181,8 @@ const dirOf = (az, al) => {
 // The shapes that rays can hit, as `o`, and x, y, z and squared radius of each in one
 // list, `b`, which is much quicker to look through. `tree` sorts them by place.
 function solids(a) {
-  const o = a.filter((o) => o.type != "fx" && (o.type != "mesh" || MESH[o.mesh])).map(objC);
-  return { o, b: Float64Array.from(o.flatMap((q) => [...q.p, q.br])), tree: treeOf(o) };
+  const o = a.filter((o) => o.type != "fx" && !isScat(o) && (o.type != "mesh" || MESH[o.mesh])).map(objC);
+  return { sets: [], o, b: Float64Array.from(o.flatMap((q) => [...q.p, q.br])), tree: treeOf(o) };
 }
 // Boxes inside boxes, so a ray can skip most shapes, like the tree of a model in meshOf().
 // Each node has 6 numbers in `bb`, its box, and 3 in `nd`: the second child, the first place
@@ -216,12 +220,13 @@ function treeOf(o) {
   })(0, o.length);
   return { id: Int32Array.from(id), bb: Float64Array.from(bb), nd: Int32Array.from(nd) };
 }
-// Fills `near` with the shapes whose boxes a ray meets before `far`, and returns how many.
-// The nearest boxes come first. meshHit() has a stack of its own.
+// Fills `near` with the shapes in `tree` whose boxes a ray meets before `far`, and returns how
+// many. The nearest boxes come first. meshHit() has a stack of its own.
 const near = new Int32Array(1024),
+  nearC = new Int32Array(4096), // the same for copies, see among()
   stack = new Int32Array(64);
-function meets(ox, oy, oz, dx, dy, dz, far) {
-  const { id, bb, nd } = K.tree,
+function meets(tree, ox, oy, oz, dx, dy, dz, far, near) {
+  const { id, bb, nd } = tree,
     ix = 1 / dx,
     iy = 1 / dy,
     iz = 1 / dz;
@@ -261,7 +266,7 @@ function fxOf(o, light, lamps) {
   DUST.delete(key); // the last used goes last
   a ||= bundles(particles(o, rotOf(o), light, lamps), o.id);
   DUST.set(key, a);
-  if (DUST.size > 100) DUST.delete(DUST.keys().next().value);
+  if (DUST.size > 400) DUST.delete(DUST.keys().next().value);
   return a;
 }
 // the sky of world w, in the form of an entry in SKIES
@@ -316,7 +321,10 @@ function comp(S, final) {
       P[0] * R[1] - P[1] * R[0],
     ];
   const light = k.amb.map((v, i) => Math.min(1, v + 0.65 * k.sun[i]));
-  const lamps = S.o
+  const all = S.all || S.o, // `o` can be without what is hidden, but copies stand as in the render
+    scat = S.o.filter(isScat),
+    more = [...S.o, ...scat.flatMap((o) => glowing(o, all))];
+  const lamps = more
     .filter((o) => o.light > 0 && (o.type != "mesh" || MESH[o.mesh]))
     .sort((p, q) => q.light - p.light)
     .slice(0, LAMPS)
@@ -324,7 +332,8 @@ function comp(S, final) {
   return {
     lamps,
     ...solids(final ? S.o.filter((o) => !(o.unseen && o.light > 0)) : S.o),
-    fx: S.o
+    sets: scat.map((o) => setOf(o, all, final)).filter(Boolean),
+    fx: more
       .filter((o) => o.type == "fx")
       .flatMap((o) => fxOf(o, light, lamps)),
     lut,
@@ -573,6 +582,98 @@ let hT = 0,
   qz = 0,
   hU = 0,
   hV = 0;
+let hO = null; // what was hit
+// Finds the nearest shape in Q closer than hT. Returns its place in Q.o, or -1.
+function strike(Q, ox, oy, oz, dx, dy, dz) {
+  const B = Q.b,
+    n = meets(Q.tree, ox, oy, oz, dx, dy, dz, hT, near);
+  let best = -1;
+  for (let m = 0; m < n; m++) {
+    const i = near[m],
+      j = i * 4,
+      x = ox - B[j],
+      y = oy - B[j + 1],
+      z = oz - B[j + 2],
+      b = x * dx + y * dy + z * dz,
+      c = x * x + y * y + z * z - B[j + 3];
+    // misses the ball around the shape, or something nearer is hit already
+    if (c > 0 && (b > 0 || b * b < c || -b - Math.sqrt(b * b - c) > hT)) continue;
+    const o = Q.o[i],
+      R = o.R,
+      s = o.s,
+      ax = (R[0] * x + R[3] * y + R[6] * z) / s[0],
+      ay = (R[1] * x + R[4] * y + R[7] * z) / s[1],
+      az = (R[2] * x + R[5] * y + R[8] * z) / s[2],
+      ex = (R[0] * dx + R[3] * dy + R[6] * dz) / s[0],
+      ey = (R[1] * dx + R[4] * dy + R[7] * dz) / s[1],
+      ez = (R[2] * dx + R[5] * dy + R[8] * dz) / s[2];
+    cM = o.mesh;
+    const t = loc(o.type, ax, ay, az, ex, ey, ez, hT, false);
+    // where two shapes touch, the first in the list shows
+    if (t < hT || (t == hT && t < 1e9 && i < best)) {
+      hT = t;
+      best = i;
+      lx = ax + t * ex;
+      ly = ay + t * ey;
+      lz = az + t * ez;
+      qx = nx;
+      qy = ny;
+      qz = nz;
+      hU = mU;
+      hV = mV;
+    }
+  }
+  return best;
+}
+// The same for copies: the ray is moved to where the shapes that are copied stand. hO gets
+// the shape as it is in that copy.
+function among(Q, ox, oy, oz, dx, dy, dz) {
+  const A = Q.at,
+    n = meets(Q.tree, ox, oy, oz, dx, dy, dz, hT, nearC);
+  let at = -1,
+    k = -1;
+  for (let m = 0; m < n; m++) {
+    const j = nearC[m] * 13,
+      x = ox - A[j],
+      y = oy - A[j + 1],
+      z = oz - A[j + 2],
+      f = A[j + 3],
+      far = hT;
+    hT = Math.min(far / f, 9e8); // a miss is 1e9
+    const p = strike(
+      Q.kit,
+      (A[j + 4] * x + A[j + 7] * y + A[j + 10] * z) / f,
+      (A[j + 5] * x + A[j + 8] * y + A[j + 11] * z) / f,
+      (A[j + 6] * x + A[j + 9] * y + A[j + 12] * z) / f,
+      A[j + 4] * dx + A[j + 7] * dy + A[j + 10] * dz,
+      A[j + 5] * dx + A[j + 8] * dy + A[j + 11] * dz,
+      A[j + 6] * dx + A[j + 9] * dy + A[j + 12] * dz,
+    );
+    if (p < 0) hT = far;
+    else {
+      hT *= f;
+      at = j;
+      k = p;
+    }
+  }
+  if (k < 0) return;
+  const o = Q.kit.o[k],
+    R = o.R,
+    f = A[at + 3],
+    c = (r, i) => A[at + r] * R[i] + A[at + r + 1] * R[i + 3] + A[at + r + 2] * R[i + 6];
+  hI = K.o.length;
+  hO = {
+    id: Q.id,
+    copy: true,
+    type: o.type,
+    mesh: o.mesh,
+    m: o.m,
+    clear: o.clear,
+    lit: o.lit,
+    s: [o.s[0] * f, o.s[1] * f, o.s[2] * f],
+    R: [c(4, 0), c(4, 1), c(4, 2), c(7, 0), c(7, 1), c(7, 2), c(10, 0), c(10, 1), c(10, 2)],
+  };
+}
 function hit(ox, oy, oz, dx, dy, dz) {
   hT = 1e9;
   hI = -1;
@@ -586,45 +687,14 @@ function hit(ox, oy, oz, dx, dy, dz) {
       hz = 0;
     }
   }
-  const B = K.b,
-    n = meets(ox, oy, oz, dx, dy, dz, hT);
-  for (let m = 0; m < n; m++) {
-    const i = near[m],
-      j = i * 4,
-      x = ox - B[j],
-      y = oy - B[j + 1],
-      z = oz - B[j + 2],
-      b = x * dx + y * dy + z * dz,
-      c = x * x + y * y + z * z - B[j + 3];
-    // misses the ball around the shape, or something nearer is hit already
-    if (c > 0 && (b > 0 || b * b < c || -b - Math.sqrt(b * b - c) > hT)) continue;
-    const o = K.o[i],
-      R = o.R,
-      s = o.s,
-      ax = (R[0] * x + R[3] * y + R[6] * z) / s[0],
-      ay = (R[1] * x + R[4] * y + R[7] * z) / s[1],
-      az = (R[2] * x + R[5] * y + R[8] * z) / s[2],
-      ex = (R[0] * dx + R[3] * dy + R[6] * dz) / s[0],
-      ey = (R[1] * dx + R[4] * dy + R[7] * dz) / s[1],
-      ez = (R[2] * dx + R[5] * dy + R[8] * dz) / s[2];
-    cM = o.mesh;
-    const t = loc(o.type, ax, ay, az, ex, ey, ez, hT, false);
-    // where two shapes touch, the first in the list shows
-    if (t < hT || (t == hT && t < 1e9 && i < hI)) {
-      hT = t;
-      hI = i;
-      lx = ax + t * ex;
-      ly = ay + t * ey;
-      lz = az + t * ez;
-      qx = nx;
-      qy = ny;
-      qz = nz;
-      hU = mU;
-      hV = mV;
-    }
+  const k = strike(K, ox, oy, oz, dx, dy, dz);
+  if (k >= 0) {
+    hI = k;
+    hO = K.o[k];
   }
+  for (const Q of K.sets) among(Q, ox, oy, oz, dx, dy, dz);
   if (hI >= 0) {
-    const o = K.o[hI],
+    const o = hO,
       R = o.R,
       a = qx / o.s[0],
       b = qy / o.s[1],
@@ -639,14 +709,11 @@ function hit(ox, oy, oz, dx, dy, dz) {
   }
   return hI != -1;
 }
-// How much light gets through in direction d, from 0 to 1. Lamps are `far` away and
-// do not block lamp light, or they would shade themselves.
-function shade(ox, oy, oz, d, far, lamp) {
-  if (!K.shad) return 1;
+// How much light gets past the shapes in Q
+function veil(Q, ox, oy, oz, dx, dy, dz, far, lamp) {
   let L = 1;
-  const B = K.b,
-    [dx, dy, dz] = d,
-    n = meets(ox, oy, oz, dx, dy, dz, far);
+  const B = Q.b,
+    n = meets(Q.tree, ox, oy, oz, dx, dy, dz, far, near);
   for (let m = 0; m < n; m++) {
     const i = near[m],
       j = i * 4,
@@ -656,7 +723,7 @@ function shade(ox, oy, oz, d, far, lamp) {
       b = x * dx + y * dy + z * dz,
       c = x * x + y * y + z * z - B[j + 3];
     if (c > 0 && (b > 0 || b * b < c || -b - Math.sqrt(b * b - c) > far)) continue;
-    const o = K.o[i];
+    const o = Q.o[i];
     if (lamp && o.lit) continue;
     const R = o.R,
       s = o.s;
@@ -676,6 +743,36 @@ function shade(ox, oy, oz, d, far, lamp) {
     ) {
       L *= o.m.glass * 0.8;
       if (L < 0.02) return 0;
+    }
+  }
+  return L;
+}
+// How much light gets through in direction d, from 0 to 1. Lamps are `far` away and
+// do not block lamp light, or they would shade themselves.
+function shade(ox, oy, oz, d, far, lamp) {
+  if (!K.shad) return 1;
+  const [dx, dy, dz] = d;
+  let L = veil(K, ox, oy, oz, dx, dy, dz, far, lamp);
+  for (const { tree, at: A, kit } of K.sets) {
+    if (!L) return 0;
+    const n = meets(tree, ox, oy, oz, dx, dy, dz, far, nearC);
+    for (let m = 0; m < n && L; m++) {
+      const j = nearC[m] * 13,
+        x = ox - A[j],
+        y = oy - A[j + 1],
+        z = oz - A[j + 2],
+        f = A[j + 3];
+      L *= veil(
+        kit,
+        (A[j + 4] * x + A[j + 7] * y + A[j + 10] * z) / f,
+        (A[j + 5] * x + A[j + 8] * y + A[j + 11] * z) / f,
+        (A[j + 6] * x + A[j + 9] * y + A[j + 12] * z) / f,
+        A[j + 4] * dx + A[j + 7] * dy + A[j + 10] * dz,
+        A[j + 5] * dx + A[j + 8] * dy + A[j + 11] * dz,
+        A[j + 6] * dx + A[j + 9] * dy + A[j + 12] * dz,
+        Math.min(far / f, 9e8),
+        lamp,
+      );
     }
   }
   return L;
@@ -908,6 +1005,19 @@ function tex(M, o) {
         1,
       );
       break;
+    case "ground": {
+      // low ground, rock on slopes and high up, and snow at the top where it can lie
+      const w = fbm(x * 1.3 + z * 0.3 + 20, z * 1.3 - y * 0.7 + 20, 4) - 0.47,
+        h = ly * 0.5 + 0.5 + w * 0.3,
+        p = Math.max(cl((0.74 - hy + w * 0.4) * 5, 0, 1), cl((h - M.rock) * 7, 0, 1)),
+        q = M.snow < 1 ? cl((h - M.snow) * 9, 0, 1) * cl((hy - 0.5) * 6, 0, 1) : 0,
+        // not quite the same color everywhere
+        l = 0.8 + 0.25 * noise(x * 9 + y * 5 + 40, z * 9 - y * 4 + 40) + 0.5 * w;
+      tr = (M.a[0] + (M.b[0] - M.a[0]) * p) * (1 - q) * l + M.c[0] * q;
+      tg = (M.a[1] + (M.b[1] - M.a[1]) * p) * (1 - q) * l + M.c[1] * q;
+      tb = (M.a[2] + (M.b[2] - M.a[2]) * p) * (1 - q) * l + M.c[2] * q;
+      return;
+    }
     case "own":
       if (o.mesh?.pic?.px) {
         texel(o.mesh.pic.px, hU, hV);
@@ -1258,6 +1368,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     bend = 1,
     blur = 0,
     rough = false,
+    fades = true, // in the haze
     wet = false, // clear water, which has its light already
     gs,
     r,
@@ -1393,8 +1504,9 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       }
     }
   } else {
-    const o = K.o[I],
+    const o = hO,
       M = o.m;
+    fades = !o.clear;
     tex(M, o);
     r = tr;
     g = tg;
@@ -1578,7 +1690,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       b += q;
     }
   }
-  const far = I == -2 ? Math.max(K.haze, 1) : K.o[I].clear ? 0 : K.haze;
+  const far = I == -2 ? Math.max(K.haze, 1) : fades ? K.haze : 0;
   if (far) {
     const f = 1 - Math.exp(-Math.pow((T * far) / 60, 1.5));
     r += (K.hz[0] - r) * f;

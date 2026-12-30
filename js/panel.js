@@ -160,61 +160,183 @@ function aimUI(F, n) {
     );
   });
 }
-// how to scatter; kept while the page is open
-const SCAT = { num: 20, vary: 0.5, lean: false, area: 10 };
 function scatterUI(F, n) {
-  const D = sec(F, "Scatter"),
-    s = (l, k, a, b, st) =>
-      slider(D, l, a, b, st, () => SCAT[k], (v) => (SCAT[k] = cl(v, a, k == "vary" ? b : b * 4)));
-  D.append(el("p", { textContent: "Spread copies of the selection over something else." }));
-  s("Copies", "num", 1, 100, 1);
-  s("Smaller ones", "vary", 0, 1, 0.05);
-  s("Floor area", "area", 2, 40, 0.5);
-  check(D, "Lean with the slope", () => SCAT.lean, (v) => (SCAT.lean = v));
+  const D = sec(F, "Scatter");
+  D.append(el("p", { textContent: "Spread copies of the selection over something else. They become one object, and you can change the number, size and pattern whenever you like." }));
   pickShape(
     D,
     "Scatter over",
     n,
     (A, name, on) => {
-      const B = bnds(n),
-        room = Math.floor((MAX_SHAPES - S.o.length) / n.length),
-        num = Math.min(Math.round(SCAT.num), room);
-      if (!canAdd(n.length)) return;
-      if (on && !on.some((o) => o.type != "fx")) return say("Choose something solid, not an effect.");
-      const [x, , z] = midB(B),
-        h = SCAT.area / 2,
-        out = scatter(
-          n,
-          B,
-          on,
-          A || [[x - h, 0, z - h], [x + h, 0, z + h]],
-          S.o.filter((o) => !on?.includes(o)),
-          { ...SCAT, num },
-        );
-      if (!out.length) return say("Found no room on " + name + ". Try a smaller shape.");
-      const g = newG();
-      toLayer(out.flat());
-      for (const o of out.flat()) {
-        Object.assign(o, { id: nid++, g, gn: "Scattered" });
-        delete o.at;
-        S.o.push(o);
-      }
-      say(
-        out.length + (out.length == 1 ? " copy" : " copies") + " on " + name +
-          (out.length < SCAT.num
-            ? num < SCAT.num ? ". The scene is full now." : ". There was no room for more."
-            : ". Undo and scatter again for another pattern."),
-      );
+      if (n.some(isScat)) return say("These are copies already. Select what they are copied from instead.");
+      if (n.length > MAX_KIT) return say("That is too much to copy. The limit is " + MAX_KIT + " shapes.");
+      const ground = on && solidOn(on);
+      if (on && !ground.length) return say("Choose something solid, not an effect.");
+      if (!canAdd(1)) return;
+      const o = newScat(n, ground);
+      toLayer([o]);
+      S.o.push(o);
+      plainPick();
+      sel = o.id;
+      say(countOf(o) + " on " + name + ". Change them under Shape. The first one is still where it was.");
+      later();
     },
     "The floor",
+  );
+}
+// what copies can stand on among the shapes a
+const solidOn = (a) => a.filter((q) => q.type != "fx" && !isScat(q)),
+  countOf = (o) => {
+    const { n, full } = spread(o);
+    return n.toLocaleString("en") + (n == 1 ? " copy" : " copies") + (full ? ", and no room for more" : "");
+  };
+// the settings of a scatter
+function scatUI(F, o) {
+  const q = o.scat,
+    on = pinned(o),
+    p = el("p", { textContent: countOf(o) + "." });
+  F.append(h2(nameOf(o)), p);
+  F.sy.push(() => (p.textContent = countOf(o) + "."));
+  slider(F, "Copies", 1, 1000, 1, () => q.num, (v) => (q.num = Math.round(cl(v, 1, MAX_COPIES))));
+  prop(F, "Size", [q], "size", [0.1, 4, 0.05], [0.05, 20]);
+  prop(F, "Smaller ones", [q], "vary", [0, 1, 0.05], [0, 1]);
+  slider(F, "Pattern", 1, 100, 1, () => q.v, (v) => (q.v = Math.round(cl(v, 1, 999))));
+  check(F, "Lean with the slope", () => q.lean, (v) => (q.lean = v));
+  F.append(h2("Paint where they stand"));
+  brushUI(F, o, "scat");
+  F.append(
+    el(
+      "div",
+      { className: "row" },
+      el("button", {
+        textContent: "Clear all",
+        onclick() {
+          q.mask = b64(new Uint8Array(MASK_N ** 2));
+          settle();
+          say("Everything is cleared. Press Let them grow, and paint where they should stand.");
+        },
+      }),
+      el("button", {
+        textContent: "Fill all",
+        disabled: !q.mask,
+        onclick() {
+          delete q.mask;
+          settle();
+          say("They stand everywhere again.");
+        },
+      }),
+    ),
+  );
+  F.append(h2("Place"));
+  if (on) F.append(el("p", { textContent: "They follow what they stand on, also when you change it." }));
+  else {
+    slider(F, "Sideways", -12, 12, 0.05, () => o.p[0], (v) => (o.p[0] = v));
+    slider(F, "Bottom", -2, 10, 0.05, () => o.p[1], (v) => (o.p[1] = v));
+    slider(F, "Depth", -8, 20, 0.05, () => o.p[2], (v) => (o.p[2] = v));
+    slider(F, "Area width", 1, 60, 0.5, () => o.s[0] * 2, (v) => (o.s[0] = cl(v, 0.5, 100) / 2));
+    slider(F, "Area length", 1, 60, 0.5, () => o.s[2] * 2, (v) => (o.s[2] = cl(v, 0.5, 100) / 2));
+    prop(F, "Turn (Y)", [o], "ry", [-180, 180, 1], [-360, 360]);
+  }
+  pickShape(
+    F,
+    "Move them to",
+    [o, ...onOf(o, S.o)],
+    (A, name, to) => {
+      const g = to && solidOn(to);
+      if (to && !g.length) return say("Choose something solid, not an effect.");
+      if (!to) {
+        const { c, h, ry } = spread(o).area;
+        Object.assign(o, { p: [c[0], 0, c[2]], s: h.map((v) => Math.max(v, 0.5)), ry });
+      }
+      q.on = g ? g.map((t) => t.id) : [];
+      say(countOf(o) + " on " + name + ".");
+    },
+    on && "The floor",
+  );
+  pickShape(F, "Copy this instead", [o, ...onOf(o, S.o)], (B, name, a) => {
+    if (a.some(isScat)) return say("Those are copies already.");
+    q.of = kitFrom(a, footOf(B));
+    say("They are copies of " + name + " now.");
+  });
+  F.append(
+    el("button", {
+      textContent: "Make separate shapes",
+      onclick() {
+        const L = spread(o);
+        if (S.o.length - 1 + L.n * q.of.length > MAX_SHAPES)
+          return say("That would be " + (L.n * q.of.length).toLocaleString("en") + " shapes, and a scene can hold 1,000. Choose fewer copies first.");
+        let g = newG();
+        const a = Array.from({ length: L.n }, (_, i) => {
+          const k = g++;
+          return q.of.map((t) => ({ ...copy(copyAt(L, i, t)), id: nid++, l: o.l, ...(q.of.length > 1 ? { g: k, gn: t.gn || "Copy" } : {}) }));
+        }).flat();
+        S.o = S.o.flatMap((t) => (t == o ? a : t));
+        unpick();
+        if (a.length) sel = a[0].id;
+        settle();
+        say("Now every copy can be moved by itself. Undo makes them one object again.");
+      },
+    }),
+  );
+}
+// several shapes that flow over in each other as one
+function meltButton(F, n) {
+  F.append(
+    el("button", {
+      textContent: "Melt together",
+      onclick() {
+        if (busy) return;
+        const wrong = n.find((o) => !canMelt(o));
+        if (wrong) return say((wrong.twist || wrong.curve ? "Bent or twisted shapes" : wrong.type == "mesh" ? "Models" : nameOf(wrong)) + " cannot melt. Choose round and simple shapes, such as balls and cylinders.");
+        if (n.length > MAX_MELT) return say("At most " + MAX_MELT + " shapes can melt together.");
+        const o = melted([cur(), ...n.filter((q) => q != cur())]),
+          at = S.o.indexOf(n[0]),
+          { g, gn } = n[0],
+          // still in a group if only some of its shapes melt
+          rest = g && S.o.some((q) => q.g == g && !n.includes(q));
+        o.l = n[0].l;
+        if (rest) Object.assign(o, { g, gn });
+        S.o.splice(at, 0, o);
+        S.o = S.o.filter((q) => !n.includes(q));
+        plainPick();
+        sel = o.id;
+        solo = !!rest;
+        settle();
+        say("Melted. Change how soft the joints are under Shape. It has the surface of the shape you selected first.");
+      },
+    }),
+    el("p", { textContent: "Balls, cylinders and other simple shapes flow softly over in each other, such as an arm in a shoulder." }),
+  );
+}
+function meltUI(F, o) {
+  F.append(h2("Melted shape"));
+  prop(F, "Softness", [o.melt], "soft", [0, 1, 0.01], [0, 1]);
+  slider(F, "Detail", 20, 80, 2, () => o.melt.fine, (v) => (o.melt.fine = Math.round(cl(v, 16, 96))));
+  F.append(
+    el("button", {
+      textContent: "Take apart",
+      onclick() {
+        const a = unmelt(o),
+          g = newG();
+        if (!hasRoom(a.length - 1)) return;
+        for (const q of a) Object.assign(q, { id: nid++, l: o.l, g: o.g || g, gn: o.gn || "Group" });
+        S.o = S.o.flatMap((q) => (q == o ? a : q));
+        plainPick();
+        sel = a[0].id;
+        settle();
+        say("The shapes are separate again, as a group.");
+      },
+    }),
   );
 }
 // puts copies in the scene, one list for each, and selects them; `first` too if it is given
 function addCopies(sets, first = []) {
   let g = newG();
   for (const c of sets) {
-    const map = {};
+    const map = {},
+      ids = new Map();
     for (const q of c) {
+      ids.set(q.id, nid);
       q.id = nid++;
       delete q.at; // or all the copies would meet
       if (solo) {
@@ -222,6 +344,7 @@ function addCopies(sets, first = []) {
         delete q.gn;
       } else if (q.g) q.g = map[q.g] ||= g++;
     }
+    remapOn(c, ids);
   }
   const all = sets.flat();
   toLayer(all);
@@ -241,7 +364,7 @@ function mirrorUI(F, n) {
       textContent: text,
       onclick() {
         if (!canAdd(n.length)) return;
-        if (n.some((o) => o.type == "land")) return say("Terrain cannot be mirrored.");
+        if (n.some((o) => o.type == "land" || isScat(o))) return say("Terrain and scattered copies cannot be mirrored.");
         const [k, at] = f();
         addCopies([mirrored(n, k, at)]);
         say("The mirror image is added and selected.");
@@ -345,7 +468,8 @@ function moveUI(F, n) {
     );
 }
 // how many of the triangles to keep, in %; kept while the page is open
-let keepTri = 50;
+let keepTri = 50,
+  keepLight = true; // and if they get a normal map
 function simpleUI(F, N) {
   const n = N.filter((o) => o.type == "mesh"),
     count = () => n.reduce((s, o) => s + MESH[o.mesh].n, 0);
@@ -353,7 +477,9 @@ function simpleUI(F, N) {
   const D = sec(F, "Simplify");
   D.append(el("p", { textContent: `${count().toLocaleString("en")} triangles now. Fewer make the file smaller and the view faster.` }));
   slider(D, "Keep, in %", 1, 95, 1, () => keepTri, (v) => (keepTri = cl(v, 1, 95)));
+  check(D, "Keep the details in the light", () => keepLight, (v) => (keepLight = v));
   D.append(
+    el("p", { textContent: "With this on, a model with 5,000 triangles can look like one with 100,000. The outline still gets simpler." }),
     el("button", {
       textContent: "Simplify",
       async onclick() {
@@ -361,7 +487,7 @@ function simpleUI(F, N) {
         say("Working …");
         await new Promise((r) => setTimeout(r, 30));
         const old = count(),
-          now = simplify(n, keepTri / 100);
+          now = simplify(n, keepTri / 100, keepLight);
         settle();
         say(
           `${now.toLocaleString("en")} triangles instead of ${old.toLocaleString("en")}.` +
@@ -379,6 +505,7 @@ function alignUI(F, n) {
     el("button", { textContent: "Cut the first with the others", onclick: cutSelected }),
     el("p", { textContent: "Makes a hole in the shape you selected first, where the others are. They disappear." }),
   );
+  meltButton(F, n);
   pick(F, "Line up", { "": "Choose …", ...EDGE }, () => "", (v) => {
     if (!v) return;
     const [k, e] = v.split(",").map(Number),
@@ -545,9 +672,39 @@ function turnUI(F, o) {
 }
 function landUI(F, o) {
   F.append(h2("Terrain"));
-  o.land ||= LAND();
-  prop(F, "Hills", [o.land], "n", [0.5, 8, 0.1], [0.5, 12]);
-  slider(F, "Variation", 1, 50, 1, () => o.land.v, (v) => (o.land.v = Math.round(cl(v, 1, 999))));
+  const L = (o.land ||= LAND()),
+    renew = () => ({ k: "hills", r: 0.5, ...L }); // terrain from older scenes becomes a new one
+  pick(F, "Kind", Object.fromEntries(Object.entries(LANDS).map(([k, q]) => [k, q.n])), () => L.k || "hills", (k) => {
+    const low = bnd(o)[0][1],
+      auto = o.mat.tex == "ground" || !L.k;
+    Object.assign(L, renew(), { k });
+    // as tall as this kind is, with the floor where it was
+    const h = Math.max((o.s[0] + o.s[2]) / 2, 0.5) * LANDS[k].tall;
+    o.p[1] = Math.max(low, o.p[1] - o.s[1]) + h;
+    o.s[1] = h;
+    if (auto) o.mat = groundMat(k);
+    say(LANDS[k].say || LANDS[k].n + ". Change Variation to get another one.");
+  });
+  prop(F, "Hills", [L], "n", [0.5, 8, 0.1], [0.5, 12]);
+  slider(F, "Roughness", 0, 1, 0.01, () => L.r ?? 0.5, (v) => Object.assign(L, renew(), { r: cl(v, 0, 1) }));
+  slider(F, "Variation", 1, 50, 1, () => L.v, (v) => (L.v = Math.round(cl(v, 1, 999))));
+  check(F, "Automatic grass, rock and snow", () => o.mat.tex == "ground", (v) => {
+    o.mat = v ? groundMat(L.k || "hills") : copy(MATS.Leaves);
+    panel();
+  });
+  F.append(h2("Paint the terrain"));
+  brushUI(F, o, "land");
+  if (L.h)
+    F.append(
+      el("button", {
+        textContent: "Remove the painting",
+        onclick() {
+          delete L.h;
+          settle();
+          say("The terrain is as it was before you painted.");
+        },
+      }),
+    );
 }
 function onTop(F, n) {
   pickShape(F, "Place on", n, (A) => {
@@ -828,10 +985,22 @@ function materialUI(T, a, own) {
     all = (k) => (v) => {
       for (const q of a) q[k] = v;
     };
-  pick(T, "Pattern", own ? { ...opt, own: name } : opt, () => M.tex, all("tex"));
+  pick(T, "Pattern", own ? { ...opt, own: name } : opt, () => M.tex, (v) => {
+    for (const q of a) {
+      // the colors of the ground come with it
+      if (v == "ground" && q.tex != v) Object.assign(q, groundMat("mountains"));
+      q.tex = v;
+    }
+  });
+  const ground = M.tex == "ground";
   if (M.tex == "image" && !M.src) T.append(el("p", { textContent: "Choose an image below to fill the shape." }));
-  color(T, "Color", () => M.a, all("a"));
-  if (!ONE_COLOR.includes(M.tex)) color(T, "Color 2", () => M.b, all("b"));
+  color(T, ground ? "Low ground" : "Color", () => M.a, all("a"));
+  if (!ONE_COLOR.includes(M.tex)) color(T, ground ? "Slopes and rock" : "Color 2", () => M.b, all("b"));
+  if (ground) {
+    color(T, "Tops and snow", () => M.c || "#f4f8ff", all("c"));
+    prop(T, "Rock from", a, "rock", [0, 1, 0.01], [0, 1], 0.5);
+    prop(T, "Snow from", a, "snow", [0, 1, 0.01], [0, 1], 0.8);
+  }
   if ((M.tex != "plain" && M.tex != "own") || (M.bump || "none") != "none") prop(T, "Density", a, "k", [0.2, 5, 0.05]);
   prop(T, "Reflection", a, "refl", [0, 1, 0.01], [0, 1]);
   prop(T, "Transparency", a, "glass", [0, 0.98, 0.01], [0, 1]);
@@ -845,6 +1014,8 @@ function materialUI(T, a, own) {
   slider(D, "Bend light", 1, 2.5, 0.01, () => M.bend || BEND, (v) => all("bend")(cl(v, 1, 3)));
   prop(D, "Neon flicker", a, "flick", [0, 1, 0.05], [0, 1]);
 }
+// the materials of shape o, which are those of what is copied for a scatter
+const matsOf = (o) => (isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
 // one shape
 function shapeUI(F, o, N) {
   const lo = () => bnd(o)[0][1],
@@ -867,7 +1038,9 @@ function shapeUI(F, o, N) {
     lightUI(F, N);
     keepUI(F, N);
   }
+  if (o.type == "scat") return scatUI(F, o);
   if (o.type == "land") landUI(F, o);
+  if (o.type == "melt") meltUI(F, o);
   if (o.type == "turn") turnUI(F, o);
   if (o.type == "tube" || o.type == "rbox") {
     F.append(h2(TY[o.type]));
@@ -979,6 +1152,10 @@ function worldUI(Q) {
 }
 function panel() {
   fid = 0;
+  if (brush && !selO().some((q) => q.id == brush.id)) {
+    brush = brushAt = null;
+    view.classList.remove("brush");
+  }
   list();
   const o = cur(),
     [F, T, Q, X, Y, Z] = ["ff", "ft", "fw", "fo", "fr", "fs"].map($);
@@ -1021,8 +1198,8 @@ function panel() {
   if (o) {
     if (N.length == 1) shapeUI(F, o, N);
     if (!solid) T.append(el("p", { textContent: "Effects have their own colors in the Shape tab." }));
-    else materialUI(T, [solid.mat, ...N.map((q) => q.mat)], N.some((q) => q.mesh && MESH[q.mesh].pic));
-    if (solid || N.length > 1) {
+    else materialUI(T, [...matsOf(solid), ...N.flatMap(matsOf)], N.some((q) => q.mesh && MESH[q.mesh].pic));
+    if ((solid || N.length > 1) && !N.some(isScat)) {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
       lightUI(L, N);
@@ -1033,11 +1210,11 @@ function panel() {
         });
     }
     if (solid) {
-      check(T, "No haze on this shape", () => !!solid.clear, (v) => flag("clear", v));
+      if (!N.some(isScat)) check(T, "No haze on this shape", () => !!solid.clear, (v) => flag("clear", v));
       pickShape(T, "Copy surface from", N, (B, name, a) => {
         const from = a.find((q) => q.type != "fx");
         if (!from) return say("Effects have no surface to copy.");
-        wear(from.mat);
+        wear(matsOf(from)[0] || from.mat);
         say("Surface copied from " + name + ".");
       });
     }
@@ -1082,6 +1259,7 @@ function panel() {
   outUI(Z, "File type", "type");
   const D = sec(Y, "Quality", "More render settings");
   outUI(D, "Speed", "smart");
+  outUI(D, "Models far away", "far");
   outUI(D, "Smooth edges", "aa");
   outUI(D, "Reflections", "deep");
   outUI(D, "Dithering", "dither");
@@ -1155,7 +1333,10 @@ function wear(M) {
   if (!cur()) return say("Select a shape first.");
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
-  for (const q of selO()) q.mat = copy(M);
+  for (const q of selO()) {
+    if (!isScat(q)) q.mat = copy(M);
+    else for (const t of q.scat.of) t.mat = copy(M);
+  }
   panel();
   change();
 }

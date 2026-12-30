@@ -261,7 +261,7 @@ function cutShape(o, by) {
   const T = facesToTris(a);
   if (!T.v.length) return null;
   const k = copy(o);
-  for (const s of ["twist", "curve", "edge", "turn", "land", "at", "glb"]) delete k[s];
+  for (const s of ["twist", "curve", "edge", "turn", "melt", "land", "at", "glb"]) delete k[s];
   if (k.type != "mesh") k.n = TY[k.type];
   k.type = "mesh";
   wearTris(k, T.v, uv ? T.uv : null, uv ? MESH[o.mesh].pic.src : null);
@@ -272,7 +272,7 @@ function cutSelected() {
   const [first, ...rest] = units(selO()).sort((a, b) => b.includes(cur()) - a.includes(cur())),
     by = rest.flat();
   if (busy) return;
-  if ([...first, ...by].some((o) => o.type == "fx")) return say("Effects cannot cut or be cut.");
+  if ([...first, ...by].some((o) => o.type == "fx" || isScat(o))) return say("Effects and scattered copies cannot cut or be cut.");
   let n = 0;
   try {
     const to = new Map();
@@ -426,14 +426,19 @@ function fewer(P, uv, goal) {
   const live = T.filter((t) => !t.dead);
   return { v: live.flatMap((t) => t.v.flatMap((k) => pts[k].p)), uv: uv && live.flatMap((t) => t.uv.flat()) };
 }
-// the models in n with a share of their triangles, from 0 to 1. Gives the new number.
-function simplify(n, share) {
+// The models in n with a share of their triangles, from 0 to 1. Gives the new number. With `keep`
+// they get a normal map, so the light still shows the details.
+function simplify(n, share, keep) {
   let sum = 0;
   for (const o of n) {
     const M = MESH[o.mesh],
       f = o.s.map((v, i) => v / M.dim[i]),
-      T = fewer(M.P.map((v, i) => v * M.dim[i % 3]), M.uv, Math.max(4, Math.round(M.n * share)));
+      P = M.P.map((v, i) => v * M.dim[i % 3]),
+      T = fewer(P, M.uv, Math.max(4, Math.round(M.n * share)));
+    // several shapes can share a model, but they may be stretched in different ways
+    const map = keep && T.v.length < P.length ? nmBake(T.v, M, M.dim) : null;
     wearTris(o, T.v.map((v, i) => v * f[i % 3]), T.uv, M.pic?.src);
+    if (map) MESH[o.mesh].nm = nmFit(map, f.map((v, i) => (v * MESH[o.mesh].dim[i]) / o.s[i]));
     sum += MESH[o.mesh].n;
   }
   return sum;

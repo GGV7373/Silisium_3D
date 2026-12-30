@@ -290,6 +290,24 @@ function meshHit(M, ox, oy, oz, dx, dy, dz, max, any) {
     mU = uv[j] * w + uv[j + 2] * bu + uv[j + 4] * bv;
     mV = uv[j + 1] * w + uv[j + 3] * bu + uv[j + 5] * bv;
   }
+  if (M.nm) {
+    // from the picture of a finer model
+    nmRead(M.nm, bt / 9, bu, bv);
+    // but never facing away where the simple model faces the eye, or it would look like the inside
+    const s = [0, 1, 2].map((c) => (N[bt + c] * w + N[bt + 3 + c] * bu + N[bt + 6 + c] * bv) / 258),
+      a = (nx * dim[0] * dx + ny * dim[1] * dy + nz * dim[2] * dz),
+      b = s[0] * dim[0] * dx + s[1] * dim[1] * dy + s[2] * dim[2] * dz;
+    if (b && a / b < 0.05) {
+      const f = 0.05 - a / b;
+      nx += s[0] * f;
+      ny += s[1] * f;
+      nz += s[2] * f;
+    }
+    nx *= dim[0];
+    ny *= dim[1];
+    nz *= dim[2];
+    return best;
+  }
   // hit() makes it 1 long
   nx = (N[bt] * w + N[bt + 3] * bu + N[bt + 6] * bv) * dim[0];
   ny = (N[bt + 1] * w + N[bt + 4] * bu + N[bt + 7] * bv) * dim[1];
@@ -515,12 +533,13 @@ function readSTL(b) {
 function usedMesh() {
   const out = {},
     first = new Map();
-  for (const { mesh: k } of S.o) {
+  for (const { mesh: k } of S.o.flatMap((o) => (o.scat ? o.scat.of : o))) {
     if (!k || out[k]) continue;
     const M = MESH[k],
       s = M.skin;
     // the text is kept, since the scene is saved after every change
     out[k] = { d: M.dim, q: (M.t ||= b64(M.q)) };
+    if (M.nm) out[k].n = M.nm.t ||= b64(nmPack(M.nm));
     if (!s) continue;
     Object.assign(out[k], { u: (s.t ||= b64(s.u)), k: s.k, t: first.get(s.pic) || s.pic.src });
     if (!first.has(s.pic)) first.set(s.pic, k);

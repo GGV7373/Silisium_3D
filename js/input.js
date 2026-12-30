@@ -137,7 +137,7 @@ const w2 = (e, v) => {
 };
 // makes K ready and returns the ray under the pointer
 function aimRay(e, v, on = canPick()) {
-  K = comp({ w: S.w, o: on });
+  K = comp({ w: S.w, o: on, all: S.o });
   if (v == "p") {
     const c = cc();
     if (K.fl == "clear") K.fl = "none"; // what is under clear water can be picked too
@@ -156,7 +156,7 @@ function at(e, v) {
     // what the side views do not show cannot be pressed either
     r = aimRay(e, v, v != "p" && onlySel && n.length ? canPick().filter((o) => n.includes(o)) : canPick());
   hit(...r);
-  return hI < 0 ? hitFx(...r, hT) : K.o[hI].id;
+  return hI < 0 ? hitFx(...r, hT) : hO.id;
 }
 // Bullet holes: while `shoot` is on, a click on a shape makes one. The hole joins the
 // group of the shape, so they move together. False if the click missed.
@@ -218,7 +218,13 @@ function endPlace(ok) {
   $("ff").sync?.();
   say(ok ? "Placed. Change the color, amount and more under Shape." : "Left where it was.");
 }
-view.addEventListener("pointerleave", () => placing && !pt.size && placeTo(null));
+view.addEventListener("pointerleave", () => {
+  if (placing && !pt.size) placeTo(null);
+  if (brush && !pt.size) {
+    brushAt = null;
+    overlay();
+  }
+});
 // using anything outside the picture stops it
 addEventListener("pointerdown", (e) => placing && !view.contains(e.target) && !$("fly").contains(e.target) && endPlace(false), true);
 const ppu = (v) => OC[v].clientHeight / 2 / OV.s;
@@ -257,7 +263,7 @@ function begin() {
     T = [[], [[0, false]], []],
     sn = new Set();
   for (const o of inView())
-    if (o.type != "fx" && !k.has(o) && !(o.g && !solo && sn.has(o.g))) {
+    if (o.type != "fx" && !isScat(o) && !k.has(o) && !(o.g && !solo && sn.has(o.g))) {
       sn.add(o.g);
       const b = o.g && !solo ? bnds(S.o.filter((q) => q.g == o.g)) : bnd(o);
       for (let i = 0; i < 3; i++)
@@ -307,6 +313,12 @@ view.addEventListener("pointerdown", (e) => {
   }
   if (pt.size > 2) return;
   pane = v;
+  if (brush && !e.button && brushStart(e, v)) {
+    mode = "brush";
+    grab = null;
+    mv = true; // so letting go makes an undo step
+    return;
+  }
   const n = selO(),
     h = at(e, v);
   mode = v == "p" ? "orbit" : "pan";
@@ -330,7 +342,7 @@ view.addEventListener("pointerdown", (e) => {
     mode = "spin";
     return;
   }
-  if (n.length && !multi && !e.ctrlKey) {
+  if (n.length && !multi && !e.ctrlKey && !n.every((o) => pinned(o))) {
     begin();
     if (v != "p") {
       const [a, b] = AX[v],
@@ -375,8 +387,17 @@ view.addEventListener("pointermove", (e) => {
     if (v) placeAt(e, v);
     return;
   }
+  if (brush && !pt.size) {
+    const v = paneOf(e);
+    brushAt = v && brushHit(e, v);
+    return overlay();
+  }
   if (!pt.has(e.pointerId)) return;
   pt.set(e.pointerId, e);
+  if (mode == "brush") {
+    brushAt = brushHit(e, pane) || brushAt;
+    return;
+  }
   if (mode == "zoom") {
     if (pt.size < 2) return;
     const [a, b] = [...pt.values()],
@@ -410,8 +431,14 @@ view.addEventListener("pointermove", (e) => {
     // dragging a shape that is not selected selects and moves it
     select(grab);
     grab = null;
-    begin();
-    mode = "move";
+    if (selO().every((o) => pinned(o))) {
+      // it stands where its ground is, so the view turns instead
+      say("These copies follow what they stand on. Move that to move them.");
+      mode = "orbit";
+    } else {
+      begin();
+      mode = "move";
+    }
   }
   if (mode == "orbit") {
     S.cam.yaw = ((S.cam.yaw + dx * 0.35 + 540) % 360) - 180;
@@ -542,20 +569,21 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!busy && !mv && !e.button && !["zoom", "axis"].includes(mode) && e.type == "pointerup") {
+  if (!busy && !mv && !e.button && !["zoom", "axis", "brush"].includes(mode) && e.type == "pointerup") {
     if (placing) {
       placeAt(e, pane);
       endPlace(true);
     } else select(at(e, pane), e.ctrlKey || e.metaKey);
   }
   const m = mode;
+  stroke = null;
   if (!pt.size) {
     mode = "";
     dr = null;
   } else mode = "zoom";
   if (mv) {
     commit();
-    if (["move", "size", "axis", "spin"].includes(m)) panel();
+    if (["move", "size", "axis", "spin", "brush"].includes(m)) panel();
     else $("secCamera")?.sync?.();
     touch();
   }
@@ -570,7 +598,7 @@ view.addEventListener("mousedown", (e) => {
   if (e.button == 1) e.preventDefault();
 });
 view.addEventListener("dblclick", (e) => {
-  if (!shoot && !busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
+  if (!shoot && !brush && !busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
 });
 view.addEventListener(
   "wheel",
@@ -607,6 +635,7 @@ addEventListener("keydown", (e) => {
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
   if (k == "escape" && shoot) return holeB.click();
+  if (k == "escape" && brush) return setBrush();
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
   flyFast = e.shiftKey;
   if (plain && Object.hasOwn(FLY, k)) return hold(k);

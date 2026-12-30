@@ -21,6 +21,7 @@ const TX = {
   fire: "Fire",
   lava: "Lava",
   image: "Custom image",
+  ground: "Grass, rock and snow", // by height and slope, with a third color
   own: "From model", // the texture that came with a model
 };
 // surfaces that look rough without more triangles; see height() in raytracer.js
@@ -47,6 +48,8 @@ const TY = {
   dome: "Half ball",
   rbox: "Round box",
   turn: "Turned shape",
+  melt: "Melted shape", // shapes that flow over in each other, see melt.js
+  scat: "Scatter", // many copies as one object, see scatter.js
 };
 // how much see-through materials bend light: 1 = not at all, water 1.33, diamond 2.4
 const BEND = 1.35;

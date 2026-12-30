@@ -112,6 +112,16 @@
 - [x] **Floating shapes**: tiny chrome balls, cones and cubes hanging in the air (small)
 - [x] **Underwater**: bubbles, light rays and drifting specks in one button (medium)
 
+## Large scenes
+
+- [x] ⭐ **Scatter as one object**: change number, size and pattern afterwards, and the copies follow the terrain (large)
+- [x] **Light to work with**: copies are boxes in the side views, and simpler in the preview (small)
+- [x] **Easier terrain**: ready-made kinds, Roughness, and automatic grass, rock and snow (medium)
+- [x] **Paint with the mouse**: the terrain, and where trees grow (large)
+- [x] ⭐ **Normal maps**: a simplified model keeps its details in the light (medium)
+- [x] ⭐ **Melt together**: round shapes flow over in each other (medium)
+- [x] **Simpler models far away**: by themselves, where nobody can see it (small)
+
 ## Easier to use
 
 - [x] ⭐ **Layers in their own tab**: Position and Size are at the top of Shape (medium)

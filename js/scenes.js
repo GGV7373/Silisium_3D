@@ -308,6 +308,7 @@ let S,
     scale: 2,
     sharp: true, // draw every pixel, instead of blocks of scale x scale
     aa: 2, // edge smoothing
+    far: 1, // simpler models where nobody can see it, see lighter()
     smart: 0, // fewer rays where the picture is even, blurry or far away
     deep: 5, // how many times light bounces between mirrors and glass
     cols: 256, // 0 = all colors
@@ -337,6 +338,7 @@ const OPT = {
   size: SIZES,
   scale: { 1: "Tiny", 2: "Standard", 3: "Large", 4: "Extra large", 6: "Huge" },
   aa: { 1: "Off", 2: "Standard", 4: "Extra smooth", 8: "Smoothest, slow" },
+  far: { 1: "Simpler, not visible", 0: "Full detail" },
   smart: { 0: "Full detail", 1: "Smart, faster" },
   deep: { 0: "Off, fastest", 1: "One", 2: "Two", 5: "Standard", 8: "Extra deep" },
   cols: { 256: "256, like in 1990", 64: "64", 32: "32", 16: "16", 8: "8", 4: "4", 0: "All" },

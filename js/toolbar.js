@@ -125,11 +125,11 @@ const basic = [
       if (t == "land") {
         const s = [3, 0.7, 3],
           [X, Z] = spot([s.map((v) => -v), s]),
-          o = O(t, [X, s[1], Z], s, "Leaves");
+          o = O(t, [X, s[1], Z], s, groundMat("hills"));
         // new hills every time
-        o.land = { ...LAND(), v: 1 + Math.floor(Math.random() * 50) };
+        o.land = { ...LAND(), k: "hills", r: 0.5, v: 1 + Math.floor(Math.random() * 50) };
         if (!insert([o])) return;
-        return say("Terrain added. Change the hills under Shape, and use Scatter to put things on it.");
+        return say("Terrain added. Under Shape you can choose mountains, dunes and more, or paint with the mouse.");
       }
       const s =
           t == "torus"
@@ -286,7 +286,7 @@ const spot = (
 ) => {
   const y = (S.cam.yaw * PI) / 180,
     d = S.cam.dist * 0.8 - S.cam.dist,
-    b = S.o.filter((o) => o.type != "fx").map(bnd);
+    b = S.o.filter((o) => o.type != "fx" && !isScat(o)).map(bnd);
   for (let i = 0; i < 40; i++) {
     const k = (i % 2 ? 1 : -1) * Math.ceil((i % 8) / 2) * 1.75,
       f = d + Math.floor(i / 8) * 1.75,
@@ -476,6 +476,13 @@ $("back").onclick = () => {
 const del = () => {
     if (!cur()) return;
     const D = selO();
+    // copies that stood on it stay in the same area, but on the floor
+    for (const o of S.o) {
+      if (D.includes(o) || !pinned(o) || onOf(o, S.o).some((q) => !D.includes(q))) continue;
+      const { c, h, ry } = spread(o).area;
+      Object.assign(o, { p: [c[0], 0, c[2]], s: h.map((v) => Math.max(v, 0.1)), ry });
+      o.scat.on = [];
+    }
     S.o = S.o.filter((o) => !D.includes(o));
     unpick();
     settle();
@@ -495,7 +502,7 @@ $("del").onclick = del;
 $("dup").onclick = dup;
 $("drop").onclick = () => {
   const n = selO();
-  if (!n.length) return;
+  if (!n.length || n.every((o) => pinned(o))) return;
   move(n, 0, -bnds(n)[0][1], 0);
   panel();
   change();

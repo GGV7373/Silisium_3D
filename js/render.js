@@ -51,6 +51,8 @@ async function render(film, area) {
   };
   K = comp(S, true);
   setScene(0);
+  // ponytail: not while shapes move, since one that is far away may come close
+  if (OUT.far && !moving) K = lighter(K, cs, H);
   K.bare = z.bare = bare;
   z.width = w * px;
   z.height = h * px;
@@ -137,7 +139,7 @@ async function render(film, area) {
     }
     drawn(f, n);
   };
-  const meshes = moving ? [...new Set(K.o.map((o) => o.mesh).filter(Boolean))] : [],
+  const meshes = moving ? meshesOf(K) : [],
     sceneAt = (f) => {
       setScene(f);
       return pack(K, meshes);
@@ -421,7 +423,7 @@ function addFlare(im, c, power, onlySun) {
       const q = L.p.map((v, k) => (v - c.e[k]) / L.far + (i ? 0.006 * (C(i * 0.785) * c.R[k] + Si(i * 0.785) * c.U[k]) : 0)),
         l = Math.hypot(...q);
       hit(...c.e, ...q.map((v) => v / l));
-      if (hT >= L.far * 0.99 || (hI >= 0 && K.o[hI].lit)) see += 1 / 9;
+      if (hT >= L.far * 0.99 || (hI >= 0 && hO.lit)) see += 1 / 9;
     }
     const [u, v] = at,
       s = power * see * Math.min(top / 4, 1) * cl((1.3 - Math.max(Math.abs(u), Math.abs(v))) / 0.3, 0, 1) * (L.sun ? 1 : 1 / (1 + (L.far / 25) ** 2));
@@ -482,7 +484,7 @@ function addGlints(im, hot, c, power) {
       y = (k / W) | 0;
     // only on something shiny, not on glowing shapes or sparks
     if (!hit(...c.e, ...ray(c, ((x + 0.5) / W) * 2 - 1, 1 - ((y + 0.5) / H) * 2)) || hI < 0) continue;
-    const M = K.o[hI].m;
+    const M = hO.m;
     if (M.gloss >= 0.8 && M.refl >= 0.1 && !M.glow) spots.push({ x, y, n: a.length });
   }
   spots.sort((p, q) => q.n - p.n);

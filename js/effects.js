@@ -1399,7 +1399,10 @@ const fxObj = (k) =>
   Object.assign(O("fx", [0, FX[k].size[1] / 2, 0], FX[k].size.map((v) => v / 2), "Plastic"), {
     fx: fx0(k),
   });
-const nameOf = (o) => (o.type == "fx" ? FX[o.fx.k].n : TY[o.type]);
+const nameOf = (o) =>
+  o.type == "fx" ? FX[o.fx.k].n : o.scat ? "Scattered " + kitName(o.scat.of).toLowerCase() : TY[o.type];
+// what is copied by a scatter
+const kitName = (a) => (a.length > 1 && a[0].gn) || a[0].n || nameOf(a[0]);
 // numbers per particle: x, y, z, radius, red, green, blue, strength, kind
 const PN = 9;
 // All particles of an effect in world coordinates, with colors lit by `light`

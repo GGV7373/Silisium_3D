@@ -63,7 +63,7 @@
     for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)
-      if (!["mesh", "fx", "land"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+      if (!["mesh", "fx", "land", "scat", "melt"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
     cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
     // the preview has no shapes in its reflections, so the floor must not mirror the ball
@@ -75,6 +75,21 @@
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
     cases["lamp settings"] = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 2, lc: "#ff2040", reach: 7 }]];
     cases["own sky"] = [{ sky: "own", top: "#102030", mid: "#a03060", low: "#ffd080", sunc: "#80ffc0", sunp: 1.6 }, three(mat())];
+    // copies, terrain, a melted shape and a normal map
+    const kit = [O("box", [0, 0.4, 0], [0.3, 0.4, 0.3], mat({ tex: "stripes" }), 20), O("sphere", [0, 0.9, 0], [0.3, 0.2, 0.3], mat())];
+    cases.copies = [{}, [{ ...O("scat", [0, 0, 1], [3, 1, 2], mat()), scat: { ...SCAT(), num: 12, of: kit, size: 1.4 } }]];
+    for (const k in LANDS) cases["terrain " + k] = [{ sky: "day", salt: 60 }, [{ ...O("land", [0, 0.7, 1], [3, 0.7, 2.5], groundMat(k), 20), land: { k, v: 2, n: 2, r: 0.3 } }]];
+    cases.melted = [{}, [melted([O("sphere", [-0.7, 1.2, 0], [0.8, 0.8, 0.8], mat()), O("cyl", [0.6, 1.2, 0], [0.5, 0.9, 0.5], mat(), 0, 30)])]];
+    {
+      const o = melted([O("torus", [0, 1.2, 0], [1.2, 0.3, 1.2], mat(), 0, 60), O("sphere", [0, 1.2, 0], [0.8, 0.8, 0.8], mat())]),
+        M = made(o);
+      wearTris(o, Array.from(M.P, (v, i) => v * o.s[i % 3]), null);
+      o.type = "mesh";
+      delete o.melt;
+      simplify([o], 0.15, true);
+      check(MESH[o.mesh].nm, "no normal map");
+      cases["normal map"] = [{}, [o]];
+    }
     cases["bent shape"] = [{}, [{ ...O("box", [0, 1.4, 0], [0.5, 1.3, 0.5], mat()), twist: 90, curve: 40 }]];
     for (const k of ["smoke", "sparks", "confetti", "bubbles"]) cases["effect " + k] = [{}, [fxObj(k)]];
     if (GLS?.ok) {
@@ -372,6 +387,152 @@
       }
       check(turns >= 8 && turns % 2 == 0, "the letters are not separate: " + turns);
     }
+    // scatter: one object that follows the terrain, and can be changed, painted and split up
+    fresh([]);
+    press("Terrain", $("add"));
+    check(S.o[0].land.k == "hills" && S.o[0].mat.tex == "ground", "new terrain has no kind or no ground colors");
+    Object.assign(S.o[0], { p: [0, 0.5, 0], s: [4, 0.5, 4] });
+    S.o[0].land.v = 3;
+    const choose = (box, text, value) => {
+        const s = [...box.querySelectorAll(".f")].find((f) => f.textContent.startsWith(text)).querySelector("select");
+        s.value = value ?? [...s.options].at(-1).value;
+        s.dispatchEvent(new Event("change"));
+      },
+      slide = (box, text, v) => {
+        const i = [...box.querySelectorAll(".f")].find((f) => f.textContent.startsWith(text)).querySelector("input");
+        i.value = v;
+        i.dispatchEvent(new Event("input"));
+      };
+    panel();
+    choose($("ff"), "Kind", "dunes");
+    check(S.o[0].land.k == "dunes" && Math.abs(bnd(S.o[0])[0][1]) < 1e-6, "the kind of terrain does not change, or it leaves the floor");
+    slide($("ff"), "Roughness", 0.8);
+    check(S.o[0].land.r == 0.8, "Roughness does nothing");
+    const rocks = build("Pine", 2);
+    for (const q of rocks) q.p = [q.p[0] * 0.3 + 20, q.p[1] * 0.3, q.p[2] * 0.3];
+    for (const q of rocks) q.s = q.s.map((v) => v * 0.3);
+    S.o.push(...rocks);
+    sel = rocks[0].id;
+    panel();
+    commit();
+    un.length = 0;
+    choose($("ff"), "Scatter over", S.o[0].id);
+    commit();
+    {
+      const q = cur(),
+        L = () => spread(q);
+      check(isScat(q) && S.o.length == 2 + rocks.length && un.length == 1, "scatter is not one object and one undo step");
+      check(pinned(q) && L().n == 40, "wrong number of copies: " + L().n);
+      const y = L().at[1];
+      slide($("ff"), "Copies", 90);
+      check(L().n > 60 && $("ff").textContent.includes(L().n + " copies"), "Copies does nothing");
+      S.o[0].s[1] *= 2;
+      S.o[0].p[1] *= 2;
+      check(Math.abs(L().at[1] - y) > 1e-3, "the copies do not follow the terrain");
+      // a click on a copy selects them all, and a drag does not move them
+      const top = [0, 1, 2].map((k) => L().at[k]);
+      S.cam.pitch = 50;
+      sel = null;
+      click(where([top[0], top[1] + 0.25 * L().at[3], top[2]]));
+      check(cur() == q, "a click does not select the copies");
+      check(!arrows().length && !canSize([q]), "copies on terrain have handles");
+      // the preview draws them, also when they are many
+      const seen = () => {
+        GLS.draw(quick(inView()), cam(S.cam, 4 / 3));
+        const g = pic2.getContext("2d");
+        g.drawImage(glc, 0, 0, 320, 240);
+        return g.getImageData(0, 0, 320, 240).data;
+      };
+      if (GLS?.ok) {
+        const a = seen();
+        q.off = true;
+        const b = seen();
+        delete q.off;
+        q.scat.num = 1000;
+        const c = seen(),
+          off = (p, r) => p.reduce((s, v, i) => s + (Math.abs(v - r[i]) > 20), 0);
+        check(off(a, b) > 300 && off(c, a) > 300, `the preview does not show the copies: ${off(a, b)}, ${off(c, a)}`);
+        q.scat.num = 90;
+      }
+      // saved and opened again, with new ids
+      S.o.reverse();
+      const k = clean(copy(S)),
+        z = k.o.find(isScat);
+      check(k.o.find((o) => o.id == z.scat.on[0])?.type == "land" && z.scat.of.length == rocks.length, "a saved scatter loses its terrain");
+      check(spread(z, k.o).n == L().n, "a saved scatter looks different");
+      S.o.reverse();
+      // painting away and back
+      const all = L().n;
+      sel = q.id;
+      panel();
+      press("Clear away");
+      BR.size = 2;
+      const [x, z0] = [0, 0],
+        spot = where([x, S.o[0].p[1], z0]);
+      point("pointermove", spot);
+      check(brushAt && brushRing().length == 49, "the brush does not show");
+      point("pointerdown", spot);
+      point("pointerup", spot);
+      check(L().n < all && q.scat.mask, "nothing is cleared away");
+      press("Let them grow");
+      BR.size = 3; // the edge of the brush is soft
+      point("pointerdown", spot);
+      point("pointerup", spot);
+      check(L().n == all, `they do not grow back: ${L().n} of ${all}`);
+      key("Escape");
+      check(!brush, "Esc does not stop the brush");
+      press("Clear all");
+      check(L().n == 0, "Clear all leaves copies");
+      press("Fill all");
+      check(L().n == all, "Fill all does not bring them back");
+      // on the floor when the terrain is deleted
+      sel = S.o[0].id;
+      del();
+      check(!pinned(q) && L().n > 0 && Math.abs(L().at[1]) < 1e-9, "the copies do not land on the floor");
+      sel = q.id;
+      q.scat.num = 5;
+      panel();
+      press("Make separate shapes");
+      check(!S.o.some(isScat) && S.o.length == rocks.length * 6, "the copies are not separate");
+    }
+    // raising and lowering terrain
+    fresh([]);
+    press("Terrain", $("add"));
+    Object.assign(S.o[0], { p: [0, 0.5, 0], s: [4, 0.5, 4], land: { k: "plain", v: 1, n: 3, r: 0.5 } });
+    S.cam.pitch = 45;
+    commit();
+    un.length = 0;
+    panel();
+    press("Raise");
+    {
+      const at = where([0, 0.05, 0]),
+        high = () => landY(landHeights(S.o[0].land), 0, 0),
+        y = high();
+      point("pointerdown", at);
+      check(await until(() => high() > y + 0.6, 4000), "the terrain does not rise while the button is down");
+      point("pointerup", at);
+      const up = high();
+      check(up > y + 0.5 && un.length == 1, "raising is not one undo step");
+      check(clean(copy(S)).o[0].land.h == S.o[0].land.h, "the painting is lost when saving");
+      press("Lower");
+      const p2 = where([0, S.o[0].p[1] + up * S.o[0].s[1], 0]);
+      point("pointerdown", p2);
+      point("pointerup", p2);
+      check(high() < up, "the terrain is not lowered");
+      press("Remove the painting");
+      check(!S.o[0].land.h && Math.abs(high() - y) < 1e-6, "the painting is not removed");
+      key("Escape");
+    }
+    // melting
+    fresh([O("sphere", [-0.6, 1, 0], [0.7, 0.7, 0.7], "Gold"), O("cyl", [0.5, 1, 0], [0.4, 0.8, 0.4], "Marble")]);
+    sel = S.o[0].id;
+    ms.add(S.o[1].id);
+    panel();
+    press("Melt together");
+    check(S.o.length == 1 && S.o[0].type == "melt" && S.o[0].mat.a == MATS.Gold.a && un.length == 1, "the shapes do not melt");
+    check(clean(copy(S)).o[0]?.melt.of.length == 2, "a melted shape is lost when saving");
+    press("Take apart");
+    check(S.o.length == 2 && S.o[1].type == "cyl" && Math.abs(S.o[1].p[0] - 0.5) < 1e-6 && Math.abs(S.o[1].s[1] - 0.8) < 1e-6, "the shapes do not come apart");
     // cutting a hole, and making the result simpler
     fresh([O("box", [0, 1, 0], [1, 1, 1], "Marble"), O("sphere", [0, 1, -1], [0.7, 0.7, 0.7], "Gold")]);
     sel = S.o[0].id;
@@ -429,6 +590,7 @@
     render();
     check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the transparent render does not finish");
     const q = pic2.getContext("2d");
+    q.clearRect(0, 0, 320, 240);
     q.drawImage($("res"), 0, 0);
     const [sky, box] = [[4, 4], [100, 120]].map(([x, y]) => q.getImageData(x, y, 1, 1).data[3]);
     check(sky < 40 && box == 255, `the background is not transparent: ${sky}, ${box}`);

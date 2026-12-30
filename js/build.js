@@ -1,5 +1,5 @@
 "use strict";
-// ---------- building tools: triangles, bend and twist, terrain, scatter ----------
+// ---------- building tools: triangles, bend and twist, shapes that are made ----------
 // Every simple shape as triangles: [corners, normals]. The preview draws these.
 const TRI = (() => {
   const grid = (nu, nv, fn) => {
@@ -123,50 +123,6 @@ const TRI = (() => {
   };
 })();
 // ---------- shapes that become a model while drawing ----------
-const LAND = () => ({ v: 1, n: 3 }); // variation and number of hills
-const LAND_N = 48; // squares along each side of the terrain
-// hills from -1 to 1 that sink to the floor along the edges; gives the point (i, j)
-function landAt({ v, n }) {
-  const N = LAND_N,
-    at = (i) => (i / N) * 2 - 1,
-    H = Array.from({ length: (N + 1) ** 2 }, (_, k) => {
-      const x = at(k % (N + 1)),
-        z = at((k / (N + 1)) | 0);
-      return (
-        (0.04 + Math.max(fbm((x + 1) * n + v * 7.3, (z + 1) * n + v * 3.1, 5) - 0.25, 0)) *
-        (1 - x ** 4) *
-        (1 - z ** 4)
-      );
-    }),
-    top = H.reduce((a, b) => Math.max(a, b));
-  return (i, j) => [at(i), (H[j * (N + 1) + i] / top) * 2 - 1, at(j)];
-}
-// a coarser grid for the wireframe
-function landLines(land) {
-  const p = landAt(land),
-    a = Array.from({ length: LAND_N / 2 + 1 }, (_, i) => i * 2),
-    b = a.filter((i) => i % 4 == 0);
-  return [...b.map((i) => a.map((j) => p(i, j))), ...b.map((j) => a.map((i) => p(i, j)))];
-}
-// the terrain as triangles, closed underneath
-function landTris(land) {
-  const N = LAND_N,
-    p = landAt(land),
-    out = [];
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < N; j++) {
-      const a = p(i, j),
-        b = p(i + 1, j),
-        c = p(i + 1, j + 1),
-        d = p(i, j + 1);
-      out.push(...a, ...c, ...b, ...a, ...d, ...c);
-    }
-    const mid = [0, -1, 0];
-    out.push(...mid, ...p(i, 0), ...p(i + 1, 0), ...mid, ...p(i + 1, N), ...p(i, N));
-    out.push(...mid, ...p(0, i + 1), ...p(0, i), ...mid, ...p(N, i), ...p(N, i + 1));
-  }
-  return out;
-}
 // the corners of a shape before it is bent, with every triangle facing out
 // ---------- shapes that are made from their settings ----------
 const EDGE_W = 0.25; // how thick a tube is, or how round the edges of a box are
@@ -312,6 +268,7 @@ function rboxLines(e, rx, rz) {
 // triangles alone would make flat sides look round.
 const BUILT = {
   land: { set: (o) => o.land || LAND(), tris: landTris, lines: landLines },
+  melt: { set: (o) => o.melt, tris: meltTris, lines: (t) => meltLines(t) },
   tube: { set: (o) => o.edge ?? EDGE_W, tris: (e) => spin(tubeLine(e)), lines: (e) => spinLines(tubeLine(e), tubeLine(e)) },
   dome: { set: () => 0, tris: () => spin(domeLine()), lines: () => spinLines(domeLine(), domeLine().filter((_, i) => i % 5 == 1)) },
   rbox: {
@@ -402,9 +359,27 @@ function warp(o, rx, rz) {
     return [x / rx, y, z / rz];
   };
 }
+// the outermost of the points p in 26 directions, to find the bounds quickly
+function farPoints(p, dim) {
+  const far = [];
+  for (let d = 0; d < 27; d++) {
+    const e = [((d % 3) - 1) * dim[0], (((d / 3) | 0) % 3) - 1, (((d / 9) | 0) - 1) * dim[2]];
+    let best = -1e9,
+      at = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      const v = p[i] * e[0] + p[i + 1] * e[1] + p[i + 2] * e[2];
+      if (v > best) {
+        best = v;
+        at = i;
+      }
+    }
+    far.push([p[at], p[at + 1], p[at + 2]]);
+  }
+  return far;
+}
 const MAX_BEND = 10000; // triangles in a model that can be bent, so the sliders stay quick
 const canBend = (o) =>
-  o.type != "fx" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
+  o.type != "fx" && o.type != "scat" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
 const isBent = (o) => !!(o.twist || o.curve) && canBend(o);
 // ponytail: only the 100 models used last are kept. A scene with more different bent
 // shapes than that makes them all again at every change, so raise it if that is slow.
@@ -422,8 +397,15 @@ function made(o) {
     key = [o.type, o.mesh, JSON.stringify(set), bent && o.twist, bent && o.curve, rx, rz].join();
   let D = MADE.get(key);
   if (D) MADE.delete(key);
-  else {
-    let p = baseTris(o, rx, rz),
+  else if (o.type == "land" && set.k && !bent) {
+    D = landModel(set, rx, rz);
+    // painting makes a new one all the time, and they are large
+    const old = [...MADE].filter(([, q]) => q.H).slice(0, -5);
+    for (const [k] of old) MADE.delete(k);
+  } else {
+    let p = baseTris(o, rx, rz);
+    const out = p.N; // which way each corner faces, if that is known already
+    let
       skin = o.type == "mesh" ? MESH[o.mesh].skin : null;
     const dim = [rx, 1, rz];
     if (bent) {
@@ -439,30 +421,21 @@ function made(o) {
       if (skin) skin = { pic: skin.pic, uv: Float32Array.from(c.flatMap((v) => v.slice(3))) };
     }
     const k = p.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
-      q = Int16Array.from(p, (v) => Math.round((v / k) * 32767)),
-      far = [];
+      q = Int16Array.from(p, (v) => Math.round((v / k) * 32767));
     D = meshOf(null, new Uint8Array(q.buffer), dim, k, skin);
+    if (out && !bent)
+      for (let i = 0; i < p.length; i += 3) {
+        const m = [0, 1, 2].map((c) => (out[i + c] * set.b[c]) / dim[c]),
+          l = Math.hypot(...m) || 1;
+        for (let c = 0; c < 3; c++) D.N[i + c] = Math.round((m[c] / l) * 32767);
+      }
     if (B?.smooth && !bent)
       for (let i = 0; i < p.length; i += 3) {
         const m = B.smooth(p.slice(i, i + 3), set, rx, rz),
           l = Math.hypot(...m) || 1;
         for (let c = 0; c < 3; c++) D.N[i + c] = Math.round((m[c] / l) * 32767);
       }
-    // the outermost points in 26 directions, to find the bounds quickly
-    for (let d = 0; d < 27; d++) {
-      const e = [(d % 3) - 1, (((d / 3) | 0) % 3) - 1, ((d / 9) | 0) - 1];
-      let best = -1e9,
-        at = 0;
-      for (let i = 0; i < p.length; i += 3) {
-        const v = p[i] * dim[0] * e[0] + p[i + 1] * e[1] + p[i + 2] * dim[2] * e[2];
-        if (v > best) {
-          best = v;
-          at = i;
-        }
-      }
-      far.push(p.slice(at, at + 3));
-    }
-    D.far = [far];
+    D.far = [farPoints(p, dim)];
     D.r = 0; // radius compared to half the height
     for (let i = 0; i < p.length; i += 3)
       D.r = Math.max(D.r, Math.hypot(p[i] * dim[0], p[i + 1], p[i + 2] * dim[2]));
@@ -489,6 +462,7 @@ function flipMesh(k) {
     s = M.skin,
     id = freeId();
   meshOf(id, new Uint8Array(q.buffer), M.dim, 1, s && { ...s, t: null, u: new Uint8Array(swap(ints(s.u), 2).buffer), uv: swap(s.uv, 2) });
+  if (M.nm) MESH[id].nm = nmFlip(M.nm, M.n);
   MESH[id].flip = k;
   return (M.flip = id);
 }
@@ -505,6 +479,7 @@ function mirrored(n, k, at) {
     if (o.twist) o.twist *= -1;
     if (o.curve) o.curve *= -1;
     if (o.mesh) o.mesh = flipMesh(o.mesh);
+    if (o.melt) o.melt.of = mirrored(o.melt.of, 0, 0);
     delete o.glb; // the file has it the other way around
     return o;
   });
@@ -532,8 +507,8 @@ function arranged(n, B, { ring, num, gap, axis, r, turn }) {
 // ---------- bullet holes ----------
 // a bullet hole where this ray hits a shape, and the id of that shape; null if it misses
 function holeAt(ray) {
-  if (!hit(...ray) || hI < 0) return null;
-  const { id } = K.o[hI],
+  if (!hit(...ray) || hI < 0 || hO.copy) return null;
+  const { id } = hO,
     r = cl(Math.sqrt(K.b[hI * 4 + 3]) * 0.12, 0.04, 0.3),
     o = fxObj("hole"),
     // out of the surface, on the side that was hit
@@ -543,63 +518,4 @@ function holeAt(ray) {
   o.p = n.map((v, i) => ray[i] + ray[i + 3] * hT + v * o.s[1]);
   Object.assign(o, aimAngles(n, "top"));
   return { id, o };
-}
-// ---------- scatter ----------
-// Spreads copies of the shapes n, with bounds B, over the shapes `on` inside bounds A,
-// or over the floor if `on` is null. Copies never stand inside each other or inside
-// `others`. Returns a list with the shapes of each copy, fewer than `num` if it is full.
-function scatter(n, B, on, A, others, { num, vary, lean }, rand = Math.random) {
-  const old = K,
-    from = [(B[0][0] + B[1][0]) / 2, B[0][1], (B[0][2] + B[1][2]) / 2],
-    wide = (B[1][0] - B[0][0] + B[1][2] - B[0][2]) / 4,
-    tall = B[1][1] - B[0][1],
-    solid = (a) => ({ fl: "none", ...solids(a) }),
-    ground = on && solid(on),
-    rest = solid(others),
-    out = [],
-    spots = [],
-    // the way out of a closed shape goes through its back
-    inside = (x, y, z) => {
-      K = rest;
-      return hit(x, y, z, 0, 1, 0) && hy > 0;
-    };
-  try {
-    for (let i = 0; i < num * 40 && out.length < num; i++) {
-      const x = A[0][0] + rand() * (A[1][0] - A[0][0]),
-        z = A[0][2] + rand() * (A[1][2] - A[0][2]),
-        f = 1 - vary * 0.8 * rand(),
-        r = wide * f;
-      let y = 0,
-        up = [0, 1, 0];
-      if (ground) {
-        K = ground;
-        if (!hit(x, A[1][1] + 1, z, 0, -1, 0)) continue;
-        y = A[1][1] + 1 - hT;
-        up = hy < 0 ? [-hx, -hy, -hz] : [hx, hy, hz];
-        if (up[1] < 0.4) continue; // too steep to stand on
-      }
-      if (spots.some((q) => Math.hypot(q[0] - x, q[1] - y, q[2] - z) < (q[3] + r) * 0.9)) continue;
-      if (
-        [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].some(([a, b]) =>
-          [0.1, 0.5].some((h) => inside(x + a * r, y + h * tall * f, z + b * r)),
-        )
-      )
-        continue;
-      spots.push([x, y, z, r]);
-      // standing straight on a slope: sink a bit, so no side hangs in the air
-      const c = [x, lean ? y : y - (r * 0.5 * Math.hypot(up[0], up[2])) / up[1], z],
-        k = copy(n),
-        tilt = (a) => rotOf({ ...n[0], rx: 0, rz: 0, ...a });
-      for (const o of k) {
-        o.p = o.p.map((v, j) => c[j] + (v - from[j]) * f);
-        o.s = o.s.map((v) => v * f);
-      }
-      turnBy(k, c, tilt({ ry: rand() * 360 }));
-      if (lean) turnBy(k, c, tilt(aimAngles(up, "top")));
-      out.push(k);
-    }
-  } finally {
-    K = old;
-  }
-  return out;
 }

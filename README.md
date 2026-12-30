@@ -53,7 +53,10 @@ again or to see the keyboard shortcuts.
   models
 - Top, side, front and 3D views, with snapping, aiming, grouping and undo
 - **Layers** to sort a crowded scene, with hiding and locking while you work. Hidden things come back in the render
-- **Terrain** with hills you can change, and **Scatter** to spread trees or rocks over it
+- **Terrain**: hills, mountains, dunes, islands and canyons, with automatic grass, rock and snow. Raise and lower it with the mouse
+- **Scatter** thousands of trees or rocks as one object. They follow the terrain, and you can paint where they grow
+- **Melt together** simple shapes, so they flow softly over in each other
+- **Normal maps**: a simplified model keeps its details in the light
 - **Bend** and **Twist** for shapes and small models
 - A camera you can walk, fly and turn, and arrows for moving shapes in 3D
 - A **Small world** of houses, trees, mountains, a volcano and more
@@ -105,7 +108,7 @@ There is no framework and no build step. `index.html` loads the files in `js/` i
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 
-Texture patterns, bumps, floor types, lamps and particles exist twice: in `js/raytracer.js` for the final
+Texture patterns, bumps, floor types, copies, normal maps, lamps and particles exist twice: in `js/raytracer.js` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
 
 The [developer guide](docs/developers.md) explains the rest.

@@ -4,14 +4,14 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "build", "text", "cut", "workers", "render", "film", "history"];
+const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "land", "melt", "build", "scatter", "text", "cut", "detail", "workers", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
-    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, scatter, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+    "\nreturn { shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = new Function(
@@ -38,7 +38,7 @@ Object.keys(D.TX).forEach((t, i) =>
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
-  .filter((t) => t != "fx")
+  .filter((t) => !["fx", "scat", "melt"].includes(t))
   .forEach((t, i) => {
     const q = D.O(t, [i * 1.2 - 4, 1.8, 3], [0.5, 0.5, 0.5], "Chrome", 20, 10);
     if (t == "mesh") q.mesh = mesh;
@@ -52,31 +52,61 @@ for (const twist of [0, 60])
     twist,
   });
 for (const k in D.FX) o.push(D.fxObj(k));
+// copies of a lamp, an effect and a model, terrain with everything, and melted shapes
+const scatter = (of, on, more) => ({ ...D.O("scat", [0, 0, 0], [4, 1, 4], "Plastic"), scat: { ...D.SCAT(), of, on: on.map((q) => q.id), ...more } });
+{
+  const land = { ...D.O("land", [0, 0.5, 9], [6, 0.5, 4], D.groundMat("mountains")), land: { k: "mountains", v: 3, n: 3, r: 0.6 } },
+    kit = [D.O("cone", [0, 0.4, 0], [0.2, 0.4, 0.2], "Bark"), { ...D.O("mesh", [0, 0.9, 0], [0.2, 0.2, 0.2], "Gold"), mesh }, { ...D.O("sphere", [0, 1.2, 0], [0.05, 0.05, 0.05], "Neon"), light: 0.3 }];
+  o.push(land, scatter(kit, [land], { num: 25 }), scatter([D.fxObj("smoke"), kit[0]], [], { num: 3, size: 0.4 }));
+  o.push(D.melted([D.O("sphere", [-3, 1, -1], [0.5, 0.5, 0.5], "Chrome"), D.O("cyl", [-2.5, 1, -1], [0.2, 0.7, 0.2], "Chrome", 0, 60)]));
+}
 o[0].light = 1;
 o.find((q) => q.type == "fx").light = 2;
 const W = 48,
   H = 36,
   c = D.cam(D.CAM({ pitch: 12 }), W / H);
-for (const floor in D.FL)
+// The page and a worker must draw exactly the same. Everything on every floor takes minutes, since
+// each ray looks at every particle, so it is split up: all the shapes, all the effects, and then
+// all the floors with a few of each.
+{
+  const same = (name, a, floor, sharp, lens = 0, rays = 0) => {
+      const K = D.comp({ w: D.W0({ floor, rays, soft: sharp ? 0.6 : 0 }), o: a }),
+        im = K.o.find((q) => q.m.tex == "image");
+      // the picture data normally comes from an <img>, which Node does not have
+      if (im) im.m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
+      const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, cs: [{ ...c, lens }], sharp, aa: 2 },
+        whole = D.work({ ...job, K }, 0, H),
+        out = new Uint8ClampedArray(W * H * 4),
+        hot = new Uint8Array(W * H),
+        send = worker((m) => {
+          out.set(m.d, m.y0 * W * 4);
+          hot.set(m.hot, m.y0 * W);
+        });
+      send(structuredClone(job));
+      for (let y = 0; y < H; y += 10) send({ y0: y, y1: Math.min(H, y + 10) });
+      name += `, floor ${floor}, sharp ${sharp}`;
+      assert(new Set(whole.data).size > 20, `${name}: the picture is empty`);
+      assert.deepEqual(out, whole.data, name);
+      assert(whole.hot.some((v) => v), `${name}: nothing shines`);
+      assert.deepEqual(hot, whole.hot, `${name}: shine`);
+    },
+    solid = o.filter((q) => q.type != "fx"),
+    fx = o.filter((q) => q.type == "fx"),
+    // a lamp of glass, something bent, a model, and the smoke, which is a lamp too
+    // a model with a normal map
+    ball = D.melted([D.O("torus", [2, 1, 0], [0.7, 0.3, 0.7], "Chrome", 0, 50), D.O("sphere", [2, 1, 0], [0.5, 0.5, 0.5], "Chrome")]),
+    few = [o[0], solid.find((q) => q.twist), solid.find((q) => q.mesh), fx[0]];
+  D.wearTris(ball, Array.from(D.made(ball).P, (v, i) => v * ball.s[i % 3]), null);
+  ball.type = "mesh";
+  D.simplify([ball], 0.1, true);
+  assert(D.MESH[ball.mesh].nm, "no normal map");
   for (const sharp of [true, false]) {
-    const K = D.comp({ w: D.W0({ floor, soft: sharp ? 0.6 : 0 }), o });
-    // the picture data normally comes from an <img>, which Node does not have
-    K.o.find((q) => q.m.tex == "image").m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
-    const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, cs: [{ ...c, lens: floor == "check" ? 0.5 : 0 }], sharp, aa: 2 },
-      whole = D.work({ ...job, K }, 0, H),
-      out = new Uint8ClampedArray(W * H * 4),
-      hot = new Uint8Array(W * H);
-    const send = worker((m) => {
-      out.set(m.d, m.y0 * W * 4);
-      hot.set(m.hot, m.y0 * W);
-    });
-    send(structuredClone(job));
-    for (let y = 0; y < H; y += 10) send({ y0: y, y1: Math.min(H, y + 10) });
-    assert(new Set(whole.data).size > 20, "the picture is empty");
-    assert.deepEqual(out, whole.data, `floor ${floor}, sharp ${sharp}`);
-    assert(whole.hot.some((v) => v), "nothing shines");
-    assert.deepEqual(hot, whole.hot, `shine, floor ${floor}, sharp ${sharp}`);
+    same("light rays and a normal map", [o[0], ball], "plain", sharp, 0, 0.5);
+    same("shapes", solid, "check", sharp);
+    same("effects", [...o.slice(0, 2), ...fx], "plain", sharp);
+    for (const floor in D.FL) same("a few shapes", few, floor, sharp, floor == "check" ? 0.5 : 0);
   }
+}
 for (const k in D.FX) assert(!D.FX[k].aim || Object.hasOwn(D.SIDES, D.FX[k].aim), `effect ${k}: unknown side`);
 // a part of the picture has exactly the same pixels as the whole
 for (const sharp of [false, true]) {
@@ -385,7 +415,7 @@ for (const sharp of [false, true]) {
 }
 // bent, twisted and terrain models are closed, face outward and stay inside their radius
 {
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt"].includes(t)))
     for (const [twist, curve] of [[0, 0], [200, 0], [0, 70], [-120, -90]]) {
       const o = Object.assign(D.O(type, [0, 0, 0], [0.5, 1, 0.4], "Gold"), { twist, curve }),
         M = D.made(o),
@@ -471,28 +501,207 @@ for (const sharp of [false, true]) {
 }
 // scatter: on top of the target, apart from each other and outside other shapes
 {
-  let s = 5;
-  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647,
-    rock = [D.O("sphere", [9, 0.3, 9], [0.3, 0.3, 0.3], "Granite")],
-    B = [[8.7, 0, 8.7], [9.3, 0.6, 9.3]],
-    A = [[-4, 0, -4], [4, 2, 4]],
+  const rock = [D.O("sphere", [0, 0.3, 0], [0.3, 0.3, 0.3], "Granite")],
     wall = D.O("box", [2, 2, 0], [2, 4, 4], "Marble"),
     ball = D.O("sphere", [0, -2, 0], [4, 4, 4], "Gold"),
-    run = (on, others, opt) => D.scatter(rock, B, on, A, others, { num: 15, vary: 0.5, lean: false, ...opt }, rand);
-  const flat = run(null, [wall]);
+    run = (on, others, opt) => {
+      const q = scatter(rock, on, { num: 15, ...opt }),
+        L = D.spread(q, [...on, ...others, q]);
+      return Object.assign(Array.from({ length: L.n }, (_, i) => D.copyAt(L, i, rock[0])), { L });
+    };
+  const flat = run([], [wall]);
   assert.equal(flat.length, 15);
-  for (const [o] of flat) {
+  for (const o of flat) {
     assert(Math.abs(o.p[1] - o.s[1]) < 1e-9, "not on the floor");
     assert(o.s[0] <= 0.3 && o.s[0] >= 0.17, "wrong size");
     assert(o.p[0] < 0, "inside the wall");
-    for (const [q] of flat) assert(q == o || Math.hypot(q.p[0] - o.p[0], q.p[2] - o.p[2]) > (q.s[0] + o.s[0]) * 0.89, "too close");
+    for (const q of flat) assert(q == o || Math.hypot(q.p[0] - o.p[0], q.p[2] - o.p[2]) > (q.s[0] + o.s[0]) * 0.89, "too close");
   }
   // leaning on a ball, the center is one radius out along the slope
-  for (const [o] of run([ball], [], { lean: true }))
+  for (const o of run([ball], [], { lean: true }))
     assert(Math.abs(Math.hypot(o.p[0], o.p[1] + 2, o.p[2]) - 4 - o.s[1]) < 1e-6, "not on the ball");
-  const full = run(null, [], { num: 5000, vary: 0 });
-  assert(full.length > 50 && full.length < 300, "a full floor must stop");
-  assert.deepEqual(rock[0].p, [9, 0.3, 9], "the original moved");
+  const full = run([], [], { num: 4000, vary: 0 });
+  assert(full.length > 50 && full.length < 300 && full.L.full, "a full floor must stop");
+  // more copies leave the first ones where they are, and another pattern does not
+  const more = run([], [], { num: 30 }),
+    few = run([], []);
+  assert.deepEqual(more.slice(0, 15), [...few], "the copies move when there are more");
+  assert.notDeepEqual([...run([], [], { v: 2 })], [...few], "the pattern does nothing");
+  // two scatters stay apart
+  {
+    const a = scatter(rock, [], { num: 40 }),
+      b = scatter(rock, [], { num: 40, v: 5 }),
+      [p, q] = [a, b].map((o) => D.spread(o, [a, b]).spots);
+    for (const [x, z, r] of p) for (const [u, w, t] of q) assert(Math.hypot(x - u, z - w) >= (r + t) * 0.9 - 1e-9, "two scatters overlap");
+  }
+  // they follow terrain that is changed, turned and moved, and stand on the ground there
+  const land = { ...D.O("land", [1, 1, 2], [5, 1, 4], "Leaves", 30), land: { k: "hills", v: 2, n: 3, r: 0.5 } },
+    w = D.W0({ floor: "none" });
+  let first;
+  for (const change of [{}, { p: [4, 3, -2] }, { ry: 100 }, { s: [5, 2, 4] }]) {
+    Object.assign(land, change);
+    const a = run([land], [], { num: 30, vary: 0, lean: true }),
+      K = D.comp({ w, o: [land] });
+    first ??= a.length;
+    assert(Math.abs(a.length - first) < 12 && a.length > 10, `copies on terrain: ${a.length}`);
+    for (let i = 0; i < a.L.n; i++) {
+      const [x, y, z] = a.L.at.slice(i * 13);
+      assert(Math.abs(20 - D.hit(K, [x, 20, z], [0, -1, 0]).t - y) < 1e-6, "not on the terrain");
+    }
+  }
+  // a painted mask only takes copies away
+  {
+    const M = new Uint8Array(D.MASK_N ** 2);
+    M.forEach((_, i) => (M[i] = i % D.MASK_N < D.MASK_N / 2 ? 255 : 0));
+    const all = run([], [], { num: 60 }),
+      half = run([], [], { num: 60, mask: D.b64(M) });
+    assert(half.length > 15 && half.length < 45 && half.every((o) => o.p[0] < 0.2), "the mask is not followed");
+    const had = new Set([...all].map((o) => o.p.join()));
+    assert(half.every((o) => had.has(o.p.join())), "painting moves the copies");
+  }
+  // the picture is the same as with separate shapes
+  {
+    const kit = [D.O("cone", [0, 0.5, 0], [0.3, 0.5, 0.3], "Leaves"), D.O("cyl", [0.1, 0.1, 0], [0.1, 0.1, 0.1], "Chrome", 10, 20)],
+      q = scatter(kit, [land], { num: 40, lean: true }),
+      L = D.spread(q, [land, q]),
+      world = D.W0(),
+      A = D.comp({ w: world, o: [land, q] }),
+      B = D.comp({ w: world, o: [land, ...Array.from({ length: L.n }, (_, i) => kit.map((t) => D.copyAt(L, i, t))).flat()] });
+    let off = 0;
+    for (let i = 0; i < 3000; i++) {
+      // from above, and from the ground toward the sky
+      const high = i % 2,
+        from = high ? [4, 8, -9] : [4, 0.5, -11],
+        d = [((i * 37) % 100) / 100 - 0.5, high ? -0.35 - ((i * 13) % 50) / 100 : ((i * 13) % 50) / 90, 0.6],
+        l = Math.hypot(...d),
+        a = D.rgb(A, from, d.map((v) => v / l)),
+        b = D.rgb(B, from, d.map((v) => v / l));
+      if (a.some((v, k) => Math.abs(v - b[k]) > 0.02)) off++;
+    }
+    assert(off < 8, `copies look different from separate shapes: ${off}`);
+  }
+}
+// every kind of terrain: closed, facing out, and the quick tree finds what is there
+for (const k in D.LANDS) {
+  const p = new Int16Array((D.FINE_N + 1) ** 2);
+  p[40 * (D.FINE_N + 1) + 50] = 2 * D.H_STEP;
+  for (const h of [null, D.b64(new Uint8Array(p.buffer))]) {
+    const o = { ...D.O("land", [0, 0, 0], [3, 1, 2], D.groundMat(k)), land: { k, v: 5, n: 3, r: 0.7, ...(h ? { h } : {}) } },
+      M = D.made(o),
+      H = D.landHeights(o.land),
+      K = D.comp({ w: D.W0({ floor: "none" }), o: [o] }),
+      edges = new Map(),
+      key = (i) => [0, 1, 2].map((c) => M.P[i + c].toFixed(4)).join();
+    let vol = 0;
+    for (let i = 0; i < M.P.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((q) => M.P.slice(i + q, i + q + 3));
+      vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+      for (const q of [0, 3, 6]) {
+        const e = [key(i + q), key(i + ((q + 3) % 9))].sort().join("|");
+        edges.set(e, (edges.get(e) || 0) + 1);
+      }
+    }
+    assert(vol > 0 && [...edges.values()].every((v) => v % 2 == 0), `terrain ${k}: inside out or open`);
+    for (let i = 0; i < 300; i++) {
+      const x = ((i * 0.618) % 1) * 1.9 - 0.95,
+        z = ((i * 0.414) % 1) * 1.9 - 0.95,
+        t = D.hit(K, [x * 3, 30, z * 2], [0, -1, 0]);
+      assert(t && Math.abs(30 - t.t - D.landY(H, x, z)) < 0.12, `terrain ${k}: wrong height at ${x}, ${z}`);
+    }
+    if (h) assert(30 - D.hit(K, [(50 / 48 - 1) * 3, 30, (40 / 48 - 1) * 2], [0, -1, 0]).t > 2, `terrain ${k}: painting does nothing`);
+  }
+}
+// melted shapes: closed, on the surface of a single ball, and one piece where two are close
+{
+  const ball = (x) => D.O("sphere", [x, 1, 0], [0.5, 0.5, 0.5], "Gold"),
+    w = D.W0({ floor: "none" }),
+    see = (o, x) => D.hit(D.comp({ w, o }), [x, 1, -5], [0, 0, 1]),
+    one = D.melted([ball(0)]),
+    two = D.melted([ball(-0.52), ball(0.52)]);
+  assert(Math.abs(see([one], 0.2).t - see([ball(0)], 0.2).t) < 0.01, "a melted ball has another size");
+  assert(!see([ball(-0.52), ball(0.52)], 0) && see([two], 0), "the balls do not flow over in each other");
+  two.melt.soft = 0;
+  assert(!see([two], 0), "no softness still melts them");
+  // taking a turned and stretched one apart puts the shapes back
+  Object.assign(two, { ry: 90, p: [1, 2, 3], s: two.s.map((v) => v * 2) });
+  const a = D.unmelt(two);
+  assert(Math.abs(a[0].s[0] - 1) < 1e-6 && Math.abs(Math.abs(a[0].p[2] - 3) - 1.04) < 1e-6, "taken apart wrong");
+  for (const type of ["box", "rbox", "cyl", "cone", "pyr", "octa", "torus", "tube", "dome", "turn"]) {
+    const o = D.O(type, [0, 1, 0], [0.6, 0.5, 0.6], "Gold", 20, 10),
+      M = D.melted([o]),
+      [A, B] = [[o], [M]].map((n) => D.comp({ w, o: n }));
+    M.melt.soft = 0;
+    let off = 0,
+      n = 0;
+    for (let i = 0; i < 400; i++) {
+      const at = [((i * 0.618) % 1) * 1.2 - 0.6, 1 + ((i * 0.414) % 1) - 0.5, -4],
+        [p, q] = [A, B].map((K) => D.hit(K, at, [0, 0, 1]));
+      if (!p && !q) continue;
+      n++;
+      // the middle of a vase is filled
+      if (!p != !q || Math.abs(p.t - q.t) > 0.08) off++;
+    }
+    assert(n > 80 && off < n * 0.13, `${type} looks wrong when it melts: ${off} of ${n}`);
+  }
+}
+// a normal map gives a simple model the light of the fine one, also after saving and mirroring
+{
+  const N = 60,
+    v = [],
+    at = (i, j) => {
+      const a = (i / N) * 2 * Math.PI,
+        b = (j / N) * Math.PI,
+        r = 1 + 0.04 * Math.sin(a * 9) * Math.sin(b * 9);
+      return [r * Math.sin(b) * Math.cos(a), r * Math.cos(b) * 0.7, r * Math.sin(b) * Math.sin(a)];
+    };
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N; j++) {
+      const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+      if (j) v.push(...a, ...b, ...c);
+      if (j < N - 1) v.push(...a, ...c, ...d);
+    }
+  const id = D.addMesh(v),
+    // stretched, since the slopes change with it
+    fine = { ...D.O("mesh", [0, 0, 0], [1.4, 0.8, 0.9], { ...D.MATS.Plastic, refl: 0 }), mesh: id },
+    w = D.W0({ floor: "none", shad: false }),
+    [plain, map] = [false, true].map((keep) => {
+      const o = structuredClone(fine);
+      D.simplify([o], 0.06, keep);
+      return o;
+    }),
+    far = (o, p = fine) => {
+      const [A, B] = [p, o].map((q) => D.comp({ w, o: [q] }));
+      let s = 0,
+        n = 0;
+      for (let i = 0; i < 900; i++) {
+        const from = [((i % 30) / 30 - 0.5) * 2, (((i / 30) | 0) / 30 - 0.5) * 1.1, -4],
+          [a, b] = [A, B].map((K) => D.hit(K, from, [0, 0, 1]));
+        if (!a || !b) continue;
+        s += Math.acos(Math.min(1, a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2]));
+        n++;
+      }
+      return s / n;
+    };
+  assert(D.MESH[map.mesh].nm && !D.MESH[plain.mesh].nm);
+  assert(far(map) < far(plain) * 0.5, `the normal map does not help: ${far(map)} and ${far(plain)}`);
+  const M = D.MESH[map.mesh],
+    back = D.nmUnpack(D.nmPack(M.nm), M.n);
+  assert(back.px.every((x, i) => Math.abs(x - M.nm.px[i]) < 4), "a normal map is lost when saving");
+  assert.equal(D.nmUnpack(new Uint8Array(7), M.n), null);
+  const [a, b] = [fine, map].map((o) => D.mirrored([o], 0, 0)[0]);
+  assert(far(b, a) < far(map) + 0.03, `mirrored normal map: ${far(b, a)}`);
+  // simpler models far away: fewer triangles, and the same picture
+  const cam = (dist) => D.cam(D.CAM({ yaw: 0, pitch: 5, dist, t: [0, 0, 0] }), 1),
+    K = D.comp({ w, o: [fine] });
+  assert.equal(D.lighter(K, [cam(4)], 480).o[0].mesh, D.MESH[id], "a near model is changed");
+  const L = D.lighter(K, [cam(250)], 480);
+  assert(L.o[0].mesh.n < D.MESH[id].n / 2, `not simpler far away: ${L.o[0].mesh.n}`);
+  assert.equal(D.lighter(K, [cam(250), cam(4)], 480).o[0].mesh, D.MESH[id], "the nearest camera does not decide");
+  for (let i = 0; i < 40; i++) {
+    const from = [Math.sin(i) * 0.9, Math.cos(i * 3) * 0.5, -4],
+      [p, q] = [K, L].map((k) => D.hit(k, from, [0, 0, 1]));
+    assert(!p == !q && (!p || Math.abs(p.t - q.t) < 0.12), "the simpler model is somewhere else");
+  }
 }
 // every look changes the colors, and not how solid they are
 for (const kind of Object.keys(D.OPT.look).filter((k) => k != "none")) {
@@ -547,7 +756,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   const w = D.W0({ floor: "none" }),
     // a crooked model with nothing the same on both sides
     odd = D.addMesh([-1, -1, 0, 1, -0.6, 0.2, 0.3, 1, -0.4, -1, -1, 0, 0.3, 1, -0.4, -0.2, 0.1, 0.9]);
-  for (const type of Object.keys(D.TY).filter((t) => t != "fx" && t != "land"))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt"].includes(t)))
     for (const bent of [{}, { twist: 70, curve: 50 }]) {
       const o = { ...D.O(type, [2, 1, 0.5], [0.8, 1.1, 0.5], "Marble", 35, 20), rz: 15, ...bent, ...(type == "mesh" ? { mesh: odd } : {}) },
         K = D.comp({ w, o: [o] });
@@ -738,7 +947,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   // side by side, with a side in common, nothing happens
   assert.equal(D.cutShape(flat, [put("box", [2, 0, 0], [1, 1, 1])]), flat);
   // what is cut away and what is left are the whole, for all shapes, turned
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh"].includes(t))) {
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt"].includes(t))) {
     const by = put(type, [1.7, 2.6, 2.5], [0.7, 0.8, 0.6], 50),
       left = D.cutShape(box, [by]);
     assert.equal(left.type, "mesh");

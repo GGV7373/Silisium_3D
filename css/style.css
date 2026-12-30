@@ -802,3 +802,7 @@ dialog > h2:first-child {
   stroke: var(--ink);
   stroke-width: 0.03;
 }
+
+#view.brush :is(#ov, .ot) {
+  cursor: crosshair;
+}

@@ -95,8 +95,20 @@ its top around. The bottom stays in place, so use **Turn** to choose which way i
 Patterns do not follow the bend. This works on one shape at a time. For a group, press a
 piece under **Parts** first.
 
-**Terrain.** Press **Terrain** under **Basic** to add hills. **Hills** sets how many there are,
-**Variation** gives you another landscape, and **Height** makes them steeper.
+**Terrain.** Press **Terrain** under **Basic**, and choose a **Kind**: hills, mountains, dunes, an
+island, a canyon, flat with hills, or flat to paint on.
+
+- **Hills** sets how many there are, and **Roughness** goes from soft to rugged
+- **Variation** gives you another landscape, and **Height** makes it steeper
+- **Automatic grass, rock and snow** colors it by height and slope. Change the colors, and how high
+  up the rock and snow start, under **Texture**
+
+An island looks best with **Clear water** under **World**, **Floor**.
+
+**Paint the terrain.** Press **Raise**, **Lower**, **Smooth** or **Level** under **Shape**, and hold
+the mouse button down on the terrain in the 3D view or the top view. The ring shows how large the
+brush is. Drag outside the terrain, or use the right mouse button, to turn the view. Press Esc to
+stop. **Remove the painting** brings back the terrain as it was.
 
 **3D text.** Press **Text** under **Basic** and type a word. It becomes chrome letters, and you can
 give them any other surface. **Length** makes them thicker. To change the word, delete it and add a
@@ -109,7 +121,16 @@ work best if they are closed. After a cut the shape is a model, so its own setti
 rounding of a box, cannot be changed any more.
 
 **Fewer triangles.** Select a model and open **Simplify** at the bottom of **Shape**. Choose how much
-to keep and press **Simplify**. Undo and try again if it lost too much.
+to keep and press **Simplify**. With **Keep the details in the light** on, the model also gets a
+normal map: light and reflections behave as if the small details were still there. The outline is
+still simpler. It works for up to about 40,000 triangles after simplifying. Undo and try again if it
+lost too much.
+
+**Melt shapes together.** Select two or more simple shapes, such as a ball and a cylinder, and press
+**Melt together** under **Shape**. They flow over in each other, so a shoulder looks like a shoulder.
+**Softness** sets how wide the joints are, and **Detail** makes the surface finer. The result has the
+surface of the shape you selected first. **Take apart** gives you the shapes back. Models and bent
+shapes cannot melt.
 
 **Turned shapes.** Press **Turned shape** under **Basic**, and choose a vase, a goblet, a chess
 piece or a bowl under **Start from**. Then drag the points of the outline, which is spun around the
@@ -120,16 +141,23 @@ the outside and down again on the inside. Turn off **Soft curves** for straight 
 the edges of a box are.
 
 **Scatter.** Select a rock, a tree or anything else, open **Scatter** at the bottom of
-**Shape**, and choose what to cover under **Scatter over**. The copies become one group, and
-the original stays selected. To try again, press Undo and scatter once more.
+**Shape**, and choose what to cover under **Scatter over**. All the copies are one object that is
+selected right away, and you can change it whenever you like:
 
-- **Copies**: how many. You get fewer if there is no room
-- **Smaller ones**: 0 makes all copies as large as the original
-- **Floor area**: the width of the area around the original. Only used for the floor
+- **Copies**: how many, up to 4,000. You get fewer if there is no room
+- **Size** and **Smaller ones**: how large they are, and how much smaller some of them can be
+- **Pattern**: other places for them
 - **Lean with the slope**: tilts copies with the ground. Good for rocks and crystals, less so
   for trees
+- **Let them grow** and **Clear away**: paint where they stand. Press **Clear all** first to start
+  from nothing
+- **Move them to** and **Copy this instead**: other ground, or another thing to copy
+- **Make separate shapes**: when you want to move a single copy
 
-Copies are not placed on very steep sides or inside other shapes.
+Copies follow what they stand on, also when you change or paint the terrain. They are not placed on
+very steep sides or inside other shapes. The side views show them as simple boxes, and the quick
+preview uses simpler shapes when there are many. The finished picture has every detail. Lamps and
+effects are only shown in the first 100 copies.
 
 **Group.** Select several shapes and press **Group**. Objects such as columns and
 houses are already groups. To change one piece, press it under **Parts**. The button
@@ -161,7 +189,7 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 - **Press a layer** to open it and make it the one that new things go in
 - **Layer** at the bottom of the tab moves what you selected to another layer. You see it when at least
   two are unlocked
-- **Duplicate** and **Scatter** put the copies in the marked layer
+- **Duplicate** and **Scatter** put what they make in the marked layer
 - **Move layer up** and **Move layer down** change the order of the list. The picture stays the same
 - **Delete layer** keeps the shapes and moves them to the layer next to it
 
@@ -315,8 +343,9 @@ clear, such as a planet, select it and turn on **No haze on this shape** under *
 **A forest on a hill.**
 
 1. Under **Basic**, add **Terrain**. Set **Width** and **Length** to 10.
-2. Under **Small world**, add **Pine**.
-3. Open **Scatter**, set **Copies** to 40 and choose the terrain under **Scatter over**.
+2. Under **Small world**, add **Pine**. Set **Size**, **All** to 0.6.
+3. Open **Scatter** and choose the terrain under **Scatter over**.
+4. Set **Copies** to 200. Press **Clear away** and paint a clearing.
 
 **A modern look.** Press **Render** and set **Colors** to **All**. Under **More render
 settings**, set **Smooth edges** to **Extra smooth**.
@@ -527,7 +556,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 - Textures on models are at most 1024 pixels wide, or 512 if a model has more than three.
   Shine is the same all over a part, and bump textures are not used.
 - A scene can hold 1,000 shapes. A house with six pieces counts as six, also when you
-  scatter it.
+  duplicate it. A scatter counts as one, however many copies it has.
 - Models with more than 10,000 triangles cannot be bent or twisted.
 
 ## Problems and fixes

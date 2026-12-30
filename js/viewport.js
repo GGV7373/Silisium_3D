@@ -89,12 +89,13 @@ function touch() {
   fast = requestAnimationFrame(() => {
     overlay();
     if (wire || !persp()) return;
-    K = comp({ w: S.w, o: inView() });
     if (GLS?.ok) {
+      K = quick(inView());
       const [W, H] = wh();
       GLS.draw(K, cam(S.cam, W / H));
       glc.className = "now";
     } else {
+      K = comp({ w: S.w, o: inView(), all: S.o });
       MD = 1;
       const d = draw(3);
       d.c.lens = 0; // too slow while moving
@@ -110,7 +111,7 @@ function refine() {
   // wait while a mouse button or finger is down
   if (mode) return (fine = setTimeout(refine, 450));
   const me = ++job;
-  K = comp({ w: S.w, o: inView() });
+  K = comp({ w: S.w, o: inView(), all: S.o });
   if (GLS?.ok) GLS.sharp();
   const [W, H] = wh(),
     w = W,
@@ -144,6 +145,12 @@ const ring = (y, r, n = 24) =>
     y,
     Si((i / n) * 2 * PI) * r,
   ]);
+const quick = (all) => {
+  // the scene for the quick preview: what is seen, with simpler models far away
+  const K = comp({ w: S.w, o: all, all: S.o }),
+    [W, H] = wh();
+  return { ...lighter(K, [cam(S.cam, W / H)], glc.height || H, 0.7, false), fx: K.fx };
+};
 const LN = (() => {
   const q = (y, r) => [
       [-r, y, -r],
@@ -233,6 +240,27 @@ const LN = (() => {
   };
 })();
 LN.fx = LN.box;
+// The boxes around the copies of scatter o, in the form of lines from bounds to bounds.
+// ponytail: at most `most` of them, spread evenly, since a side view with thousands is just a blur
+function copyBoxes(o, most) {
+  const { n, at, kit } = spread(o),
+    step = Math.max(1, n / most),
+    mid = kit[0].map((v, k) => (v + kit[1][k]) / 2),
+    half = kit[1].map((v, k) => v - mid[k]),
+    out = [];
+  for (let q = 0; q < n; q += step) {
+    const j = Math.floor(q) * CN,
+      f = at[j + 3],
+      c = [0, 1, 2].map((k) => at[j + k] + f * (at[j + 4 + k * 3] * mid[0] + at[j + 5 + k * 3] * mid[1] + at[j + 6 + k * 3] * mid[2])),
+      e = [0, 1, 2].map((k) => f * (Math.abs(at[j + 4 + k * 3]) * half[0] + Math.abs(at[j + 5 + k * 3]) * half[1] + Math.abs(at[j + 6 + k * 3]) * half[2]));
+    out.push([c.map((v, k) => v - e[k]), c.map((v, k) => v + e[k])]);
+  }
+  return out;
+}
+const boxLines = ([lo, hi]) => LN.box.map((l) => l.map((p) => p.map((v, i) => (v < 0 ? lo[i] : hi[i]))));
+// the lines of shape o in the world, for the side views and the wireframe
+const worldLines = (o) =>
+  isScat(o) ? copyBoxes(o, 1000).flatMap(boxLines) : wpts(o, o.gn == "Scattered" ? LN.box : lines(o));
 function lines(o) {
   const D = made(o);
   if (!D) return o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type];
@@ -269,6 +297,10 @@ function wpts(o, ls) {
   );
 }
 function bnd(o) {
+  if (isScat(o)) {
+    const { lo, hi } = spread(o);
+    return [lo.slice(), hi.slice()];
+  }
   const lo = [1e9, 1e9, 1e9],
     hi = [-1e9, -1e9, -1e9];
   const D = made(o);
@@ -321,7 +353,7 @@ const o2 = (v, p) => {
   ];
 };
 const canSize = (n) =>
-    n.length == 1 && !isBent(n[0]) && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
+    n.length == 1 && !isBent(n[0]) && !isScat(n[0]) && !n[0].land?.h && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
   HN = [
     [-1, -1],
     [0, -1],
@@ -376,7 +408,9 @@ function ortho(v, pts) {
       x.lineWidth = on ? 1.6 * d : d;
       x.strokeStyle = on ? "#ffe45c" : "#5fc4b8";
       x.beginPath();
-      for (const l of pts.get(o))
+      if (isScat(o))
+        for (const [lo, hi] of pts.get(o)) x.rect(w / 2 + (lo[a] - OV.c[a]) * k, h / 2 - (hi[b] - OV.c[b]) * k, (hi[a] - lo[a]) * k, (hi[b] - lo[b]) * k);
+      else for (const l of pts.get(o))
         l.forEach((p, i) => {
           const X = w / 2 + (p[a] - OV.c[a]) * k,
             Y = h / 2 - (p[b] - OV.c[b]) * k;
@@ -396,6 +430,14 @@ function ortho(v, pts) {
       L(0, p, "#ff7a66", [w, p]);
     }
     x.setLineDash([]);
+  }
+  const spot = v == "t" && brushRing();
+  if (spot) {
+    x.lineWidth = 2 * d;
+    x.strokeStyle = "#ffe45c";
+    x.beginPath();
+    for (const p of spot) x.lineTo(...o2(v, p));
+    x.stroke();
   }
   const m = [...n];
   if (m.length) {
@@ -444,7 +486,7 @@ const midB = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2),
 // the arrows of the selection, in pixels on the page: start, tip and pixels per unit
 function arrows() {
   const n = selO();
-  if (turning || !n.length || !persp()) return [];
+  if (brush || turning || !n.length || n.every((o) => pinned(o)) || !persp()) return [];
   const m = midB(bnds(n)),
     g = handles(m);
   if (!g) return [];
@@ -503,7 +545,7 @@ function ringAt(g, m, i, a) {
 // the rings of the selection, as lists of points
 function rings() {
   const n = selO();
-  if (!turning || !n.length || !persp()) return [];
+  if (brush || !turning || !n.length || n.every((o) => pinned(o)) || !persp()) return [];
   const m = pivot(n),
     g = handles(m);
   if (!g) return [];
@@ -593,7 +635,7 @@ function overlay() {
     all = inView();
   if (layout != "p") {
     const some = onlySel && n.size ? all.filter((o) => n.has(o)) : all,
-      pts = new Map(some.map((o) => [o, wpts(o, lines(o))]));
+      pts = new Map(some.map((o) => [o, isScat(o) ? copyBoxes(o, 1500) : worldLines(o)]));
     for (const v of layout == "q" ? ["t", "f", "s"] : [layout]) ortho(v, pts);
   }
   if (!persp()) return;
@@ -636,7 +678,7 @@ function overlay() {
   if (!wire && !solo)
     for (const u of units([...n].filter((o) => n.size > 1 && all.includes(o)))) {
       const [lo, hi] = bnds(u),
-        at = LN.box.map((l) => l.map((p) => p.map((v, i) => (v < 0 ? lo[i] : hi[i]))));
+        at = boxLines([lo, hi]);
       ox.lineWidth = (w / (ov.clientWidth || w)) * 1.5;
       ox.strokeStyle = "#ffe45c";
       at.forEach(line);
@@ -647,11 +689,17 @@ function overlay() {
     if ((!wire && !on) || boxed.has(o)) continue;
     ox.lineWidth = on ? (w / (ov.clientWidth || w)) * 1.5 : 1;
     ox.strokeStyle = on ? "#ffe45c" : "#6fe0d2";
-    for (const l of wpts(
-      o,
-      !wire && !isBent(o) && !LN[o.type] ? LN.box : lines(o),
-    ))
+    for (const l of isScat(o) && !wire ? boxLines(bnd(o)) : wire ? worldLines(o) : wpts(o, !isBent(o) && !LN[o.type] ? LN.box : lines(o)))
       line(l);
+  }
+  const round = brushRing();
+  if (round) {
+    const k = w / (ov.clientWidth || w);
+    for (const [col, t] of [["#000a", 4], ["#ffe45c", 2]]) {
+      ox.lineWidth = t * k;
+      ox.strokeStyle = col;
+      line(round);
+    }
   }
   drawArrows();
   drawRings();
