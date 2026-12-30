@@ -849,6 +849,7 @@
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     log.push("Buttons, mouse, keyboard, panel and render checked.");
+    check(newer("v1.10", "1.9.3") && newer("v2.0", "1.2.0") && !newer("v1.2", "1.2.0") && !newer("v1.1", "1.2.0") && $("new").hidden, "wrong about which version is new");
     // ---------- the website, which has less ----------
     {
       const f = el("iframe", { src: "/web", width: 1100, height: 900 });

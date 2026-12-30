@@ -502,6 +502,11 @@ main {
   padding: 12px 16px 40px;
   border-left: 2px solid var(--lo);
 }
+#new {
+  padding: 4px 12px 12px;
+  margin-bottom: 14px;
+  border: 2px solid var(--lo);
+}
 #tabs {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -225,6 +225,29 @@ async function renderOnly(path) {
     await APP.invoke("rendered", { error: String(e?.message || e) });
   }
 }
+// is version a, such as v1.10, newer than b?
+function newer(a, b) {
+  const [p, q] = [a, b].map((v) => v.replace(/^v/, "").split(".").map(Number));
+  for (let i = 0; i < 3; i++) if ((p[i] || 0) != (q[i] || 0)) return (p[i] || 0) > (q[i] || 0);
+  return false;
+}
+// Tells when there is a newer program to download. Nothing is said without a network
+async function askNew() {
+  try {
+    const r = await fetch("https://api.github.com/repos/GGV7373/Silisium_3D/releases/latest");
+    if (!r.ok) return;
+    const { tag_name: v } = await r.json();
+    if (!/^v\d+(\.\d+){0,2}$/.test(v) || !newer(v, await APP.invoke("version")) || localStorage.getItem("silisium-new") == v) return;
+    $("newv").textContent = v.slice(1);
+    $("newno").onclick = () => {
+      $("new").hidden = true;
+      try {
+        localStorage.setItem("silisium-new", v);
+      } catch {}
+    };
+    $("new").hidden = false;
+  } catch {}
+}
 async function startProgram() {
   loadBody();
   $("saveas").hidden = $("saveweb").hidden = false;
@@ -238,6 +261,7 @@ async function startProgram() {
   };
   const out = await APP.invoke("rendering");
   if (out) return renderOnly(out);
+  askNew();
   await openWaiting();
   showRecent();
 }

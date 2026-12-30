@@ -21,11 +21,14 @@ Open <https://ggv7373.github.io/Silisium_3D/>, or download the project and open
 and open it in your software center, or run this in the folder where it is:
 
 ```
-flatpak install --user silisium-3d.flatpak
+flatpak install silisium-3d.flatpak
 ```
 
 Flatpak fetches the rest it needs by itself. Then open **Silisium 3D** from the app menu.
 If Flatpak is missing, see [how to set it up](https://flatpak.org/setup/).
+
+**To update**, press **Save scene** in the old version, close it, and install the new file the same way. It replaces the old
+one. From version 1.2 the program tells you when there is a new version: it asks GitHub for the newest number when it starts.
 
 **Without Flatpak** you can build it from the project folder. Download the project, open a terminal in its
 folder and run:

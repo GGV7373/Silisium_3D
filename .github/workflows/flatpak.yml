@@ -56,6 +56,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: silisium-3d
-      - run: gh release create "$GITHUB_REF_NAME" silisium-3d.flatpak --repo "$GITHUB_REPOSITORY" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" silisium-3d.flatpak --repo "$GITHUB_REPOSITORY" --generate-notes --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            **Install or update on Linux:** download `silisium-3d.flatpak` below and open it in your software center, or run
+            `flatpak install silisium-3d.flatpak` in the folder where it is. It replaces an older version.
+
+            Press **Save scene** in the old version first. Version 1.0 kept its scenes in another place, so they only come
+            along as saved files.

@@ -23,6 +23,10 @@ struct Output(Option<PathBuf>);
 fn rendering(out: State<'_, Output>) -> Option<String> {
     out.0.as_ref().map(|p| p.to_string_lossy().into())
 }
+#[tauri::command]
+fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
 /// The end of --render: the picture, or a text about what went wrong
 #[tauri::command]
 fn rendered(q: Request<'_>, out: State<'_, Output>, app: AppHandle) {
@@ -83,7 +87,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             draw::begin, draw::frame, draw::strip, draw::stop,
             files::save_as, files::save, files::choose, files::read, files::recent, files::waiting,
-            rendering, rendered,
+            rendering, rendered, version,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
