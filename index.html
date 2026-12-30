@@ -249,7 +249,7 @@
       }
       footer p.in {
         max-width: 74rem;
-        margin: 0;
+        margin-block: 0;
       }
       @media (min-width: 44rem) {
         .can,
@@ -285,6 +285,7 @@
         <b>Silisium 3D</b>
         <a href="#renderer">The renderer</a>
         <a href="#app">The app</a>
+        <a href="docs.html">Documentation</a>
         <a href="https://github.com/GGV7373/Silisium_3D">Source code</a>
       </nav>
       <div class="in hero">
@@ -308,7 +309,7 @@
     <main>
       <section class="in first">
         <h2>Build it, light it, press Render</h2>
-        <p>The demo is the real program, and runs in your browser. Your scene stays on your own computer, and you can save it as a file and open it in the app later.</p>
+        <p>The demo is the real program, and runs in your browser. Your scene stays on your own computer, and you can save it as a file and open it in the app later. New to 3D? The <a href="docs.html?tutorial">tutorial</a> builds a scene with you in seven steps.</p>
         <ul class="can">
           <li><h3>Shapes and models</h3><p>Start with balls, boxes, columns and text, or bring your own GLB, OBJ and STL files.</p></li>
           <li><h3>Surfaces</h3><p>Chrome, gold, glass, marble and wood, with color, shine and pattern you can change.</p></li>
@@ -338,16 +339,19 @@
           <div class="two">
             <div>
               <h3>Written in Rust</h3>
-              <p>The same code draws in the demo, as WebAssembly, and in the app, straight on the processor. So a scene looks the same in both. The work is shared between the cores of your computer.</p>
+              <p>The same code draws in the demo, as WebAssembly, and in the app, straight on the processor. So a scene looks the same in both. Effects, terrain, people and import are in Rust too. The work is shared between the cores of your computer.</p>
               <p>While you build, a quick preview on the graphics card shows nearly the same picture.</p>
-              <p><a href="https://github.com/GGV7373/Silisium_3D/blob/main/docs/rust.md">How the Rust code is organized</a><br /><a href="https://github.com/GGV7373/Silisium_3D/blob/main/docs/speed-test.md">All the speed tests</a></p>
+              <p><a href="docs.html?rust">How the Rust code is organized</a><br /><a href="docs.html?speed-test">All the speed tests</a></p>
             </div>
             <table>
-              <caption>How much faster Rust is than the JavaScript it replaced</caption>
-              <tr><th scope="row">Chrome</th><td>1.68 times</td></tr>
-              <tr><th scope="row">WebKitGTK</th><td>1.64 times</td></tr>
-              <tr><th scope="row">Firefox</th><td>1.39 times</td></tr>
-              <tr><th scope="row">Pixels that changed</th><td>0</td></tr>
+              <caption>How many times faster Rust is than the JavaScript it replaced</caption>
+              <tr><th scope="row">Changing the pose of an imported model</th><td>5.7</td></tr>
+              <tr><th scope="row">Scattering 400 copies on a hill</th><td>4.9</td></tr>
+              <tr><th scope="row">Smoke, fire and the other effects</th><td>3.6</td></tr>
+              <tr><th scope="row">Importing a large GLB model</th><td>2.6</td></tr>
+              <tr><th scope="row">Making a whole scene ready</th><td>2.5</td></tr>
+              <tr><th scope="row">Ray tracing in Chrome</th><td>1.7</td></tr>
+              <tr><th scope="row">Ray tracing in Firefox</th><td>1.4</td></tr>
             </table>
           </div>
         </div>

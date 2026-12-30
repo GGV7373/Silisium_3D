@@ -13,14 +13,18 @@ program, see the [user guide](guide.md).
 
 Open `demo.html` in a browser, edit a file in `js/` and reload.
 
-The tests need [Node.js](https://nodejs.org) and nothing else. GitHub uses version 24.
+Most tests only need [Node.js](https://nodejs.org). GitHub uses version 24.
 
 ```
 node tests/data.test.js
 node tests/glb.test.js
 node tests/workers.test.js
 node tests/browser.test.js
+node tests/docs.test.js
+cargo test --manifest-path rust/Cargo.toml
 ```
+
+The last one needs [Rust](https://rustup.rs).
 
 | Test              | What it checks                                                            |
 | ----------------- | ------------------------------------------------------------------------- |
@@ -28,6 +32,8 @@ node tests/browser.test.js
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, poses, placement and error messages           |
 | `workers.test.js` | Workers draw the same pixels as the page. Also copies, terrain kinds, melted shapes, normal maps, lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, lens flare, star glints, bullet holes, neon flicker, retro filters the camera flight and motion blur |
 | `browser.test.js` | The preview looks like the ray tracer: every pattern, bump, floor and shape type. Also the buttons, mouse, keyboard, sliders and a render |
+| `docs.test.js`    | The website can show every page in `docs/`, and the links in them lead somewhere |
+| `cargo test`      | The Rust code by itself. Also that everybody under 18 wears the suit and has the body of a child |
 
 `browser.test.js` opens the page in Firefox or Chrome, without a window and with an empty profile
 of its own. It is skipped if there is no browser, or if the browser has no WebGL2 for the preview.
@@ -123,6 +129,10 @@ Or write it by hand, like `Street Lamp.silisium.json`:
 - A person can also be only `who`, the choices that differ from `WHO` in `people.js`. See `models/people/Girl.json`.
 - The website shows only the ones that are listed in `js/web.js`.
 
+The clothes in `clothes/` are cut out of the bodies in `models/people/body.js` by
+[rust/examples/clothes.rs](../rust/examples/clothes.rs). For a new garment, add a line to `garments()` there, and run
+`cargo run --release --manifest-path rust/Cargo.toml --example clothes`.
+
 ### A world or sky
 
 In `worlds`. Settings you leave out get the value in `world`.
@@ -154,51 +164,85 @@ foot and top of the mountains.
 
 ### A kind of terrain
 
-In `LANDS` in [js/land.js](../js/land.js). `up()` gives the height at each place, and any height is
-fine, since the top is moved to 1. The fields are explained above the list.
+It is in two files: the name and colors in `LANDS` in [js/land.js](../js/land.js), and the shape in
+[rust/src/land.rs](../rust/src/land.rs). The fields are explained above both lists. This would be terrain with steps:
 
-```js
-steps: {
-  n: "Steps",
-  tall: 0.15, // compared to the width
-  mat: ["#6b9c48", "#7d7464", "#f4f8ff", 0.5, 0.9], // low, slopes, tops, rock from, snow from
-  up: ({ X, Z, f }) => Math.floor(f(X, Z, 3) * 8) / 8,
-},
-```
+1. Add an entry to `LANDS`:
+
+   ```js
+   steps: {
+     n: "Steps",
+     tall: 0.15, // compared to the width
+     mat: ["#6b9c48", "#7d7464", "#f4f8ff", 0.5, 0.9], // low, slopes, tops, rock from, snow from
+   },
+   ```
+
+2. Write a function in `land.rs` that gives the height at each place. Any height is fine, since the top is moved to 1:
+
+   ```rust
+   fn steps(q: &Spot) -> f64 {
+       (q.f(q.u, q.w, 3) * 8.0).floor() / 8.0
+   }
+   ```
+
+3. Add it to `KINDS` in `land.rs`, with the same name as in `LANDS`, and make the number in `[Kind; 7]` one higher:
+
+   ```rust
+   Kind { name: "steps", up: steps, edge: 4.0, flat: false },
+   ```
+
+4. Run `node rust/build.js`, see [Rust](#rust), and then the tests.
 
 ### An effect
 
 You can make many effects without code, see [Make your own effect](guide.md#make-your-own-effect).
-To add one for everyone, or one that needs its own shape, use code. A new choice under
-**Movement** for own effects is one entry in `MOVES`, in the same file.
+To add one for everyone, or one that needs its own shape, use code. It is in two files: the name, icon and colors in `FX`
+in [js/effects.js](../js/effects.js), and the particles in [rust/src/effects.rs](../rust/src/effects.rs). This is one of
+the simplest there:
 
-In `FX` in [js/effects.js](../js/effects.js). This is one of the simplest there:
+1. An entry in `FX`:
 
-```js
-embers: {
-  n: "Embers",
-  kind: "Nature", // one of KINDS
-  icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/>', // on a 28 x 28 grid
-  size: [2, 3, 2],
-  a: "#ffd23c",
-  b: "#ff3808",
-  num: 60, // steps at normal amount
-  make(add, n, q, A, B) {
-    for (let i = 0; i < n; i++)
-      add(q() * 2 - 1, q() * 2 - 1, q() * 2 - 1, 0.02 + 0.02 * q(), mixC(A, B, q()), 0.8, GLOW);
-  },
-},
-```
+   ```js
+   embers: {
+     n: "Embers",
+     kind: "Nature", // one of KINDS
+     icon: '<circle cx="8" cy="20" r="2"/><circle cx="14" cy="12" r="2"/>', // on a 28 x 28 grid
+     size: [2, 3, 2],
+     a: "#ffd23c",
+     b: "#ff3808",
+     num: 60, // steps at normal amount
+   },
+   ```
 
-- `add(x, y, z, radius, color, strength, kind)` takes positions from -1 to 1 inside the
-  box.
+2. A function in `effects.rs` that adds the particles:
+
+   ```rust
+   fn embers(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
+       for _ in to(n) {
+           let p = at(q() * 2.0 - 1.0, q() * 2.0 - 1.0, q() * 2.0 - 1.0);
+           add.dot(p, 0.02 + 0.02 * q(), mix(a, b, q()), 0.8, GLOW);
+       }
+   }
+   ```
+
+3. A line in `make()` in `effects.rs`, with the same name as in `FX`:
+
+   ```rust
+   "embers" => embers(add, n, q, a, b),
+   ```
+
+4. Run `node rust/build.js`, see [Rust](#rust), and then the tests.
+
+- `add.dot(place, radius, color, strength, kind)` takes places from -1 to 1 inside the box.
 - The kinds are `SOFT` (cloudy), `GLOW` (adds light), `HARD` (solid disc) and `BUBBLE`.
-- Use `q()` for random numbers, never `Math.random()`. The same settings must always give
-  the same picture.
-- `wide: true` is for weather that covers the scene.
+- Use `q()` for all random numbers. The same settings must always give the same picture.
+- `wide: true` in `FX` is for weather that covers the scene.
 - `aim: "right"` is for effects that fly to the right instead of up, so **Aim at** turns them
   the right way.
 - `span: true` stretches the effect between two selected shapes. It must also have `aim: "right"`.
+
+A new choice under **Movement** for own effects is a name in `MOVES` in `effects.js`, and what it does in `movement()` in
+`effects.rs`.
 
 ### A tutorial step
 
@@ -215,19 +259,19 @@ pages opened from a folder.
 | --------------- | -------------------------------------------------------------------- |
 | `utils.js`      | Short math names, colors and noise                                   |
 | `library.js`    | Patterns, shape types, materials and worlds, and all of `models/`. Made by `data/build.js` |
-| `effects.js`    | Particle effects                                                     |
+| `effects.js`    | The names, icons and colors of the particle effects. `effects.rs` makes the particles |
 | `scenes.js`     | Gives the lists in the library their names, builds the objects and scenes from `models/`, and has the scene `S` and the image settings `OUT` |
-| `mesh.js`       | OBJ and STL import, and models with a tree for rays                   |
-| `glb.js`        | GLB import, and models in the pose of an animation                    |
+| `mesh.js`       | Models, and reading OBJ and STL files with `tris.rs` |
+| `glb.js`        | Reading GLB files with `glb.rs`, and their pictures |
 | `pose.js`       | The window that asks which pose to import                            |
-| `comp.js`       | Prepares the scene for drawing with `comp()`, aiming and the camera  |
-| `land.js`       | Terrain: the kinds, painting on top of them, and a quick model        |
+| `comp.js`       | Prepares the scene for drawing with `comp()`, aiming and the camera. `prepare.rs` does the slow parts |
+| `land.js`       | Terrain: the names and colors of the kinds, and painting on top of them. `land.rs` makes the shape |
 | `melt.js`       | Shapes that flow over in each other                                  |
-| `build.js`      | Shapes as triangles, bend and twist, and shapes that are made        |
-| `scatter.js`    | Many copies as one object: where they stand                          |
-| `text.js`       | 3D text: finds the edges of drawn letters and makes a model of them  |
+| `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
+| `scatter.js`    | Many copies as one object. `scatter.rs` finds where they stand |
+| `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
 | `cut.js`        | Cutting shapes with each other, and models with fewer triangles      |
-| `detail.js`     | Simpler models far away, and normal maps                             |
+| `detail.js`     | Simpler models far away, and normal maps, through `detail.rs` |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
@@ -236,10 +280,10 @@ pages opened from a folder.
 | `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
-| `clothes.js`    | Models that are worn: `refit()` finds the place, size and arm angle, `tied()` ties them to the closest points of a body, and they move with it |
+| `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
 | `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change between moments, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
-| `people.js`     | Who a person is, `who`, and the body from `body.js` for that age and size. `bodyOf()` makes the pieces, and `limb` joins them |
-| `figure.js`     | Draws people. `lookOf()` cuts out skin, clothes and hair once for each person, and `bend()` moves them for each pose. Start at `smoothPeople()` |
+| `people.js`     | Who a person is, `who`. `people.rs` gives the body from `body.js` for that age and size, `bodyOf()` makes the pieces, and `limb` joins them |
+| `figure.js`     | Draws people, through `figure.rs`. Start at `smoothPeople()` |
 | `moves.js`      | Poses, and movements such as walking. `ACTS` has the ready ones, and `shapesAt()` in `film.js` uses them |
 | `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
 | `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
@@ -304,9 +348,9 @@ finished step, call `settle()` instead. It also gives the sliders their new valu
 
 `made(o)` in `build.js` turns a bent or twisted shape, or a terrain, into a model. `objC()`
 then hands it on as a normal `mesh`, so the ray tracer, workers and preview need nothing
-special. Only the settings are saved, and the last 100 models are kept in `MADE`.
+special. Only the settings are saved, and the last 200 models are kept in `MADE`.
 
-Terrain with a kind has a model of its own from `landModel()`. All terrain has the same triangles, so
+Terrain with a kind has a model of its own from `land.rs`. All terrain has the same triangles, so
 the tree is made once and only the boxes in it change. That takes a few milliseconds, which is
 quick enough to paint on.
 
@@ -369,11 +413,27 @@ The ray tracer is in `rust/src/`, for the workers and the page. `rust.js` connec
 `drawHere()` draws on the page, `findHit()` finds what a ray hits, and `onPage()` is for the rest.
 What comes next is in [the plan](rust.md).
 
+Other calculations go through `askRust()`, which has a copy of the Rust code to itself. It gives lists of numbers to a
+function in `wasm.rs`, and gets lists back. `js/cut.js` with `cut.rs` is a short example to copy. People and opened files
+keep a copy of their own, since the body and the file stay in it.
+
 | File         | What it does                                                               |
 | ------------ | -------------------------------------------------------------------------- |
 | `lib.rs`     | Short math names and what the other files share                            |
 | `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
 | `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
+| `prepare.rs` | The slow parts of `comp()`: the tree over the shapes, the colors of the sky and the mountains |
+| `effects.rs` | The particles of each effect                                               |
+| `land.rs`    | The kinds of terrain                                                       |
+| `shapes.rs`  | Shapes as triangles, bend and twist                                        |
+| `scatter.rs` | Where the copies of a scatter stand                                        |
+| `text.rs`    | Finds the edges of drawn letters and makes a model of them                 |
+| `detail.rs`  | Simpler models, and baking and packing normal maps                         |
+| `people.rs`  | The body for an age and a size, and how it bends. Children always wear the suit |
+| `figure.rs`  | Cuts out skin, clothes and hair once for each person                       |
+| `clothes.rs` | Fits clothes to a body and ties them to it                                 |
+| `tris.rs`    | Triangles from a file, sorted into parts, and reading OBJ and STL          |
+| `glb.rs`     | Reads GLB files, with poses, bones and shape keys                          |
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
@@ -435,7 +495,7 @@ Watch out for these:
 - **New shape types go last in `TY`.** The preview uses the order of the list: 0 is a
   sphere, 2 a cylinder, 3 a cone and 6 a ring.
 - **`LAMPS` is 8** because each lamp costs one shadow ray per hit.
-- Comments starting with `ponytail:` mark deliberate shortcuts and what to do if they
+- Comments starting with `shortcut:` or `ponytail:` mark deliberate shortcuts and what to do if they
   become a problem.
 
 Ideas for what to build are in [TODO.md](../TODO.md).

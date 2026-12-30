@@ -77,11 +77,35 @@ again or to see the keyboard shortcuts.
 
 ![The editor with top, side, front and 3D views](docs/editor.png)
 
+## How fast it is
+
+All the heavy work is written in Rust, which runs in the browser as WebAssembly. It used to be JavaScript, and this is
+how much faster it got, with the same pictures:
+
+| Job                                   | Times faster |
+| ------------------------------------- | ------------ |
+| Another pose of an imported model     | 5.7          |
+| Scattering 400 copies on a hill       | 4.9          |
+| 3D text                               | 3.7          |
+| Smoke, fire and the other effects     | 3.6          |
+| Importing a large GLB model           | 2.6          |
+| Making a new person                   | 2.5          |
+| Making a whole scene ready            | 2.5          |
+| Ray tracing in Chrome                 | 1.7          |
+| Ray tracing in Firefox                | 1.4          |
+
+A few small jobs are about as quick as before, and nothing we measured got slower. The price is a larger download, 452 kB
+instead of 116 kB for the Rust code. All numbers, and how they were measured, are in the [speed test](docs/speed-test.md).
+
 ## Documentation
+
+You can read it all [on the website](https://ggv7373.github.io/Silisium_3D/docs.html), or here:
 
 - [Tutorial](docs/tutorial.md): build your first scene in seven steps, with pictures. Start here
 - [User guide](docs/guide.md): everything you can do, from your first picture to shortcuts, exact control and
   fixes for common problems
+- [Make clothes](docs/clothes.md) for the people in the app
+- [Speed test](docs/speed-test.md): JavaScript against Rust
 - [Developer guide](docs/developers.md): add your own materials, objects and effects,
   how the code works, and the scene file format
 
@@ -146,7 +170,7 @@ played. Export GLB files without Draco or Meshopt compression.
 
 ## How the code is organized
 
-There is no framework, and nothing to build unless you change the Rust code in `rust/`. `index.html` is the home page. `demo.html` is the editor: it loads the files in `js/` in
+There is no framework, and nothing to build unless you change the Rust code in `rust/`. `index.html` is the home page, and `docs.html` shows the files in `docs/`. `demo.html` is the editor: it loads the files in `js/` in
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does. The people, objects and scenes are files in [models/](models), and you can add your own.
 

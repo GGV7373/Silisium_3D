@@ -7,13 +7,13 @@
 Strict types, fewer mistakes and more speed. What goes where and in which order is in
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
-- [ ] **Preparing the scene in Rust**: `comp()` and what it uses, which rendering without a desktop needs (large)
+- [ ] **The rest of `comp()` in Rust**, which rendering without a desktop needs. The slow parts are there already (medium)
 
 ## The program
 
 - [ ] ⭐ **Windows**: GitHub builds and tests it. Someone must try it on a real computer (small)
 - [ ] **A queue of renders**, MP4 and single pictures (large)
-- [ ] **Render from the terminal without a desktop**, when `comp()` is in Rust (large)
+- [ ] **Render from the terminal without a desktop**, when all of `comp()` is in Rust (large)
 
 ## Tests
 

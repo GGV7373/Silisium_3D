@@ -1,6 +1,6 @@
 # The move to Rust
 
-The plan for moving the ray tracer to Rust, and for what the website and the program each can do.
+The plan for moving the calculations to Rust, and for what the website and the program each can do.
 The jobs are in [TODO.md](../TODO.md) and the numbers in the [speed test](speed-test.md).
 
 ## The rule
@@ -23,14 +23,14 @@ nearly as fast as Rust in a program: 3.2–3.5 against 3.3–3.7 times JavaScrip
 | Pictures up to 3 times the shape, such as 1920 × 1440 | Yes | Yes | Works today |
 | Larger pictures and WebM video | No | Yes | See `js/web.js` |
 | GLB files with Draco or Meshopt compression | Yes, later | Yes, later | Can be done in WebAssembly |
-| Quicker cutting, melting and simplifying | Yes, later | Yes, later | The same Rust code |
+| Quicker cutting, melting, effects, terrain, people and import | Yes | Yes | The same Rust code |
 | **Models over 1,000,000 triangles or 200 MB** | No | Yes | In the browser every worker has its own copy. A program has one for all cores |
 | **Very large pictures**, for posters | No | Yes | A canvas has a largest size. A program can write the file bit by bit |
 | **Save over the same file, and recent files** | No, it downloads a new one | Yes | Firefox does not let a page write to a file you chose |
 | **Open a scene or model by double-clicking it** | No | Yes | Needs to be installed |
 | **A queue of renders** that goes on when the window is closed | No | Yes | A page stops when it is closed |
 | **MP4 video, and a video as single pictures** | No | Yes | Needs another encoder, and many files in a folder |
-| **Render from the terminal** | No | Yes | Needs a desktop until `comp()` is in Rust |
+| **Render from the terminal** | No | Yes | Needs a desktop until all of `comp()` is in Rust |
 
 A scene with a model that is too large for the website breaks the rule. When the program saves one,
 it should offer to save a simplified copy for the website too. `simplify()` does that already.
@@ -51,10 +51,21 @@ cannot send, and it does not work when `demo.html` is opened from a folder.
 5. **Started: what only the program can do.** Done: saving over the same file, recent files, double-clicking,
    models up to 5,000,000 triangles with a smaller copy for the website, a timeline, pictures up to 13,504 pixels, and rendering from the terminal with a hidden
    window. Left: the queue, MP4 and single pictures
-6. **Preparing the scene in Rust**, and then rendering from the terminal without a desktop. The materials, objects and
-   worlds are ready for it: `library.rs` reads them from `data/library.json`
+6. **Done: the calculations on the page.** Effects, terrain, shapes, people and clothes, scatter, 3D text, simpler models,
+   import and the slow parts of `comp()`. They are [up to 5.7 times faster](speed-test.md#the-calculations-on-the-page)
+7. **Rendering from the terminal without a desktop.** `comp()` itself is still JavaScript, and calls Rust for the slow
+   parts. The materials, objects and worlds are ready: `library.rs` reads them from `data/library.json`
 
-The website gets everything up to step 3, and nothing in it waits for the program.
+The website gets steps 1 to 3 and 6, and nothing in it waits for the program.
+
+## What stays in JavaScript
+
+- Buttons, panels, mouse and keyboard, and the quick preview on the graphics card
+- Names, icons and colors in the menus, and loading pictures
+- Small helpers that the page uses all the time, such as the camera and turning a point. Moving those would be slower,
+  since going back and forth between the languages takes time too
+
+The price is a larger file: `js/wasm.js` grew from 291 to 1,205 kB, or from 116 to 452 kB as it is sent when compressed.
 
 ## Decided on 30 December 2026
 
