@@ -1,4 +1,4 @@
-//! The ray tracer. js/comp.js prepares the scene, and js/webgl.js draws the quick preview, which must
+//! The ray tracer, for the website and for the program in app/. js/comp.js prepares the scene, and js/webgl.js draws the quick preview, which must
 //! look the same. tests/workers.test.js checks the pictures.
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]

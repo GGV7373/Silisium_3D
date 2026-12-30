@@ -46,5 +46,6 @@ async function start() {
     fit();
     overlay();
   });
+  if (APP) startProgram();
 }
 start();

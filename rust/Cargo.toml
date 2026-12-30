@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 publish = false
 
-# rlib is for a program of its own later, cdylib is the WebAssembly file
+# rlib is for the program in app/, cdylib is the WebAssembly file
 [lib]
 crate-type = ["rlib", "cdylib"]
 

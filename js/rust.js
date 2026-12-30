@@ -19,12 +19,15 @@ function newRust() {
 }
 // Copies some numbers into the memory of the Rust code
 function toRust(a) {
+  if (RS.put) return RS.put(a); // see tape() in program.js
   sent += a.byteLength;
   const p = RS.room(a.byteLength);
   new Uint8Array(RS.memory.buffer, p, a.byteLength).set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 }
 // Moves a model there, and gives its number
 function modelToRust(M) {
+  const had = RS.known?.(M);
+  if (had != null) return had;
   const px = M.pic?.px,
     m = M.nm,
     none = new Uint8Array(0);
@@ -111,22 +114,24 @@ function sceneToRust(K, slot) {
   RS.scene(slot);
 }
 const camNumbers = (c) => [...c.e, ...c.f, ...c.R, ...c.U, c.h, c.v, c.lens, c.focus];
-// Draws lines y0 to y1 of job J. J.cs has a camera for each frame, and the lines count on from one
+// What strip() needs to draw lines y0 to y1 of job J. J.cs has a camera for each frame, and the lines count on from one
 // frame to the next. `c.xs`, if there, is the first pixel of each line to draw and the one after the
 // last. Job::read() in store.rs has the numbers in the same order
-function rustWork(J, y0, y1, slot = 0) {
+function workNumbers(J, y0, y1) {
   const { W, H, cs, sharp, aa, MD } = J,
     f = Math.floor(y0 / H),
     c = cs[f],
-    n = W * (y1 - y0),
     [x0, x1] = c.xs || [0, W];
-  toRust(
-    Float64Array.from([
-      ...camNumbers(c),
-      ...[c.smart || 0, c.n || 0, W, H, x0, x1, y0 - f * H, y1 - f * H, MD, sharp ? 1 : 0, aa],
-      ...(c.to ? camNumbers(c.to) : []),
-    ]),
-  );
+  return Float64Array.from([
+    ...camNumbers(c),
+    ...[c.smart || 0, c.n || 0, W, H, x0, x1, y0 - f * H, y1 - f * H, MD, sharp ? 1 : 0, aa],
+    ...(c.to ? camNumbers(c.to) : []),
+  ]);
+}
+// draws them, in the scene in this slot
+function rustWork(J, y0, y1, slot = 0) {
+  const n = J.W * (y1 - y0);
+  toRust(workNumbers(J, y0, y1));
   // first draw, since the memory gets a new buffer when it grows
   const d = RS.strip(slot),
     m = RS.memory.buffer;

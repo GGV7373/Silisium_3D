@@ -419,7 +419,7 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | Become a texture, or a standing picture                              |
 | `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
-A model can have up to 1,000,000 triangles and be up to 200 MB. It is scaled to 2.4 units
+A model can have up to 1,000,000 triangles and be up to 200 MB. In the Linux program it is 5,000,000 and 1 GB. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
 
 **OBJ models** keep their colors in other files. Select the `.obj`, the `.mtl` and all the

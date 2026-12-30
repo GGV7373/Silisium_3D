@@ -192,12 +192,10 @@ async function render(film, area) {
       return;
     }
     z.toBlob((b) => {
+      if (me != job) return;
+      if (!b) return stopRender("There was not enough memory for the picture. Choose a smaller size.");
       pic = z;
-      const r = new FileReader();
-      r.onload = () => {
-        if (me == job) done(new Image(), r.result);
-      };
-      r.readAsDataURL(b);
+      done(new Image(), URL.createObjectURL(b));
     }, "image/png");
   }
   // shows the finished picture or video

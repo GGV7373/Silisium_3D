@@ -5,7 +5,7 @@
 // If rustWork() or takeJob() start to use a new function or variable, add its name here.
 // tests/workers.test.js fails if one is missing.
 const workerCode = () => {
-  const fns = { toRust, modelToRust, sceneToRust, newRust, camNumbers, rustWork, takeJob },
+  const fns = { toRust, modelToRust, sceneToRust, newRust, camNumbers, workNumbers, rustWork, takeJob },
     data = { WASM, RUST_LISTS, TS, LS };
   return [
     '"use strict";',
@@ -124,13 +124,15 @@ function crewRender(job, strip, sceneAt) {
     here();
   };
   if (job.here || noCrew || cores() < 2) return here();
-  const n = crewSize(copyBytes(job.meshes || [], shapesIn(job.K || sceneAt(0))), cores());
+  // the program has one copy for all cores
+  const n = APP ? cores() : crewSize(copyBytes(job.meshes || [], shapesIn(job.K || sceneAt(0))), cores());
   try {
-    const url = URL.createObjectURL(
-      new Blob([workerCode()], { type: "text/javascript" }),
-    );
-    for (let i = 0; i < n; i++) crew.push(new Worker(url));
-    URL.revokeObjectURL(url);
+    if (APP) crew = appCrew(n);
+    else {
+      const url = URL.createObjectURL(new Blob([workerCode()], { type: "text/javascript" }));
+      for (let i = 0; i < n; i++) crew.push(new Worker(url));
+      URL.revokeObjectURL(url);
+    }
     const next = (w) => {
       // long strips first, since each one also needs the lines next to it, and short
       // ones at the end, so all cores finish together

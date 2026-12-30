@@ -656,6 +656,9 @@ addEventListener("keydown", (e) => {
   } else if ((e.ctrlKey || e.metaKey) && k == "y") {
     e.preventDefault();
     step(re, un);
+  } else if (APP && (e.ctrlKey || e.metaKey) && k == "s") {
+    e.preventDefault();
+    saveScene(e.shiftKey);
   } else if ((e.ctrlKey || e.metaKey) && k == "d") {
     e.preventDefault();
     dup();

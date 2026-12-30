@@ -1,0 +1,160 @@
+//! Opening and saving, with paths, which a web page cannot do
+use std::{
+    collections::HashSet,
+    fs, io,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use tauri::{
+    AppHandle, Manager, State,
+    ipc::{InvokeBody, Request, Response},
+};
+use tauri_plugin_dialog::DialogExt;
+
+const RECENT: usize = 10;
+
+#[derive(Default)]
+pub struct Files {
+    /// the page may only use paths that the user has chosen
+    chosen: Mutex<HashSet<PathBuf>>,
+    /// what to open when the page is ready
+    pub waiting: Mutex<Vec<PathBuf>>,
+}
+impl Files {
+    pub fn allow(&self, p: &Path) {
+        self.chosen.lock().unwrap().insert(p.into());
+    }
+    fn check(&self, p: &Path) -> Result<(), String> {
+        let ok = self.chosen.lock().unwrap().contains(p);
+        if ok { Ok(()) } else { Err(format!("{} was not chosen", p.display())) }
+    }
+}
+type Answer<T> = Result<T, String>;
+fn text(p: &Path) -> String {
+    p.to_string_lossy().into()
+}
+fn list(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join("recent.txt"))
+}
+fn recent_paths(app: &AppHandle) -> Vec<PathBuf> {
+    let t = list(app).and_then(|f| fs::read_to_string(f).ok()).unwrap_or_default();
+    t.lines().map(PathBuf::from).filter(|p| p.is_file()).collect()
+}
+fn remember(app: &AppHandle, p: &Path) {
+    let mut a = recent_paths(app);
+    a.retain(|q| q != p);
+    a.insert(0, p.into());
+    a.truncate(RECENT);
+    // a list that cannot be kept is no reason to fail
+    if let Some(f) = list(app) {
+        let _ = f.parent().map(fs::create_dir_all);
+        let _ = fs::write(f, a.iter().map(|p| text(p) + "\n").collect::<String>());
+    }
+}
+/// The old file is only replaced when the new one is complete
+fn put(p: &Path, data: &[u8]) -> io::Result<()> {
+    let mut part = p.as_os_str().to_owned();
+    part.push(".part");
+    let part = PathBuf::from(part);
+    let done = fs::write(&part, data).and_then(|_| fs::rename(&part, p));
+    if done.is_err() {
+        let _ = fs::remove_file(&part);
+        // some folders only let us write the file that was chosen
+        if !p.exists() || fs::metadata(p).is_ok_and(|m| m.len() == 0) {
+            return fs::write(p, data);
+        }
+    }
+    done
+}
+fn data<'a>(q: &'a Request) -> Answer<&'a [u8]> {
+    match q.body() {
+        InvokeBody::Raw(b) => Ok(b),
+        InvokeBody::Json(_) => Err("no bytes".into()),
+    }
+}
+/// A header that program.js has written with encodeURIComponent()
+fn header(q: &Request, name: &str) -> Answer<String> {
+    let v = q.headers().get(name).and_then(|v| v.to_str().ok()).ok_or_else(|| format!("no {name}"))?;
+    let b = v.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let hex = (b[i] == b'%').then(|| u8::from_str_radix(v.get(i + 1..i + 3)?, 16).ok()).flatten();
+        out.push(hex.unwrap_or(b[i]));
+        i += if hex.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+fn is_scene(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"))
+}
+
+/// Asks where to put a file. Gives the path, or nothing if the user cancels
+#[tauri::command]
+pub async fn save_as(q: Request<'_>, app: AppHandle, files: State<'_, Files>) -> Answer<Option<String>> {
+    let mut ask = app.dialog().file().set_file_name(header(&q, "name")?);
+    if let Some(w) = app.get_webview_window("main") {
+        ask = ask.set_parent(&w);
+    }
+    let Some(p) = ask.blocking_save_file() else { return Ok(None) };
+    let p = p.into_path().map_err(|e| e.to_string())?;
+    put(&p, data(&q)?).map_err(|e| e.to_string())?;
+    files.allow(&p);
+    if is_scene(&p) {
+        remember(&app, &p);
+    }
+    Ok(Some(text(&p)))
+}
+/// Saves over a file that was opened or saved before
+#[tauri::command]
+pub async fn save(q: Request<'_>, files: State<'_, Files>) -> Answer<()> {
+    let p = PathBuf::from(header(&q, "path")?);
+    files.check(&p)?;
+    put(&p, data(&q)?).map_err(|e| e.to_string())
+}
+/// Asks for a scene to open
+#[tauri::command]
+pub async fn choose(app: AppHandle, files: State<'_, Files>) -> Answer<Option<String>> {
+    let mut ask = app.dialog().file().add_filter("Silisium scenes", &["json"]);
+    if let Some(w) = app.get_webview_window("main") {
+        ask = ask.set_parent(&w);
+    }
+    let Some(p) = ask.blocking_pick_file() else { return Ok(None) };
+    let p = p.into_path().map_err(|e| e.to_string())?;
+    files.allow(&p);
+    Ok(Some(text(&p)))
+}
+#[tauri::command]
+pub async fn read(path: PathBuf, app: AppHandle, files: State<'_, Files>) -> Answer<Response> {
+    files.check(&path)?;
+    let b = fs::read(&path).map_err(|e| e.to_string())?;
+    if is_scene(&path) {
+        remember(&app, &path);
+    }
+    Ok(Response::new(b))
+}
+#[tauri::command]
+pub fn recent(app: AppHandle, files: State<'_, Files>) -> Vec<String> {
+    let a = recent_paths(&app);
+    a.iter().for_each(|p| files.allow(p));
+    a.iter().map(|p| text(p)).collect()
+}
+/// The files the program was started with
+#[tauri::command]
+pub fn waiting(files: State<'_, Files>) -> Vec<String> {
+    let a = std::mem::take(&mut *files.waiting.lock().unwrap());
+    a.iter().map(|p| text(p)).collect()
+}
+
+#[test]
+fn saves_over_a_file() {
+    let p = std::env::temp_dir().join(format!("silisium-{}.json", std::process::id()));
+    put(&p, b"one").unwrap();
+    put(&p, b"two").unwrap();
+    assert_eq!(fs::read(&p).unwrap(), b"two");
+    fs::remove_file(&p).unwrap();
+    let f = Files::default();
+    assert!(f.check(&p).is_err());
+    f.allow(&p);
+    assert!(f.check(&p).is_ok());
+}

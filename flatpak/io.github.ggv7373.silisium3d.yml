@@ -2,10 +2,11 @@
 #   flatpak-builder --user --install --force-clean build io.github.ggv7373.silisium3d.yml
 id: io.github.ggv7373.silisium3d
 runtime: org.gnome.Platform
-# 51 is the last one with WebKitGTK 4.1, which silisium.py uses. Going past it means
-# moving silisium.py to GTK 4 and WebKitGTK 6.0
+# 51 is the last one with WebKitGTK 4.1, which Tauri 2 uses. Going past it means a newer Tauri
 runtime-version: "51"
 sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
 command: silisium-3d
 finish-args:
   - --socket=wayland
@@ -17,31 +18,19 @@ finish-args:
 modules:
   - name: silisium
     buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      # shortcut: cargo fetches the source of what it uses. Flathub does not allow that, so to publish
+      # there, list it all with flatpak-cargo-generator
+      build-args: [--share=network]
     build-commands:
-      - install -d /app/share/silisium
-      - cp -r index.html icon.svg silisium.py css js /app/share/silisium
-      - install -Dm755 silisium-3d /app/bin/silisium-3d
+      - cargo build --release --locked --manifest-path app/Cargo.toml
+      - install -Dm755 app/target/release/silisium-3d /app/bin/silisium-3d
       - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/$FLATPAK_ID.svg
-      - install -Dm644 -t /app/share/applications $FLATPAK_ID.desktop
-      - install -Dm644 -t /app/share/metainfo $FLATPAK_ID.metainfo.xml
+      - install -Dm644 -t /app/share/applications flatpak/$FLATPAK_ID.desktop
+      - install -Dm644 -t /app/share/metainfo flatpak/$FLATPAK_ID.metainfo.xml
+      - install -Dm644 flatpak/$FLATPAK_ID.mime.xml /app/share/mime/packages/$FLATPAK_ID.xml
     sources:
-      - type: file
-        path: ../index.html
-      - type: file
-        path: ../icon.svg
-      - type: file
-        path: ../silisium.py
       - type: dir
-        path: ../css
-        dest: css
-      - type: dir
-        path: ../js
-        dest: js
-      - type: file
-        path: io.github.ggv7373.silisium3d.desktop
-      - type: file
-        path: io.github.ggv7373.silisium3d.metainfo.xml
-      - type: script
-        dest-filename: silisium-3d
-        commands:
-          - exec python3 /app/share/silisium/silisium.py
+        path: ..
+        skip: [.git, app/target, app/gen, app/page, rust/target, docs]

@@ -121,7 +121,7 @@ function refine() {
   const c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
     k = K,
     // copying large models to every core would make the page stop for a moment
-    here = noCrew || cores() < 2 || copyBytes([], shapesIn(k)) > 2e7,
+    here = noCrew || cores() < 2 || (!APP && copyBytes([], shapesIn(k)) > 2e7),
     // every pixel on the screen, or the size of the picture on one core
     im = here ? new ImageData(W, H) : new ImageData(ov.width, ov.height),
     { width: w, height: h } = im;

@@ -87,6 +87,15 @@ impl Store {
     pub fn model(&self, i: usize) -> &Model {
         &self.models[i]
     }
+    /// Another store with the same noise and models, for the next frame of a video
+    pub fn fork(&self) -> Store {
+        Store {
+            noise: self.noise.clone(),
+            meshes: self.meshes.clone(),
+            models: self.models.clone(),
+            ..Store::default()
+        }
+    }
     /// A picture for a material, from the last room. Gives its number.
     pub fn pic(&mut self, w: usize, h: usize) -> usize {
         let a = self.rooms.pop().expect("there is no room");

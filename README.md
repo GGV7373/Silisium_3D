@@ -27,23 +27,35 @@ flatpak install --user silisium-3d.flatpak
 Flatpak fetches the rest it needs by itself. Then open **Silisium 3D** from the app menu.
 If Flatpak is missing, see [how to set it up](https://flatpak.org/setup/).
 
-**Without Flatpak** you can run it straight from the project folder. It uses less memory than
-Firefox. Download the project, open a terminal in its folder and run:
+**Without Flatpak** you can build it from the project folder. Download the project, open a terminal in its
+folder and run:
 
 ```
 ./silisium.sh --install
 ```
 
-Then open **Silisium 3D** from the app menu, or run `./silisium.sh`. It needs Python with GTK 3 and
-WebKitGTK 4.1, and `gst-plugins-good` to make videos. On Arch Linux:
+Then open **Silisium 3D** from the app menu, or run `./silisium.sh`. The first start takes a few minutes, since it
+builds the program. That needs [Rust](https://rustup.rs) and WebKitGTK 4.1, and `gst-plugins-good` to make
+videos. On Arch Linux:
 
 ```
-sudo pacman -S --needed python-gobject webkit2gtk-4.1 gst-plugins-good
+sudo pacman -S --needed rust base-devel webkit2gtk-4.1 gst-plugins-good
 ```
 
 Without them it opens in Firefox, Chrome or Chromium instead, and `./silisium.sh --browser` always
-does. The Flatpak, this program and each browser keep their own scenes, so use **Save scene** to bring them over.
-Do the same before you move the folder, since the scenes belong to its place.
+does. The program and each browser keep their own scenes, so use **Save scene** to bring them over. **Version 1.0 of
+the program does too: save your scene there before you install a newer one.**
+
+The program can also do what a web page cannot:
+
+- **Save scene** saves over the same file, and the **File** tab has your recent files. Ctrl+S works too
+- Open a scene ending in `.silisium.json` by double-clicking it, or a GLB or STL model
+- Models up to 5,000,000 triangles and 1 GB, and pictures up to 13,504 pixels
+- Pictures and videos from the terminal, without a window. It still needs a desktop to be running:
+
+```
+flatpak run --filesystem=home io.github.ggv7373.silisium3d --render scene.json picture.png
+```
 
 A short tutorial shows you each step the first time. Press **Help** to start it
 again or to see the keyboard shortcuts.
@@ -91,7 +103,7 @@ again or to see the keyboard shortcuts.
 - **Haze** in the World tab makes far shapes fade like the floor does, as much as you like
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores
-- PNG or JPEG images up to 3840 pixels wide, in 256 colors down to 4 or in full
+- PNG or JPEG images up to 3840 pixels wide, and larger ones in the program, in 256 colors down to 4 or in full
   color, drawn sharp or with chunky pixels
 - Scenes are remembered in the browser, can be saved as files and can be added to each
   other
@@ -108,7 +120,7 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | A texture on the shape you drop it on, or a standing picture    |
 | `.json`        | A scene saved from Silisium 3D                                  |
 
-Models can have up to 1,000,000 triangles and be up to 200 MB.
+Models can have up to 1,000,000 triangles and be up to 200 MB on the website, and more in the program.
 
 A GLB or OBJ model with colors is split into parts, one for each texture and main color, usually 16 at most. To change one
 color, select the model, press its part under **Parts** and pick a new color under

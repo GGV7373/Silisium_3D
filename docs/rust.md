@@ -28,7 +28,7 @@ nearly as fast as Rust in a program: 3.2–3.5 against 3.3–3.7 times JavaScrip
 | **Open a scene or model by double-clicking it** | No | Yes | Needs to be installed |
 | **A queue of renders** that goes on when the window is closed | No | Yes | A page stops when it is closed |
 | **MP4 video, and a video as single pictures** | No | Yes | Needs another encoder, and many files in a folder |
-| **Render from the terminal** | No | Yes, last | `comp()` and all it uses must be in Rust first |
+| **Render from the terminal** | No | Yes | Needs a desktop until `comp()` is in Rust |
 
 A scene with a model that is too large for the website breaks the rule. When the program saves one,
 it should offer to save a simplified copy for the website too. `simplify()` does that already.
@@ -43,12 +43,13 @@ cannot send, and it does not work when `index.html` is opened from a folder.
    back and forth between the two languages
 3. **Done: the JavaScript version is removed.** Rust was faster in Chrome, Firefox and WebKitGTK, and
    every pixel was the same. A browser without WebAssembly gets a message instead
-4. **The program.** Tauri instead of `silisium.py`: a window with the same page, and Rust behind it.
-   It uses WebKitGTK 4.1 on Linux like today, and also works on Windows. The page prepares the scene
-   with `comp()` and the program traces it, with one copy of each model
-5. **What only the program can do**, one at a time: saving over the same file and double-clicking
-   first, then large models and pictures, the queue and MP4
-6. **Preparing the scene in Rust**, and then rendering from the terminal. The materials, objects and
+4. **Done for Linux: the program.** Tauri instead of `silisium.py`: a window with the same page, and Rust
+   behind it, in `app/`. The page prepares the scene with `comp()` and the program traces it, with one copy of each
+   model for all cores. Not tried on Windows yet
+5. **Started: what only the program can do.** Done: saving over the same file, recent files, double-clicking,
+   models up to 5,000,000 triangles, pictures up to 13,504 pixels, and rendering from the terminal with a hidden
+   window. Left: a copy of a large scene for the website, the queue, MP4 and single pictures
+6. **Preparing the scene in Rust**, and then rendering from the terminal without a desktop. The materials, objects and
    worlds are ready for it: `library.rs` reads them from `data/library.json`
 
 The website gets everything up to step 3, and nothing in it waits for the program.

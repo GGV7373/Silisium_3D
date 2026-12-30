@@ -37,9 +37,27 @@ shape type, it is compared by itself. For anything else that both renderers draw
 
 Every push to `main` runs the tests and publishes the site if they pass.
 
-The Linux program is made from the `flatpak` folder by `.github/workflows/flatpak.yml`, which also
-installs it, renders a picture and checks that videos work, with `tests/flatpak.py`. Push a tag such
-as `v1.0` to publish it as a release. The download link in the README always gives the newest one.
+## The program
+
+`app/` is the same page in a window of its own, made with [Tauri](https://tauri.app). `./silisium.sh` builds and opens it.
+
+| File               | What it does                                                          |
+| ------------------ | --------------------------------------------------------------------- |
+| `app/build.rs`     | Copies the page into the program                                      |
+| `app/src/main.rs`  | The window, `--render`, and one window at a time                      |
+| `app/src/draw.rs`  | Draws strips on all cores, with one copy of each model                |
+| `app/src/files.rs` | Opens and saves files, and remembers the recent ones                  |
+| `js/program.js`    | What the page does with them. `APP` is only there in the program      |
+
+`appCrew()` gives `crewRender()` stand-ins for workers. The scene is written by the same `sceneToRust()`, but `tape()`
+puts it in one list of bytes, which `play()` in `draw.rs` reads. A new step must be added in both.
+
+After building it, `node tests/program.test.js` makes a picture and a video with it, and compares the picture with the
+website's. It needs a desktop, or `xvfb-run`.
+
+The Flatpak is made from the `flatpak` folder by `.github/workflows/flatpak.yml`, which also
+installs it and runs that test. Push a tag such
+as `v1.1` to publish it as a release. The download link in the README always gives the newest one.
 
 ## Add your own content
 
@@ -227,6 +245,7 @@ pages opened from a folder.
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 | `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
 | `workers.js`    | Spreads the final render over the processor cores                    |
+| `program.js`    | What only the program does: drawing on all cores, files and `--render` |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
@@ -364,7 +383,7 @@ What comes next is in [the plan](rust.md).
 | `dust.rs`    | Particles                                                                  |
 | `store.rs`   | Keeps the models, pictures and scenes that are moved to Rust               |
 | `wasm.rs`    | What the workers and the page call                                         |
-| `library.rs` | Reads `data/library.json`, for a program later. Not in the WebAssembly     |
+| `library.rs` | Reads `data/library.json`, for rendering without the page later. Not in the WebAssembly |
 
 `workers.test.js` compares pictures with small ones in `tests/pictures.json`. If you change how something looks, run
 `node tests/workers.test.js --keep` and commit the file.

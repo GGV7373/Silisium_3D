@@ -7,7 +7,7 @@ on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: ["flatpak/**", "silisium.py", "tests/flatpak.py", ".github/workflows/flatpak.yml"]
+    paths: ["flatpak/**", "app/**", "js/program.js", "tests/program.test.js", ".github/workflows/flatpak.yml"]
   workflow_dispatch:
 
 permissions:
@@ -41,10 +41,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y flatpak xvfb dbus
       - name: Install the file
         run: flatpak install --user -y ./silisium-3d.flatpak
-      - name: Render a picture in it
+      - name: Render a picture and a video in it
         run: |
-          timeout 180 dbus-run-session xvfb-run -a \
-            flatpak run --command=python3 io.github.ggv7373.silisium3d - < tests/flatpak.py
+          timeout 300 dbus-run-session xvfb-run -a node tests/program.test.js \
+            flatpak run --filesystem=/tmp io.github.ggv7373.silisium3d
 
   release:
     if: github.ref_type == 'tag'

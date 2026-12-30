@@ -1,7 +1,10 @@
 "use strict";
 // ---------- custom models ----------
 // Every worker gets a copy, about 100 MB each at 1,000,000, so more could use up the memory.
-const MAX_TRI = 1000000,
+const WEB_TRI = 1000000, // every worker on the website has its own copy
+  // shortcut: the page itself still keeps the models, so the program has a limit too
+  MAX_TRI = APP ? 5000000 : WEB_TRI,
+  MAX_FILE = APP ? 1000e6 : 200e6,
   TRI_TXT = MAX_TRI.toLocaleString("en");
 const MESH = {};
 const b64 = (u) => {

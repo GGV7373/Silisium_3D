@@ -7,15 +7,14 @@
 Strict types, fewer mistakes and more speed. What goes where and in which order is in
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
-- [ ] **Preparing the scene in Rust**: `comp()` and what it uses, which rendering from the terminal needs (large)
+- [ ] **Preparing the scene in Rust**: `comp()` and what it uses, which rendering without a desktop needs (large)
 
 ## The program
 
-- [ ] **Tauri instead of `silisium.py`**, for Linux and Windows, with the ray tracer as ordinary Rust (large)
-- [ ] **Save over the same file**, recent files, and opening files by double-clicking (medium)
-- [ ] **Larger models and pictures** than a browser can handle (medium)
+- [ ] ⭐ **Windows**: build the program in `app/` there and try it (medium)
+- [ ] **Offer a copy for the website** when a scene has a model with over 1,000,000 triangles. Now it only says so (small)
 - [ ] **A queue of renders**, MP4 and single pictures (large)
-- [ ] **Render from the terminal**, when `comp()` is in Rust (large)
+- [ ] **Render from the terminal without a desktop**, when `comp()` is in Rust (large)
 
 ## Tests
 

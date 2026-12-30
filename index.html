@@ -149,6 +149,9 @@
                 accept=".json,application/json"
             /></label>
           </div>
+          <button id="saveas" hidden>Save scene as a new file</button>
+          <h2 id="recenth" hidden>Recent files</h2>
+          <div id="recent"></div>
           <label class="ck"
             ><input type="checkbox" id="addto" />Add to my scene instead of
             replacing it</label
@@ -261,6 +264,8 @@
         <dd>Select several</dd>
         <dt>Ctrl+D</dt>
         <dd>Duplicate</dd>
+        <dt>Ctrl+S</dt>
+        <dd>Save the scene, in the Linux program</dd>
         <dt>Ctrl+Z, Ctrl+Y</dt>
         <dd>Undo, redo</dd>
         <dt>Delete</dt>
@@ -289,6 +294,7 @@
     <script src="js/wasm.js"></script>
     <script src="js/rust.js"></script>
     <script src="js/workers.js"></script>
+    <script src="js/program.js"></script>
     <script src="js/render.js"></script>
     <script src="js/film.js"></script>
     <script src="js/history.js"></script>

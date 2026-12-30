@@ -384,7 +384,7 @@ const SIZES = {
 // choices for the other image settings
 const OPT = {
   size: SIZES,
-  scale: { 1: "Tiny", 2: "Standard", 3: "Large", 4: "Extra large", 6: "Huge" },
+  scale: { 1: "Tiny", 2: "Standard", 3: "Large", 4: "Extra large", 6: "Huge", ...(APP ? { 10: "Poster", 16: "Large poster" } : {}) },
   aa: { 1: "Off", 2: "Standard", 4: "Extra smooth", 8: "Smoothest, slow" },
   far: { 1: "Simpler, not visible", 0: "Full detail" },
   smart: { 0: "Full detail", 1: "Smart, faster" },

@@ -3,6 +3,7 @@ const fn = () =>
   (S.name || "silisium").replace(/[^\p{L}\p{N} ._-]/gu, "").trim() ||
   "silisium";
 function save(name, data) {
+  if (APP) return saveAs(name, data);
   const u = URL.createObjectURL(
       data instanceof Blob
         ? data
@@ -23,8 +24,8 @@ $("savepng").onclick = () =>
         pic.bare ? "image/png" : OUT.type,
         0.95,
       );
-$("savejson").onclick = () =>
-  save(fn() + ".json", JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh() }));
+const sceneText = () => JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh() });
+$("savejson").onclick = () => save(fn() + ".json", sceneText());
 const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),
   hx6 = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 // group names in scenes saved by the old Norwegian version
@@ -442,8 +443,8 @@ async function take(f, on, all = [f]) {
       return say("Opened " + f.name + (j.OUT ? " with its render settings." : "."));
     }
     if (x == "obj" || x == "stl" || x == "glb") {
-      if (f.size > 200e6)
-        throw Error("The file is too large. The limit is 200 MB.");
+      if (f.size > MAX_FILE)
+        throw Error("The file is too large. The limit is " + MAX_FILE / 1e6 + " MB.");
       say("Reading " + f.name + " …");
       await new Promise((r) => setTimeout(r, 30));
       const name = f.name.replace(/\.\w+$/, "").slice(0, 30);

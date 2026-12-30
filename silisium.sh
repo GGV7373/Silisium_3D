@@ -4,7 +4,8 @@
 #   ./silisium.sh --browser    open it in Firefox, Chrome or Chromium instead
 #   ./silisium.sh --install    add it to the app menu
 #   ./silisium.sh --uninstall  remove it from the menu; your scenes are kept
-# It is a small program, silisium.py, if Python with GTK 3 and WebKitGTK 4.1 is installed.
+#   ./silisium.sh scene.json   open a file
+# It is the program in app/, built the first time, if Rust and WebKitGTK 4.1 are installed.
 # Otherwise it is a browser with a profile of its own. Each of them keeps its own scenes.
 set -eu
 here=$(dirname "$(readlink -f "$0")")
@@ -20,7 +21,7 @@ case ${1:-} in
 Type=Application
 Name=Silisium 3D
 Comment=Make 3D pictures that look like 1990
-Exec="$here/silisium.sh"
+Exec="$here/silisium.sh" %F
 Icon=$here/icon.svg
 Terminal=false
 Categories=Graphics;3DGraphics;
@@ -34,12 +35,14 @@ END
   exit ;;
 esac
 
-if [ "${1:-}" != --browser ] && python3 -c '
-import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("WebKit2", "4.1")
-from gi.repository import Gtk, WebKit2' 2>/dev/null; then
-  exec python3 "$here/silisium.py" "$data"
+if [ "${1:-}" != --browser ]; then
+  app=$here/app/target/release/silisium-3d
+  if command -v cargo >/dev/null && pkg-config --exists webkit2gtk-4.1 2>/dev/null; then
+    # takes a few minutes the first time, and a moment when nothing has changed
+    cargo build --release --manifest-path "$here/app/Cargo.toml" || [ -x "$app" ] || exit 1
+  fi
+  [ -x "$app" ] && exec "$app" "$@"
+  echo "Opening in a browser, since the program needs Rust and WebKitGTK 4.1 to be built." >&2
 fi
 
 # spaces and such in the path must be written as %20 in an address

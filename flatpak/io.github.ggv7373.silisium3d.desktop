@@ -2,8 +2,9 @@
 Type=Application
 Name=Silisium 3D
 Comment=Make 3D pictures that look like 1990
-Exec=silisium-3d
+Exec=silisium-3d %F
 Icon=io.github.ggv7373.silisium3d
 Terminal=false
 Categories=Graphics;3DGraphics;
+MimeType=application/x-silisium-scene;model/gltf-binary;model/stl;
 StartupWMClass=silisium-3d

@@ -1,0 +1,72 @@
+"use strict";
+// Makes a picture and a video with the program, and compares the picture with the one the website
+// draws. Run with: node tests/program.test.js [the program, or a command that starts it]
+const fs = require("fs"),
+  os = require("os"),
+  path = require("path"),
+  zlib = require("zlib"),
+  assert = require("assert"),
+  { spawnSync } = require("child_process");
+const root = path.join(__dirname, ".."),
+  [cmd, ...first] = process.argv.length > 2 ? process.argv.slice(2) : [path.join(root, "app/target/release/silisium-3d")],
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "silisium-"));
+const D = new Function(
+  ["utils", "library", "effects", "scenes", "mesh", "comp", "land", "melt", "build", "scatter", "cut", "detail", "wasm", "rust", "workers", "film"]
+    .map((f) => fs.readFileSync(path.join(root, "js", f + ".js"), "utf8"))
+    .join("\n") + "\nreturn { DEMO, CAM, OUT0, comp, cam, drawHere };",
+)();
+// the pixels of a PNG file with 8 bits for each color
+function png(b) {
+  let w, h, n, at = 8;
+  const parts = [];
+  while (at < b.length) {
+    const size = b.readUInt32BE(at),
+      kind = b.toString("latin1", at + 4, at + 8),
+      d = b.subarray(at + 8, at + 8 + size);
+    if (kind == "IHDR") [w, h, n] = [d.readUInt32BE(0), d.readUInt32BE(4), { 2: 3, 6: 4 }[d[9]]];
+    if (kind == "IDAT") parts.push(d);
+    at += size + 12;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(parts)),
+    px = new Uint8Array(w * h * n),
+    row = w * n;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < row; x++) {
+      const i = y * row + x,
+        l = x < n ? 0 : px[i - n],
+        u = y ? px[i - row] : 0,
+        c = y && x >= n ? px[i - row - n] : 0,
+        p = l + u - c,
+        [a, e, f] = [l, u, c].map((v) => Math.abs(p - v)),
+        add = [0, l, u, (l + u) >> 1, a <= e && a <= f ? l : e <= f ? u : c][raw[y * (row + 1)]];
+      px[i] = raw[y * (row + 1) + 1 + x] + add;
+    }
+  return { w, h, n, px };
+}
+const make = (S, OUT, name) => {
+  const [scene, out] = ["scene.silisium.json", name].map((f) => path.join(dir, f));
+  fs.writeFileSync(scene, JSON.stringify({ silisium: 1, S, OUT }));
+  const r = spawnSync(cmd, [...first, "--render", scene, out], { encoding: "utf8", timeout: 100000 });
+  assert.equal(r.status, 0, `the program gave ${r.status ?? r.signal}: ${r.error || r.stderr}`);
+  return fs.readFileSync(out);
+};
+try {
+  const S = D.DEMO["Chrome Chess"](),
+    plain = { ...D.OUT0, size: "320x240", scale: 1, sharp: true, aa: 2, far: 0, smart: 0, cols: 0, bloom: 0, flare: 0, glint: 0, look: "none", retro: "none", back: "world", type: "image/png" },
+    { w, h, n, px } = png(make(S, plain, "a.png")),
+    right = D.drawHere({ K: D.comp(S, true), W: 320, H: 240, cs: [D.cam(S.cam, 4 / 3)], MD: +plain.deep, sharp: true, aa: 2 }, 0, 240).data;
+  assert.deepEqual([w, h], [320, 240]);
+  let off = 0;
+  for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) off += Math.abs(px[i * n + c] - right[i * 4 + c]);
+  off /= w * h * 3;
+  assert(off < 0.1, `the picture is not the one the website draws: ${off}`);
+  // shapes move, so every frame has a scene of its own
+  S.cams = [0, 1].map((i) => ({ n: "Camera " + i, ...S.cam, yaw: S.cam.yaw + i * 20 }));
+  const o = S.o.at(-1);
+  o.at = { 0: { p: o.p }, 1: { p: [o.p[0], o.p[1] + 1, o.p[2]] } };
+  const film = make(S, { ...plain, leg: 1 }, "a.webm");
+  assert(film.length > 10000 && film.readUInt32BE(0) == 0x1a45dfa3, "no video");
+  console.log(`The program draws the same picture as the website (${off.toFixed(4)} apart) and makes videos.`);
+} finally {
+  fs.rmSync(dir, { recursive: true });
+}
