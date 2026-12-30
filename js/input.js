@@ -138,6 +138,8 @@ const w2 = (e, v) => {
 // makes K ready and returns the ray under the pointer
 function aimRay(e, v, on = canPick()) {
   K = comp({ w: S.w, o: on, all: S.o });
+  // only what is hit matters here
+  for (const o of K.o) o.m.paint = null;
   if (v == "p") {
     const c = cc();
     if (K.fl == "clear") K.fl = "none"; // what is under clear water can be picked too
@@ -603,6 +605,7 @@ const up = (e) => {
     } else select(at(e, pane), e.ctrlKey || e.metaKey);
   }
   const m = mode;
+  paintEnd();
   stroke = null;
   if (!pt.size) {
     mode = "";

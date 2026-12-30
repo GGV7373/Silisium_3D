@@ -20,7 +20,7 @@ async function start() {
     lost = true;
   }
   try {
-    if (s) meshes(s.mesh, s.S);
+    if (s) meshes(s.mesh, s.S, s.paint);
     load(s?.S?.o ? clean(s.S) : DEMO["Chrome Ball"]());
   } catch {
     load(DEMO["Chrome Ball"]());

@@ -257,6 +257,14 @@ On cloth the threads show through, as if it were printed.
 Under **Logo or mark** you choose the **Side** of the shape, the size, the place and the turn. The
 logo stays when you press another surface. Each shape has room for one, stored at 512 × 512 pixels.
 
+### Paint with a brush
+
+In the app, press **Paint** at the top, choose a color and drag over anything in the picture. **Brush size**, **Strength** and
+**Soft edge** change the brush, and **Erase** takes paint away again. Press Esc to stop. Every stroke can be undone.
+
+Paint lies on top of the surface, so painted chrome still shines. It is about as sharp as a thick marker, so use a picture or
+a logo for small letters. Terrain, copies from **Scatter** and effects cannot be painted. The website shows the paint too.
+
 ### Your own picture as the surface
 
 To use your own picture, drag an image file onto a shape. It is cropped to a square
@@ -387,14 +395,25 @@ between them everything moves by itself:
 
 1. Place everything as it should be at the start and press **Add moment**.
 2. Press **Add moment** again. It comes at the end, and you can change **Seconds to the next** on the one before.
-3. Turn on **Record movement**, and move or turn shapes. They go there from where they were at the moment before.
+3. Turn on **Record changes**, and move or turn shapes. They go there from where they were at the moment before.
 4. Drag the slider to any time, and press **Play** to see it. Move something between two moments, and a new
    moment is made there.
 5. Move the camera and press **Use this view** to change where it is at a moment.
 
-A red number means that the selected shape has a place at that moment. Turn **Record movement** off
-before you change the scene without making a movement. Every moment is also a saved camera, so **Make video** is under
+A red number means that the selected shape has a place at that moment. Turn **Record changes** off
+before you change the scene without making it a part of the video. Every moment is also a saved camera, so **Make video** is under
 **World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
+
+### Change colors in a video
+
+Colors can change on the way, in the app. Something can get greener and greener, or go from red to blue:
+
+1. Press **Animate**, and **Add moment** twice.
+2. Turn on **Record changes** and go to the last moment.
+3. Select the shape, open **Texture** and choose another color. Shine, glass and glow can change too.
+4. Or press **Paint** and paint on it there. The paint comes little by little from the moment before.
+
+Press **Play** to see it.
 
 **Saved movements, in the app.** Record someone on the timeline, open **Movement** under **Shape**, give the movement a name
 and press **Save to My movements**. It is then in the list for everybody, in every scene, and fits both children and grown-ups.

@@ -341,6 +341,7 @@ function addCopies(sets, first = []) {
       ids.set(q.id, nid);
       q.id = nid++;
       delete q.at; // or all the copies would meet
+      // colors may change, since they do not depend on the place
       if (solo) {
         delete q.g;
         delete q.gn;
@@ -1197,7 +1198,7 @@ function worldUI(Q) {
 }
 function panel() {
   fid = 0;
-  if (brush && !selO().some((q) => q.id == brush.id)) {
+  if (brush && !painting() && !selO().some((q) => q.id == brush.id)) {
     brush = brushAt = null;
     view.classList.remove("brush");
   }
@@ -1240,6 +1241,8 @@ function panel() {
         if (v) q[k] = true;
         else delete q[k];
     };
+  $("fp").replaceChildren();
+  paintUI($("fp"), N);
   if (o) {
     if (N.length == 1) shapeUI(F, o, N);
     if (!solid) T.append(el("p", { textContent: "Effects have their own colors in the Shape tab." }));

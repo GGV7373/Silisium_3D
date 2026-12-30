@@ -150,6 +150,7 @@ struct Local {
     l: V3,
     q: V3,
     uv: [f64; 2],
+    on: V3,
 }
 enum What<'a> {
     Sky,
@@ -217,10 +218,12 @@ impl<'a> Tracer<'a> {
             let e = unturn(&q.r, d);
             let e = [e[0] / q.s[0], e[1] / q.s[1], e[2] / q.s[2]];
             let mut uv = [0.0; 2];
+            let mut on = None;
             let (t, n) = if q.shape == Shape::Mesh {
                 let m = &self.w.meshes[q.mesh];
                 let Some(h) = m.hit(&mut self.stk, a, e, far, false) else { continue };
                 uv = m.place(h.tri / 9, h.u, h.v);
+                on = m.before(h.tri / 9, h.u, h.v);
                 (h.t, m.normal(&h, e))
             } else {
                 loc(q.shape, a, e)
@@ -228,7 +231,8 @@ impl<'a> Tracer<'a> {
             // where two shapes touch, the first in the list shows
             if t < far || (t == far && t < 1e9 && best.as_ref().is_some_and(|b| i < b.i)) {
                 far = t;
-                best = Some(Local { t, i, l: along(a, e, t), q: n, uv });
+                let l = along(a, e, t);
+                best = Some(Local { t, i, l, q: n, uv, on: on.unwrap_or(l) });
             }
         }
         self.near = near;
@@ -247,7 +251,7 @@ impl<'a> Tracer<'a> {
         if let Some(h) = self.strike(&k.solids, o, d, far) {
             let q = &k.solids.o[h.i];
             far = h.t;
-            what = What::Shape(At { o: q, s: q.s, r: q.r, l: h.l, q: h.q, uv: h.uv });
+            what = What::Shape(At { o: q, s: q.s, r: q.r, l: h.l, q: h.q, uv: h.uv, on: h.on });
         }
         // among(): the ray is moved to where the shapes that are copied stand
         for set in &k.sets {
@@ -263,7 +267,7 @@ impl<'a> Tracer<'a> {
                 let q = &set.kit.o[h.i];
                 let c = |a: usize, b: usize| r[a] * q.r[b] + r[a + 1] * q.r[b + 3] + r[a + 2] * q.r[b + 6];
                 let r = [c(0, 0), c(0, 1), c(0, 2), c(3, 0), c(3, 1), c(3, 2), c(6, 0), c(6, 1), c(6, 2)];
-                what = What::Shape(At { o: q, s: scale(q.s, f), r, l: h.l, q: h.q, uv: h.uv });
+                what = What::Shape(At { o: q, s: scale(q.s, f), r, l: h.l, q: h.q, uv: h.uv, on: h.on });
             }
             self.near_c = near;
         }
@@ -276,21 +280,21 @@ impl<'a> Tracer<'a> {
     }
     /// What a ray hits, for the page: how far away, the place of the shape in its list (-1 is nothing
     /// and -2 the floor), the scatter it is a copy in or -1, which way it faces, and x and z on the shape
-    pub fn find(&mut self, o: V3, d: V3) -> [f64; 8] {
+    pub fn find(&mut self, o: V3, d: V3) -> [f64; 11] {
         let (t, what, n) = self.hit(o, d);
-        let (i, set, l) = match what {
-            What::Sky => (-1.0, -1.0, [0.0; 3]),
-            What::Floor => (-2.0, -1.0, [0.0; 3]),
+        let (i, set, l, on) = match what {
+            What::Sky => (-1.0, -1.0, [0.0; 3], [0.0; 3]),
+            What::Floor => (-2.0, -1.0, [0.0; 3], [0.0; 3]),
             What::Shape(a) => {
                 let k = &self.w.scene;
                 let place = |s: &Solids| s.o.iter().position(|q| std::ptr::eq(q, a.o));
                 let own = place(&k.solids).map(|i| (i, -1.0));
                 let copy = || k.sets.iter().enumerate().find_map(|(n, s)| Some((place(&s.kit)?, n as f64)));
                 let (i, set) = own.or_else(copy).expect("the shape is in the scene");
-                (i as f64, set, a.l)
+                (i as f64, set, a.l, a.on)
             }
         };
-        [t, i, set, n[0], n[1], n[2], l[0], l[2]]
+        [t, i, set, n[0], n[1], n[2], l[0], l[2], on[0], on[1], on[2]]
     }
     // how much light gets past the shapes in k
     fn veil(&mut self, k: &Solids, o: V3, d: V3, far: f64, lamp: bool) -> f64 {

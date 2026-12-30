@@ -67,6 +67,15 @@ jobs:
       - name: Render a picture and a video in it
         timeout-minutes: 6
         run: node tests/program.test.js "$env:LOCALAPPDATA/Silisium 3D/silisium-3d.exe"
+      # the way app/src/update.rs does it: it must open the program again by itself
+      - name: Update it while it runs
+        timeout-minutes: 3
+        run: |
+          Start-Process "$env:LOCALAPPDATA/Silisium 3D/silisium-3d.exe"
+          Start-Sleep 5
+          $old = (Get-Process silisium-3d).Id
+          Start-Process ./silisium-3d-setup.exe /P,/R
+          do { Start-Sleep 2; $new = (Get-Process silisium-3d -ErrorAction SilentlyContinue).Id } until ($new -and $new -ne $old)
       - uses: actions/upload-artifact@v6
         if: always()
         with:

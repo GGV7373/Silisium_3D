@@ -16,10 +16,11 @@ function showWhen(s) {
 // the places in `at` belong to the numbers of the cameras, so they move with them
 function renumber(f) {
   for (const o of S.o)
-    if (o.at) {
-      o.at = Object.fromEntries(Object.entries(o.at).flatMap(([k, q]) => (f(+k) < 0 ? [] : [[f(+k), q]])));
-      if (!Object.keys(o.at).length) delete o.at;
-    }
+    for (const w of ["at", "hue"])
+      if (o[w]) {
+        o[w] = Object.fromEntries(Object.entries(o[w]).flatMap(([k, q]) => (f(+k) < 0 ? [] : [[f(+k), q]])));
+        if (!Object.keys(o[w]).length) delete o[w];
+      }
 }
 function dropCam(i) {
   S.cams.splice(i, 1);
@@ -78,13 +79,42 @@ function goTo(s) {
   seek(s);
   seekDone();
 }
-// Keeps the shapes that were moved since the last undo step at this moment, see commit()
+// the number of the moment that is shown, which is made if there is none, or -1
+function momentNow() {
+  const i = momentAt(when);
+  if (i >= 0) return i;
+  if (S.cams.length < MAX_CAMS) return addMoment(when, viewAt(when));
+  say("There is no room for more moments, so this is not recorded.");
+  return -1;
+}
+// Keeps the colors and paint that were changed. A shape that already changes color does that without recording
+// too, or the change would be gone when the slider moves
+function recordHues(old) {
+  const now = (o) => JSON.stringify(hueOf(o)),
+    a = S.o.filter((o) => {
+      const q = old.get(o.id);
+      return q && o.type != "fx" && !isScat(o) && (recording || hasHue(o)) && now(o) != now(q);
+    });
+  if (!a.length) return;
+  const i = momentNow();
+  if (i < 0) return;
+  const T = filmTimes();
+  for (const o of a) {
+    // the first moment is how it looks from the start
+    if (!i && !hasHue(o)) continue;
+    if (i && !o.hue?.[i - 1]) o.hue = { ...o.hue, [i - 1]: hueOf(huesAt([hasHue(o) ? o : old.get(o.id)], T[i - 1], T)[0]) };
+    o.hue = { ...o.hue, [i]: hueOf(o) };
+  }
+}
+// Keeps the shapes that were changed since the last undo step at this moment, see commit()
 function record() {
   const was = JSON.parse(last);
   // when a moment is deleted, shapes go to their places without being moved by anyone
   if (was.id != S.id || !S.cams.length || was.cams.length != S.cams.length) return;
-  const old = new Map(was.o.map((o) => [o.id, o])),
-    same = (a, b) => JSON.stringify(a) == JSON.stringify(b),
+  const old = new Map(was.o.map((o) => [o.id, o]));
+  recordHues(old);
+  if (!recording) return;
+  const same = (a, b) => JSON.stringify(a) == JSON.stringify(b),
     // someone who gets another age is changed at all the moments already, see changePerson()
     other = new Set(S.o.filter((o) => o.who && !same(o.who, old.get(o.id)?.who)).map((o) => o.g)),
     // a new size or model may move the middle, but that is no movement
@@ -93,11 +123,8 @@ function record() {
       return q && !o.worn && !other.has(o.g) && !same(stance(o), stance(q)) && (o.at || (same(o.s, q.s) && o.mesh == q.mesh));
     });
   if (!moved.length) return;
-  let i = momentAt(when);
-  if (i < 0) {
-    if (S.cams.length >= MAX_CAMS) return say("There is no room for more moments, so this is not recorded.");
-    i = addMoment(when, viewAt(when));
-  }
+  const i = momentNow();
+  if (i < 0) return;
   // what stands still can be put somewhere else at the start
   const people = new Set(moved.filter((o) => o.limb && (i || o.at)).map((o) => o.g)),
     // a person needs all the joints at the same moments
@@ -141,15 +168,15 @@ function timeUI() {
   if (document.activeElement != $("timegap")) $("timegap").value = S.cams[i]?.gap || OUT.leg;
   showWhen(when);
   // the buttons stay when nothing is new, or they would lose the focus
-  const are = JSON.stringify([T, i, Object.keys(o?.at || {}), S.cams.map((c) => c.n)]);
+  const are = JSON.stringify([T, i, Object.keys({ ...o?.at, ...o?.hue }), S.cams.map((c) => c.n)]);
   if (are == marksAre) return;
   marksAre = are;
   const here = $("marks").contains(document.activeElement);
   $("marks").replaceChildren(
     ...T.map((s, k) => {
-      const has = !!o?.at?.[k],
+      const has = !!(o?.at?.[k] || o?.hue?.[k]),
         b = el("button", { textContent: k + 1, title: S.cams[k].n + ", " + s.toFixed(1) + " s", className: has ? "has" : "", onclick: () => goTo(s) });
-      b.setAttribute("aria-label", "Moment " + (k + 1) + ", " + s.toFixed(1) + " seconds" + (has ? ", the selected shape has a place here" : ""));
+      b.setAttribute("aria-label", "Moment " + (k + 1) + ", " + s.toFixed(1) + " seconds" + (has ? ", the selected shape is changed here" : ""));
       b.setAttribute("aria-pressed", k == i);
       b.style.left = (end ? (s / end) * 100 : 0) + "%";
       return b;
@@ -168,7 +195,7 @@ $("timeplay").onclick = () => playFlight(when > filmTimes().at(-1) - 0.05 ? 0 : 
 $("timerec").onchange = () => {
   commit();
   recording = $("timerec").checked;
-  say(recording ? "Move or turn shapes, and their places are kept at this moment." : "Movement is not recorded now.");
+  say(recording ? "Move, turn, color or paint shapes, and it is kept at this moment." : "Changes are not recorded now.");
 };
 $("timeadd").onclick = () => {
   commit();

@@ -432,7 +432,7 @@ function ortho(v, pts) {
     }
     x.setLineDash([]);
   }
-  const spot = v == "t" && brushRing();
+  const spot = (v == "t" || painting()) && brushRing();
   if (spot) {
     x.lineWidth = 2 * d;
     x.strokeStyle = "#ffe45c";

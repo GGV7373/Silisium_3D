@@ -244,7 +244,7 @@ function rboxLines(e, rx, rz) {
 // triangles alone would make flat sides look round.
 const BUILT = {
   // the parts of a person, see people.js. The triangles are there already
-  flesh: { set: ({ flesh: { key, b, tris, skin } }) => Object.defineProperties({ key, b }, { tris: { value: tris }, skin: { value: skin } }), tris: (t) => t.tris, lines: () => [] },
+  flesh: { set: ({ flesh: { key, b, tris, skin, rest } }) => Object.defineProperties({ key, b }, { tris: { value: tris }, skin: { value: skin }, rest: { value: rest } }), tris: (t) => t.tris, lines: () => [] },
   land: { set: (o) => o.land || LAND(), tris: landTris, lines: landLines },
   melt: { set: (o) => o.melt, tris: meltTris, lines: (t) => meltLines(t) },
   tube: { set: (o) => o.edge ?? EDGE_W, tris: (e) => spin(tubeLine(e)), lines: (e) => spinLines(tubeLine(e), tubeLine(e)) },
@@ -413,6 +413,7 @@ function made(o) {
           l = Math.hypot(...m) || 1;
         for (let c = 0; c < 3; c++) D.N[i + c] = Math.round((m[c] / l) * 32767);
       }
+    if (set?.rest && !bent) D.rest = set.rest;
     D.far = [farPoints(p, dim)];
     D.r = 0; // radius compared to half the height
     for (let i = 0; i < p.length; i += 3)

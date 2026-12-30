@@ -84,7 +84,9 @@ function lighter(K, cs, H, most = 0.33, tree = true) {
   const eyes = cs.flatMap((c) => (c.to ? [c, c.to] : [c])),
     k = H / 2 / Math.min(...eyes.map((c) => c.v)),
     near = (p, r) => Math.min(...eyes.map(({ e }) => Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))) - r,
-    to = (o, far, f = 1) => (o.mesh && o.mesh.n >= FAR_TRI ? { ...o, mesh: lessOf(o.mesh, stepsAt(o, far, k * f, most), tree) } : o);
+    // shortcut: a painted body stays as it is, since a simpler one does not know where the paint was. If many
+    // painted people get slow, let rough() keep `rest` too
+    to = (o, far, f = 1) => (o.mesh && o.mesh.n >= FAR_TRI && !(o.m.paint && o.mesh.rest) ? { ...o, mesh: lessOf(o.mesh, stepsAt(o, far, k * f, most), tree) } : o);
   return {
     ...K,
     o: K.o.map((o) => to(o, near(o.p, Math.sqrt(o.br)))),

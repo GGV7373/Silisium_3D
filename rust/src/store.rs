@@ -56,12 +56,12 @@ impl Store {
     pub fn scene_mut(&mut self, i: usize) -> &mut Scene {
         &mut self.scenes[i].as_mut().expect("there is no scene").0
     }
-    /// A model from the last 8 rooms: bb, nd, id2, I, N, uv, its picture and its normal map. The last
-    /// three can be empty. The numbers are k, its size, the size of the picture, if that has clear
+    /// A model from the last 9 rooms: bb, nd, id2, I, N, uv, its picture, its normal map and rest. The last
+    /// four can be empty. The numbers are k, its size, the size of the picture, if that has clear
     /// parts, and cols, q, W and R of the normal map. Gives its number.
     pub fn mesh(&mut self, v: [f64; 11]) -> usize {
         let [k, x, y, z, w, h, cut, cols, q, nw, r] = v;
-        let a = self.take(8);
+        let a = self.take(9);
         let (d, px): (&[u8], &[i8]) = (numbers(&a[6]), numbers(&a[7]));
         let mesh = Mesh {
             bb: numbers(&a[0]),
@@ -70,6 +70,7 @@ impl Store {
             i: numbers(&a[3]),
             n: numbers(&a[4]),
             uv: numbers(&a[5]),
+            rest: numbers(&a[8]),
             k,
             dim: [x, y, z],
             pic: (!d.is_empty()).then_some(Pic { d, w: w as usize, h: h as usize }),

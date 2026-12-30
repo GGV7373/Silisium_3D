@@ -250,7 +250,7 @@ function modelText(name, N) {
   const o = copy(N),
     [lo, hi] = bnds(o);
   for (const q of o) {
-    for (const k of ["at", "l", "off"]) delete q[k];
+    for (const k of ["at", "hue", "l", "off"]) delete q[k];
     // what a scatter stands on may not be with it
     if (isScat(q)) q.scat.on = q.scat.on.filter((i) => o.some((t) => t.id == i));
   }
@@ -261,7 +261,7 @@ function aloneText(name, o) {
   const all = S.o;
   try {
     S.o = o; // usedMesh() looks there
-    return JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh() });
+    return JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh(), paint: usedPaint() });
   } finally {
     S.o = all;
   }
@@ -284,7 +284,7 @@ async function unshelve(kind, name) {
   try {
     if (!a) {
       const j = JSON.parse(await shelf("readonly", (s) => s.get(kind + name)));
-      meshes(j.mesh, j.S);
+      meshes(j.mesh, j.S, j.paint);
       a = clean(j.S).o;
       if (!a.length) throw Error();
       ready.set(kind + name, a);
@@ -352,8 +352,8 @@ wardrobe.onchange = async () => {
     main = all.find((f) => /\.(glb|obj|stl)$/i.test(f.name));
   wardrobe.value = "";
   if (!main) return say("Choose a GLB, OBJ or STL model.");
-  openS.add("Wear");
-  await take(main, null, all);
+  const hips = S.o.find((o) => o.id == wearer);
+  if (hips) await addWorn(hips, () => take(main, null, all));
 };
 const CUBE = '<path d="M14 3l10 5v12l-10 5-10-5V8zM4 8l10 5 10-5M14 13v12"/>',
   modelSet = () => [
@@ -670,6 +670,15 @@ tools.append(
 );
 $("vb").append(views, tools);
 // the website shows and renders movement, but the tools for making it are in the program
+$("paint").hidden = !FULL;
+$("paint").onclick = () => {
+  if (busy) return;
+  if (shown) leave();
+  tab = "tex";
+  openS.add("Paint");
+  setBrush(painting() ? brush.tool : "paint");
+  ui();
+};
 $("animate").hidden = !APP;
 $("animate").onclick = () => showTime(!timeOn);
 $("helpb").onclick = () => $("help").showModal();

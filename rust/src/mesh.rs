@@ -13,6 +13,8 @@ pub struct Mesh<'a> {
     pub dim: [f64; 3],
     /// the place in the picture for each corner, or empty
     pub uv: &'a [f32],
+    /// where each corner is on the body or cloth before it moved, for paint, or empty
+    pub rest: &'a [f32],
     pub pic: Option<Pic<'a>>,
     /// some of the picture is clear, and rays go on through that
     pub cut: bool,
@@ -123,6 +125,12 @@ impl Mesh<'_> {
         let Some(p) = self.uv.get(id * 6..id * 6 + 6) else { return [0.0; 2] };
         let w = 1.0 - u - v;
         [0, 1].map(|c| p[c] as f64 * w + p[c + 2] as f64 * u + p[c + 4] as f64 * v)
+    }
+    /// The place before the body moved, if the model has that
+    pub fn before(&self, id: usize, u: f64, v: f64) -> Option<V3> {
+        let p = self.rest.get(id * 9..id * 9 + 9)?;
+        let w = 1.0 - u - v;
+        Some([0, 1, 2].map(|c| p[c] as f64 * w + p[c + 3] as f64 * u + p[c + 6] as f64 * v))
     }
     /// Which way the surface faces, of any length. d is the way the ray goes.
     pub fn normal(&self, h: &Hit, d: [f64; 3]) -> [f64; 3] {

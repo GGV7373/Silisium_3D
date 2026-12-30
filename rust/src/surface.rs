@@ -17,6 +17,8 @@ pub struct At<'a> {
     pub q: V3,
     /// the place in the picture of a model
     pub uv: [f64; 2],
+    /// the place for paint: l, or where it was before the body moved
+    pub on: V3,
 }
 impl At<'_> {
     // round shapes, where patterns go around
@@ -108,19 +110,43 @@ impl World<'_> {
         let (up, down, id) = if over == 1 { (v, u, j) } else { (u, v, i) };
         1.0 - round(up) * (0.7 + 0.3 * round(down)) * (0.8 + 0.2 * self.dice(id, over))
     }
-    /// Puts the logo on top of color c. Also tells how solid it is there
+    // Puts the paint on top of color c, from the 8 nearest cells
+    fn painted(&self, at: &At, c: V3) -> (V3, f64) {
+        let Some(g) = &at.o.m.paint else { return (c, 0.0) };
+        let p = [0, 1, 2].map(|i| ((at.on[i] - g.c[i]) / g.h[i] * 0.5 + 0.5) * g.n[i] - 0.5);
+        let low = p.map(floor);
+        let d = self.pics[g.pic].d;
+        let n = g.n.map(|v| v as i64);
+        let mut sum = [0.0; 4];
+        for i in 0..8 {
+            let mut f = 1.0;
+            let q = [0, 1, 2].map(|k| {
+                let up = (i >> k) & 1;
+                let part = p[k] - low[k] as f64;
+                f *= if up == 1 { part } else { 1.0 - part };
+                (low[k] + up).clamp(0, n[k] - 1)
+            });
+            let k = (((q[2] * n[1] + q[1]) * n[0] + q[0]) * 4) as usize;
+            for (s, v) in sum.iter_mut().zip(&d[k..k + 4]) {
+                *s += *v as f64 / 255.0 * f;
+            }
+        }
+        ([0, 1, 2].map(|i| c[i] * (1.0 - sum[3]) + sum[i]), sum[3])
+    }
+    /// Puts the paint and the logo on top of color c. Also tells how solid they are there
     pub(crate) fn stamp(&self, at: &At, c: V3) -> (V3, f64) {
-        let Some(g) = &at.o.m.logo else { return (c, 0.0) };
+        let (c, under) = self.painted(at, c);
+        let Some(g) = &at.o.m.logo else { return (c, under) };
         let on = |a: [f64; 4]| a[0] * at.l[0] + a[1] * at.l[1] + a[2] * at.l[2] + a[3];
         let (u, v) = (on(g.u), on(g.v));
         if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) || crate::dot(g.n, at.q) < 0.05 * len(at.q) {
-            return (c, 0.0);
+            return (c, under);
         }
         let (t, s) = self.pics[g.pic].texel(u, v);
         // printed on cloth, the threads still show
         let cloth = matches!(at.o.m.tex, Tex::Weave | Tex::Denim | Tex::Knit);
         let f = if cloth { s * (1.0 - 0.45 * self.thread(at, at.place())) } else { s };
-        ([0, 1, 2].map(|i| c[i] * (1.0 - s) + t[i] * f), s)
+        ([0, 1, 2].map(|i| c[i] * (1.0 - s) + t[i] * f), 1.0 - (1.0 - s) * (1.0 - under))
     }
     /// tex(): the color of the material. `hy` is how much the surface faces up
     pub(crate) fn tex(&self, at: &At, hy: f64) -> V3 {

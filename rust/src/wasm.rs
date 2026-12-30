@@ -9,7 +9,7 @@ struct State {
     store: Store,
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
-    found: [f64; 8],
+    found: [f64; 11],
 }
 static mut STATE: Option<State> = None;
 fn state() -> &'static mut State {
@@ -69,7 +69,7 @@ extern "C" fn sky(i: usize, w: usize, y0: usize, y1: usize) -> *const u8 {
     s.im.d = s.store.world(i).sky_rows(w, y0, y1);
     s.im.d.as_ptr()
 }
-/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 8 numbers from
+/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 11 numbers from
 /// Tracer::find()
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]

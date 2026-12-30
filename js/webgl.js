@@ -21,6 +21,9 @@ layout(location = 4) in vec3 c0;
 layout(location = 5) in vec3 c1;
 layout(location = 6) in vec3 c2;
 layout(location = 7) in vec2 T2;
+layout(location = 8) in vec3 P0;
+uniform bool rst;
+out vec3 Pp;
 uniform vec3 e, f, R, U, pos, siz, sun;
 uniform vec2 hv;
 uniform mat3 M;
@@ -35,6 +38,7 @@ void main() {
   cs = cP.w;
   cR = transpose(mat3(c0, c1, c2));
   L = P;
+  Pp = rst ? P0 : P;
   uv = T;
   Ln = N;
   W = cR * (M * (P * siz) + pos) * cs + cP.xyz;
@@ -231,7 +235,11 @@ vec3 gm(vec3 c) {
 `;
   const FO =
     CM +
-    `in vec3 L, W, Nn, Ln;
+    `in vec3 L, W, Nn, Ln, Pp;
+// see painted() in surface.rs
+uniform highp sampler3D uP;
+uniform bool pnt;
+uniform vec3 pcn, phf;
 in vec2 uv, nuv;
 flat in float cs;
 flat in mat3 cR;
@@ -467,14 +475,19 @@ void main() {
   vec3 c = tex();
   // see stamp() in surface.rs. The picture is read here, since the size of a step on the
   // screen is only known outside an if
-  float rfl = refl, gls = gla;
+  float prt = 0.;
+  if (pnt) {
+    vec4 q = texture(uP, (Pp - pcn) / phf * .5 + .5);
+    c = c * (1. - q.a) + q.rgb;
+    prt = q.a;
+  }
   vec2 lu = vec2(dot(lgu, vec4(L, 1)), dot(lgv, vec4(L, 1)));
   vec4 lg = texture(uL, lu);
   if (lgo && lu == clamp(lu, 0., 1.) && dot(lgn, Ln) >= .05 * length(Ln)) {
     c = c * (1. - lg.a) + lg.rgb * (tx > 18 ? 1. - .45 * thr(L * SZ * k) : 1.);
-    rfl *= 1. - .7 * lg.a;
-    gls *= 1. - lg.a;
+    prt = 1. - (1. - prt) * (1. - lg.a);
   }
+  float rfl = refl * (1. - .7 * prt), gls = gla * (1. - prt);
   vec3 b = c * (amb * (.75 + .25 * n.y) + sc * max(dot(n, sun), 0.) + ll);
   b = mix(
       b, c * 1.15,
@@ -651,15 +664,15 @@ void main() {
     Uint8Array.from(G, (v) => v * 255),
   );
   T(1, g.LINEAR, g.REPEAT);
-  const mesh = (p, n, uv, nuv) => {
+  const mesh = (p, n, uv, nuv, rest) => {
     const v = g.createVertexArray();
     g.bindVertexArray(v);
-    [p, n, uv, , , , , nuv].forEach((a, i) => {
+    [p, n, uv, , , , , nuv, rest].forEach((a, i) => {
       if (!a) return;
       g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
       g.bufferData(g.ARRAY_BUFFER, new Float32Array(a), g.STATIC_DRAW);
       g.enableVertexAttribArray(i);
-      g.vertexAttribPointer(i, i < 2 ? 3 : 2, g.FLOAT, false, 0, 0);
+      g.vertexAttribPointer(i, i < 2 || i == 8 ? 3 : 2, g.FLOAT, false, 0, 0);
     });
     return { v, n: p.length / 3 };
   };
@@ -737,7 +750,7 @@ void main() {
       let q = LOW.get(key);
       if (!q) {
         const [P, N, dim, uv] = o.mesh ? [o.mesh.P, normalsOf(o.mesh), o.mesh.dim, o.mesh.uv] : [...key, [1, 1, 1]];
-        if (P.length <= 900) q = modelOf(o);
+        if (P.length <= 900 || o.mesh?.rest) q = modelOf(o);
         else {
           const r = rough(P, N, uv, [6, 6, 6]);
           q = r.P.length ? mesh(r.P, r.N, r.uv) : modelOf(o);
@@ -752,11 +765,33 @@ void main() {
       let q = MG.get(o.mesh);
       if (!q) {
         const { nm, n } = o.mesh;
-        MG.set(o.mesh, (q = mesh(o.mesh.P, normalsOf(o.mesh), o.mesh.uv, nm && nmPlaces(nm, n))));
+        MG.set(o.mesh, (q = mesh(o.mesh.P, normalsOf(o.mesh), o.mesh.uv, nm && nmPlaces(nm, n), o.mesh.rest)));
       }
       return q;
     },
     MANY = 400000; // triangles in all the copies of a set, before they get simple models
+  // the paint on a shape, see paint.js. One that is being painted keeps its texture
+  const PT = new Map(),
+    paintTex = ({ key, px, n }) => {
+      let t = PT.get(key);
+      g.activeTexture(g.TEXTURE5);
+      if (!t || String(t.n) != String(n)) {
+        if (t) g.deleteTexture(t.t);
+        t = { t: g.createTexture(), n };
+        g.bindTexture(g.TEXTURE_3D, t.t);
+        for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_3D, k, g.LINEAR);
+        for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T, g.TEXTURE_WRAP_R]) g.texParameteri(g.TEXTURE_3D, k, g.CLAMP_TO_EDGE);
+      } else g.bindTexture(g.TEXTURE_3D, t.t);
+      if (t.px != px) g.texImage3D(g.TEXTURE_3D, 0, g.RGBA, ...n, 0, g.RGBA, g.UNSIGNED_BYTE, px);
+      t.px = px;
+      PT.delete(key);
+      PT.set(key, t);
+      if (PT.size > 24) {
+        const [k, old] = PT.entries().next().value;
+        g.deleteTexture(old.t);
+        PT.delete(k);
+      }
+    };
   const MG = new WeakMap(),
     IT = new WeakMap(),
     FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street", "clear"],
@@ -890,6 +925,7 @@ void main() {
         u.uI && g.uniform1i(u.uI, 2);
         u.uN && g.uniform1i(u.uN, 3);
         u.uL && g.uniform1i(u.uL, 4);
+        u.uP && g.uniform1i(u.uP, 5);
       };
       g.disable(g.DEPTH_TEST);
       g.disable(g.STENCIL_TEST);
@@ -1042,6 +1078,13 @@ void main() {
             g.uniform4fv(u.lgu, M.logo.u);
             g.uniform4fv(u.lgv, M.logo.v);
             g.uniform3fv(u.lgn, M.logo.n);
+          }
+          g.uniform1i(u.rst, o.mesh?.rest ? 1 : 0);
+          g.uniform1i(u.pnt, M.paint ? 1 : 0);
+          if (M.paint) {
+            paintTex(M.paint);
+            g.uniform3fv(u.pcn, M.paint.c);
+            g.uniform3fv(u.phf, M.paint.h);
           }
           const nm = o.mesh?.nm;
           g.uniform1i(u.nm, nm && q == MG.get(o.mesh) ? 1 : 0);

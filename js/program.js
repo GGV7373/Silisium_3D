@@ -262,14 +262,25 @@ function newer(a, b) {
   for (let i = 0; i < 3; i++) if ((p[i] || 0) != (q[i] || 0)) return (p[i] || 0) > (q[i] || 0);
   return false;
 }
-// Tells when there is a newer program to download. Nothing is said without a network
-async function askNew() {
+// Tells when there is a newer program. `asked` is true when the user wants to know, and then there is always an answer
+async function askNew(asked) {
   try {
     const r = await fetch("https://api.github.com/repos/GGV7373/Silisium_3D/releases/latest");
-    if (!r.ok) return;
-    const { tag_name: v } = await r.json();
-    if (!/^v\d+(\.\d+){0,2}$/.test(v) || !newer(v, await APP.invoke("version")) || localStorage.getItem("silisium-new") == v) return;
+    if (!r.ok) throw Error("GitHub answered " + r.status);
+    const { tag_name: v } = await r.json(),
+      now = await APP.invoke("version");
+    if (!/^v\d+(\.\d+){0,2}$/.test(v)) throw Error("GitHub gave no version");
+    if (!newer(v, now)) {
+      if (asked) say("You have the newest version, " + now + ".");
+      return;
+    }
+    if (!asked && localStorage.getItem("silisium-new") == v) return;
+    const can = await APP.invoke("can_update");
     $("newv").textContent = v.slice(1);
+    $("newup").hidden = !can;
+    $("newget").hidden = can;
+    $("newhow").textContent = can ? "Your scenes and projects stay as they are." : "You run it from the source. Get the new source and start it again, or download the program.";
+    $("newup").onclick = update;
     $("newno").onclick = () => {
       $("new").hidden = true;
       try {
@@ -277,11 +288,29 @@ async function askNew() {
       } catch {}
     };
     $("new").hidden = false;
-  } catch {}
+  } catch (e) {
+    if (asked) say("Could not look for a new version. " + e.message);
+  }
+}
+async function update() {
+  if (busy) return say("Wait until the render is finished.");
+  if (!(await mayLeave())) return;
+  store();
+  $("newup").disabled = true;
+  $("newhow").textContent = "Downloading the new version …";
+  try {
+    const file = await APP.invoke("update");
+    $("newhow").textContent = "Press Install in the window that opened, and then start Silisium 3D again. If no window opened, run this in a terminal: flatpak install " + file;
+  } catch (e) {
+    $("newhow").textContent = "It was not updated. " + e;
+    $("newget").hidden = false;
+  }
+  $("newup").disabled = false;
 }
 async function startProgram() {
   loadBody();
-  $("saveas").hidden = $("saveweb").hidden = false;
+  $("saveas").hidden = $("saveweb").hidden = $("newask").hidden = false;
+  $("newask").onclick = () => askNew(true);
   $("saveas").onclick = () => saveScene(true);
   $("saveweb").onclick = saveWeb;
   $("savejson").onclick = () => saveScene();

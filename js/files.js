@@ -24,7 +24,7 @@ $("savepng").onclick = () =>
         pic.bare ? "image/png" : OUT.type,
         0.95,
       );
-const sceneText = () => JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh() });
+const sceneText = () => JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh(), paint: usedPaint() });
 $("savejson").onclick = () => save(fn() + ".json", sceneText());
 const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),
   hx6 = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -247,6 +247,8 @@ function cleanShape(o, i) {
     ...(hx6(o.lc) ? { lc: o.lc } : {}),
     ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
     ...cleanAt(o.at),
+    ...cleanPaint(o.paint),
+    ...cleanHue(o.hue),
     ...cleanLimb(o),
     ...cleanWorn(o.worn),
     ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
@@ -283,6 +285,25 @@ function cleanAt(at) {
   }
   return Object.keys(out).length ? { at: out } : {};
 }
+// the names are already those in PAINT, see paints()
+function cleanPaint(q) {
+  const one = (k) => (typeof k == "string" && Object.hasOwn(PAINT, k) ? k : undefined);
+  if (q && typeof q == "object") {
+    const [a, b] = [one(q.a), one(q.b)];
+    return a || b ? { paint: { a, b, t: num(q.t, 0, 1, 0) } } : {};
+  }
+  return one(q) ? { paint: q } : {};
+}
+// its colors at some of the moments
+function cleanHue(h) {
+  const out = {};
+  for (let i = 0; i < MAX_CAMS; i++) {
+    const q = Object.hasOwn(Object(h), i) && h[i];
+    if (!q || typeof q != "object") continue;
+    out[i] = { a: hx6(q.a, "#cccccc"), b: hx6(q.b, "#444444"), ...(q.c ? { c: hx6(q.c, "#f4f8ff") } : {}), refl: num(q.refl, 0, 1, 0), glass: num(q.glass, 0, 1, 0), gloss: num(q.gloss, 0, 2, 0.5), glow: num(q.glow, 0, 1, 0), ...cleanPaint(q.paint) };
+  }
+  return Object.keys(out).length ? { hue: out } : {};
+}
 function cleanTurn(t) {
   const p = (Array.isArray(t?.p) ? t.p : [])
     .slice(0, MAX_LINE)
@@ -290,7 +311,7 @@ function cleanTurn(t) {
     .map(([r, y]) => [num(r, 0, 1.5, 0), num(y, -1.5, 1.5, 0)]);
   return p.length > 1 ? { p, smooth: t.smooth !== false } : TURN();
 }
-function meshes(m, S) {
+function meshes(m, S, paint) {
   const map = {};
   for (const k in m || {}) {
     const d = m[k].d,
@@ -316,6 +337,7 @@ function meshes(m, S) {
   for (const o of (S?.o || []).flatMap((o) => (Array.isArray(o?.scat?.of) ? [o, ...o.scat.of] : o)))
     if (o?.type == "mesh")
       o.mesh = Object.hasOwn(map, o.mesh) ? map[o.mesh] : null;
+  paints(paint, (S?.o || []).flatMap((o) => (Array.isArray(o?.scat?.of) ? [o, ...o.scat.of] : o)));
 }
 // Puts the shapes of scene q to the right of the ones that are here, or in the place they had, and selects
 // them. The world, camera and name of the open scene stay.
@@ -334,6 +356,7 @@ function addScene(q, name) {
     ids.set(o.id, nid);
     o.id = nid++;
     delete o.at; // that scene had other cameras
+    delete o.hue;
     if (o.g) o.g += G;
   }
   remapOn(a, ids);
@@ -437,7 +460,7 @@ async function take(f, on, all = [f]) {
       const j = JSON.parse(await f.text());
       if (!Array.isArray(j?.S?.o))
         throw Error("That file is not a Silisium scene.");
-      meshes(j.mesh, j.S);
+      meshes(j.mesh, j.S, j.paint);
       if ($("addto").checked) return addScene(clean(j.S), f.name);
       load(clean(j.S));
       // files from older versions have no render settings, so yours stay

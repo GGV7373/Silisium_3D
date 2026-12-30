@@ -31,7 +31,7 @@ function modelToRust(M) {
   const px = M.pic?.px,
     m = M.nm,
     none = new Uint8Array(0);
-  for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv || none, px?.d || none, m?.px || none]) toRust(a);
+  for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv || none, px?.d || none, m?.px || none, M.rest || none]) toRust(a);
   return RS.mesh(M.k, ...M.dim, px?.w || 0, px?.h || 0, !!(M.uv && px?.cut), m?.cols || 0, m?.q || 0, m?.W || 0, m?.R || 0);
 }
 // Moves everything in K there, as scene number `slot`. The order is the same as in Scene::read() in
@@ -86,6 +86,9 @@ function sceneToRust(K, slot) {
         put(m.a, m.b, m.c, m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise || 0, m.rock, m.snow);
         put(m.img ? pic(m.img, TS) : -1);
         if (g) put(pic(g.px.d, LS), g.n, g.u, g.v);
+        else put(-1);
+        const q = m.paint;
+        if (q) put(once(q.px, () => (toRust(q.px), RS.pic(q.n[0], q.n[1] * q.n[2]))), q.n, q.c, q.h);
         else put(-1);
       });
       tree(q.tree);
@@ -188,11 +191,13 @@ const skyHere = (K, w, y0, y1) =>
     return new Uint8Array(RS.memory.buffer, at, w * (y1 - y0) * 4).slice();
   });
 // The scene being shown, and what the last findHit() hit: how far away, the place in K.o (-1 nothing,
-// -2 the floor), the shape, which way the surface faces and the place on the shape
+// -2 the floor), the shape, which way the surface faces, the place on the shape,
+// and hP, the place for paint
 let K,
   hT = 0,
   hI = -1,
   hO = null,
+  hP = null,
   hx = 0,
   hy = 0,
   hz = 0,
@@ -203,9 +208,10 @@ let K,
 const findHit = (...ray) =>
   onPage(() => {
     const at = RS.find(sceneOf(K), K.fl != "none", ...ray),
-      a = new Float64Array(RS.memory.buffer, at, 8),
+      a = new Float64Array(RS.memory.buffer, at, 11),
       Q = K.sets[a[2]];
     [hT, hI, , hx, hy, hz, lx, lz] = a;
+    hP = Array.from(a.subarray(8));
     if (Q) {
       hO = { ...Q.kit.o[hI], id: Q.id, copy: true };
       hI = K.o.length;

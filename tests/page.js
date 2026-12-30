@@ -101,6 +101,23 @@
     check(await until(() => image(logo.src, LS)), "the logo does not load");
     cases.logo = [{}, three(mat({ logo }))];
     for (const tex of CLOTH) cases["logo on " + tex] = [{}, three(mat({ tex, logo }))];
+    // paint, on a ball, on a long box that is turned, and on chrome and glass
+    const painted = (o, ...at) => {
+      stroke = { paint: new Map() };
+      brush = { tool: "paint" };
+      for (const [c, size, on] of at) {
+        Object.assign(PB, { c, size, force: 1, soft: 0.4 });
+        blot(o, on);
+      }
+      paintEnd();
+      stroke = brush = null;
+      return o;
+    };
+    cases.paint = [{}, [
+      painted(O("sphere", [-1.6, 1.2, 0], [1, 1, 1], mat({})), ["#d9302a", 0.6, [0, 0, -1]], ["#2f9fd9", 0.4, [0.5, 0.5, -0.7]]),
+      painted({ ...O("box", [1.2, 1, 0], [1.4, 0.8, 0.3], mat({})), ry: 25 }, ["#2fa84f", 0.5, [0.4, 0, -1]], ["#f5d327", 0.3, [-0.6, 0.6, -1]]),
+    ]];
+    cases["paint on chrome and glass"] = [{ refl: true, floor: "none" }, [painted(O("sphere", [-1.2, 1.4, 0], [1, 1, 1], MATS.Chrome), ["#d9302a", 0.7, [0, 0, -1]]), painted(O("box", [1.2, 1.4, 0], [0.9, 0.9, 0.9], { ...MATS.Glass, refl: 0 }), ["#2fa84f", 0.7, [0, 0, -1]])]];
     cases["logo on chrome"] = [{ refl: true, floor: "none" }, [O("box", [0, 1.5, 0], [1, 1, 1], { ...MATS.Chrome, logo })]];
     cases["plain glass"] = [{ floor: "none" }, [O("box", [0, 1.5, 0], [1, 1, 1], { ...MATS.Glass, refl: 0 })]];
     cases["logo on glass"] = [{ floor: "none" }, [O("box", [0, 1.5, 0], [1, 1, 1], { ...MATS.Glass, refl: 0, logo: { ...logo, size: 1 } })]];
@@ -823,9 +840,37 @@
           Object.assign(shirt, { mesh: id, n: "Shirt", id: nid++ });
           toLayer([shirt]);
           S.o.push(shirt);
-          fitTo([shirt], hips, "top");
           putOn([shirt], hips);
-          check(shirt.worn && shirt.g == hips.g, "it is not on");
+          check(shirt.worn?.fit?.on == "top" && shirt.g == hips.g, "it is not on, or in the wrong place");
+          {
+            // it is as large as the shirt it was made from, and the arms are down again
+            const at = (l) => bnds([l.find((o) => o.id == shirt.id && o.type == "flesh")].map((o) => ({ ...o, worn: undefined })))[1][1];
+            const y = at(smoothPeople(S.o));
+            shirt.worn.fit.up = 0.1;
+            refit([shirt], hips);
+            check(Math.abs(at(smoothPeople(S.o)) - y - 0.1) < 0.05, "the shirt does not move up");
+            shirt.worn.fit.up = 0;
+            refit([shirt], hips);
+          }
+          // paint follows the body and the shirt, and is saved
+          for (const o of [hips, shirt]) {
+            stroke = { paint: new Map() };
+            brush = { tool: "paint" };
+            blot(o, o == hips ? [0, 5, -0.5] : [0, 0, -0.5]);
+            paintEnd();
+            stroke = brush = null;
+            check(o.paint && PAINT[o.paint], "there is no paint");
+          }
+          check(comp(S).o.filter((o) => o.m.paint && o.mesh.rest?.length == o.mesh.P.length).length > 3, "the body has no paint");
+          {
+            const j = JSON.parse(sceneText()),
+              had = hips.paint;
+            meshes(j.mesh, j.S, j.paint);
+            const q = clean(j.S).o.find((o) => o.who);
+            check(q.paint != had && String(paintAt(q.paint).px) == String(paintAt(had).px), "paint is not saved");
+            changePerson(hips, { age: hips.who.age + 1 });
+            check(hips.paint == had, "someone who gets older loses the paint");
+          }
           const before = smoothPeople(S.o).find((o) => o.id == shirt.id && o.type == "flesh");
           check(before && before.flesh.tris.every(Number.isFinite), "the shirt is not drawn");
           const back = clean(JSON.parse(JSON.stringify(S))).o.find((o) => o.worn);
@@ -845,6 +890,39 @@
           takeOff([shirt], hips);
           check(!shirt.worn && !shirt.g, "it does not come off");
           S.o = S.o.filter((o) => o != shirt);
+        }
+        // a ball that gets greener and greener, and is painted on the way
+        {
+          const was = [S.o, S.cams, when],
+            ball = O("sphere", [0, 1, 0], [1, 1, 1], fullMat({ a: "#000000" }));
+          ball.id = nid++;
+          S.o = [ball];
+          toLayer(S.o);
+          S.cams = [];
+          mark();
+          for (const _ of [0, 1]) addMoment(9, S.cam);
+          mark();
+          recording = true;
+          when = filmTimes()[1];
+          S.o[0].mat.a = "#00ff00";
+          stroke = { paint: new Map() };
+          brush = { tool: "paint" };
+          blot(S.o[0], [0, 0, -1]);
+          paintEnd();
+          stroke = brush = null;
+          commit();
+          recording = false;
+          const T = filmTimes(),
+            [q] = shapesAt(S.o, T[1] / 2, T),
+            solid = (o) => paintAt(o.paint)?.px.reduce((s, v) => Math.max(s, v), 0) || 0;
+          check(q.mat.a == "#008000", "the color is not on the way: " + q.mat.a);
+          check(solid(shapesAt(S.o, 0, T)[0]) == 0 && Math.abs(solid(q) * 2 - solid(S.o[0])) < 4 && solid(S.o[0]) > 60, "the paint does not come little by little");
+          const back = clean(JSON.parse(JSON.stringify(S))).o[0];
+          check(JSON.stringify(back.hue) == JSON.stringify(S.o[0].hue), "changing colors are not saved");
+          dropCam(0);
+          check(Object.keys(S.o[0].hue).join() == "0", "the colors do not follow the moments");
+          [S.o, S.cams, when] = was;
+          mark();
         }
         // the person is kept as a model, and comes back whole
         check(await keepModel("Test boy", a), "the model is not kept");

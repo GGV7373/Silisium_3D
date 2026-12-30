@@ -150,7 +150,7 @@ fn plays_a_tape() {
     let mut tape = Vec::new();
     let mut put = |v: &[f64]| tape.extend(v.iter().flat_map(|v| v.to_le_bytes()));
     // the rooms of a model with no triangles, and the model
-    for _ in 0..8 {
+    for _ in 0..9 {
         put(&[0.0, 0.0]);
     }
     put(&[1.0, 7.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);

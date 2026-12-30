@@ -43,7 +43,7 @@ let saves = 0, // counts them, so an old one that is slow cannot replace a new o
   shelved = false, // there is a scene in IndexedDB
   full = false; // the user knows that there is no room
 function store() {
-  const text = JSON.stringify({ S, OUT, mesh: usedMesh() });
+  const text = JSON.stringify({ S, OUT, mesh: usedMesh(), paint: usedPaint() });
   if (APP)
     try {
       localStorage.setItem("silisium-at", PATHS.get(S.id) || "");
@@ -94,12 +94,13 @@ async function stowed() {
 function commit() {
   clearTimeout(ht);
   if (editKey() != lastKey) {
-    if (recording) record();
+    if (recording || S.o.some(hasHue)) record();
     un.push(last);
     if (un.length > 60) un.shift();
     re.length = 0; // step() may be holding this list
   }
   mark();
+  dropPaint();
   store();
   ui();
 }

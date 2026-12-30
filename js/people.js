@@ -314,14 +314,17 @@ function finer(T, A) {
     }),
   ];
 }
-// The triangles T with places P where f(point) is above 0, cut off exactly there: { p, n } with 9 numbers each
-function cutAt(T, P, N, f) {
+// The triangles T with places P where f(point) is above 0, cut off exactly there: { p, n, rest } with
+// 9 numbers each, where `rest` is the place in R, which is the same for every pose and age
+function cutAt(T, P, N, f, R) {
   const p = [],
     n = [],
+    rest = [],
     put = ([i, j, t]) => {
       for (let k = 0; k < 3; k++) {
         p.push(P[i * 3 + k] + (P[j * 3 + k] - P[i * 3 + k]) * t);
         n.push(N[i * 3 + k] + (N[j * 3 + k] - N[i * 3 + k]) * t);
+        rest.push(R[i * 3 + k] + (R[j * 3 + k] - R[i * 3 + k]) * t);
       }
     };
   for (let t = 0; t < T.length; t += 3) {
@@ -336,7 +339,7 @@ function cutAt(T, P, N, f) {
     }
     for (let k = 2; k < out.length; k++) [out[0], out[k - 1], out[k]].forEach(put);
   }
-  return { p, n };
+  return { p, n, rest: Float32Array.from(rest) };
 }
 // The parts of person w as { k: the piece it belongs to, name, p, n }, in the numbers of the hips. `M` has the
 // turn R and the place p of every piece there, and f is the size compared to bodyOf(). Most of the head,
@@ -365,9 +368,9 @@ function bodyParts(w, M, f, stiff) {
     size = u * f, // 1 in the model
     out = [],
     // a layer around the places P: far(i) from them, where f(i) is above 0
-    layer = (k, T, P, N, far, f, name) => {
+    layer = (k, T, P, N, far, f, name, R = ref) => {
       const Q = P.map((v, i) => v + N[i] * far((i / 3) | 0) * size),
-        q = cutAt(T, Q, outOf(T, Q), f);
+        q = cutAt(T, Q, outOf(T, Q), f, R);
       if (q.p.length) out.push({ k, name, ...q });
     },
     sleeve = SLEEVE[w.top],
@@ -415,7 +418,7 @@ function bodyParts(w, M, f, stiff) {
         n = N,
         R = ref.subarray(0, P.length);
       for (; times--; ) [list, Q, n, R] = finer(list, [Q, n, R]);
-      layer("head", list, Q, n, (i) => far(cl(g(i, R), 0, 1), i, R), (i) => g(i, R), name);
+      layer("head", list, Q, n, (i) => far(cl(g(i, R), 0, 1), i, R), (i) => g(i, R), name, R);
     };
   grow((i, R) => (R[i * 3 + 2] < -0.5 ? 1 - ((X(i, R) - bx - 0.03) / 0.25) ** 2 - ((R[i * 3 + 1] - by - 0.27 + 0.6 * (X(i, R) - bx) ** 2) / 0.03) ** 2 : -9), () => 0.012, "hair", 2);
   grow((i, R) => (R[i * 3 + 2] < -1.1 ? 1 - (X(i, R) / 0.27) ** 2 - ((R[i * 3 + 1] - 6.725) / 0.075) ** 2 : -9), () => 0.004, "lips", 2);
@@ -471,7 +474,7 @@ function smoothPeople(n) {
           b = sub3(hi, c).map((v) => Math.max(v, 1e-3)),
           tris = q.p.map((v, i) => (v - c[i % 3]) / b[i % 3]);
         tris.N = q.n;
-        return { k: q.k, name: q.name, c, flesh: { key: key + i, b, tris, skin: q.skin } };
+        return { k: q.k, name: q.name, c, flesh: { key: key + i, b, tris, skin: q.skin, rest: q.rest } };
       });
       BODIES.set(key, list);
       if (BODIES.size > 60) BODIES.delete(BODIES.keys().next().value);
@@ -505,6 +508,7 @@ function smoothPeople(n) {
       add(by.get(k), {
         type: "flesh",
         flesh,
+        paint: hips.paint,
         p: turn3(rotOf(on), c).map((v, i) => on.p[i] + v * g),
         s: flesh.b.map((v) => v * g),
         rx: on.rx,
@@ -516,7 +520,7 @@ function smoothPeople(n) {
       if (o.g == hips.g && canWear(o)) {
         out.delete(o);
         const Q = tied(o),
-          [{ c, flesh }] = boxed(Q.key + key, () => [{ p: wornOn(Q, w, M, f), skin: Q.skin }]);
+          [{ c, flesh }] = boxed(Q.key + key, () => [{ p: wornOn(Q, w, M, f), skin: Q.skin, rest: Q.local }]);
         add(o, { type: "flesh", flesh, p: turn3(rotOf(hips), c).map((v, i) => hips.p[i] + v), s: flesh.b.slice(), rx: hips.rx, ry: hips.ry, rz: hips.rz });
       }
     const D = bodyData(),
@@ -932,7 +936,7 @@ function changePerson(hips, change) {
     const q = by.get(o.limb.k);
     if (q && matA.get(o.limb.k) == JSON.stringify(o.mat)) o.mat = q.mat;
     Object.assign(o, { g, gn, l }, off && { off });
-    for (const k of ["light", "lc", "reach", "unseen", "clear"]) if (q?.[k]) o[k] = q[k];
+    for (const k of ["light", "lc", "reach", "unseen", "clear", "paint", "hue"]) if (q?.[k]) o[k] = q[k];
     if (times.length) o.at = Object.fromEntries(times.map((i, t) => [i, stance(later[t][n])]));
   });
   now[0].who = w;

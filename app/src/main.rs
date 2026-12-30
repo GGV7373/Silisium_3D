@@ -8,6 +8,7 @@
 mod draw;
 mod files;
 mod projects;
+mod update;
 
 use files::Files;
 use std::path::{Path, PathBuf};
@@ -91,6 +92,7 @@ fn main() {
             files::save_as, files::save, files::choose, files::read, files::recent, files::waiting,
             projects::projects, projects::project_home, projects::pick_folder, projects::new_project,
             projects::open_project, projects::forget_project, projects::project_file, projects::show_project,
+            update::can_update, update::update,
             rendering, rendered, version,
         ])
         .setup(move |app| {

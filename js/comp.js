@@ -99,6 +99,7 @@ function objC(o) {
     lit = o.light > 0;
   const mesh = D || (o.mesh && MESH[o.mesh]);
   mt.logo = logoC(o.mat.logo, s, mesh ? s.map((v, i) => v * mesh.dim[i]) : s);
+  mt.paint = paintAt(o.paint);
   // a lamp looks lit itself
   if (lit) mt.glow = Math.max(mt.glow, Math.min(o.light, 1));
   return {

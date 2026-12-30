@@ -37,7 +37,7 @@ function eachMesh(K, f) {
   return { ...K, o: to(K.o), sets: K.sets.map((q) => ({ ...q, kit: { ...q.kit, o: to(q.kit.o) } })) };
 }
 // only what the ray tracer needs from a model, since every worker gets a copy
-const slimMesh = ({ bb, nd, id2, I, N, k, dim, uv, pic, nm }) => ({ bb, nd, id2, I, N, k, dim, uv, pic: pic && { px: pic.px }, nm });
+const slimMesh = ({ bb, nd, id2, I, N, k, dim, uv, pic, nm, rest }) => ({ bb, nd, id2, I, N, k, dim, uv, pic: pic && { px: pic.px }, nm, rest });
 function forWorker(K) {
   const m = new Map(),
     slim = (M) => {
@@ -60,9 +60,9 @@ const shapesIn = (K) => [...K.o, ...K.sets.flatMap((q) => q.kit.o)],
 // How many bytes the models and pictures take in each worker. The same one in several shapes
 // is copied once. `shapes` can have numbers instead of models, see pack().
 function copyBytes(meshes, shapes) {
-  const all = new Set(shapes.flatMap((o) => [o.m.img, o.m.logo?.px.d]));
+  const all = new Set(shapes.flatMap((o) => [o.m.img, o.m.logo?.px.d, o.m.paint?.px]));
   for (const M of [...meshes, ...shapes.map((o) => o.mesh)])
-    if (M?.I) for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv, M.pic?.px?.d, M.nm?.px]) all.add(a);
+    if (M?.I) for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv, M.pic?.px?.d, M.nm?.px, M.rest]) all.add(a);
   let n = 0;
   for (const a of all) n += a?.byteLength || 0;
   return n;

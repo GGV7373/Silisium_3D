@@ -13,8 +13,8 @@ This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
 
 ## Start
 
-Open <https://ggv7373.github.io/Silisium_3D/>, or download the project and open
-`index.html` in a browser. There is nothing to install or build.
+Open <https://ggv7373.github.io/Silisium_3D/>, press **Try demo**, or download the project and
+open `index.html` in a browser. There is nothing to install or build.
 
 **On Windows** you can install it as a program of its own. Download
 [silisium-3d-setup.exe](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d-setup.exe) and open it.
@@ -34,6 +34,7 @@ If Flatpak is missing, see [how to set it up](https://flatpak.org/setup/).
 
 **To update**, press **Save scene** in the old version, close it, and install the new file the same way. It replaces the old
 one. From version 1.2 the program tells you when there is a new version: it asks GitHub for the newest number when it starts.
+From version 1.4 you only press **Update now** there, or **Look for a new version** under **File**.
 
 **Without Flatpak** you can build it from the project folder. Download the project, open a terminal in its
 folder and run:
@@ -59,6 +60,7 @@ for 60 shapes. It opens and renders every scene. The program has everything belo
 [What it can do](#what-it-can-do), room for 1,000 shapes, and also:
 
 - **Projects**: a folder with your scenes and models, chosen when the program starts
+- **Paint** on shapes and models with a brush, and let colors change in a video
 - **My models**: upload GLB, OBJ and STL files or save what you make, and use it again in every scene
 - **Videos**, and **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
 - **Save scene** saves over the same file, and the **File** tab has your recent files. Ctrl+S works too

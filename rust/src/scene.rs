@@ -34,6 +34,15 @@ pub struct Logo {
     pub u: [f64; 4],
     pub v: [f64; 4],
 }
+/// Colors in a box of cells around a shape, see paint.js
+pub struct Paint {
+    /// the picture, where the layers of cells follow each other, and how many cells there are each way
+    pub pic: usize,
+    pub n: V3,
+    /// the middle and half the size
+    pub c: V3,
+    pub h: V3,
+}
 /// See matC()
 pub struct Mat {
     pub tex: Tex,
@@ -54,6 +63,7 @@ pub struct Mat {
     pub snow: f64,
     pub img: Option<usize>,
     pub logo: Option<Logo>,
+    pub paint: Option<Paint>,
 }
 /// See objC()
 pub struct Obj {
@@ -178,6 +188,7 @@ impl Read<'_> {
             snow: self.n(),
             img: self.maybe(),
             logo: self.maybe().map(|pic| Logo { pic, n: self.all(), u: self.all(), v: self.all() }),
+            paint: self.maybe().map(|pic| Paint { pic, n: self.all(), c: self.all(), h: self.all() }),
         }
     }
     fn tree(&mut self) -> Tree {
