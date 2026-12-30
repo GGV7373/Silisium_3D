@@ -7,8 +7,7 @@
 Strict types, fewer mistakes and more speed. What goes where and in which order is in
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
-- [ ] ⭐ **The rest of the ray tracer in Rust**: everything in `workerCode()`. `meshHit()` and `haze()` are done (large)
-- [ ] **Measure again**: whole scenes in Chrome, Firefox and the Linux program, before the JavaScript version is removed (small)
+- [ ] ⭐ **Measure again**: whole scenes in Chrome, Firefox and the Linux program, before the JavaScript version is removed (small)
 - [ ] **Small pictures and normal maps in Rust** too, and then remove the JavaScript version (medium)
 
 ## The program

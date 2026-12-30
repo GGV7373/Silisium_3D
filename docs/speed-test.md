@@ -37,23 +37,31 @@ All 12 ready-made scenes at 256 × 192, with only these functions replaced. No p
 | Both functions in WebAssembly                  | 1.31                | 1.86                       |
 
 The best scene for particles in WebAssembly was Wizard Ruins, with 1.67. The rest of the ray tracer was
-still JavaScript, and each ray had to go back and forth. The whole ray tracer in Rust has not been
-measured.
+still JavaScript, and each ray had to go back and forth. The whole ray tracer in Rust is
+under [In the program](#in-the-program).
 
 ## In the program
 
-`meshHit()` and `haze()` are now in Rust in the workers, with the better particle method. The same 12
-scenes at 160 × 120 in Node, on one core, the best of 3 runs. No pixel changed.
+The whole ray tracer is now in Rust in the workers. The same 12 scenes at 160 × 120 in Node, on one
+core, the best of 3 runs. No pixel is different.
 
-| Scene           | Times faster |
-| --------------- | ------------ |
-| Wizard Ruins    | 1.72         |
-| Northern Lights | 1.65         |
-| Volcano Storm   | 1.60         |
-| Neon Rain       | 1.31         |
-| Mars Launch     | 1.24         |
-| The other 7     | 0.95–1.12    |
-| **All together** | **1.34**    |
+| Scene            | Times faster |
+| ---------------- | ------------ |
+| Wizard Ruins     | 3.27         |
+| Volcano Storm    | 2.74         |
+| Sunny Room       | 2.70         |
+| Northern Lights  | 2.57         |
+| Glass Island     | 2.51         |
+| Neon Rain        | 2.40         |
+| Night Office     | 1.99         |
+| Chrome Ball      | 1.93         |
+| Empty Scene      | 1.87         |
+| Sunset Harbor    | 1.86         |
+| Mars Launch      | 1.69         |
+| Chrome Chess     | 1.49         |
+| **All together** | **2.22**     |
+
+With only `meshHit()` and `haze()` in Rust it was 1.34 all together. Not measured in a browser yet.
 
 ## How it was done
 

@@ -7,20 +7,22 @@
 const workerCode = () => {
   const fns = {
       cl,
+      hyp,
       noise,
       fbm,
       sky,
       tsd,
       loc,
+      meshHit,
       nmRead,
       meets,
       hit,
-      rustHit,
-      rustHaze,
       toRust,
       modelToRust,
       sceneToRust,
       startRust,
+      camNumbers,
+      rustWork,
       takeJob,
       strike,
       among,
@@ -35,6 +37,7 @@ const workerCode = () => {
       stamp,
       height,
       bump,
+      haze,
       shine,
       trace,
       toB,
@@ -51,81 +54,115 @@ const workerCode = () => {
       rows,
       crisp,
     },
-    data = { WASM, TS, CLOTH, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
+    data = { WASM, RUST_LISTS, TS, LS, CLOTH, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
   return [
     '"use strict";',
     "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128), near = new Int32Array(1024), nearC = new Int32Array(4096), stack = new Int32Array(64);",
-    "let RS = null, RO, J, G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hO, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, ux, uy, uz, gw = 0, al = 1, farOff = 1e9, afar = false;",
+    "let RS = null, J, G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hO, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, ux, uy, uz, gw = 0, al = 1, farOff = 1e9, afar = false;",
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
-    // startRust() puts the ones in Rust in their place
-    `let meshHit = ${meshHit}, haze = ${haze};`,
     `const work = ${work};`,
     `${eachMesh}`,
     `const unpack = ${unpack};`,
     "startRust();",
-    "onmessage = (e) => { const m = e.data; takeJob(m); if (m.y1 == null) return; const { data: d, hot } = work(J, m.y0, m.y1); postMessage({ y0: m.y0, d, hot }, [d.buffer, hot.buffer]); };",
+    "onmessage = (e) => { const m = e.data; takeJob(m); if (m.y1 == null) return; const { data: d, hot } = (RS ? rustWork : work)(J, m.y0, m.y1); postMessage({ y0: m.y0, d, hot }, [d.buffer, hot.buffer]); };",
   ].join("\n");
 };
 // ---------- Rust ----------
-// The slowest functions are also in Rust, in rust/src/lib.rs, and the workers use those. The
-// JavaScript ones are for the page itself, and for browsers without WebAssembly. Both give
-// exactly the same picture. After a change in rust/, run: node rust/build.js
-let RS = null, // what rust/src/wasm.rs offers, or null
-  RO = null; // the answers from it
+// The workers use the ray tracer in rust/src. The one in JavaScript is for the page itself, and
+// for browsers without WebAssembly. They give exactly the same picture in Node, which
+// workers.test.js checks. After a change in rust/, run: node rust/build.js
+let RS = null; // what rust/src/wasm.rs offers, or null
+// Rust gets the places in these lists instead of the names. scene.rs has the same order
+const RUST_LISTS = {
+  shape: ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "mesh"],
+  tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own"],
+  bump: ["", "scratches", "bark", "scales", "folds"],
+  floor: ["check", "water", "marble", "grid", "plain", "sand", "grass", "snow", "street", "clear", "none"],
+};
 function startRust() {
   try {
     const b = Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0));
     RS = new WebAssembly.Instance(new WebAssembly.Module(b)).exports;
-  } catch {
-    return;
-  }
-  meshHit = rustHit;
-  haze = rustHaze;
-}
-function rustHit(M, ox, oy, oz, dx, dy, dz, max, any) {
-  const t = RS.hit(M.at, ox, oy, oz, dx, dy, dz, max, any);
-  if (t < 1e9 && !any) {
-    nx = RO[0];
-    ny = RO[1];
-    nz = RO[2];
-    mU = RO[3];
-    mV = RO[4];
-  }
-  return t;
-}
-function rustHaze(ox, oy, oz, dx, dy, dz, T) {
-  const s = K.sun;
-  RS.haze(ox, oy, oz, dx, dy, dz, T, s[0], s[1], s[2], r0, g0, b0, al);
-  r0 = RO[0];
-  g0 = RO[1];
-  b0 = RO[2];
-  al = RO[3];
+  } catch {}
 }
 // Copies some numbers into the memory of the Rust code
 function toRust(a) {
   const p = RS.room(a.byteLength);
   new Uint8Array(RS.memory.buffer, p, a.byteLength).set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 }
-// Moves a model there. What is left has its number, `at`, and the picture for texel()
+// Moves a model there, and gives its number
 function modelToRust(M) {
-  if (M.at != null) return M;
-  const px = M.uv && M.pic?.px,
+  const px = M.pic?.px,
     m = M.nm,
     none = new Uint8Array(0);
-  for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv || none]) toRust(a);
-  // only how solid each pixel is
-  toRust(px?.cut ? Uint8Array.from({ length: px.w * px.h }, (_, i) => px.d[i * 4 + 3]) : none);
-  toRust(m ? m.px : none);
-  return { pic: M.pic, at: RS.mesh(M.k, ...M.dim, px?.w || 0, px?.h || 0, m?.cols || 0, m?.q || 0, m?.W || 0, m?.R || 0) };
+  for (const a of [M.bb, M.nd, M.id2, M.I, M.N, M.uv || none, px?.d || none, m?.px || none]) toRust(a);
+  return RS.mesh(M.k, ...M.dim, px?.w || 0, px?.h || 0, !!(M.uv && px?.cut), m?.cols || 0, m?.q || 0, m?.W || 0, m?.R || 0);
 }
-// The same for all models and particles in K
+// Moves everything in K there. The order is the same as in Scene::read() in scene.rs. Models that
+// stay for a whole video are numbers already
 function sceneToRust(K) {
-  const done = new Map();
-  K = eachMesh(K, (M) => {
-    if (!done.has(M)) done.set(M, modelToRust(M));
-    return done.get(M);
+  const v = [],
+    put = (...a) => {
+      for (const x of a.flat()) v.push(+x);
+    },
+    list = (a, f) => {
+      put(a.length);
+      for (const x of a) f(x);
+    },
+    // a list of numbers, n for each entry
+    flat = (a, n = 1) => {
+      put(a.length / n);
+      for (const x of a) v.push(x);
+    },
+    kind = (k, name) => {
+      const i = RUST_LISTS[k].indexOf(name);
+      if (i < 0) throw Error("RUST_LISTS has no " + k + " " + name);
+      put(i);
+    },
+    seen = new Map(),
+    once = (a, f) => {
+      if (!seen.has(a)) seen.set(a, f(a));
+      return seen.get(a);
+    },
+    pic = (d, n) =>
+      once(d, () => {
+        toRust(d);
+        return RS.pic(n, n);
+      }),
+    model = (M) => (M == null ? -1 : typeof M == "number" ? M : once(M, modelToRust)),
+    tree = (t) => {
+      flat(t.id);
+      flat(t.bb, 6);
+      flat(t.nd, 3);
+    },
+    solids = (q) => {
+      list(q.o, (o) => {
+        const m = o.m,
+          g = m.logo;
+        kind("shape", o.type);
+        put(model(o.mesh), o.p, o.br, o.s, o.R, o.lit, o.clear);
+        kind("tex", m.tex);
+        kind("bump", m.bump);
+        put(m.a, m.b, m.c, m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise || 0, m.rock, m.snow);
+        put(m.img ? pic(m.img, TS) : -1);
+        if (g) put(pic(g.px.d, LS), g.n, g.u, g.v);
+        else put(-1);
+      });
+      tree(q.tree);
+    };
+  solids(K);
+  list(K.sets, (q) => {
+    flat(q.at, 13);
+    tree(q.tree);
+    solids(q.kit);
   });
+  list(K.lamps, (q) => put(q.p, q.c, q.k));
+  flat(K.lut, 3);
+  flat(K.mt);
+  put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.pcol, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, K.hz);
+  kind("floor", K.fl);
+  put(K.fa, K.fb, K.fr, K.ft, K.deep, !!K.refl, !!K.shad, K.soft, K.haze, K.rays, !!K.bare);
   const d = new Float32Array(K.fx.reduce((n, B) => n + B.d.length, 0));
   let n = 0;
   for (const B of K.fx) {
@@ -134,24 +171,45 @@ function sceneToRust(K) {
   }
   toRust(Float64Array.from(K.fx.flatMap((B) => [B.x, B.y, B.z, B.r, B.d.length])));
   toRust(d);
-  RS.dust();
-  // the memory gets a new buffer when it grows
-  RO = new Float64Array(RS.memory.buffer, RS.out(), 5);
-  return K;
+  toRust(Float64Array.from(v));
+  RS.scene();
+}
+const camNumbers = (c) => [...c.e, ...c.f, ...c.R, ...c.U, c.h, c.v, c.lens, c.focus];
+// work(), in Rust. strip() in wasm.rs reads the numbers in the same order
+function rustWork(J, y0, y1) {
+  const { W, H, cs, sharp, aa, MD } = J,
+    f = Math.floor(y0 / H),
+    c = cs[f],
+    n = W * (y1 - y0),
+    [x0, x1] = c.xs || [0, W];
+  toRust(
+    Float64Array.from([
+      ...camNumbers(c),
+      ...[c.smart || 0, c.n || 0, W, H, x0, x1, y0 - f * H, y1 - f * H, MD, sharp ? 1 : 0, aa],
+      ...(c.to ? camNumbers(c.to) : []),
+    ]),
+  );
+  // first draw, since the memory gets a new buffer when it grows
+  const d = RS.strip(),
+    m = RS.memory.buffer;
+  return { data: new Uint8ClampedArray(m, d, n * 4).slice(), hot: new Uint8Array(m, RS.shine(), n).slice() };
 }
 // What a worker does with a message: a new job, or the scene of the next frame
 function takeJob(m) {
   if (m.G) {
-    J = { ...m };
+    J = { ...m, K: null };
     G = J.G;
     if (RS) {
-      if (J.meshes) J.meshes = J.meshes.map(modelToRust);
+      toRust(G);
+      J.meshes?.forEach(modelToRust);
+      J.meshes = null;
       RS.keep();
     }
-  } else if (m.K) RS?.frame();
+  }
   if (!m.K) return;
-  J.K = J.meshes ? unpack(m.K, J.meshes) : m.K;
-  if (RS) J.K = sceneToRust(J.K);
+  if (!RS) return void (J.K = unpack(m.K, J.meshes));
+  RS.frame();
+  sceneToRust(m.K);
 }
 // Draws lines y0 to y1 of job J; runs inside the worker. J.cs has a camera for each
 // frame, and the lines count on from one frame to the next.

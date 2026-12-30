@@ -13,11 +13,26 @@ const D = new Function(
   src +
     "\nreturn { WASM_OF, IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
 )();
-// a stand-in for a worker: runs the code in a scope of its own
-const worker = new Function(
-  "post",
-  "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });",
-);
+// a stand-in for a worker: runs the code in a scope of its own. It does everything twice, with
+// Rust and with the JavaScript that is used without WebAssembly, and both must give the same
+const worker = (post) => {
+  const code = D.workerCode(),
+    slow = code.replace(/^startRust\(\);$/m, "");
+  assert.notEqual(code, slow);
+  const got = [],
+    [a, b] = [code, slow].map((c) =>
+      new Function("post", "let onmessage; const postMessage = post;\n" + c + "\nreturn (d) => onmessage({ data: d });")((m) => got.push(m)),
+    );
+  return (d) => {
+    got.length = 0;
+    a(d);
+    b(d);
+    if (!got.length) return;
+    assert.equal(got.length, 2);
+    assert.deepEqual(got[0], got[1], "Rust and JavaScript draw differently");
+    post(got[0]);
+  };
+};
 // the workers use the Rust code, and it is made from what is in rust/ now
 assert(new Function("let onmessage;\n" + D.workerCode() + "\nreturn RS;")(), "WebAssembly does not start");
 assert.equal(D.WASM_OF, require("../rust/build.js")(), "js/wasm.js is old. Run: node rust/build.js");
@@ -127,6 +142,20 @@ for (const sharp of [false, true]) {
         want = x >= 9 && x < 31 ? whole.data.slice(b, b + 4) : [0, 0, 0, 0];
       assert.deepEqual([...some.data.slice(a, a + 4)], [...want], `part, sharp ${sharp}, ${x}, ${y}`);
     }
+}
+// a part of a picture with a transparent background and extra smooth edges, in the workers too
+for (const aa of [1, 4]) {
+  const K = { ...D.comp({ w: D.W0({ haze: 1 }), o: [...o.slice(0, 6), o.find((q) => q.type == "fx")] }), bare: true },
+    job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, cs: [{ ...c, xs: [9, 40] }], sharp: true, aa };
+  let got;
+  const send = worker((m) => (got = m));
+  send(structuredClone(job));
+  send({ y0: 8, y1: 30 });
+  const right = D.work({ ...job, K }, 8, 30);
+  assert.deepEqual(got.d, right.data, `transparent, ${aa}`);
+  assert.deepEqual(got.hot, right.hot, `transparent, shine, ${aa}`);
+  const solid = new Set(got.d.filter((_, i) => i % 4 == 3 && ((i >> 2) % W) >= 9 && ((i >> 2) % W) < 40));
+  assert(solid.has(0) && solid.has(255) && solid.size > 2, "nothing is transparent, or everything");
 }
 // smart speed: nearly the same picture with fewer rays, however it is split between the workers
 {

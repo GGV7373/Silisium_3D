@@ -399,6 +399,9 @@ function comp(S, final) {
     rays: cl(w.rays, 0, 1),
   };
 }
+// The length of x, y, z. Math.hypot() differs in the last digit between browsers and Rust, and
+// that is enough to move the edge of a stripe
+const hyp = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);
 // ---------- sky ----------
 let K,
   r0 = 0,
@@ -434,7 +437,7 @@ function sky(x, y, z) {
       const h = Math.sqrt(Math.max(1 - y * y, 1e-4)),
         a = ((u - Math.floor(u) - 0.5) / 150) * h,
         c = (v - Math.floor(v) - 0.5) / 190 / h,
-        q = 0.9 * cl(2 - Math.hypot(a, c) / 0.0015, 0, 1);
+        q = 0.9 * cl(2 - hyp(a, c) / 0.0015, 0, 1);
       r += q;
       g += q;
       b += q;
@@ -492,7 +495,7 @@ let nx = 0,
   ny = 0,
   nz = 0;
 const tsd = (x, y, z) =>
-  Math.hypot(Math.sqrt(x * x + z * z) - 0.72, y * 0.28) - 0.28;
+  hyp(Math.sqrt(x * x + z * z) - 0.72, y * 0.28) - 0.28;
 let cM = null;
 // `max` and `any` are for models, see meshHit()
 function loc(ty, ox, oy, oz, dx, dy, dz, max, any) {
@@ -542,7 +545,7 @@ function loc(ty, ox, oy, oz, dx, dy, dz, max, any) {
     return a > E ? a : b;
   }
   if (ty == "torus") {
-    const L = Math.hypot(dx, dy * 0.28, dz),
+    const L = hyp(dx, dy * 0.28, dz),
       a = dx * dx + dy * dy * 0.0784 + dz * dz,
       b = ox * dx + oy * dy * 0.0784 + oz * dz,
       D = b * b - a * (ox * ox + oy * oy * 0.0784 + oz * oz - 1.002);
@@ -734,7 +737,7 @@ function hit(ox, oy, oz, dx, dy, dz) {
     hx = R[0] * a + R[1] * b + R[2] * c;
     hy = R[3] * a + R[4] * b + R[5] * c;
     hz = R[6] * a + R[7] * b + R[8] * c;
-    const l = 1 / (Math.hypot(hx, hy, hz) || 1);
+    const l = 1 / (hyp(hx, hy, hz) || 1);
     hx *= l;
     hy *= l;
     hz *= l;
@@ -814,7 +817,7 @@ function shade(ox, oy, oz, d, far, lamp) {
 // same picture.
 function fan(ox, oy, oz, d) {
   const flat = Math.abs(d[1]) < 0.9,
-    l = flat ? Math.hypot(d[0], d[2]) : Math.hypot(d[1], d[2]),
+    l = flat ? hyp(d[0], d[2]) : hyp(d[1], d[2]),
     U = flat ? [d[2] / l, 0, -d[0] / l] : [0, -d[2] / l, d[1] / l],
     V = [
       d[1] * U[2] - d[2] * U[1],
@@ -845,7 +848,7 @@ function shadow(ox, oy, oz, d, far, lamp, size) {
       x = d[0] + U[0] * u + V[0] * v,
       y = d[1] + U[1] * u + V[1] * v,
       z = d[2] + U[2] * u + V[2] * v,
-      n = Math.hypot(x, y, z),
+      n = hyp(x, y, z),
       s = shade(ox, oy, oz, [x / n, y / n, z / n], far * n, lamp);
     if (!i) first = s;
     else if (s != first) same = false;
@@ -894,7 +897,7 @@ function across(M, o, x, y, z) {
   if (ball || ((o.type == "cyl" || o.type == "cone") && Y < 0.9))
     return [
       (Math.atan2(lx, lz) / PI) * Math.max(1, Math.floor((o.s[0] + o.s[2]) * M.k * 1.5708 + 0.5)),
-      ball ? Math.asin(cl(ly / (Math.hypot(lx, ly, lz) || 1), -1, 1)) * o.s[1] * M.k : y,
+      ball ? Math.asin(cl(ly / (hyp(lx, ly, lz) || 1), -1, 1)) * o.s[1] * M.k : y,
     ];
   return Y > X && Y > Z ? [x, z] : X > Z ? [z, y] : [x, y];
 }
@@ -926,7 +929,7 @@ function stamp(M, o) {
   const { px, n, u: a, v: b } = M.logo,
     u = a[0] * lx + a[1] * ly + a[2] * lz + a[3],
     v = b[0] * lx + b[1] * ly + b[2] * lz + b[3];
-  if (u < 0 || u > 1 || v < 0 || v > 1 || n[0] * qx + n[1] * qy + n[2] * qz < 0.05 * Math.hypot(qx, qy, qz)) return 0;
+  if (u < 0 || u > 1 || v < 0 || v > 1 || n[0] * qx + n[1] * qy + n[2] * qz < 0.05 * hyp(qx, qy, qz)) return 0;
   const r = tr,
     g = tg,
     c = tb,
@@ -963,7 +966,7 @@ function tex(M, o) {
       break;
     case "wood": {
       const r =
-        Math.hypot(x, z + 0.35) * 7 + 2.2 * fbm(x + 9, y * 0.7 + z + 9, 3);
+        hyp(x, z + 0.35) * 7 + 2.2 * fbm(x + 9, y * 0.7 + z + 9, 3);
       t = r - Math.floor(r);
       t = t < 0.8 ? t / 0.8 : (1 - t) * 5;
       t = t * 0.8 + 0.2 * noise(x * 28, y * 2.5 + z * 3);
@@ -971,7 +974,7 @@ function tex(M, o) {
     }
     case "check":
       if (o.type == "sphere" || o.type == "torus") {
-        const l = Math.hypot(lx, ly, lz) || 1;
+        const l = hyp(lx, ly, lz) || 1;
         t =
           (Math.floor((Math.atan2(lx, lz) / PI + 1) * 6 * k) +
             Math.floor((Math.acos(cl(ly / l, -1, 1)) / PI) * 6 * k)) &
@@ -1026,7 +1029,7 @@ function tex(M, o) {
         L = dice(i - 1, j) > 0.5,
         U = dice(i + 91, j + 37) > 0.5,
         B = dice(i + 91, j + 36) > 0.5,
-        d = Math.hypot(u, v);
+        d = hyp(u, v);
       t = +((Math.abs(v) < 0.07 && (u > 0 ? R : L)) || (Math.abs(u) < 0.07 && (v > 0 ? U : B)));
       // a line that ends gets a ring to solder in
       if (R + L + U + B == 1 && d < 0.22) t = +(d > 0.09);
@@ -1108,7 +1111,7 @@ function tex(M, o) {
       if (M.img) {
         let u, v;
         if (o.type == "sphere" || o.type == "torus") {
-          const l = Math.hypot(lx, ly, lz) || 1;
+          const l = hyp(lx, ly, lz) || 1;
           u = (Math.atan2(-lx, lz) / PI) * 1 + 0.5;
           v = Math.acos(cl(ly / l, -1, 1)) / PI;
         } else if (
@@ -1191,7 +1194,7 @@ function height(M, o, x, y, z) {
       c = z / o.s[2];
     // a whole number around, so there is no seam
     u = (Math.atan2(a, c) / PI) * Math.max(2, Math.round((o.s[0] + o.s[2]) * M.k * 4));
-    v = ball ? Math.asin(cl(b / (Math.hypot(a, b, c) || 1), -1, 1)) * o.s[1] * 5 : y * 5;
+    v = ball ? Math.asin(cl(b / (hyp(a, b, c) || 1), -1, 1)) * o.s[1] * 5 : y * 5;
   } else {
     u = (Y > X && Y > Z ? x : X > Z ? z : x) * 5;
     v = (Y > X && Y > Z ? z : y) * 5;
@@ -1222,7 +1225,7 @@ function bump(M, o) {
     b = (height(M, o, x, y + e, z) - h) * f,
     c = (height(M, o, x, y, z + e) - h) * f,
     R = o.R,
-    l = Math.min(1, 1.2 / (Math.hypot(a, b, c) || 1)); // edges of scales are steep
+    l = Math.min(1, 1.2 / (hyp(a, b, c) || 1)); // edges of scales are steep
   ux = (R[0] * a + R[1] * b + R[2] * c) * l;
   uy = (R[3] * a + R[4] * b + R[5] * c) * l;
   uz = (R[6] * a + R[7] * b + R[8] * c) * l;
@@ -1344,7 +1347,7 @@ function smear(ox, oy, oz, d, N, blur, n, dep) {
     x -= q * N[0];
     y -= q * N[1];
     z -= q * N[2];
-    const l = Math.hypot(x, y, z);
+    const l = hyp(x, y, z);
     trace(ox, oy, oz, x / l, y / l, z / l, dep);
     r += r0;
     g += g0;
@@ -1363,7 +1366,7 @@ function under(x, z, dx, dy, dz, n1, n2, n3, dep) {
     X = eta * dx + k * n1,
     Y = Math.min(eta * dy + k * n2, -0.1),
     Z = eta * dz + k * n3,
-    l = 1 / Math.hypot(X, Y, Z),
+    l = 1 / hyp(X, Y, Z),
     a = X * l,
     b = Y * l,
     d = Z * l,
@@ -1489,7 +1492,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
         (noise(u * 4, v * 8 + 7) - 0.5) * e * 0.5;
       n3 = (noise(u * 1.6 + 60, v * 3.2 + 30) - 0.5) * e;
       n2 = 1;
-      const l = 1 / Math.hypot(n1, 1, n3);
+      const l = 1 / hyp(n1, 1, n3);
       n1 *= l;
       n2 *= l;
       n3 *= l;
@@ -1501,7 +1504,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       const e = 0.25 / (1 + T * 0.05);
       n1 = (noise(u * 1.1 + 3, v * 2) - 0.5) * e + (noise(u * 4.3, v * 5.1 + 7) - 0.5) * e * 0.5;
       n3 = (noise(u * 1.1 + 60, v * 2 + 30) - 0.5) * e + (noise(u * 4.3 + 50, v * 5.1) - 0.5) * e * 0.5;
-      let l = 1 / Math.hypot(n1, 1, n3);
+      let l = 1 / hyp(n1, 1, n3);
       n1 *= l;
       n2 = l;
       n3 *= l;
@@ -1509,7 +1512,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       n1 -= dx * over;
       n2 -= dy * over;
       n3 -= dz * over;
-      l = 1 / Math.hypot(n1, n2, n3);
+      l = 1 / hyp(n1, n2, n3);
       n1 *= l;
       n2 *= l;
       n3 *= l;
@@ -1552,7 +1555,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
         refl += (1 - refl) * Math.pow(1 - Math.abs(dy), 4) * 0.5 * p * K.fr;
       }
       t = cl(t, 0, 1);
-      let l = 1 / Math.hypot(n1, 1, n3);
+      let l = 1 / hyp(n1, 1, n3);
       n1 *= l;
       n2 = l;
       n3 *= l;
@@ -1561,7 +1564,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
       n1 -= dx * over;
       n2 -= dy * over;
       n3 -= dz * over;
-      l = 1 / Math.hypot(n1, n2, n3);
+      l = 1 / hyp(n1, n2, n3);
       n1 *= l;
       n2 *= l;
       n3 *= l;
@@ -1632,12 +1635,12 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     n1 += t * (ux - q * N[0]);
     n2 += t * (uy - q * N[1]);
     n3 += t * (uz - q * N[2]);
-    let l = 1 / Math.hypot(n1, n2, n3);
+    let l = 1 / hyp(n1, n2, n3);
     const over = Math.max((dx * n1 + dy * n2 + dz * n3) * l + 0.02, 0);
     n1 = n1 * l - dx * over;
     n2 = n2 * l - dy * over;
     n3 = n3 * l - dz * over;
-    l = 1 / Math.hypot(n1, n2, n3);
+    l = 1 / hyp(n1, n2, n3);
     n1 *= l;
     n2 *= l;
     n3 *= l;
@@ -1686,7 +1689,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     ab += c[2] * nl * w;
     const h =
       (n1 * (a - dx) + n2 * (u - dy) + n3 * (v - dz)) /
-      (Math.hypot(a - dx, u - dy, v - dz) || 1);
+      (hyp(a - dx, u - dy, v - dz) || 1);
     if (h > 0) {
       const k = Math.pow(h, sharp) * gs * w;
       hr += c[0] * k;
@@ -1767,7 +1770,7 @@ function trace(ox, oy, oz, dx, dy, dz, dep) {
     let a = s[0] - dx,
       c = s[1] - dy,
       d = s[2] - dz;
-    const l = 1 / Math.hypot(a, c, d),
+    const l = 1 / hyp(a, c, d),
       h = (n1 * a + n2 * c + n3 * d) * l;
     if (h > 0) {
       const q = Math.pow(h, sharp) * gs * L;
@@ -1823,7 +1826,7 @@ const ray = (c, u, v) => {
   let x = c.f[0] + u * c.h * c.R[0] + v * c.v * c.U[0],
     y = c.f[1] + v * c.v * c.U[1],
     z = c.f[2] + u * c.h * c.R[2] + v * c.v * c.U[2];
-  const l = 1 / Math.hypot(x, y, z);
+  const l = 1 / hyp(x, y, z);
   return [x * l, y * l, z * l];
 };
 // camera c on its way to c.to, where t goes from 0 to 1
@@ -1876,7 +1879,7 @@ function eye(c, u0, v0, n = c.n || (c.lens ? 24 : 12)) {
       A = x + q[0] * far - X,
       B = y + q[1] * far - Y,
       D = z + q[2] * far - Z,
-      l = Math.hypot(A, B, D);
+      l = hyp(A, B, D);
     trace(X, Y, Z, A / l, B / l, D / l, 0);
     w += shine();
     r += r0 = cl(r0, 0, 1);

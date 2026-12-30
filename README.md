@@ -121,7 +121,7 @@ There is no framework, and nothing to build unless you change the Rust code in `
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 
-Texture patterns, bumps, floor types, copies, normal maps, lamps and particles exist twice: in `js/raytracer.js` for the final
+Texture patterns, bumps, floor types, copies, normal maps, lamps and particles exist three times: in `rust/src/` and `js/raytracer.js` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
 
 The [developer guide](docs/developers.md) explains the rest.

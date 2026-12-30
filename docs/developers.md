@@ -327,10 +327,27 @@ corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit(
 
 ### Rust
 
-The workers use Rust for the two slowest functions, `meshHit()` and `haze()`. The rest will follow, see
-[the plan](rust.md). The code is in `rust/src/lib.rs`, and `wasm.rs` is what connects it to
-`workers.js`. The JavaScript versions are for the page itself and for browsers without WebAssembly, so
-**change both**. They must give exactly the same pixels, and `workers.test.js` compares them.
+The workers draw with the ray tracer in `rust/src/`. The one in JavaScript is for the page itself, such as
+small pictures, and for browsers without WebAssembly. So **change both**. They must give exactly the
+same pixels, and `workers.test.js` compares them. What comes next is in [the plan](rust.md).
+
+| File         | What it does, and where the same is in JavaScript                          |
+| ------------ | -------------------------------------------------------------------------- |
+| `lib.rs`     | Short math names and what the other files share                            |
+| `scene.rs`   | Reads the scene that `sceneToRust()` in `workers.js` writes, and `meets()` |
+| `camera.rs`  | `eye()`, `rows()` and `crisp()`                                            |
+| `trace.rs`   | `trace()`, `hit()`, `loc()`, shadows, floors and water                     |
+| `surface.rs` | `tex()`, `stamp()`, `height()` and `bump()`                                |
+| `sky.rs`     | `sky()`, `noise()` and `fbm()`                                             |
+| `mesh.rs`    | `meshHit()` and `nmRead()`                                                 |
+| `dust.rs`    | `haze()`                                                                   |
+| `wasm.rs`    | What the workers call. The only file with `unsafe`                         |
+
+- The scene is one long list of numbers. A new setting must be added in the same place in
+  `sceneToRust()` and `Scene::read()`.
+- A new pattern, bump, floor or shape type goes in `RUST_LISTS` in `workers.js`, and in the same place in
+  `scene.rs`. Then the compiler tells you where the rest is missing.
+- Use `hyp()` in `raytracer.js`, not `Math.hypot()`. That one gives other last digits.
 
 After a change, install [Rust](https://rustup.rs) if you do not have it, and run:
 
@@ -345,7 +362,8 @@ opens from a folder. The test fails if you forget it.
 ## Change the engine
 
 The final image and the preview are separate programs that must look alike. **What you
-change in `raytracer.js` must usually be changed in `webgl.js` too.**
+change in `raytracer.js` must also be changed in `rust/src/`, and usually in `webgl.js`.** The table leaves
+out the Rust part, see [Rust](#rust).
 
 | To add                | Change these                                                             |
 | --------------------- | ------------------------------------------------------------------------ |
