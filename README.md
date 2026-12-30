@@ -148,7 +148,7 @@ played. Export GLB files without Draco or Meshopt compression.
 
 There is no framework, and nothing to build unless you change the Rust code in `rust/`. `index.html` is the home page. `demo.html` is the editor: it loads the files in `js/` in
 order, and they share one scope, so the page also works when opened as a file.
-Each file name says what it does.
+Each file name says what it does. The people, objects and scenes are files in [models/](models), and you can add your own.
 
 Texture patterns, bumps, floor types, copies, normal maps, lamps and particles exist twice: in `rust/src/` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.

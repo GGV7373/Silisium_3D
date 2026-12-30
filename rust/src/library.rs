@@ -1,4 +1,4 @@
-//! data/library.json: the patterns, shapes, materials, objects and worlds that js/scenes.js has too.
+//! data/library.json: the patterns, shapes, materials and worlds that js/scenes.js has too.
 //! Not in the WebAssembly file, since the page sends the workers a finished scene.
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -17,7 +17,6 @@ pub struct Library {
     pub material: Material,
     pub materials: BTreeMap<String, Material>,
     pub outlines: BTreeMap<String, Outline>,
-    pub objects: BTreeMap<String, Object>,
     pub skies: BTreeMap<String, Sky>,
     pub floors: Names,
     pub floor_colors: BTreeMap<String, World>,
@@ -42,15 +41,6 @@ parts! {
         bend: Num, blur: Num, bump: Text, rise: Num,
     }
     Outline { n: String, h: f64, p: Vec<[f64; 2]> }
-    Object {
-        icon: String, small: Option<bool>, air: Option<bool>, stretch: Option<bool>,
-        wide: Option<bool>, say: Text, mat: Surface, pieces: Vec<Piece>,
-    }
-    Piece {
-        r#type: String, at: [f64; 3], size: [f64; 3], mat: Option<Surface>, turn: Num, tilt: Num,
-        roll: Num, curve: Num, line: Option<Vec<[f64; 2]>>, sharp: Option<bool>, land: Option<Land>,
-    }
-    Land { v: f64, n: f64 }
     Sky {
         n: String, r: Vec<(f64, String)>, amb: [f64; 3], sun: [f64; 3], cloud: String, m1: String,
         m2: String,
@@ -62,14 +52,6 @@ parts! {
         refl: Option<bool>, shad: Option<bool>, soft: Num, rays: Num, haze: Num,
     }
 }
-/// A key in `materials`, or a material of its own
-#[derive(Deserialize, Debug, Clone)]
-#[serde(untagged)]
-pub enum Surface {
-    Name(String),
-    Own(Box<Material>),
-}
-
 pub fn library() -> serde_json::Result<Library> {
     serde_json::from_str(include_str!("../../data/library.json"))
 }
@@ -77,16 +59,8 @@ pub fn library() -> serde_json::Result<Library> {
 #[test]
 fn reads_the_library() {
     let l = library().unwrap();
-    assert_eq!(l.objects["Stairs"].pieces.len(), 5);
-    let known = |s: &Surface| match s {
-        Surface::Name(n) => l.materials.contains_key(n),
-        Surface::Own(_) => true,
-    };
-    for (n, o) in &l.objects {
-        assert!(known(&o.mat), "{n}: material");
-        for p in &o.pieces {
-            assert!(l.shapes.contains_key(&p.r#type), "{n}: shape");
-            assert!(p.mat.as_ref().is_none_or(known), "{n}: material");
-        }
+    for (n, m) in &l.materials {
+        assert!(m.tex.as_ref().is_none_or(|t| l.patterns.contains_key(t)), "{n}: pattern");
+        assert!(m.bump.as_ref().is_none_or(|b| l.bumps.contains_key(b)), "{n}: bumps");
     }
 }

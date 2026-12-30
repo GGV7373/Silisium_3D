@@ -18,16 +18,7 @@ const SKINS = ["#f3cfb3", "#e3b08c", "#c68b62", "#a0683f", "#7a4a2b", "#4f2f1d"]
   SHOES = { none: "None", shoes: "Shoes" },
   FACES = { none: "None", beard: "Beard", glasses: "Glasses", both: "Beard and glasses" },
   WHO = () => ({ age: 30, sex: "m", tall: 1, wide: 1, grip: 0.3, skin: SKINS[1], hair: "short", hairC: "", top: "none", topC: "#2f6fb0", low: "none", lowC: "#2e3440", shoe: "none", shoeC: "#3a2a20", eyeC: "#4a3524", face: "none" }),
-  PEOPLE = {
-    Boy: { age: 8 },
-    Girl: { age: 8, sex: "f", hair: "tail" },
-    "Young man": { age: 20, hair: "curly" },
-    "Young woman": { age: 20, sex: "f", hair: "long" },
-    Man: { age: 45, face: "beard" },
-    Woman: { age: 45, sex: "f", hair: "bun" },
-    "Old man": { age: 78, hair: "thin", face: "glasses" },
-    "Old woman": { age: 78, sex: "f", hair: "bun", face: "glasses" },
-  };
+  PEOPLE = MODELS.people;
 function cleanWho(q) {
   const w = WHO();
   for (const [k, lo, hi] of [["age", 3, 100], ["tall", 0.8, 1.2], ["wide", 0.7, 1.6], ["grip", 0, 1]]) w[k] = num(q[k], lo, hi, w[k]);
@@ -71,7 +62,7 @@ const loadBody = () =>
   (bodyOn ||= hasBody()
     ? Promise.resolve()
     : new Promise((done) => {
-        const s = el("script", { src: "js/body.js" });
+        const s = el("script", { src: "models/people/body.js" });
         s.onload = () => {
           done();
           panel();

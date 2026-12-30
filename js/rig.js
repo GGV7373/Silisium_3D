@@ -299,6 +299,7 @@ const personB = (n) =>
   ib(n, '<circle cx="14" cy="6" r="4"/><path d="M8 26l2-9-3 1 2-7h10l2 7-3-1 2 9M14 18v8"/>', () => {
     if (busy) return;
     if (!hasBody()) return say("The people are still loading. Try again in a moment.");
+    if (PEOPLE[n].saved) return placeModel(n, readSaved(PEOPLE[n].saved).o);
     // another skin for each one, which can be changed
     const a = person({ ...PEOPLE[n], skin: SKINS[S.o.filter((o) => o.who).length % SKINS.length] }, newG(), n),
       [X, Z] = spot(bnds(a));

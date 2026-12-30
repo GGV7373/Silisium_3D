@@ -6,7 +6,7 @@ const fs = require("fs"),
   assert = require("assert");
 const files = ["utils", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "wasm", "rust", "workers", "program", "render", "film", "history"];
 const src = files
-  .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
+  .map((f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
@@ -17,7 +17,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { ACTS, BODY, bodyData, bodyShape, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { ACTS, BODY, bodyData, bodyShape, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -1445,7 +1445,7 @@ for (const sharp of [true, false]) {
 // undo, opening files and dragging; these parts of the page are cut out, since the rest
 // of their files needs a browser
 {
-  const read = (f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"),
+  const read = (f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"),
     cut = (f, a, b) => {
       const t = read(f);
       assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);

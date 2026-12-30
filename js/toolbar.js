@@ -49,6 +49,7 @@ function insert(a) {
 const partB = (n) =>
   ib(n, PARTS[n].icon, () => {
     if (busy) return;
+    if (PARTS[n].saved) return placeModel(n, readSaved(PARTS[n].saved).o);
     const a = build(n, newG()),
       [X, Z] = PARTS[n].air ? [S.cam.t[0], S.cam.t[2]] : spot(bnds(a));
     move(a, X, 0, Z);
@@ -283,9 +284,7 @@ async function unshelve(kind, name) {
   let a = ready.get(kind + name);
   try {
     if (!a) {
-      const j = JSON.parse(await shelf("readonly", (s) => s.get(kind + name)));
-      meshes(j.mesh, j.S, j.paint);
-      a = clean(j.S).o;
+      a = readSaved(JSON.parse(await shelf("readonly", (s) => s.get(kind + name)))).o;
       if (!a.length) throw Error();
       ready.set(kind + name, a);
     }
@@ -301,10 +300,18 @@ async function keepModel(name, N) {
   say(name + " is saved. Find it under My models in every scene.");
   return true;
 }
+// the scene in a file that was saved in the program
+function readSaved({ S, mesh, paint }) {
+  const q = copy(S); // it gets new names for its models
+  meshes(mesh, q, paint);
+  return clean(q);
+}
 async function addModel(name) {
   if (busy) return;
   const a = await unshelve("model ", name);
-  if (!a || busy) return;
+  if (a && !busy) placeModel(name, a);
+}
+function placeModel(name, a) {
   const G = newG(),
     ids = new Map(),
     [X, Z] = spot(bnds(a));

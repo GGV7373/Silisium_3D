@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir _site
           # index.html is the home page, and demo.html the editor
-          cp -r index.html demo.html icon.svg css js landing _site/
+          cp -r index.html demo.html icon.svg css js landing models _site/
           # New addresses for every version, so a browser never mixes old and new files
           sed -i -E "s/(src|href)=\"((js|css)\/[^\"]+)\"/\1=\"\2?v=$GITHUB_SHA\"/" _site/demo.html
       - uses: actions/configure-pages@v6

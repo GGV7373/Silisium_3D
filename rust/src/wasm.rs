@@ -1,7 +1,7 @@
 //! What the workers and the page call, see js/rust.js. What they do is explained in store.rs.
 //!
 //! Every worker has a memory of its own with one thread, so nothing else can touch it.
-use crate::{Floor, NormalMap, Picture, Store, Tracer, build::Built, draw};
+use crate::{Floor, NormalMap, Picture, Store, Tracer, build::Built, cut, draw, melt};
 use std::{ptr::addr_of_mut, sync::atomic::AtomicBool};
 
 #[derive(Default)]
@@ -10,9 +10,17 @@ struct State {
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
     found: [f64; 11],
-    // the lists from the last build(), and where they are
+    // the lists from the last build(), or from melt(), cut() or fewer(), and where they are
     built: Built,
-    lists: [usize; 12],
+    made: Vec<Vec<f64>>,
+    lists: Vec<usize>,
+}
+impl State {
+    fn give<const N: usize>(&mut self, lists: [Vec<f64>; N]) -> *const usize {
+        self.made = lists.into();
+        self.lists = self.made.iter().flat_map(|a| [a.as_ptr() as usize, a.len()]).collect();
+        self.lists.as_ptr()
+    }
 }
 static mut STATE: Option<State> = None;
 fn state() -> &'static mut State {
@@ -39,7 +47,7 @@ extern "C" fn build(k: f64, x: f64, y: f64, z: f64) -> *const usize {
     let s = state();
     s.built = s.store.build(k, [x, y, z]);
     let b = &s.built;
-    s.lists = [
+    s.lists = vec![
         b.p.as_ptr() as usize, b.p.len(),
         b.n.as_ptr() as usize, b.n.len(),
         b.id2.as_ptr() as usize, b.id2.len(),
@@ -48,6 +56,25 @@ extern "C" fn build(k: f64, x: f64, y: f64, z: f64) -> *const usize {
         b.edges.as_ptr() as usize, b.edges.len(),
     ];
     s.lists.as_ptr()
+}
+/// The three below use the last rooms too, and give the same kind of list of places
+#[unsafe(no_mangle)]
+extern "C" fn melt(x: f64, y: f64, z: f64, fine: f64) -> *const usize {
+    let s = state();
+    let a = s.store.lists(1);
+    s.give(melt::melt(&a[0], [x, y, z], fine))
+}
+#[unsafe(no_mangle)]
+extern "C" fn cut(most: f64) -> *const usize {
+    let s = state();
+    let a = s.store.lists(2);
+    s.give(cut::cut(&a[0], &a[1], most))
+}
+#[unsafe(no_mangle)]
+extern "C" fn fewer(goal: usize) -> *const usize {
+    let s = state();
+    let a = s.store.lists(2);
+    s.give(cut::fewer(&a[0], &a[1], goal))
 }
 #[unsafe(no_mangle)]
 extern "C" fn pic(w: usize, h: usize) -> usize {

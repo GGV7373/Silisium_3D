@@ -5,9 +5,13 @@
 #[cfg(any(test, target_arch = "wasm32"))]
 mod build;
 mod camera;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod cut;
 mod dust;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod library;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod melt;
 mod mesh;
 mod scene;
 mod sky;

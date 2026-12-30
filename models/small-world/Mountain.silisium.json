@@ -1,0 +1,19 @@
+{ "silisium": 1, "order": 14,
+"button": {"icon":"<path d=\"M2 24L11 6l5 10 3-5 7 13zM8 12l2 2 2-2 2 2\"/>"},
+"S": { "name": "Mountain", "o": [
+  {"type":"sphere","g":1,"gn":"Mountain","p":[0,0,0],"s":[2.3,0.3,1.84],"mat":{"a":"#5f8f56","b":"#808080","refl":0.02,"gloss":0.2}},
+  {"type":"sphere","g":1,"gn":"Mountain","p":[-1.1,0,-0.7],"s":[1.1,0.4,0.88],"mat":{"a":"#5f8f56","b":"#808080","refl":0.02,"gloss":0.2}},
+  {"type":"sphere","g":1,"gn":"Mountain","p":[1.2,0,-0.6],"s":[1.05,0.35,0.84],"mat":{"a":"#5f8f56","b":"#808080","refl":0.02,"gloss":0.2}},
+  {"type":"sphere","g":1,"gn":"Mountain","p":[0.1,0,-1],"s":[1,0.3,0.8],"mat":{"a":"#5f8f56","b":"#808080","refl":0.02,"gloss":0.2}},
+  {"type":"pyr","g":1,"gn":"Mountain","p":[0,1.35,0.1],"s":[1.35,1.35,1.215],"ry":12,"mat":{"tex":"fade","a":"#f8fbff","b":"#77727f","refl":0.02,"gloss":0.2,"k":2.6,"bump":"bark","rise":0.6}},
+  {"type":"pyr","g":1,"gn":"Mountain","p":[0.35,1.1,0.25],"s":[1.15,1.1,1.035],"ry":52,"mat":{"tex":"fade","a":"#f8fbff","b":"#77727f","refl":0.02,"gloss":0.2,"k":2.6,"bump":"bark","rise":0.6}},
+  {"type":"pyr","g":1,"gn":"Mountain","p":[1.05,0.8,0],"s":[0.95,0.8,0.855],"ry":30,"mat":{"tex":"fade","a":"#f8fbff","b":"#77727f","refl":0.02,"gloss":0.2,"k":2.6,"bump":"bark","rise":0.6}},
+  {"type":"pyr","g":1,"gn":"Mountain","p":[-1.05,0.875,0.1],"s":[0.95,0.875,0.855],"ry":-22,"mat":{"tex":"fade","a":"#f8fbff","b":"#77727f","refl":0.02,"gloss":0.2,"k":2.6,"bump":"bark","rise":0.6}},
+  {"type":"pyr","g":1,"gn":"Mountain","p":[-0.65,0.525,-0.5],"s":[0.75,0.525,0.675],"ry":20,"mat":{"tex":"fade","a":"#f8fbff","b":"#77727f","refl":0.02,"gloss":0.2,"k":1.2,"bump":"bark","rise":0.6}},
+  {"type":"pyr","g":1,"gn":"Mountain","p":[0.7,0.45,-0.6],"s":[0.7,0.45,0.63],"ry":-8,"mat":{"tex":"fade","a":"#f8fbff","b":"#77727f","refl":0.02,"gloss":0.2,"k":1.2,"bump":"bark","rise":0.6}},
+  {"type":"cone","g":1,"gn":"Mountain","p":[-1.5,0.33,-1.25],"s":[0.15,0.25,0.15],"mat":{"tex":"granite","a":"#2f8f4a","b":"#174f33","refl":0.02,"gloss":0.15}},
+  {"type":"cone","g":1,"gn":"Mountain","p":[-1.15,0.26,-1.5],"s":[0.108,0.18,0.108],"mat":{"tex":"granite","a":"#2f8f4a","b":"#174f33","refl":0.02,"gloss":0.15}},
+  {"type":"cone","g":1,"gn":"Mountain","p":[1.2,0.31,-1.35],"s":[0.138,0.23,0.138],"mat":{"tex":"granite","a":"#2f8f4a","b":"#174f33","refl":0.02,"gloss":0.15}},
+  {"type":"cone","g":1,"gn":"Mountain","p":[1.6,0.26,-1.1],"s":[0.108,0.18,0.108],"mat":{"tex":"granite","a":"#2f8f4a","b":"#174f33","refl":0.02,"gloss":0.15}},
+  {"type":"cone","g":1,"gn":"Mountain","p":[0.1,0.28,-1.45],"s":[0.12,0.2,0.12],"mat":{"tex":"granite","a":"#2f8f4a","b":"#174f33","refl":0.02,"gloss":0.15}}
+] } }

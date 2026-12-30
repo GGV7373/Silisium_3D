@@ -64,8 +64,8 @@ as `v1.1` to publish it as a release. The download link in the README always giv
 Each of these is one entry in a list, and gets its own button. Run
 `node tests/data.test.js` afterwards.
 
-Materials, objects, worlds and skies are in [data/library.json](../data/library.json), which both JavaScript
-and Rust read. A page opened from a folder cannot read a JSON file, so after a change there, run:
+Materials, worlds and skies are in [data/library.json](../data/library.json), which both JavaScript
+and Rust read. Objects, people and scenes are files in [models/](../models). A page opened from a folder cannot read a JSON file, so after a change in either, run:
 
 ```
 node data/build.js
@@ -84,36 +84,44 @@ explained under `mat` in [Scene files](#scene-files).
 
 The patterns are the keys of `patterns` in the same file, and the bumps those of `bumps`.
 
-### An object
+### A model
 
-In `objects`.
+Each file in `models/` gets its own button, with the file name as its name:
+
+| Folder               | Where the button is           |
+| -------------------- | ----------------------------- |
+| `models/objects`     | Basic                         |
+| `models/small-world` | Small world                   |
+| `models/people`      | People, only in the program   |
+| `models/scenes`      | Ready-made scenes, under File |
+
+The easy way is to make it in the program. Open a project, select the model and press
+**Save to the project**, or press **Save scene** under **File** for a whole scene. Then put the `.silisium.json` file in the right folder. It can have 3D models
+and paint in it. You can also open the files that are there and change them, but `button` and `order` are not saved again,
+so copy them over from the old file.
+
+Or write it by hand, like `Street Lamp.silisium.json`:
 
 ```json
-"Street Lamp": {
-  "small": true,
-  "icon": "<path d=\"M14 25V8M10 25h8M11 3h6v5h-6z\"/>",
-  "mat": "Black marble",
-  "pieces": [
-    { "type": "cyl", "at": [0, 0, 0], "size": [0.4, 0.1, 0.4] },
-    { "type": "cyl", "at": [0, 0.1, 0], "size": [0.1, 2, 0.1] },
-    { "type": "sphere", "at": [0, 2.1, 0], "size": [0.4, 0.4, 0.4], "mat": { "a": "#ffe27a", "glow": 1 } }
-  ]
-},
+{ "silisium": 1, "order": 23,
+"button": { "icon": "<path d=\"M14 25V8M10 25h8M11 3h6v5h-6z\"/>" },
+"S": { "name": "Street Lamp", "o": [
+  { "type": "cyl", "p": [0, 0.05, 0], "s": [0.2, 0.05, 0.2], "mat": { "a": "#26262c" } },
+  { "type": "cyl", "p": [0, 1.1, 0], "s": [0.05, 1, 0.05], "mat": { "a": "#26262c" } },
+  { "type": "sphere", "p": [0, 2.3, 0], "s": [0.2, 0.2, 0.2], "mat": { "a": "#ffe27a", "glow": 1 } }
+] } }
 ```
 
-- `icon` is SVG on a 28 x 28 grid.
-- `mat` is for pieces without their own. It is a name in `materials`, or a material written like there.
-- `at` is `[sideways, underside above the floor, depth]`, and `size` is the full
-  `[width, height, length]`.
-- A piece can also have `turn`, `tilt` and `roll`, in degrees, and `curve` to bend it.
-- A `turn` piece needs `line`, its outline from the bottom and up as `[width, height]`, and
-  `sharp: true` gives it hard edges. A `land` piece can have `land: { v, n }`.
-- `small: true` puts the button under Small world instead of Basic.
-- `stretch: true` makes the Height slider stretch the middle and keep the ends.
-- `wide: true` gives separate Width and Length sliders, even with round pieces.
-- `air: true` puts the button under Effects, and the object around the camera's target.
-- `say` is a tip that is shown when the object is added.
-- Pieces cannot start as lamps. The user turns up **Light** afterwards.
+- `p` is the center and `s` **half** the size, as in [Scene files](#scene-files), where the other fields are too.
+- `order` sorts the buttons. Files without it come last.
+- `button` is only for objects. Without it, the file is used just as it was saved. It can have:
+  - `icon`: SVG on a 28 x 28 grid.
+  - `stretch: true` makes the Height slider stretch the middle and keep the ends.
+  - `wide: true` gives separate Width and Length sliders, even with round pieces.
+  - `air: true` puts the button under Effects, and the object around the camera's target.
+  - `say` is a tip that is shown when the object is added.
+- A person can also be only `who`, the choices that differ from `WHO` in `people.js`. See `models/people/Girl.json`.
+- The website shows only the ones that are listed in `js/web.js`.
 
 ### A world or sky
 
@@ -192,26 +200,6 @@ embers: {
   the right way.
 - `span: true` stretches the effect between two selected shapes. It must also have `aim: "right"`.
 
-### A ready-made scene
-
-In `DEMO` in [js/scenes.js](../js/scenes.js).
-`stand()` puts in a ready-made object, `fx()` an effect and `shaped()` a turned shape.
-
-```js
-"Two Balls": () => ({
-  name: "two-balls",
-  w: W0(WORLDS.Mars),
-  cam: CAM({ yaw: 10, pitch: 6 }),
-  o: [
-    O("sphere", [-1, 1, 0], [1, 1, 1], "Chrome"),
-    O("sphere", [1.2, 0.6, 0], [0.6, 0.6, 0.6], "Gold"),
-  ],
-}),
-```
-
-`O(type, position, size, material, turn, tilt)` uses the **center** and **half** the
-size, unlike `objects` in the library.
-
 ### A tutorial step
 
 In `TOUR` in [js/tutorial.js](../js/tutorial.js). The fields are explained above the list.
@@ -226,9 +214,9 @@ pages opened from a folder.
 | File            | What it does                                                         |
 | --------------- | -------------------------------------------------------------------- |
 | `utils.js`      | Short math names, colors and noise                                   |
-| `library.js`    | Patterns, shape types, materials, objects and worlds. Made by `data/build.js` |
+| `library.js`    | Patterns, shape types, materials and worlds, and all of `models/`. Made by `data/build.js` |
 | `effects.js`    | Particle effects                                                     |
-| `scenes.js`     | Gives the lists in the library their names, builds objects, and has the ready-made scenes, the scene `S` and the image settings `OUT` |
+| `scenes.js`     | Gives the lists in the library their names, builds the objects and scenes from `models/`, and has the scene `S` and the image settings `OUT` |
 | `mesh.js`       | OBJ and STL import, and models with a tree for rays                   |
 | `glb.js`        | GLB import, and models in the pose of an animation                    |
 | `pose.js`       | The window that asks which pose to import                            |
@@ -245,7 +233,7 @@ pages opened from a folder.
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 | `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
 | `workers.js`    | Spreads the final render over the processor cores                    |
-| `body.js`       | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
+| `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
 | `clothes.js`    | Models that are worn: `refit()` finds the place, size and arm angle, `tied()` ties them to the closest points of a body, and they move with it |
@@ -386,6 +374,8 @@ What comes next is in [the plan](rust.md).
 | `lib.rs`     | Short math names and what the other files share                            |
 | `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
 | `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
+| `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
+| `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |

@@ -79,6 +79,11 @@ impl Store {
         };
         self.add(Model(mesh, Arc::new(a)))
     }
+    /// Takes over the last `n` rooms, which have numbers for something on the side
+    #[cfg(target_arch = "wasm32")]
+    pub fn lists(&mut self, n: usize) -> Vec<Vec<f64>> {
+        self.take(n).iter().map(|r| numbers(r).to_vec()).collect()
+    }
     /// Makes the triangles in the last room ready, see build()
     #[cfg(target_arch = "wasm32")]
     pub fn build(&mut self, k: f64, dim: [f64; 3]) -> crate::build::Built {

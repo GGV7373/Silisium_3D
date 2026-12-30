@@ -1000,6 +1000,27 @@
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     log.push("Buttons, mouse, keyboard, panel and render checked.");
     check(newer("v1.10", "1.9.3") && newer("v2.0", "1.2.0") && !newer("v1.2", "1.2.0") && !newer("v1.1", "1.2.0") && $("new").hidden, "wrong about which version is new");
+    // ---------- the folder models/ ----------
+    {
+      const see = (a) => JSON.stringify(a.map((o) => [o.type, o.p, o.s, o.rx, o.ry, o.rz, ...["tex", "a", "b", "refl", "glass", "gloss", "k", "glow", "bump"].map((k) => o.mat[k])]));
+      for (const [n, q] of Object.entries(MODELS.objects)) check(q.saved || see(clean({ o: q.o }).o) == see(build(n, 1)), n + " looks different when it is opened as a file");
+      for (const [n, q] of Object.entries(MODELS.scenes)) check(q.saved || see(clean(copy(q)).o) == see(DEMO[n]().o), n + " looks different when it is opened as a file");
+      // what was saved in the program can be put there: a person, and a 3D model
+      const kid = person(PEOPLE.Boy, newG(), "Boy"),
+        rock = O("mesh", [0, 1, 0], [1, 1, 1], "Gold");
+      Object.assign(rock, { mesh: addMesh([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1]), n: "Rock" });
+      for (const [n, a] of [["Saved boy", kid], ["Saved rock", [rock]]]) {
+        const was = S.o.length;
+        PARTS[n] = { icon: "", saved: JSON.parse(modelText(n, a)) };
+        partB(n).click();
+        partB(n).click();
+        check(S.o.length == was + a.length * 2 && S.o.slice(was).every((o) => o.type != "mesh" || MESH[o.mesh]) && new Set(S.o.map((o) => o.id)).size == S.o.length, n + " cannot be added twice");
+        delete PARTS[n];
+      }
+      load(readSaved(JSON.parse(sceneText())));
+      check(S.o.filter((o) => o.type == "mesh" && MESH[o.mesh]).length >= 2, "a saved scene loses its 3D models");
+      load(DEMO["Empty Scene"]());
+    }
     // ---------- the website, which has less ----------
     {
       const f = el("iframe", { src: "/web", width: 1100, height: 900 });

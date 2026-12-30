@@ -24,22 +24,21 @@ function toRust(a) {
   const p = RS.room(a.byteLength);
   new Uint8Array(RS.memory.buffer, p, a.byteLength).set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 }
-// Triangles are made ready by Rust code with a memory of its own, since RS can be busy with a scene, or be the
-// program. I has 9 numbers for each, where 32767 is k. rust/src/build.rs has the lists in the same order
-let BUILDER = null;
-function buildInRust(I, k, dim) {
-  BUILDER ||= newRust();
-  const R = BUILDER,
-    // first make room, since the memory gets a new buffer when it grows
-    to = R.room(I.byteLength);
-  new Int16Array(R.memory.buffer, to, I.length).set(I);
-  const at = R.build(k, ...dim),
+// Work on shapes, such as cutting, is done by Rust code with a memory of its own, since RS can be busy with a scene,
+// or be the program. `name` in rust/src/wasm.rs gets the lists and the numbers, and gives lists of these kinds back
+let HELPER = null;
+function askRust(name, kinds, lists, ...numbers) {
+  const R = (HELPER ||= newRust());
+  for (const a of lists) {
+    const to = R.room(a.byteLength);
+    new a.constructor(R.memory.buffer, to, a.length).set(a);
+  }
+  const at = R[name](...numbers),
     m = R.memory.buffer,
-    all = new Uint32Array(m, at, 12),
-    list = (i, Kind) => new Kind(m, all[i * 2], all[i * 2 + 1]).slice(),
-    out = { P: list(0, Float32Array), N: list(1, Int16Array), id2: list(2, Int32Array), bb: list(3, Float32Array), nd: list(4, Int32Array), edges: list(5, Int32Array) };
+    where = new Uint32Array(m, at, kinds.length * 2),
+    out = kinds.map((Kind, i) => new Kind(m, where[i * 2], where[i * 2 + 1]).slice());
   // the memory never shrinks, so after a large model it is let go
-  if (R.memory.buffer.byteLength > 1e8) BUILDER = null;
+  if (m.byteLength > 1e8) HELPER = null;
   return out;
 }
 // Moves a model there, and gives its number

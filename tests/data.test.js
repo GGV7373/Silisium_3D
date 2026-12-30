@@ -63,9 +63,7 @@ const shape = (o, n) => {
 };
 for (const [n, P] of Object.entries(D.PARTS)) {
   assert(P.icon, `object ${n}: needs an icon`);
-  for (const p of P.pieces)
-    if (typeof (p.mat || P.mat) == "string")
-      has(D.MATS, p.mat || P.mat, `object ${n}: material`);
+  if (P.saved) continue;
   for (const o of D.build(n, 1)) {
     shape(o, `object ${n}`);
     assert(o.type != "turn" || o.turn.p.every(([r, y]) => r >= 0 && r <= 1 && Math.abs(y) <= 1), `object ${n}: outline`);

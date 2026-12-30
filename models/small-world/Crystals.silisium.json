@@ -1,0 +1,22 @@
+{ "silisium": 1, "order": 21,
+"button": {"icon":"<path d=\"M14 2l4 6v16h-8V8zM10 14l-5-3-2 5 5 8M18 14l5-4 2 6-5 8M14 2v22\"/>"},
+"S": { "name": "Crystals", "o": [
+  {"type":"box","g":1,"gn":"Crystals","p":[0.0327,0.6741,0],"s":[0.18,0.625,0.18],"rz":-3,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[0.0777,1.532,0],"s":[0.18,0.234,0.18],"rz":-3,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
+  {"type":"box","g":1,"gn":"Crystals","p":[0.4051,0.4769,-0.0162],"s":[0.135,0.475,0.135],"ry":10,"rz":-26,"mat":{"tex":"clouds","a":"#a78bf0","b":"#eadcff","refl":0.18,"glass":0.4,"gloss":1,"glow":0.1,"bend":1.31}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[0.6859,1.0616,-0.0657],"s":[0.135,0.1755,0.135],"ry":10,"rz":-26,"mat":{"tex":"clouds","a":"#a78bf0","b":"#eadcff","refl":0.18,"glass":0.4,"gloss":1,"glow":0.1,"bend":1.31}},
+  {"type":"box","g":1,"gn":"Crystals","p":[-0.4026,0.5068,0.0677],"s":[0.14,0.5,0.14],"ry":185,"rz":-24,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[-0.6789,1.1298,0.0919],"s":[0.14,0.182,0.14],"ry":185,"rz":-24,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
+  {"type":"box","g":1,"gn":"Crystals","p":[0.0826,0.3748,-0.3847],"s":[0.12,0.375,0.12],"ry":80,"rz":-30,"mat":{"a":"#ff3fc8","b":"#808080","refl":0.05,"gloss":0.6,"glow":0.85}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[0.1287,0.8346,-0.6461],"s":[0.12,0.156,0.12],"ry":80,"rz":-30,"mat":{"a":"#ff3fc8","b":"#808080","refl":0.05,"gloss":0.6,"glow":0.85}},
+  {"type":"box","g":1,"gn":"Crystals","p":[-0.0962,0.432,0.3856],"s":[0.13,0.425,0.13],"ry":265,"rz":-26,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[-0.1189,0.9659,0.645],"s":[0.13,0.169,0.13],"ry":265,"rz":-26,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
+  {"type":"box","g":1,"gn":"Crystals","p":[0.4223,0.2173,-0.3394],"s":[0.09,0.25,0.09],"ry":40,"rz":-48,"mat":{"tex":"clouds","a":"#a78bf0","b":"#eadcff","refl":0.18,"glass":0.4,"gloss":1,"glow":0.1,"bend":1.31}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[0.6312,0.4629,-0.5147],"s":[0.09,0.117,0.09],"ry":40,"rz":-48,"mat":{"tex":"clouds","a":"#a78bf0","b":"#eadcff","refl":0.18,"glass":0.4,"gloss":1,"glow":0.1,"bend":1.31}},
+  {"type":"box","g":1,"gn":"Crystals","p":[-0.4467,0.2107,-0.3231],"s":[0.085,0.25,0.085],"ry":140,"rz":-50,"mat":{"a":"#ff3fc8","b":"#808080","refl":0.05,"gloss":0.6,"glow":0.85}},
+  {"type":"pyr","g":1,"gn":"Crystals","p":[-0.6583,0.4424,-0.5006],"s":[0.085,0.1105,0.085],"ry":140,"rz":-50,"mat":{"a":"#ff3fc8","b":"#808080","refl":0.05,"gloss":0.6,"glow":0.85}},
+  {"type":"sphere","g":1,"gn":"Crystals","p":[0,0.09,0],"s":[0.5,0.15,0.4],"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},
+  {"type":"sphere","g":1,"gn":"Crystals","p":[0.48,0.07,-0.1],"s":[0.25,0.13,0.2],"ry":40,"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},
+  {"type":"sphere","g":1,"gn":"Crystals","p":[-0.46,0.09,0],"s":[0.27,0.15,0.216],"ry":80,"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},
+  {"type":"sphere","g":1,"gn":"Crystals","p":[0.1,0.06,-0.44],"s":[0.26,0.12,0.208],"ry":120,"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}}
+] } }

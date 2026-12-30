@@ -23,6 +23,7 @@ fn main() {
         ("icon.svg", "icon.svg"),
         ("css", "css"),
         ("js", "js"),
+        ("models", "models"),
     ] {
         copy(&Path::new("..").join(from), &page.join(to));
     }

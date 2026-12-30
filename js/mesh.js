@@ -51,7 +51,7 @@ function meshOf(name, q, dim, k = 1, skin = null) {
   const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
     n = (I.length / 9) | 0,
     // the corners as ordinary numbers, the way each one faces, where 32767 is 1, and the tree
-    { P, N, id2, bb, nd, edges } = buildInRust(I, k, dim),
+    [P, N, id2, bb, nd, edges] = askRust("build", [Float32Array, Int16Array, Int32Array, Float32Array, Int32Array, Int32Array], [I], k, ...dim),
     v3 = (k) => [P[k], P[k + 1], P[k + 2]],
     // the lines to draw: some of the edges, or some triangles if there are few
     st = Math.max(1, Math.ceil(edges.length / 2 / 2500)),
