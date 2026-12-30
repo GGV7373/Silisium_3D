@@ -1,4 +1,4 @@
-//! The scene as comp() in raytracer.js makes it. sceneToRust() in workers.js writes it as one long
+//! The scene as comp() in raytracer.js makes it. sceneToRust() in rust.js writes it as one long
 //! list of numbers, and Scene::read() reads them in the same order.
 use crate::{V3, through};
 
@@ -10,7 +10,7 @@ pub struct Pic<'a> {
     pub h: usize,
 }
 
-// The lists in RUST_LISTS in workers.js have the same order as these
+// The lists in RUST_LISTS in rust.js have the same order as these
 macro_rules! kinds {
     ($name:ident: $($k:ident),+) => {
         #[derive(Clone, Copy, PartialEq, Debug)]

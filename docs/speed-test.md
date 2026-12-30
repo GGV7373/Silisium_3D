@@ -81,9 +81,18 @@ it is still well under one frame. The middle column is with the models there alr
 | Job                                          | JavaScript | Rust   | Rust, the first time |
 | -------------------------------------------- | ---------- | ------ | -------------------- |
 | Mouse move over terrain and 30 rocks         | 0.2 ms     | 0.3 ms | 4.1 ms               |
-| Mouse move over 2,000 copies                 | 0.3 ms     | 1.1 ms | 5.2 ms               |
+| Mouse move over 2,000 copies                 | 0.3 ms     | 1.2 ms | 5.2 ms               |
 | Mouse move over a model of 405,000 triangles | 0.2 ms     | 0.2 ms | 6.4 ms               |
 | Placing 2,000 copies among 30 rocks          | 19 ms      | 22 ms  | 75 ms                |
+
+### The coarse view
+
+What is shown while something moves, if there is no graphics card: 213 × 160 with no reflections.
+
+| Scene        | JavaScript | Rust   | Times faster |
+| ------------ | ---------- | ------ | ------------ |
+| Wizard Ruins | 494 ms     | 109 ms | 4.5          |
+| Chrome Ball  | 52 ms      | 36 ms  | 1.4          |
 
 ## How it was done
 

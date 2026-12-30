@@ -575,6 +575,10 @@
     if (lose) {
       lose.loseContext();
       check(await until(() => !GLS.ok && !$("nogl").hidden), "nothing tells that the graphics card is lost");
+      // until it is back, a coarse picture while something moves
+      touch();
+      check(await until(() => cv.width == Math.round(wh()[0] / 3), 2000), "no coarse view without the graphics card");
+      check(new Set(cx.getImageData(0, 0, cv.width, cv.height).data).size > 20, "the coarse view is empty");
       await wait(50);
       lose.restoreContext();
       // Firefox may need many seconds to compile the shaders again
@@ -652,6 +656,21 @@
     await wait(600); // the ray-traced preview
     // a transparent picture
     Object.assign(OUT, { back: "clear", flare: 0 });
+    // without workers the page draws the same itself
+    const shots = [];
+    for (noCrew of [true, false]) {
+      render();
+      check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the render does not finish, workers: " + !noCrew);
+      const x = el("canvas", { width: 320, height: 240 }).getContext("2d");
+      x.drawImage($("res"), 0, 0);
+      shots.push(x.getImageData(0, 0, 320, 240).data.join());
+      $("back").click();
+    }
+    check(shots[0] == shots[1], "the page and the workers draw different pictures");
+    noCrew = true;
+    touch();
+    check((await until(() => glc.className == "off")) && cv.width == wh()[0], "no still preview without workers");
+    noCrew = false;
     render();
     check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the transparent render does not finish");
     const q = pic2.getContext("2d");
@@ -730,7 +749,7 @@
       check(await until(() => $("res").duration > 0.9), "the video is empty");
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
-    check(!noRust && FIND, "the page does not use Rust to find shapes");
+    check(!noRust && RS, "the page does not use Rust to find shapes");
     log.push("Buttons, mouse, keyboard, panel and render checked.");
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);

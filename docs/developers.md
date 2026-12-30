@@ -225,6 +225,7 @@ pages opened from a folder.
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
+| `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
 | `workers.js`    | Spreads the final render over the processor cores                    |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
@@ -280,7 +281,7 @@ replaces that with a ray-traced preview, drawn by the workers in the size it has
 used right away.
 
 `render()` hands out strips of the picture to the workers, then adds bloom, star glints, lens flare,
-the look and the retro filter, then limits the colors. If workers fail, it draws on the page itself.
+the look and the retro filter, then limits the colors. If workers fail, `crewRender()` draws the rest on the page itself.
 
 For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
 workers see the frames as one tall picture, so no core has to wait between them. Finished frames
@@ -355,15 +356,15 @@ corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit(
 
 ### Rust
 
-The workers draw with the ray tracer in `rust/src/`, and the page uses it for small pictures and normal
-maps, through `onPage()`, and to find what a ray hits, with `findHit()`. The one in JavaScript takes over in
-browsers without WebAssembly, and draws on the page itself when there is no graphics card or workers fail. So **change both**. They must give exactly the
+The workers draw with the ray tracer in `rust/src/`, and so does the page. `rust.js` connects them:
+`drawHere()` draws on the page, `findHit()` finds what a ray hits, and `onPage()` is for the rest. The one in
+JavaScript takes over in browsers without WebAssembly. So **change both**. They must give exactly the
 same pixels, and `workers.test.js` compares them. What comes next is in [the plan](rust.md).
 
 | File         | What it does, and where the same is in JavaScript                          |
 | ------------ | -------------------------------------------------------------------------- |
 | `lib.rs`     | Short math names and what the other files share                            |
-| `scene.rs`   | Reads the scene that `sceneToRust()` in `workers.js` writes, and `meets()` |
+| `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and `meets()` |
 | `camera.rs`  | `eye()`, `rows()` and `crisp()`                                            |
 | `trace.rs`   | `trace()`, `hit()`, `loc()`, shadows, floors and water                     |
 | `surface.rs` | `tex()`, `stamp()`, `height()` and `bump()`                                |
@@ -375,11 +376,11 @@ same pixels, and `workers.test.js` compares them. What comes next is in [the pla
 
 - The scene is one long list of numbers. A new setting must be added in the same place in
   `sceneToRust()` and `Scene::read()`.
-- A new pattern, bump, floor or shape type goes in `RUST_LISTS` in `workers.js`, and in the same place in
+- A new pattern, bump, floor or shape type goes in `RUST_LISTS` in `rust.js`, and in the same place in
   `scene.rs`. Then the compiler tells you where the rest is missing.
 - A new field in `data/library.json` must be added in `library.rs`. `cargo test` in `rust` finds what is missing.
-- Use `findHit()` on the page, not `hit()`. It keeps the models and the last 8 scenes in a memory of its
-  own. `K.fl` may change after `comp()`, but nothing else in `K`.
+- Use `findHit()` on the page, not `hit()`. The models and the last 8 scenes stay in Rust, so
+  do not change `K` after it is used. Only the floor may be taken away.
 - Use `hyp()` in `raytracer.js`, not `Math.hypot()`. That one gives other last digits.
 
 After a change, install [Rust](https://rustup.rs) if you do not have it, and run:

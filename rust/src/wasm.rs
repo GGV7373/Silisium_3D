@@ -1,35 +1,40 @@
-//! What the workers and the page call, see "Rust" in js/workers.js. All `unsafe` code is here.
+//! What the workers and the page call, see js/rust.js. All `unsafe` code is here.
 //!
-//! A worker fills some rooms with numbers and then calls mesh(), pic() or scene(), which use them
-//! as they are, without another copy. Every worker has a memory of its own with one thread, so
+//! JavaScript fills some rooms with numbers and then calls mesh(), pic() or scene(), which take them
+//! over as they are, without another copy. Every worker has a memory of its own with one thread, so
 //! nothing else can touch it.
 use crate::{Cam, Dust, Floor, Job, Mesh, NormalMap, Pic, Picture, Scene, Tracer, World, bake, draw};
 use std::{ptr::addr_of_mut, slice::from_raw_parts};
 
+// whole 8 bytes, so every kind of number fits, and how many bytes are used
+type Room = (Vec<u64>, usize);
 struct State {
-    // whole 8 bytes, so every kind of number fits
-    rooms: Vec<(Vec<u64>, usize)>,
+    // what JavaScript has filled, until something takes it over
+    rooms: Vec<Room>,
+    // `G` in utils.js
+    noise: Room,
+    // each with the rooms it uses
     meshes: Vec<Mesh<'static>>,
+    mesh_rooms: Vec<Vec<Room>>,
     pics: Vec<Pic<'static>>,
-    dust: Dust<'static>,
-    scene: Option<Scene>,
-    // how many rooms and meshes stay from one frame of a video to the next. The first room is `G`
-    kept: (usize, usize),
-    // the picture from the last draw() or bake()
+    pic_rooms: Vec<Vec<Room>>,
+    scenes: Vec<Option<(Scene, Dust<'static>, Vec<Room>)>>,
+    // how many meshes stay from one frame of a video to the next
+    kept: usize,
+    // the picture from the last strip() or normals(), and the answer of the last find()
     im: Picture,
-    // the scenes that the page looks for shapes in, and the last answer
-    finders: Vec<Scene>,
     found: [f64; 8],
 }
 static mut STATE: State = State {
     rooms: Vec::new(),
+    noise: (Vec::new(), 0),
     meshes: Vec::new(),
+    mesh_rooms: Vec::new(),
     pics: Vec::new(),
-    dust: Dust::empty(),
-    scene: None,
-    kept: (0, 0),
+    pic_rooms: Vec::new(),
+    scenes: Vec::new(),
+    kept: 0,
     im: Picture { d: Vec::new(), hot: Vec::new() },
-    finders: Vec::new(),
     found: [0.0; 8],
 };
 fn state() -> &'static mut State {
@@ -37,16 +42,18 @@ fn state() -> &'static mut State {
     unsafe { &mut *addr_of_mut!(STATE) }
 }
 impl State {
-    // The numbers in the room that is `back` from the last one
-    fn read<T>(&self, back: usize) -> &'static [T] {
-        self.at(self.rooms.len() - back)
+    fn take(&mut self, n: usize) -> Vec<Room> {
+        self.rooms.split_off(self.rooms.len() - n)
     }
-    fn at<T>(&self, i: usize) -> &'static [T] {
-        let (v, bytes) = &self.rooms[i];
-        // SAFETY: T is only f64, f32, i32, i16, i8 and u8, where all bytes are fine. What is in a
-        // Vec stays in place until frame() removes it, together with all that uses it
-        unsafe { from_raw_parts(v.as_ptr().cast(), bytes / size_of::<T>()) }
+    fn world(&self, i: usize) -> World<'_> {
+        let (scene, dust, _) = self.scenes[i].as_ref().expect("there is no scene");
+        World { g: numbers(&self.noise), scene, meshes: &self.meshes, pics: &self.pics, dust }
     }
+}
+fn numbers<T>((v, bytes): &Room) -> &'static [T] {
+    // SAFETY: T is only f64, f32, i32, i16, i8 and u8, where all bytes are fine. What is in a Vec
+    // stays in place, and everything that uses it is kept and removed together with it
+    unsafe { from_raw_parts(v.as_ptr().cast(), bytes / size_of::<T>()) }
 }
 
 /// Makes room for so many bytes, and tells where
@@ -61,62 +68,75 @@ extern "C" fn room(bytes: usize) -> *mut u64 {
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 extern "C" fn mesh(
-    k: f64, x: f64, y: f64, z: f64, w: usize, h: usize, cut: bool, cols: usize, q: usize, nw: usize, r: f64,
+    k: f64, x: f64, y: f64, z: f64, w: usize, h: usize, cut: bool, cols: usize, q: usize, nw: usize, nr: f64,
 ) -> usize {
     let s = state();
-    let (d, px): (&[u8], &[i8]) = (s.read(2), s.read(1));
+    let r = s.take(8);
+    let (d, px): (&[u8], &[i8]) = (numbers(&r[6]), numbers(&r[7]));
     s.meshes.push(Mesh {
-        bb: s.read(8),
-        nd: s.read(7),
-        id2: s.read(6),
-        i: s.read(5),
-        n: s.read(4),
-        uv: s.read(3),
+        bb: numbers(&r[0]),
+        nd: numbers(&r[1]),
+        id2: numbers(&r[2]),
+        i: numbers(&r[3]),
+        n: numbers(&r[4]),
+        uv: numbers(&r[5]),
         k,
         dim: [x, y, z],
         pic: (!d.is_empty()).then_some(Pic { d, w, h }),
         cut,
-        nm: (!px.is_empty()).then_some(NormalMap { px, cols, q, w: nw, r }),
+        nm: (!px.is_empty()).then_some(NormalMap { px, cols, q, w: nw, r: nr }),
     });
+    s.mesh_rooms.push(r);
     s.meshes.len() - 1
 }
 /// A picture for a material, from the last room. Gives its number.
 #[unsafe(no_mangle)]
 extern "C" fn pic(w: usize, h: usize) -> usize {
     let s = state();
-    s.pics.push(Pic { d: s.read(1), w, h });
+    let r = s.take(1);
+    s.pics.push(Pic { d: numbers(&r[0]), w, h });
+    s.pic_rooms.push(r);
     s.pics.len() - 1
 }
-/// The scene from the last 3 rooms: the bundles of particles, the particles, and the rest
+/// Scene number `i`, from the last 3 rooms: the bundles of particles, the particles, and the rest
 #[unsafe(no_mangle)]
-extern "C" fn scene() {
+extern "C" fn scene(i: usize) {
     let s = state();
-    s.dust = Dust::new(s.read(3), s.read(2));
-    s.scene = Some(Scene::read(s.read(1)));
+    let r = s.take(3);
+    if s.scenes.len() <= i {
+        s.scenes.resize_with(i + 1, || None);
+    }
+    s.scenes[i] = Some((Scene::read(numbers(&r[2])), Dust::new(numbers(&r[0]), numbers(&r[1])), r));
+}
+/// The random numbers for noise(), from the last room
+#[unsafe(no_mangle)]
+extern "C" fn noise() {
+    let s = state();
+    s.noise = s.rooms.pop().expect("there is no room");
 }
 /// The models that are here now stay for the whole video
 #[unsafe(no_mangle)]
 extern "C" fn keep() {
     let s = state();
-    s.kept = (s.rooms.len(), s.meshes.len());
+    s.kept = s.meshes.len();
 }
-/// Forgets everything else, before the next scene
+/// Forgets the scenes, the pictures and all other models
 #[unsafe(no_mangle)]
 extern "C" fn frame() {
     let s = state();
-    s.dust = Dust::empty();
-    s.scene = None;
-    s.finders.clear();
+    s.scenes.clear();
     s.pics.clear();
-    s.meshes.truncate(s.kept.1);
-    s.rooms.truncate(s.kept.0);
+    s.pic_rooms.clear();
+    s.meshes.truncate(s.kept);
+    s.mesh_rooms.truncate(s.kept);
 }
-/// Draws a strip, from the numbers in the last room: see work() in workers.js. Gives the place of
+/// Draws a strip of scene `i`, from the numbers in the last room: see rustWork(). Gives the place of
 /// the pixels, and shine() that of how much they shine
 #[unsafe(no_mangle)]
-extern "C" fn strip() -> *const u8 {
+extern "C" fn strip(i: usize) -> *const u8 {
     let s = state();
-    let v: &[f64] = s.read(1);
+    let r = s.take(1);
+    let v: &[f64] = numbers(&r[0]);
     let cam = |i: usize| Cam::read(v[i..i + 16].try_into().unwrap());
     let n = |i: usize| v[i] as usize;
     let job = Job {
@@ -134,46 +154,35 @@ extern "C" fn strip() -> *const u8 {
         aa: n(26),
         to: (v.len() > 27).then(|| cam(27)),
     };
-    let w = World {
-        g: s.at(0),
-        scene: s.scene.as_ref().expect("there is no scene"),
-        meshes: &s.meshes,
-        pics: &s.pics,
-        dust: &s.dust,
-    };
-    s.im = draw(&w, &job);
-    s.rooms.pop();
+    s.im = draw(&s.world(i), &job);
     s.im.d.as_ptr()
 }
-/// Keeps the scene from scene() for find(), as number `i`. The models stay until frame()
-#[unsafe(no_mangle)]
-extern "C" fn finder(i: usize) {
-    let s = state();
-    let scene = s.scene.take().expect("there is no scene");
-    // the scene has copied its numbers, and particles cannot be hit
-    s.dust = Dust::empty();
-    s.rooms.truncate(s.rooms.len() - 3);
-    if i < s.finders.len() { s.finders[i] = scene } else { s.finders.push(scene) }
-}
-/// What a ray hits in finder `i`. Gives the place of the 8 numbers from Tracer::find()
+/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 8 numbers from
+/// Tracer::find()
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 extern "C" fn find(i: usize, floor: bool, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64) -> *const f64 {
     let s = state();
-    s.finders[i].fl = if floor { Floor::Plain } else { Floor::None };
-    let w = World { g: &[], scene: &s.finders[i], meshes: &s.meshes, pics: &[], dust: &s.dust };
-    s.found = Tracer::new(&w, 0).find([x, y, z], [dx, dy, dz]);
+    let fl = |s: &mut State, to| std::mem::replace(&mut s.scenes[i].as_mut().expect("there is no scene").0.fl, to);
+    let was = (!floor).then(|| fl(s, Floor::None));
+    s.found = Tracer::new(&s.world(i), 0).find([x, y, z], [dx, dy, dz]);
+    if let Some(was) = was {
+        fl(s, was);
+    }
     s.found.as_ptr()
 }
 /// Makes a normal map for the triangles in the last 2 rooms, the corners and the way they face, from
-/// the last model. x, y and z are its size, and the rest is the size of the map: see nmBake() in
+/// model `i`. x, y and z are its size, and the rest is the size of the map: see nmBake() in
 /// detail.js. Gives the place of the pixels
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-extern "C" fn normals(x: f64, y: f64, z: f64, cols: usize, q: usize, w: usize, h: usize, r: f64) -> *const u8 {
+extern "C" fn normals(
+    i: usize, x: f64, y: f64, z: f64, cols: usize, q: usize, w: usize, h: usize, r: f64,
+) -> *const u8 {
     let s = state();
     let g = NormalMap { px: &[], cols, q, w, r };
-    let px = bake(s.read(2), s.read(1), s.meshes.last().expect("there is no model"), [x, y, z], &g, h);
+    let v = s.take(2);
+    let px = bake(numbers(&v[0]), numbers(&v[1]), &s.meshes[i], [x, y, z], &g, h);
     s.im.d = px.into_iter().map(|v| v as u8).collect();
     s.im.d.as_ptr()
 }

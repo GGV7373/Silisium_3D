@@ -98,7 +98,8 @@ function lots(v, i) {
   });
 }
 const SPREAD = new Map(); // the layouts used last, by everything they depend on
-let spreadN = 0;
+let spreadN = 0,
+  EMPTY; // a scene with nothing in it
 const shapeKey = (q) =>
   q.type + (q.mesh || "") + q.p + "," + q.s + "," + [q.ry, q.rx, q.rz, q.twist, q.curve, q.edge] + (q.land || q.turn ? JSON.stringify(q.land || q.turn) : "");
 // Where the copies of scatter o stand among the shapes in `all`:
@@ -141,8 +142,10 @@ function placeAll(q, A, on, others, before) {
     num = Math.min(Math.round(q.num), MAX_COPIES),
     mask = q.mask && un64(q.mask),
     old = K,
-    ground = on.length ? { fl: "none", ...solids(on) } : null,
-    rest = others.length ? { fl: "none", ...solids(others) } : null,
+    // a scene with only the shapes a
+    only = (a) => (a.length ? { ...(EMPTY ||= comp({ w: W0({ floor: "none" }), o: [] })), ...solids(a) } : null),
+    ground = only(on),
+    rest = only(others),
     out = [],
     spots = [],
     // the places taken, in squares as wide as the largest copy

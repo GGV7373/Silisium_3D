@@ -70,17 +70,6 @@ const say0 = () => {
       : "Click a shape to select it. Drag the background to look around, or use W A S D to move.",
   );
 };
-function draw(q, md) {
-  const [W, H] = wh(),
-    w = Math.max(24, Math.round(W / q)),
-    h = Math.max(24, Math.round(H / q));
-  if (cv.width != w || cv.height != h) {
-    cv.width = w;
-    cv.height = h;
-  }
-  const im = cx.createImageData(w, h);
-  return { im, w, h, c: cam(S.cam, W / H), md };
-}
 const glc = $("gl"),
   persp = () => layout == "p" || layout == "q";
 function touch() {
@@ -102,11 +91,12 @@ function touch() {
       glc.className = "now";
     } else {
       K = comp({ w: S.w, o: inView(), all: S.o });
-      MD = 1;
-      const d = draw(3);
-      d.c.lens = 0; // too slow while moving
-      rows(d.im, d.w, d.h, d.c, 0, d.h, 1);
-      cx.putImageData(d.im, 0, 0);
+      const [W, H] = wh(),
+        [w, h] = [W, H].map((v) => Math.max(24, Math.round(v / 3))),
+        c = { ...cam(S.cam, W / H), lens: 0 }; // too slow while moving
+      cv.width = w;
+      cv.height = h;
+      cx.putImageData(new ImageData(drawHere({ K, W: w, H: h, cs: [c], MD: 1, aa: 1 }, 0, h).data, w, h), 0, 0);
       glc.className = "now off";
     }
     fine = setTimeout(refine, 450);
@@ -130,43 +120,22 @@ function refine() {
   if (GLS?.ok) GLS.finest(K);
   const c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
     k = K,
-    show = (im) => {
-      cv.width = im.width;
-      cv.height = im.height;
-      cx.putImageData(im, 0, 0);
-      glc.className = "off";
-    },
-    // every pixel on the screen, on all cores
-    im = new ImageData(ov.width, ov.height),
+    // copying large models to every core would make the page stop for a moment
+    here = noCrew || cores() < 2 || copyBytes([], shapesIn(k)) > 2e7,
+    // every pixel on the screen, or the size of the picture on one core
+    im = here ? new ImageData(W, H) : new ImageData(ov.width, ov.height),
     { width: w, height: h } = im;
   let left = h;
-  const strip = (y0, d) => {
+  crewRender({ G, K: forWorker(k), MD: 3, W: w, H: h, cs: [c], sharp: true, aa: 2, from: 0, to: h, here }, (y0, d) => {
     if (me != job || busy) return;
     im.data.set(d, y0 * w * 4);
     left -= d.length / w / 4;
-    if (!left) show(im);
-  };
-  // copying large models to every core would make the page stop for a moment
-  if (
-    copyBytes([], shapesIn(k)) > 2e7 ||
-    !crewRender({ G, K: forWorker(k), MD: 3, W: w, H: h, cs: [c], sharp: true, aa: 2, from: 0, to: h }, strip, alone)
-  )
-    alone();
-  // on one core, in the size of the picture
-  function alone() {
-    const im = new ImageData(W, H),
-      cen = new Map();
-    let y = 0;
-    (function go() {
-      if (me != job || busy) return;
-      const t = performance.now();
-      K = k;
-      MD = 3;
-      while (y < H && performance.now() - t < 14) crisp(im, W, H, c, y++, cen, 2);
-      if (y < H) setTimeout(go);
-      else show(im);
-    })();
-  }
+    if (left) return;
+    cv.width = w;
+    cv.height = h;
+    cx.putImageData(im, 0, 0);
+    glc.className = "off";
+  });
 }
 // wireframe
 const ring = (y, r, n = 24) =>

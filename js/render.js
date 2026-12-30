@@ -120,8 +120,7 @@ async function render(film, area) {
           few,
       );
     };
-  let y = 0,
-    ready = 0;
+  let ready = 0;
   const strip = (y0, d, h) => {
     if (me != job) return;
     const f = Math.floor(y0 / H),
@@ -147,37 +146,8 @@ async function render(film, area) {
     jobData = { G, MD: deep, W, H, cs, sharp, aa, from: Y0, to: all };
   if (moving) jobData.meshes = meshes.map(slimMesh);
   else jobData.K = forWorker(K);
-  if (!crewRender(jobData, strip, alone, moving && sceneAt)) alone();
-  else if (!film) progress(0);
-  // the same on one core, if workers cannot be used
-  function alone() {
-    shots.clear();
-    y = turn * H + Y0;
-    go();
-  }
-  function go(cen = new Map()) {
-    if (me != job) return;
-    const t = performance.now(),
-      y0 = y % H,
-      f = Math.floor(y / H),
-      { im } = shot(f);
-    let n = 0;
-    MD = deep;
-    setScene(f);
-    while (y0 + n < Y1 && performance.now() - t < 24) {
-      const l = y0 + n++;
-      sharp ? crisp(im, W, H, cs[f], l, cen, aa) : rows(im, W, H, cs[f], l, l + 1, aa);
-    }
-    y += n;
-    if (!film) cx.putImageData(im, 0, 0, X0, y0, w, n);
-    if (y < all) {
-      cx.fillStyle = "#fff";
-      if (!film) cx.fillRect(X0, y, w, 1);
-      progress(y - Y0);
-      setTimeout(go, 0, y % H ? cen : undefined);
-    }
-    drawn(f, n);
-  }
+  crewRender(jobData, strip, moving && sceneAt);
+  if (!film) progress(0);
   function finish(im, f) {
     if (bloom) addBloom(im, im.hot, bloom);
     if (glint || flare) setScene(f);

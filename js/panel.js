@@ -1341,7 +1341,7 @@ const ball = (mat) => [O("sphere", [0, 1, 0], [1, 1, 1], mat)];
 // small ray-traced picture for the material, world and scene buttons
 function thumb(W, H, w, o, c) {
   const e = el("canvas", { width: W, height: H });
-  e.getContext("2d").putImageData(new ImageData(smallPic(comp({ w, o }), W, H, cam(c, W / H)), W, H), 0, 0);
+  e.getContext("2d").putImageData(new ImageData(drawHere({ K: comp({ w, o }), W, H, cs: [cam(c, W / H)], MD: 3, aa: 2 }, 0, H).data, W, H), 0, 0);
   return e;
 }
 // gives the selected shapes a copy of the material M

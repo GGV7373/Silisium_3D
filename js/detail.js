@@ -174,11 +174,10 @@ function nmBake(v, M, size) {
 }
 // the pixels, in Rust and without it. N is which way the corners in v face
 function rustBake(v, N, M, size, { cols, q, W, H, R }) {
-  RS.frame();
-  modelToRust(M);
+  const model = modelToRust(M);
   toRust(Float64Array.from(v));
   toRust(N);
-  const at = RS.normals(...size, cols, q, W, H, R), // before the buffer, which is new when the memory grows
+  const at = RS.normals(model, ...size, cols, q, W, H, R), // before the buffer, which is new when the memory grows
     px = new Int8Array(RS.memory.buffer, at, W * H * 4).slice();
   RS = null; // its memory never shrinks, and the model can be large
   return px;

@@ -41,9 +41,8 @@ cannot send, and it does not work when `index.html` is opened from a folder.
 1. **Done: the two slowest functions**, `meshHit()` and `haze()`
 2. **Done: the whole ray tracer in the workers.** One call draws a strip of lines, so rays no longer go
    back and forth between the two languages. JavaScript takes over if WebAssembly does not start
-3. **Remove the JavaScript version.** First measure in Chrome, Firefox and the Linux program. Small
-   pictures, normal maps and finding what a ray hits use Rust now. The page still draws in JavaScript
-   without a graphics card or when workers fail
+3. **Remove the JavaScript version.** First measure in Chrome, Firefox and the Linux program. The
+   page uses Rust for everything now, so the JavaScript version is only for browsers without WebAssembly
 4. **The program.** Tauri instead of `silisium.py`: a window with the same page, and Rust behind it.
    It uses WebKitGTK 4.1 on Linux like today, and also works on Windows. The page prepares the scene
    with `comp()` and the program traces it, with one copy of each model
