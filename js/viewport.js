@@ -11,6 +11,8 @@ let wire = false,
   layout = innerWidth < 700 ? "p" : "q",
   fast = 0,
   fine = 0,
+  dense = true, // the quick preview has extra pixels, for smooth floors and shadows
+  tried = null, // the scene that was last checked for that
   job = 0;
 const OC = {
     t: document.querySelector(".ot"),
@@ -41,12 +43,13 @@ function fit() {
     home = ph ? view : $("under");
   if (fly.parentNode != home) home.append(fly);
   fly.hidden = busy || shown || !persp();
-  view.className = L + ((busy || shown) && OUT.sharp ? " sharp" : "");
+  view.className = L + ((!busy && !shown) || OUT.sharp ? " sharp" : "");
   const d = Math.min(devicePixelRatio || 1, 2);
   for (const c of [ov, $("gl"), ...Object.values(OC)]) {
     const side = q && c != ov && c != $("gl"),
-      cw = Math.round((side ? col : w) * d),
-      ch = Math.round((side ? (h - 4) / 3 : h) * d);
+      e = c == $("gl") && dense ? 2 : d,
+      cw = Math.round((side ? col : w) * e),
+      ch = Math.round((side ? (h - 4) / 3 : h) * e);
     if (c.width != cw || c.height != ch) {
       c.width = cw;
       c.height = ch;
@@ -85,9 +88,12 @@ function touch() {
   if (shown) leave();
   cancelAnimationFrame(fast);
   clearTimeout(fine);
+  stopCrew();
   job++;
   fast = requestAnimationFrame(() => {
     overlay();
+    $("nogl").hidden = !noGL;
+    $("nogl").textContent = "The view is coarse while you move, since the browser does not use the graphics card. " + noGL;
     if (wire || !persp()) return;
     if (GLS?.ok) {
       K = quick(inView());
@@ -110,33 +116,57 @@ function refine() {
   if (busy || shown || wire || !persp()) return;
   // wait while a mouse button or finger is down
   if (mode) return (fine = setTimeout(refine, 450));
-  const me = ++job;
+  const me = ++job,
+    [W, H] = wh();
+  // ponytail: a slow graphics card gets fewer pixels until the page is loaded again
+  // The first draw after a pause is slow on any card, so it must be slow three times.
+  if (GLS?.ok && dense && tried != S && [1, 2, 3].every(() => GLS.time(quick(inView()), cam(S.cam, W / H)) > 40)) {
+    dense = false;
+    fit();
+    GLS.draw(quick(inView()), cam(S.cam, W / H));
+  }
+  tried = S;
   K = comp({ w: S.w, o: inView(), all: S.o });
-  if (GLS?.ok) GLS.sharp();
-  const [W, H] = wh(),
-    w = W,
-    h = H,
-    im = new ImageData(w, h),
-    c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
-    k = K;
-  let y = 0;
-  (function go() {
-    if (me != job || busy) return;
-    const t = performance.now();
-    K = k;
-    MD = 3;
-    while (y < h && performance.now() - t < 14) {
-      rows(im, w, h, c, y, y + 1, 1);
-      y++;
-    }
-    if (y < h) setTimeout(go);
-    else {
-      cv.width = w;
-      cv.height = h;
+  if (GLS?.ok) GLS.finest(K);
+  const c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
+    k = K,
+    show = (im) => {
+      cv.width = im.width;
+      cv.height = im.height;
       cx.putImageData(im, 0, 0);
       glc.className = "off";
-    }
-  })();
+    },
+    // every pixel on the screen, on all cores
+    im = new ImageData(ov.width, ov.height),
+    { width: w, height: h } = im;
+  let left = h;
+  const strip = (y0, d) => {
+    if (me != job || busy) return;
+    im.data.set(d, y0 * w * 4);
+    left -= d.length / w / 4;
+    if (!left) show(im);
+  };
+  // copying large models to every core would make the page stop for a moment
+  if (
+    copyBytes([], shapesIn(k)) > 2e7 ||
+    !crewRender({ G, K: forWorker(k), MD: 3, W: w, H: h, cs: [c], sharp: true, aa: 2, from: 0, to: h }, strip, alone)
+  )
+    alone();
+  // on one core, in the size of the picture
+  function alone() {
+    const im = new ImageData(W, H),
+      cen = new Map();
+    let y = 0;
+    (function go() {
+      if (me != job || busy) return;
+      const t = performance.now();
+      K = k;
+      MD = 3;
+      while (y < H && performance.now() - t < 14) crisp(im, W, H, c, y++, cen, 2);
+      if (y < H) setTimeout(go);
+      else show(im);
+    })();
+  }
 }
 // wireframe
 const ring = (y, r, n = 24) =>
@@ -149,7 +179,7 @@ const quick = (all) => {
   // the scene for the quick preview: what is seen, with simpler models far away
   const K = comp({ w: S.w, o: all, all: S.o }),
     [W, H] = wh();
-  return { ...lighter(K, [cam(S.cam, W / H)], glc.height || H, 0.7, false), fx: K.fx };
+  return { ...lighter(K, [cam(S.cam, W / H)], ov.height || H, 0.7, false), fx: K.fx };
 };
 const LN = (() => {
   const q = (y, r) => [

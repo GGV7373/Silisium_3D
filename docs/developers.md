@@ -243,7 +243,7 @@ edit S  →  change()  →  touch()    new preview on the next frame
 ```
 
 `touch()` calls `comp()` and draws with WebGL. After 450 ms without changes, `refine()`
-replaces that with a ray-traced preview. Without WebGL2, a coarse ray-traced picture is
+replaces that with a ray-traced preview, drawn by the workers in the size it has on the screen. Without WebGL2, a coarse ray-traced picture is
 used right away.
 
 `render()` hands out strips of the picture to the workers, then adds bloom, star glints, lens flare,

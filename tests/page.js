@@ -523,6 +523,24 @@
       check(!S.o[0].land.h && Math.abs(high() - y) < 1e-6, "the painting is not removed");
       key("Escape");
     }
+    // the picture that comes when nothing changes has every pixel, or it would look grainy
+    touch();
+    check((await until(() => glc.className == "off")) && cv.width == ov.width && cv.height == ov.height, "the still preview is grainy or missing");
+    fit();
+    check(glc.width >= ov.width * (dense ? 2 / Math.min(devicePixelRatio, 2) : 1) - 1, "the moving preview has too few pixels");
+    check(!noCrew, "the workers do not draw the still preview");
+    // the graphics card is lost for a moment
+    const lose = glc.getContext("webgl2").getExtension("WEBGL_lose_context");
+    if (lose) {
+      lose.loseContext();
+      check(await until(() => !GLS.ok && !$("nogl").hidden), "nothing tells that the graphics card is lost");
+      await wait(50);
+      lose.restoreContext();
+      // Firefox may need many seconds to compile the shaders again
+      check(await until(() => GLS?.ok && $("nogl").hidden, 45000), "the graphics card does not come back");
+      touch();
+      check(await until(() => glc.className == "off"), "no still preview after the graphics card came back");
+    }
     // melting
     fresh([O("sphere", [-0.6, 1, 0], [0.7, 0.7, 0.7], "Gold"), O("cyl", [0.5, 1, 0], [0.4, 0.8, 0.4], "Marble")]);
     sel = S.o[0].id;

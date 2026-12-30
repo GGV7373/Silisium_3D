@@ -1,12 +1,14 @@
 "use strict";
 // ---------- GPU preview: steady image while editing ----------
-const GLS = (() => {
+let noGL = ""; // why the graphics card is not used
+const startGL = () => {
   const c = $("gl"),
-    g = c.getContext("webgl2", {
-      antialias: true,
-      alpha: false,
-      stencil: true,
-    });
+    how = { antialias: true, alpha: false, stencil: true },
+    why = (e) => (noGL = e.statusMessage || noGL);
+  noGL = "WebGL2 is turned off or missing.";
+  c.addEventListener("webglcontextcreationerror", why);
+  const g = c.getContext("webgl2", how) || c.getContext("webgl2", { ...how, antialias: false });
+  c.removeEventListener("webglcontextcreationerror", why);
   if (!g) return null;
   const VS = `#version 300 es
 precision highp float;
@@ -580,6 +582,7 @@ void main() {
     pp = prog(VP, FP);
   } catch (e) {
     console.warn(e);
+    noGL = "The graphics driver refused the preview. " + e.message;
     return null;
   }
   const T = (unit, min, wrap) => {
@@ -723,20 +726,45 @@ void main() {
     TT = Object.keys(TY),
     BK = Object.keys(BUMPS);
   let key = "",
+    making = "", // the key of the sky that finest() works on
     sw = 0,
     skc = null;
-  c.addEventListener("webglcontextlost", () => {
+  const lost = (e) => {
+    e.preventDefault(); // or it never comes back
     api.ok = false;
-    $("gl").classList.add("off");
-  });
+    making = "";
+    noGL = "The browser lost contact with the graphics card.";
+    c.addEventListener(
+      "webglcontextrestored",
+      () => {
+        GLS = startGL();
+        touch();
+      },
+      { once: true },
+    );
+    touch();
+  };
+  c.addEventListener("webglcontextlost", lost, { once: true });
   // The whole sky as a picture, with the horizon in the middle. Under a floor nobody sees the
   // lower half, so it repeats the horizon there, and nothing else leaks into blurry reflections.
-  function skyT(W) {
-    const H = W / 2,
-      k0 = K;
-    const d = new Uint8Array(W * H * 4);
-    for (let j = 0; j < H; j++) {
-      const v = K.fl == "none" ? ((j + 0.5) / H) * 2 - 1 : Math.max(((j + 0.5) / H) * 2 - 1, 0),
+  function skyT(W, d = skyRows(new Uint8Array(W * W * 2), W, 0, W / 2)) {
+    const H = W / 2;
+    g.activeTexture(g.TEXTURE1);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, d);
+    // smaller versions for blurry reflections
+    g.generateMipmap(g.TEXTURE_2D);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+  }
+  // lines j0 to j1 of the sky, put in d
+  function skyRows(d, W, j0, j1) {
+    const H = W / 2;
+    for (let j = j0; j < j1; j++) {
+      const up = ((j + 0.5) / H) * 2 - 1;
+      if (K.fl != "none" && up < 0 && j > j0) {
+        d.copyWithin(j * W * 4, (j - 1) * W * 4, j * W * 4);
+        continue;
+      }
+      const v = K.fl == "none" ? up : Math.max(up, 0),
         el = (v * Math.abs(v) * PI) / 2,
         y = Si(el),
         q = C(el);
@@ -750,14 +778,39 @@ void main() {
         d[n + 3] = 255;
       }
     }
-    g.activeTexture(g.TEXTURE1);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, d);
-    // smaller versions for blurry reflections
-    g.generateMipmap(g.TEXTURE_2D);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+    return d;
   }
   const api = {
     ok: true,
+    // a sky with so many pixels that planets and mountains have smooth edges. It takes half a
+    // second, so it is made a little at a time
+    finest(k) {
+      const W = Math.min(4096, g.getParameter(g.MAX_TEXTURE_SIZE)),
+        me = key;
+      if (sw >= W || making == me) return;
+      making = me;
+      const d = new Uint8Array(W * W * 2);
+      let j = 0;
+      (function go() {
+        if (making != me) return;
+        const t = performance.now(),
+          k0 = K;
+        K = k;
+        while (j < W / 2 && performance.now() - t < 8) skyRows(d, W, j, (j += 4));
+        K = k0;
+        if (j < W / 2) return setTimeout(go);
+        making = "";
+        sw = W;
+        skyT(W, d);
+      })();
+    },
+    // draws K, and gives how many ms the graphics card took
+    time(K, cm) {
+      const t = performance.now();
+      api.draw(K, cm);
+      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+      return performance.now() - t;
+    },
     sharp() {
       if (sw && sw < 1600) {
         sw = 1600;
@@ -783,6 +836,7 @@ void main() {
       if (k != key) {
         sw = key ? 640 : 1600;
         key = k;
+        making = "";
         skyT(sw);
       }
       g.viewport(0, 0, c.width, c.height);
@@ -1014,5 +1068,7 @@ void main() {
       parts(0);
     },
   };
+  noGL = "";
   return api;
-})();
+};
+let GLS = startGL();
