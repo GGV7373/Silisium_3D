@@ -239,12 +239,7 @@ function meshes(m, S) {
       q.length > 18 * MAX_TRI
     )
       continue;
-    let id = k;
-    if (MESH[k]) {
-      let i = 1;
-      while (MESH["m" + i]) i++;
-      id = "m" + i;
-    }
+    const id = MESH[k] ? freeId() : k;
     // the texture, or the id of another model that has the same one
     const { u, k: size, t } = m[k],
       src = Object.hasOwn(m, t) ? m[t].t : t,
@@ -353,9 +348,7 @@ async function take(f, on, all = [f]) {
       // files from older versions have no render settings, so yours stay
       if (j.OUT) OUT = cleanOut(j.OUT);
       fit();
-      commit();
-      panel();
-      touch();
+      settle();
       return say("Opened " + f.name + (j.OUT ? " with its render settings." : "."));
     }
     if (x == "obj" || x == "stl" || x == "glb") {

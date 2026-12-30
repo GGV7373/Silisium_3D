@@ -341,10 +341,15 @@ function addMesh(v, uv, src) {
       src,
     );
   }
-  let id = 1;
-  while (MESH["m" + id]) id++;
-  meshOf("m" + id, new Uint8Array(q.buffer), dim, 1, skin);
-  return "m" + id;
+  const id = freeId();
+  meshOf(id, new Uint8Array(q.buffer), dim, 1, skin);
+  return id;
+}
+// an id that no model has yet
+function freeId() {
+  let i = 1;
+  while (MESH["m" + i]) i++;
+  return "m" + i;
 }
 // The materials in the .mtl files among `files`, by name, as { s, skin } like in glb.js.
 // Their pictures must be among `files` too; the names of the missing go in `lost`.

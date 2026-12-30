@@ -268,8 +268,7 @@ function fxOf(o, light, lamps) {
 function skyOf(w) {
   if (w.sky != "own") return SKIES[w.sky] || SKIES.sunset;
   const a = [w.top, w.mid, w.low].map(hex),
-    [, mid, low] = a,
-    str = (c) => "#" + c.map((v) => Math.round(cl(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+    [, mid, low] = a;
   return {
     r: [
       [0, w.low],
@@ -279,9 +278,9 @@ function skyOf(w) {
     // a dark sky gives little light
     amb: [0, 1, 2].map((i) => 0.06 + (0.4 * (a[0][i] + a[1][i] + a[2][i])) / 3),
     sun: hex(w.sunc).map((v) => v * cl(w.sunp, 0, 3)),
-    cloud: str(mixC(low, [1, 1, 1], 0.4 * Math.max(...low))),
-    m1: str(low.map((v) => v * 0.7)),
-    m2: str(mid.map((v) => v * 0.6)),
+    cloud: toHex(mixC(low, [1, 1, 1], 0.4 * Math.max(...low))),
+    m1: toHex(low.map((v) => v * 0.7)),
+    m2: toHex(mid.map((v) => v * 0.6)),
   };
 }
 // `final` is for finished pictures: lamps can be invisible there, but still shine

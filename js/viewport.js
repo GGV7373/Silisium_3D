@@ -438,7 +438,9 @@ function handles(m) {
     };
   return px(m) && D >= 0.5 && { e: c.e, px, len, L: (len / h) * 2 * c.v * D };
 }
-const midB = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2);
+const midB = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2),
+  // the middle of the underside
+  footOf = (B) => midB(B).with(1, B[0][1]);
 // the arrows of the selection, in pixels on the page: start, tip and pixels per unit
 function arrows() {
   const n = selO();

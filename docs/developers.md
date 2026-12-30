@@ -236,8 +236,7 @@ go to the browser's `VideoEncoder` in order, and `webm()` puts the result in a f
 and `eye()` spreads its rays between the two.
 
 When you change `S` in code, call `change()` afterwards. For something that is one
-finished step, call `commit()` and `touch()` instead. Call `panel()` too if the sliders
-need new values.
+finished step, call `settle()` instead. It also gives the sliders their new values.
 
 ### Bend, twist and terrain
 
@@ -289,8 +288,8 @@ change in `raytracer.js` must usually be changed in `webgl.js` too.**
 | A floor               | `FL`, `FLOOR0`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
 | A shape type          | `TY`, `loc()`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
 | A particle kind       | The constants in `effects.js`, `haze()`, `FP` in `webgl.js`, and `data` in `workers.js` |
-| A world setting       | `W0`, `comp()`, `panel()`, and usually a uniform in `webgl.js`           |
-| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, and `panel()`       |
+| A world setting       | `W0`, `comp()`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
+| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, and `shapeUI()` or `materialUI()` in `panel.js` |
 | An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, and `render()`                |
 
 Watch out for these:

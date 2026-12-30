@@ -288,11 +288,8 @@ function cutSelected() {
   } catch (e) {
     return say(e.message);
   }
-  ms.clear();
-  solo = false;
-  commit();
-  panel();
-  touch();
+  plainPick();
+  settle();
   say("Cut. Undo brings the other shape back.");
 }
 // ---------- fewer triangles ----------

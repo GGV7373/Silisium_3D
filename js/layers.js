@@ -34,8 +34,7 @@ function lockB(l) {
 const alone = () => S.layers.every((l) => !l.lock == (l == layNow()));
 const unpick = () => {
   sel = null;
-  solo = false;
-  ms.clear();
+  plainPick();
 };
 function hide(a, off) {
   for (const q of a) off ? (q.off = true) : delete q.off;
@@ -43,9 +42,7 @@ function hide(a, off) {
 }
 function layersDone() {
   if (!selO().every(pickable)) unpick();
-  commit();
-  panel();
-  touch();
+  settle();
 }
 const wholeOf = (o) => (o.g ? S.o.filter((q) => q.g == o.g) : [o]);
 let lastSel = null;

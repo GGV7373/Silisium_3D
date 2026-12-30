@@ -24,19 +24,26 @@ const ib = (n, icon, f) => {
   b.append(n);
   return b;
 };
+// A button that is on or off. flip() changes the setting and gives the new value.
+const toggle = (props, on, flip) => {
+  const b = el("button", props);
+  b.setAttribute("aria-pressed", on);
+  b.onclick = () => {
+    if (busy) return;
+    b.setAttribute("aria-pressed", flip());
+  };
+  return b;
+};
 // put new objects in the scene and select them
 function insert(a) {
   if (!canAdd(a.length)) return false;
   toLayer(a);
   S.o.push(...a);
-  ms.clear();
-  solo = false;
+  plainPick();
   sel = a[0].id;
   focus();
   tab = "form";
-  commit();
-  panel();
-  touch();
+  settle();
   return true;
 }
 const partB = (n) =>
@@ -58,10 +65,7 @@ const partB = (n) =>
   });
 // the middles of the shapes or groups in n, if there are exactly two
 function between2(n) {
-  const a = units(n).map((u) => {
-    const [lo, hi] = bnds(u);
-    return lo.map((v, i) => (v + hi[i]) / 2);
-  });
+  const a = units(n).map((u) => midB(bnds(u)));
   return a.length == 2 && a;
 }
 // Adds the effects a, which stand around the middle of the floor. Then they follow the
@@ -312,7 +316,7 @@ function focus() {
     )
   ) {
     OV.s = Math.max(OV.s, h * 1.3);
-    for (let i = 0; i < 3; i++) OV.c[i] = (B[0][i] + B[1][i]) / 2;
+    OV.c = midB(B);
   }
 }
 // aim every view at the selection, or at the whole scene
@@ -324,7 +328,7 @@ function center() {
   if (shown) leave();
   const B = bnds(n.length ? n : solid.length ? solid : all),
     h = Math.max(...[0, 1, 2].map((i) => B[1][i] - B[0][i]));
-  OV.c = [0, 1, 2].map((i) => (B[0][i] + B[1][i]) / 2);
+  OV.c = midB(B);
   OV.s = cl(h * 0.75, 0.5, 30);
   S.cam.t = OV.c.slice();
   S.cam.dist = cl((h * 1.1) / S.cam.fov + h / 2, 2, 40);
@@ -360,28 +364,22 @@ views.append(
   }),
 );
 let snap = true;
-const sb = el("button", { textContent: "Snap", id: "snap" });
-sb.setAttribute("aria-pressed", true);
-sb.onclick = () => {
+const sb = toggle({ textContent: "Snap", id: "snap" }, true, () => {
   snap = !snap;
-  sb.setAttribute("aria-pressed", snap);
-  say(
-    snap ? "Shapes snap to each other and to the grid." : "Shapes move freely.",
-  );
-};
+  say(snap ? "Shapes snap to each other and to the grid." : "Shapes move freely.");
+  return snap;
+});
 // rings for turning in place of the arrows; see rings() in viewport.js
-const turnB = el("button", { textContent: "Turn", title: "Turn with rings (T)" });
-turnB.setAttribute("aria-pressed", false);
-turnB.onclick = () => {
+const turnB = toggle({ textContent: "Turn", title: "Turn with rings (T)" }, false, () => {
   turning = !turning;
-  turnB.setAttribute("aria-pressed", turning);
   touch();
   say(
     turning
       ? "Drag a ring in the 3D view to turn the selection: red is X, green is Y and blue is Z."
       : "The arrows for moving are back.",
   );
-};
+  return turning;
+});
 $("multi").onclick = () => {
   multi = !multi;
   ui();
@@ -415,9 +413,7 @@ $("group").onclick = () => {
     say("The parts are now grouped.");
   }
   solo = false;
-  commit();
-  panel();
-  touch();
+  settle();
 };
 document.querySelectorAll("#tabs button").forEach(
   (b) =>
@@ -481,12 +477,8 @@ const del = () => {
     if (!cur()) return;
     const D = selO();
     S.o = S.o.filter((o) => !D.includes(o));
-    sel = null;
-    ms.clear();
-    solo = false;
-    commit();
-    panel();
-    touch();
+    unpick();
+    settle();
     say("Deleted. Press Undo to bring it back.");
   },
   dup = () => {
@@ -495,30 +487,9 @@ const del = () => {
     const n = selO();
     if (!canAdd(n.length)) return;
     const B = bnds(n),
-      w = Math.ceil((B[1][0] - B[0][0] + 0.2) * 4) / 4,
-      G2 = {};
-    let ng = newG();
-    const c = n.map((q) => {
-      const k = copy(q);
-      k.id = nid++;
-      delete k.at; // or it would go to the same places
-      k.p[0] += w;
-      if (solo) {
-        delete k.g;
-        delete k.gn;
-      } else if (k.g) k.g = G2[k.g] || (G2[k.g] = ng++);
-      return k;
-    });
-    toLayer(c);
-    S.o.push(...c);
-    solo = false;
-    ms.clear();
-    sel = c[0].id;
-    if (!c[0].g || new Set(c.map((q) => q.g)).size > 1)
-      for (const q of c.slice(1)) ms.add(q.id);
-    commit();
-    panel();
-    touch();
+      c = copy(n);
+    move(c, Math.ceil((B[1][0] - B[0][0] + 0.2) * 4) / 4, 0, 0);
+    addCopies([c]);
   };
 $("del").onclick = del;
 $("dup").onclick = dup;
@@ -529,22 +500,17 @@ $("drop").onclick = () => {
   panel();
   change();
 };
-const wb = el("button", { textContent: "Wireframe", id: "wire" });
-wb.setAttribute("aria-pressed", false);
-wb.onclick = () => {
-  if (busy) return;
+const wb = toggle({ textContent: "Wireframe", id: "wire" }, false, () => {
   wire = !wire;
-  wb.setAttribute("aria-pressed", wire);
   touch();
-};
-const onlyB = el("button", { textContent: "Only selected", title: "Show only the selection in the top, front and side views" });
-onlyB.setAttribute("aria-pressed", false);
-onlyB.onclick = () => {
+  return wire;
+});
+const onlyB = toggle({ textContent: "Only selected", title: "Show only the selection in the top, front and side views" }, false, () => {
   onlySel = !onlySel;
-  onlyB.setAttribute("aria-pressed", onlySel);
   overlay();
   say(onlySel ? "The side views show only what is selected." : "The side views show everything.");
-};
+  return onlySel;
+});
 const tools = el("div", { id: "tools" });
 tools.append(
   onlyB,

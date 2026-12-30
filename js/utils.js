@@ -7,7 +7,9 @@ const $ = (i) => document.getElementById(i),
   PI = Math.PI,
   cl = (v, a, b) => (v < a ? a : v > b ? b : v),
   copy = (o) => JSON.parse(JSON.stringify(o));
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255);
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255),
+  // the opposite: #rrggbb from three numbers
+  toHex = (c) => "#" + c.map((v) => Math.round(cl(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
 // ---------- noise ----------
 let sd = 7;
 const rnd = () =>

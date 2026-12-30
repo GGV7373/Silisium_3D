@@ -486,12 +486,11 @@ function flipMesh(k) {
       }),
     ints = (u) => new Int16Array(u.buffer.slice(u.byteOffset, u.byteOffset + (u.byteLength & ~1))),
     q = swap(ints(M.q), 3).map((v, i) => (i % 3 ? v : -v)),
-    s = M.skin;
-  let i = 1;
-  while (MESH["m" + i]) i++;
-  meshOf("m" + i, new Uint8Array(q.buffer), M.dim, 1, s && { ...s, t: null, u: new Uint8Array(swap(ints(s.u), 2).buffer), uv: swap(s.uv, 2) });
-  MESH["m" + i].flip = k;
-  return (M.flip = "m" + i);
+    s = M.skin,
+    id = freeId();
+  meshOf(id, new Uint8Array(q.buffer), M.dim, 1, s && { ...s, t: null, u: new Uint8Array(swap(ints(s.u), 2).buffer), uv: swap(s.uv, 2) });
+  MESH[id].flip = k;
+  return (M.flip = id);
 }
 // Copies of n seen in a mirror that stands at `at` on axis k: 0 sideways, 1 up, 2 depth.
 function mirrored(n, k, at) {

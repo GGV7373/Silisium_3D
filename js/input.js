@@ -171,9 +171,7 @@ function shootAt(e, v) {
   }
   h.o.fx.v = 1 + (S.o.length % 50);
   S.o.push(Object.assign(h.o, { g: t.g, gn: t.gn, l: t.l }));
-  commit();
-  panel();
-  touch();
+  settle();
   return true;
 }
 // Placing: the effects a follow the pointer over the picture until a click puts them there.
@@ -187,15 +185,14 @@ const PLACE = "Point in the picture and click to place it, or press Esc to leave
 // moves them so the middle of their bottom is at q, or back to where they were
 function placeTo(q) {
   const { a, p, b } = placing,
-    from = [(b[0][0] + b[1][0]) / 2, b[0][1], (b[0][2] + b[1][2]) / 2];
+    from = footOf(b);
   a.forEach((o, i) => (o.p = p[i].map((v, k) => (q ? cl(v + q[k] - from[k], -200, 200) : v))));
   touch();
 }
 function placeAt(e, v) {
   if (v == "f" || v == "s") {
     // these views do not show the depth, so it stays the same
-    const { b } = placing,
-      q = [(b[0][0] + b[1][0]) / 2, b[0][1], (b[0][2] + b[1][2]) / 2];
+    const q = footOf(placing.b);
     w2(e, v).forEach((x, i) => (q[AX[v][i]] = x));
     return placeTo(q);
   }

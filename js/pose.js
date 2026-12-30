@@ -206,11 +206,8 @@ async function changePose(n, buf) {
     S.o = S.o.filter((o) => !old.includes(o));
     S.o.splice(i, 0, ...now);
     sel = now[0].id;
-    ms.clear();
-    solo = false;
-    commit();
-    panel();
-    touch();
+    plainPick();
+    settle();
     say("The pose is changed.");
   } catch (e) {
     say(e.message);

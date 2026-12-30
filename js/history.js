@@ -97,6 +97,12 @@ function commit() {
   store();
   ui();
 }
+// after a finished change: an undo step, and everything drawn again
+const settle = () => {
+  commit();
+  panel();
+  touch();
+};
 const later = () => {
   clearTimeout(ht);
   ht = setTimeout(commit, 400);
@@ -157,6 +163,11 @@ function toLayer(a) {
     delete o.off;
   }
 }
+// forgets that several shapes, or one part of a group, are selected
+const plainPick = () => {
+  ms.clear();
+  solo = false;
+};
 const newG = () => Math.max(0, ...S.o.map((o) => o.g || 0)) + 1;
 function load(s) {
   S = s;
@@ -166,8 +177,7 @@ function load(s) {
   for (const o of S.o) o.l = layerOf(o).id;
   S.id = ++loads;
   placing = null;
-  ms.clear();
-  solo = false;
+  plainPick();
   // never lower, since undo can bring back a scene with higher ids
   nid = Math.max(nid - 1, ...S.o.map((o) => o.id)) + 1;
   sel = canPick()[0]?.id ?? null;
