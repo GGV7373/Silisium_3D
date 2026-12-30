@@ -357,7 +357,7 @@ const MAX_BEND = 10000; // triangles in a model that can be bent, so the sliders
 const canBend = (o) =>
   o.type != "fx" && o.type != "scat" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
 const isBent = (o) => !!(o.twist || o.curve) && canBend(o);
-// ponytail: only the 100 models used last are kept. A scene with more different bent
+// ponytail: only the 200 models used last are kept. A scene with more different bent
 // shapes than that makes them all again at every change, so raise it if that is slow.
 const MADE = new Map();
 // The model for the types in BUILT and for bent or twisted shapes, or null for all others. It is
@@ -417,7 +417,7 @@ function made(o) {
       D.r = Math.max(D.r, Math.hypot(p[i] * dim[0], p[i + 1], p[i + 2] * dim[2]));
   }
   MADE.set(key, D);
-  if (MADE.size > 100) MADE.delete(MADE.keys().next().value);
+  if (MADE.size > 200) MADE.delete(MADE.keys().next().value);
   return D;
 }
 // ---------- copies ----------
@@ -455,6 +455,13 @@ function mirrored(n, k, at) {
     if (o.twist) o.twist *= -1;
     if (o.curve) o.curve *= -1;
     if (o.mesh) o.mesh = flipMesh(o.mesh);
+    if (o.limb) {
+      // the left arm is the right one now
+      const side = (k) => k?.replace(/[lr]$/, (d, i, t) => (t[i - 1] != "." ? d : d == "l" ? "r" : "l"));
+      o.limb.k = side(o.limb.k);
+      if (o.limb.up) o.limb.up = side(o.limb.up);
+      o.limb.j[0] *= -1;
+    }
     if (o.melt) o.melt.of = mirrored(o.melt.of, 0, 0);
     delete o.glb; // the file has it the other way around
     return o;

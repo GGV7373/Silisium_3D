@@ -85,10 +85,12 @@ function record() {
   if (was.id != S.id || !S.cams.length || was.cams.length != S.cams.length) return;
   const old = new Map(was.o.map((o) => [o.id, o])),
     same = (a, b) => JSON.stringify(a) == JSON.stringify(b),
+    // someone who gets another age is changed at all the moments already, see changePerson()
+    other = new Set(S.o.filter((o) => o.who && !same(o.who, old.get(o.id)?.who)).map((o) => o.g)),
     // a new size or model may move the middle, but that is no movement
     moved = S.o.filter((o) => {
       const q = old.get(o.id);
-      return q && !same(stance(o), stance(q)) && (o.at || (same(o.s, q.s) && o.mesh == q.mesh));
+      return q && !other.has(o.g) && !same(stance(o), stance(q)) && (o.at || (same(o.s, q.s) && o.mesh == q.mesh));
     });
   if (!moved.length) return;
   let i = momentAt(when);
@@ -97,7 +99,9 @@ function record() {
     i = addMoment(when, viewAt(when));
   }
   // what stands still can be put somewhere else at the start
-  const now = moved.filter((o) => i || o.at);
+  const people = new Set(moved.filter((o) => o.limb && (i || o.at)).map((o) => o.g)),
+    // a person needs all the joints at the same moments
+    now = S.o.filter((o) => (moved.includes(o) && (i || o.at)) || (o.limb && people.has(o.g) && old.has(o.id)));
   if (!now.length) return;
   const T = filmTimes(),
     // pieces of a group that move share their stops, so all of them need a place there

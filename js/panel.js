@@ -740,6 +740,7 @@ function groupUI(F, n) {
       return b[1][i] - b[0][i];
     },
     largest = () => Math.max(...[0, 1, 2].map(size));
+  if (APP) personUI(F, n);
   F.append(h2("Position"));
   slider(F, "Sideways", -12, 12, 0.05, () => mid(0), (v) => move(n, v - mid(0), 0, 0));
   slider(F, "Bottom", -2, 10, 0.05, () => B()[0][1], (v) => move(n, 0, v - B()[0][1], 0));

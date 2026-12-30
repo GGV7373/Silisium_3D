@@ -26,7 +26,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [ ] **Add a 3d modeler in the app**, for making models from scratch, and for cutting, melting and simplifying (large)
 - [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
-- [ ] **Persons that can be animated**: hands, legs, head and more. The timeline for shapes and cameras is done (large)
+- [ ] **People that walk by themselves** from one place to another, and fingers that bend. The people editor is done (medium)
 - [ ] **Make a better renderer that is faster and has more settings** (large) 
 
 ## Mabye later, if there is time

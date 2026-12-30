@@ -391,6 +391,20 @@ A red number means that the selected shape has a place at that moment. Turn **Re
 before you change the scene without making a movement. Every moment is also a saved camera, so **Make video** is under
 **World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
 
+**People, in the Linux program.** Press **People** under the picture and choose a boy, a girl, or somebody young or old.
+Everything about them can be changed under **Shape**:
+
+- **Age** from 3 to 95 changes the size, the shape of the body and the hair. Old people stand a little bent
+- **Face and hair**, and the height and width
+- **Clothes**: people start in a plain grey suit, and you choose shirts, trousers, skirts and shoes yourself. The
+  suit is always there, so nobody is naked
+- **Pose, arms and legs**: choose a ready pose such as **Run** or **Sit**, then choose what to move, such as the left elbow. Clicking
+  an arm in the picture chooses it too
+
+To make somebody move, open **Animate**, turn on **Record movement** and choose another pose at each moment. Add
+**Walk, left foot** and **Walk, right foot** one after the other, and move the person a step each time, to make them walk.
+Pick the people as a whole when you move them. The website shows and renders them too, but cannot change their age or pose.
+
 **Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in
 front of it: a window, columns or a tree. You see them best in a dark room with
 the camera inside, and only in the finished picture and in the preview when you stop moving. They make the render slower.

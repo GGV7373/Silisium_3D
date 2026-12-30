@@ -723,6 +723,58 @@
       $("poseno").click();
       await wait(50);
     }
+    // people: the program has this in the panel, and here it is opened by hand
+    {
+      fresh(person(PEOPLE.Boy, 1, "Boy"));
+      sel = S.o[0].id;
+      const hips = S.o[0],
+        F = el("div", { id: "fp" }),
+        limb = (k) => S.o.find((o) => o.limb.k == k),
+        set = (name, v) => {
+          const i = [...F.querySelectorAll(".f")].find((q) => q.textContent.startsWith(name)).querySelector("input,select");
+          i.value = v;
+          (i.onchange || i.oninput)();
+        },
+        near = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 1e-5);
+      document.body.append(F);
+      personUI(F, S.o);
+      const small = bnds(S.o)[1][1];
+      set("Ready pose", "Wave");
+      set("Move", "arm.r");
+      F.replaceChildren();
+      personUI(F, S.o);
+      set("Forward", 30);
+      limb("hand.r").mat.a = "#123456";
+      const hand = limb("hand.r").p[1],
+        turn = poseOf(bodyOf(hips.who), 1, limb).rel["arm.r"];
+      check(hand > limb("chest").p[1], "the hand is not up when waving");
+      check(Math.abs(easyAngles(turn).rx - 30) < 1e-4, "the slider does not turn the arm: " + JSON.stringify(easyAngles(turn)));
+      set("Age", 40);
+      check(S.o[0] == hips && hips.who.age == 40 && bnds(S.o)[1][1] > small * 1.2, "the person does not grow");
+      check(Math.abs(bnds(S.o)[0][1]) < 5e-3, "the feet leave the floor: " + bnds(S.o)[0][1]);
+      check(near(poseOf(bodyOf(hips.who), 1, limb).rel["arm.r"], turn) && limb("hand.r").mat.a == "#123456", "the pose or a surface is lost");
+      check(limb("short.l") && smoothPeople(S.o).length < S.o.length, "the body is not smooth");
+      check(limbAt(limb("hips"), limb("short.l").p).limb.k != "chest", "the wrong piece is found");
+      set("Below", "gown");
+      check(limb("skirt") && !limb("short.l") && limb("hips") == hips, "the clothes do not change");
+      // on the timeline all the joints are kept, and then another age changes them all
+      S.cams = [];
+      commit();
+      showTime(true);
+      press("Add moment", $("time"));
+      press("Add moment", $("time"));
+      $("timerec").click();
+      posePerson(personIn(S.o), relOf(POSES.Cheer), true);
+      commit();
+      check(S.o.every((o) => o.at?.[0] && o.at[1]), "not all the joints are recorded");
+      changePerson(personIn(S.o), { age: 70 });
+      commit();
+      check(S.cams.length == 2 && S.o.every((o) => Object.keys(o.at).length == 2 && near(o.at[1].p, o.p)), "another age breaks the movement");
+      const kept = clean(JSON.parse(JSON.stringify(S))).o;
+      check(kept[0].who?.age == 70 && kept.every((o, i) => JSON.stringify(o.limb) == JSON.stringify(S.o[i].limb)), "a saved person is not a person any more");
+      showTime(false);
+      F.remove();
+    }
     // a video where a shape moves with the camera
     two();
     S.cams = [0, 1].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));

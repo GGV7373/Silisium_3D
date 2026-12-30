@@ -211,8 +211,8 @@ const dirOf = (az, al) => {
   return [Si(az) * C(al), Si(al), C(az) * C(al)];
 };
 // The shapes that rays can hit, as `o`. `tree` sorts them by place.
-function solids(a) {
-  const o = a.filter((o) => o.type != "fx" && !isScat(o) && (o.type != "mesh" || MESH[o.mesh])).map(objC);
+function solids(a, final) {
+  const o = smoothPeople(a, final).filter((o) => o.type != "fx" && !isScat(o) && (o.type != "mesh" || MESH[o.mesh])).map(objC);
   return { sets: [], o, tree: treeOf(o) };
 }
 // Boxes inside boxes, so a ray can skip most shapes, like the tree of a model in meshOf().
@@ -325,7 +325,7 @@ function comp(S, final) {
     .map(lampC);
   return {
     lamps,
-    ...solids(final ? S.o.filter((o) => !(o.unseen && o.light > 0)) : S.o),
+    ...solids(final ? S.o.filter((o) => !(o.unseen && o.light > 0)) : S.o, final),
     sets: scat.map((o) => setOf(o, all, final)).filter(Boolean),
     fx: more
       .filter((o) => o.type == "fx")

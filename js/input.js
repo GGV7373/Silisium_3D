@@ -156,7 +156,8 @@ function at(e, v) {
     // what the side views do not show cannot be pressed either
     r = aimRay(e, v, v != "p" && onlySel && n.length ? canPick().filter((o) => n.includes(o)) : canPick());
   findHit(...r);
-  return hI < 0 ? hitFx(...r, hT) : hO.id;
+  if (hI < 0) return hitFx(...r, hT);
+  return limbAt(S.o.find((o) => o.id == hO.id), [0, 1, 2].map((i) => r[i] + r[i + 3] * hT))?.id ?? hO.id;
 }
 // Bullet holes: while `shoot` is on, a click on a shape makes one. The hole joins the
 // group of the shape, so they move together. False if the click missed.

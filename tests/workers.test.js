@@ -4,7 +4,7 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "library", "effects", "scenes", "mesh", "comp", "land", "melt", "build", "scatter", "text", "cut", "detail", "wasm", "rust", "workers", "program", "render", "film", "history"];
+const files = ["utils", "library", "effects", "scenes", "mesh", "comp", "land", "melt", "build", "scatter", "text", "people", "cut", "detail", "wasm", "rust", "workers", "program", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
@@ -17,7 +17,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -300,6 +300,40 @@ const seen = (K, c) => {
   const o = { ...D.O("box", [0, 0, 0], [1, 1, 1], D.MATS.Neon) };
   o.at = { 0: D.stance(o), 1: { ...D.stance(o), p: [4, 0, 0] } };
   assert.equal(D.shapesAt([o], 0.5, [0, 0.5, 2.5])[0].p[0], 4);
+}
+// people: every choice gives whole bodies, and arms and legs keep their length while they move
+{
+  const opts = [["hair", D.HAIR], ["top", D.TOPS], ["low", D.LOWS], ["face", D.FACES], ["sex", { m: 1, f: 1 }]];
+  for (const age of [3, 8, 15, 30, 95])
+    for (const [k, opt] of opts)
+      for (const v of Object.keys(opt)) {
+        const a = D.person({ age, [k]: v }, 1, "x"),
+          names = a.map((o) => o.limb.k);
+        assert.equal(new Set(names).size, a.length, "two pieces with one name");
+        a.forEach((o, i) => {
+          assert(!i || names.indexOf(o.limb.up) < i && names.includes(o.limb.up), o.limb.k + " hangs on nothing");
+          assert([...o.p, ...o.s, o.rx, o.ry, o.rz].every(Number.isFinite) && Math.min(...o.s) > 0, o.limb.k + " is broken");
+        });
+      }
+  for (const n in D.PEOPLE) {
+    const a = D.person(D.PEOPLE[n], 1, n),
+      B = D.bodyOf(a[0].who),
+      up = D.piecesOf(B, { p: [2, 1, 0], R: [0, 0, 1, 0, 1, 0, -1, 0, 0], f: 1, rel: D.relOf(D.POSES.Cheer) }),
+      // where the joint of piece i is, on the piece itself and on the one it hangs on
+      R = (o) => D.objC(o).R,
+      at = (o, q) => o.p.map((v, k) => v + [0, 1, 2].reduce((s, m) => s + R(o)[k * 3 + m] * q[m], 0));
+    a.forEach((o, i) => (o.at = { 0: D.stance(o), 1: D.stance(up[i]) }));
+    const long = (l, x, y) => {
+      const p = l.find((o) => o.limb.k == x), q = l.find((o) => o.limb.k == y);
+      return Math.hypot(...at(p, p.limb.j.map((v, k) => v * p.s[k])).map((v, k) => v - at(q, q.limb.j.map((v, m) => v * q.s[m]))[k]));
+    };
+    for (const s of [0, 0.3, 0.5, 0.8, 1]) {
+      const now = D.shapesAt(a, s, [0, 1]);
+      for (const [x, y] of [["arm.l", "fore.l"], ["fore.r", "hand.r"], ["thigh.l", "shin.l"]])
+        assert(Math.abs(long(now, x, y) - long(a, x, y)) < 1e-6, `${n}: ${x} changes length at ${s}`);
+      if (s == 1) now.forEach((o, i) => assert(o.p.every((v, k) => Math.abs(v - up[i].p[k]) < 1e-6), n + " does not get to the pose"));
+    }
+  }
 }
 // motion blur: soft edges while the camera turns, off by default, and workers can do it
 {

@@ -246,6 +246,7 @@ function cleanShape(o, i) {
     ...(hx6(o.lc) ? { lc: o.lc } : {}),
     ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
     ...cleanAt(o.at),
+    ...cleanLimb(o),
     ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
     mat: cleanMat(o.mat || {}),
   };

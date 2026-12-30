@@ -127,8 +127,12 @@ function shapesAt(n, s, T) {
       cb = mid(B),
       RA = A.map(rotOf),
       RB = B.map(rotOf),
+      // people have joints, see people.js; the hips lead. With two in one group nobody knows whose arm it is
+      lead = a.filter((o) => o.limb && !o.limb.up),
+      body = lead.length == 1 && new Map(),
+      h = body ? a.indexOf(lead[0]) : 0,
       // the turn of the first piece is the turn of them all
-      all = mul3(RB[0], flip3(RA[0])),
+      all = mul3(RB[h], flip3(RA[h])),
       now = partTurn(all, t);
     a.forEach((o, i) => {
       const off = A[i].p.map((v, k) => v - ca[k]),
@@ -136,14 +140,33 @@ function shapesAt(n, s, T) {
         here = turn3(now, off),
         own = partTurn(mul3(flip3(mul3(all, RA[i])), RB[i]), t),
         lean = (k) => A[i][k] + (B[i][k] - A[i][k]) * t;
-      to.set(o, {
+      const q = {
         ...o,
         // the way of the middle, the turn around it, and what this piece does by itself
         p: here.map((v, k) => ca[k] + (cb[k] - ca[k]) * t + v + (B[i].p[k] - cb[k] - far[k]) * t),
         ...anglesOf(mul3(mul3(now, RA[i]), own)),
         twist: lean("twist"),
         curve: lean("curve"),
-      });
+      };
+      to.set(o, q);
+      if (!body || !o.limb) return;
+      const u = body.get(o.limb.up);
+      if (u) {
+        // it turns around its joint, so arms and legs keep their length
+        const j = o.limb.j.map((v, k) => v * o.s[k]),
+          [RP, RQ] = [RA[u.i], RB[u.i]],
+          r0 = mul3(flip3(RP), RA[i]),
+          R = mul3(u.R, mul3(r0, partTurn(mul3(flip3(r0), mul3(flip3(RQ), RB[i])), t))),
+          // where the joint is on the piece it hangs on
+          on = (P, R, U, V) => turn3(flip3(U), turn3(R, j).map((v, k) => P[i].p[k] + v - V[u.i].p[k])),
+          j0 = on(A, RA[i], RP, A),
+          j1 = on(B, RB[i], RQ, B),
+          w = turn3(u.R, j0.map((v, k) => v + (j1[k] - v) * t)),
+          e = turn3(R, j);
+        q.p = u.p.map((v, k) => v + w[k] - e[k]);
+        Object.assign(q, anglesOf(R));
+        body.set(o.limb.k, { i, p: q.p, R });
+      } else body.set(o.limb.k, { i, p: q.p, R: rotOf(q) });
     });
   }
   return n.map((o) => to.get(o) || o);

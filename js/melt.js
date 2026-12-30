@@ -101,7 +101,8 @@ function distOf(o) {
 }
 // The distance to all the shapes of a melt together. Small shapes get narrower joints, or
 // fingers would disappear into a body. The widest come first, so the smaller of two decides.
-function meltDist({ of, b, soft, own }) {
+function meltDist({ of, b, soft, own, body }) {
+  if (body) return bodyDist(body);
   const most = cl(soft, 0, 1) * 0.6 * Math.cbrt(b[0] * b[1] * b[2]),
     // grows above the usual softness, so the slider works all the way
     part = own ? 0.8 * Math.max(1, soft / 0.35) : Infinity,

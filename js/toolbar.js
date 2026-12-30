@@ -239,6 +239,8 @@ const ofKind = (k, b) => ((b.dataset.kind = k), b);
 // the pages of buttons under the picture
 const SETS = {
   Basic: basic,
+  // the website shows people that are in a scene, but only the program can make them
+  ...(APP ? { People: Object.keys(PEOPLE).map(personB) } : {}),
   "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
   Effects: [
     ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].map((k) => ofKind(FX[k].kind, fxB(k))),
