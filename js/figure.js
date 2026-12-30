@@ -146,11 +146,13 @@ function eachCorner(T, P) {
 const LOOKS = new Map(); // those that were made last
 // { key, stiff, soft }: the parts of person w as { k: the piece it belongs to, name, T, P, N, W, rest }. Most of the
 // head, hands and feet never bends. Those parts are in `stiff`, so they need not be made again for each pose
-function lookOf(w) {
-  const key = JSON.stringify([w.age, w.sex, w.tall, w.wide, w.grip, w.hair, w.top, w.low, w.shoe, w.face]);
+// `small` has the places in PLACES where underwear of one's own is worn, see drawUnderwear()
+function lookOf(w, small = "") {
+  const key = JSON.stringify([small, w.age, w.sex, w.tall, w.wide, w.grip, w.hair, w.top, w.low, w.shoe, w.face]);
   let L = LOOKS.get(key);
   if (L) return L;
   const b = tailor(w);
+  b.small = small;
   L = { key, stiff: b.stiff, soft: b.soft };
   drawSkin(b);
   drawHead(b);
@@ -219,22 +221,35 @@ function tightSuit({ D, skin, surface }) {
   return surface(suit.T, P);
 }
 // Above 0 where the sports top is on surface s: a round neck and wide straps
-const inTop = (s) => (i) => Math.min((s.up[i] - 0.42) * 4, (0.8 + 0.55 * s.R[i * 3] ** 2 - s.up[i]) * 4, -0.3 - s.arm[i]);
-// what a grown-up has on where no clothes are chosen
+// or with `small` only a band that a bra covers
+const inTop = (s, small) => (i) =>
+  small
+    ? Math.min((s.up[i] - 0.55) * 4, (s.R[i * 3 + 2] < 0 ? 0.68 : 0.57) * 4 - s.up[i] * 4, -0.3 - s.arm[i])
+    : Math.min((s.up[i] - 0.42) * 4, (0.8 + 0.55 * s.R[i * 3] ** 2 - s.up[i]) * 4, -0.3 - s.arm[i]);
+// Above 0 where small briefs are on surface s, which those of one's own cover
+const inBriefs = (s, low) => (i) => Math.min(s.R[i * 3 + 1] - low - 0.6 * Math.max(Math.abs(s.R[i * 3]) - 0.3, 0), low + 0.55 - s.R[i * 3 + 1]);
+// What a grown-up has on where no clothes are chosen. There is no body under it, so under underwear of one's own
+// it stays, but small and in the same color
 function drawUnderwear(b) {
   const { w, layer, bareTop, soft } = b,
     bareLegs = grown(w) && w.low == "none";
   if (!bareTop && !bareLegs) return;
-  const suit = tightSuit(b);
+  const suit = tightSuit(b),
+    small = bareLegs && b.small.includes("hips");
   if (bareTop) {
     drawTorso(b, suit);
     if (w.sex == "f") drawSportsTop(b, suit);
   }
-  if (bareLegs) layer(soft, "hips", "low", suit, (i) => Math.min(LEG.none - suit.leg[i], (WAIST - suit.up[i]) * 4), () => 0.04, true);
+  if (small) {
+    const middle = suit.T.filter((i) => Math.abs(suit.R[i * 3]) < 0.15),
+      inside = inBriefs(suit, Math.min(...middle.map((i) => suit.R[i * 3 + 1])));
+    layer(soft, "hips", "low", suit, inside, undefined, true);
+    layer(soft, "head", "skin", suit, (i) => Math.min(0.1 - inside(i), LEG.none + 0.04 - suit.leg[i], (WAIST - suit.up[i]) * 4), undefined, true);
+  } else if (bareLegs) layer(soft, "hips", "low", suit, (i) => Math.min(LEG.none - suit.leg[i], (WAIST - suit.up[i]) * 4), () => 0.04, true);
 }
 // the skin between the neck, the arms and the waist. There is none under the underwear
-function drawTorso({ w, D, skin, layer, seam, soft }, suit) {
-  const top = inTop(suit),
+function drawTorso({ w, D, skin, layer, seam, soft, small }, suit) {
+  const top = inTop(suit, small.includes("bust")),
     besideTop = w.sex == "f" ? (i) => 0.1 - top(i) : () => 9,
     shown = (i) => Math.min(0.9 - seam(i), (suit.up[i] - 0.14) * 4, besideTop(i)),
     // the same light as on the arms and neck where they meet
@@ -245,9 +260,10 @@ function drawTorso({ w, D, skin, layer, seam, soft }, suit) {
     });
   layer(soft, "head", "skin", { ...suit, N }, shown, (i) => -0.03 * Math.max(seam(i), 0), true);
 }
-function drawSportsTop({ layer, soft }, suit) {
+function drawSportsTop({ layer, soft, small }, suit) {
   const { T } = suit,
-    inside = (i) => inTop(suit)(i) > 0,
+    little = small.includes("bust"),
+    inside = (i) => inTop(suit, little)(i) > 0,
     whole = [],
     edge = [];
   for (let t = 0; t < T.length; t += 3) {
@@ -257,7 +273,7 @@ function drawSportsTop({ layer, soft }, suit) {
   }
   // smaller triangles along the edge make a rounder neck
   const s = finer(finer({ ...suit, T: edge }));
-  layer(soft, "chest", "top", { ...s, T: whole.concat(s.T) }, inTop(s), () => 0.05, true);
+  layer(soft, "chest", "top", { ...s, T: whole.concat(s.T) }, inTop(s, little), () => (little ? 0.02 : 0.05), true);
 }
 // the clothes that are chosen, and the suit of those who are not grown up
 function drawClothes({ w, D, V, surface, layer, bareTop, soft }) {
@@ -374,7 +390,8 @@ function smoothPeople(n) {
     for (const o of a) out.delete(o);
     const garments = n.filter((o) => o.g == hips.g && canWear(o));
     for (const o of garments) out.delete(o);
-    for (const o of onePerson(by, garments)) out.add(o);
+    // underwear is only shown on grown-ups
+    for (const o of onePerson(by, garments.filter((o) => grown(hips.who) || !isUnder(o)))) out.add(o);
   }
   return [...out];
 }
@@ -384,11 +401,12 @@ function onePerson(by, garments) {
     w = hips.who,
     { at } = formOf(w),
     { M, f } = standOf(hips, by),
-    look = lookOf(w),
+    worn = Object.fromEntries(garments.filter(isUnder).map((o) => [o.worn.fit.on, o])),
+    look = lookOf(w, Object.keys(worn).sort().join()),
     key = look.key + JSON.stringify([f, M]),
     hair = by.get("hair")?.mat || fullMat({ a: hairOf(w), gloss: 0.35 }),
     // the other parts look like the piece they belong to
-    mats = { hair, skirt: hips.mat, lips: fullMat({ a: lipsOf(w.skin), gloss: 0.35 }), lash: fullMat({ a: "#1c1614", gloss: 0.1 }) },
+    mats = { hair, skirt: hips.mat, lips: fullMat({ a: lipsOf(w.skin), gloss: 0.35 }), lash: fullMat({ a: "#1c1614", gloss: 0.1 }), ...(worn.bust && w.top == "none" && { top: worn.bust.mat }), ...(worn.hips && w.low == "none" && { low: worn.hips.mat }) },
     out = [],
     add = (o, more) => {
       const q = { ...o, ...more };

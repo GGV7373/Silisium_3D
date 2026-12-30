@@ -9,10 +9,10 @@ const MAX_WORN = 60000, // triangles
 const round4 = (v) => Math.round(v * 1e4) / 1e4;
 // all the triangles of the body and the suit, and where their points are
 let onBody;
-function bodyPoints(w, B) {
+function bodyPoints(w, B, V = formOf(w).V) {
   const D = bodyData();
   onBody ||= { T: [...D.parts.tights, ...D.parts.skin], ids: [...new Set([...D.parts.tights, ...D.parts.skin])] };
-  return bend(formOf(w).V.subarray(0, D.up.length * 3), D.W, B).P;
+  return bend(V.subarray(0, D.up.length * 3), D.W, B).P;
 }
 // evens out the numbers in a, `n` for each point, between points that share a side
 function blend(T, a, n, times) {
@@ -33,10 +33,27 @@ function blend(T, a, n, times) {
   }
   return a;
 }
+// Takes the wrinkles out of the cloth with points X. Its edges stay where they are, and every second step goes
+// back out, so it does not shrink
+function ironed(T, X) {
+  const sides = new Set(),
+    edge = new Set(),
+    n = X.length / 3;
+  for (let t = 0; t < T.length; t++) sides.add(T[t] * n + T[t % 3 == 2 ? t - 2 : t + 1]);
+  for (const k of sides) {
+    const [a, b] = [Math.floor(k / n), k % n];
+    if (!sides.has(b * n + a)) edge.add(a).add(b);
+  }
+  for (let k = 0; k < 60; k++) {
+    const to = blend(T, Float32Array.from(X), 3, 1),
+      f = k % 2 ? -1.04 : 1;
+    for (let i = 0; i < X.length; i++) if (!edge.has((i / 3) | 0)) X[i] += (to[i] - X[i]) * f;
+  }
+}
 // Ties garment o to the body: { T: its points, W: how much each piece moves them, rest: where they are on the
 // model, near and far: the four closest points of the body, and how much each counts }
 function tied(o) {
-  const { who, f, M, p, R, s, out = 0 } = o.worn,
+  const { who, f, M, p, R, s, out = 0, over = 0 } = o.worn,
     key = JSON.stringify([o.type, o.mesh, o.edge, o.turn, o.land, o.twist, o.curve, o.worn]);
   let Q = BINDS.get(key);
   if (Q) return Q;
@@ -55,7 +72,9 @@ function tied(o) {
     T[i] = ids.get(k);
   }
   const B = bonesOf(who, M, f),
-    P = bodyPoints(who, B),
+    // underwear lies on the skin as it is drawn, which is further in than the suit
+    close = isUnder(o),
+    P = bodyPoints(who, B, close ? tightSuit(tailor(who)).P : undefined),
     N = outOf(onBody.T, P),
     bones = bodyData().bones,
     size = formOf(who).u * f, // 1 in the model
@@ -68,12 +87,18 @@ function tied(o) {
     cell = size * 0.5,
     grid = new Map(),
     box = (a, b, c) => (a + 500) * 1e6 + (b + 500) * 1e3 + c + 500;
+  // the hands beside the hips do not pull at underwear
+  const { arm } = bodyData();
   for (const i of onBody.ids) {
+    if (close && arm[i] > 0.2) continue;
     const k = box(...[0, 1, 2].map((c) => Math.floor(P[i * 3 + c] / cell)));
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(i);
   }
-  const G = outOf(T, X);
+  const G = outOf(T, X),
+    push = new Float32Array(n * 3),
+    ways = new Float32Array(n * 3),
+    need = new Float32Array(n);
   for (let v = 0; v < n; v++) {
     const x = X.slice(v * 3, v * 3 + 3),
       at = x.map((q) => Math.floor(q / cell));
@@ -102,14 +127,35 @@ function tied(o) {
       for (let q = 0; q < 4; q++) W[v * m + bones[i * 8 + q]] += (g * bones[i * 8 + 4 + q]) / 255;
     });
     // What is inside the body comes out, and what lies deeper stays below the rest of the cloth
-    const [, i] = best[0],
-      nn = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]],
-      deep = dot3(sub3(x, [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), nn) / size,
-      skin = 0.06,
-      soft = 0.05,
-      to = deep < skin + soft ? skin + soft * Math.exp((deep - skin - soft) / soft) : deep;
-    for (let c = 0; c < 3; c++) X[v * 3 + c] += nn[c] * (to - deep + out) * size;
+    const nn = [0, 0, 0];
+    let deep = 0;
+    // of the closest points together, or the cloth gets wrinkles
+    best.forEach(([, i], k) => {
+      const g = far[v * 4 + k];
+      for (let c = 0; c < 3; c++) {
+        nn[c] += g * N[i * 3 + c];
+        deep += (g * N[i * 3 + c] * (x[c] - P[i * 3 + c])) / size;
+      }
+    });
+    const skin = close ? 0.015 : 0.06,
+      soft = close ? 0.015 : 0.05,
+      to = deep < skin + soft ? skin + soft * Math.exp((deep - skin - soft) / soft) : close ? skin + soft : deep;
+    for (let c = 0; c < 3; c++) push[v * 3 + c] = nn[c] * (to - deep + out + over) * size;
+    ways.set(nn, v * 3);
+    need[v] = (to - deep + out + over) * size;
   }
+  // neighbors move alike, or the cloth gets bumps
+  blend(T, push, 3, close ? 40 : 20);
+  // but what must come out of the body still does. A bra has room enough, and stays smooth
+  for (let times = o.worn.fit?.on == "bust" ? 0 : 4; times--; ) {
+    for (let v = 0; v < n; v++) {
+      const d = need[v] - dot3(push.subarray(v * 3, v * 3 + 3), ways.subarray(v * 3, v * 3 + 3));
+      if (need[v] > 0 && d > 0) for (let c = 0; c < 3; c++) push[v * 3 + c] += ways[v * 3 + c] * d;
+    }
+    blend(T, push, 3, 2);
+  }
+  push.forEach((v, i) => (X[i] += v));
+  if (close && !over) ironed(T, X);
   blend(T, W, m, 6);
   const rest = new Float32Array(n * 3);
   for (let v = 0; v < n; v++) {
@@ -180,6 +226,7 @@ function cleanWorn(q) {
       R: nine(q.R),
       s: v3(q.s, 1e-5, 200, 1),
       ...(q.out ? { out: num(q.out, 0, 2, 0) } : {}),
+      ...(q.over ? { over: num(q.over, 0, 0.5, 0) } : {}),
       ...(q.raw && q.fit
         ? {
             raw: { p: v3(q.raw.p, -200, 200, 0), R: nine(q.raw.R), s: v3(q.raw.s, 1e-5, 200, 1) },
@@ -206,13 +253,27 @@ const PLACES = {
   hat: ["On top of the head", (D, i) => D.up[i] > 1.25 && D.arm[i] < 0, 0],
   head: ["Around the head", (D, i) => D.up[i] > 1.25 && D.arm[i] < 0, 0],
   feet: ["Feet", (D, i) => D.leg[i] > 1.85, 2],
+  // underwear, only for grown-ups. It is as wide as the body there, however high it is
+  bust: ["Bra", (D, i) => D.up[i] > 0.4 && D.up[i] < 0.75 && D.arm[i] < -0.5, 0],
+  hips: ["Hips", (D, i) => D.arm[i] < 0 && D.up[i] < 0.2 && D.leg[i] < 0.4, 0],
 };
+const isUnder = (o) => /^(bust|hips)$/.test(o.worn?.fit?.on);
+// how high the front of a bra is, or the lowest point between the legs, for the points P
+function levelOf(on, P) {
+  const wide = Math.max(...P.map((p) => Math.abs(p[0]))),
+    front = Math.min(...P.map((p) => p[2]));
+  if (on == "hips") return Math.min(...P.filter((p) => Math.abs(p[0]) < wide * 0.06).map((p) => p[1]));
+  const a = P.filter((p) => p[2] < front * 0.96);
+  return a.reduce((s, p) => s + p[1], 0) / a.length;
+}
 // The place that a model is for, from its name, or else from how wide and deep it is
 const WORDS = [
+  ["bust", /\bbh\b|\bbra\b|bralette/i],
+  ["hips", /boxer|brief|truse|underpants|trunks/i],
   ["head", /helmet|hood\b|mask|glasses|goggle|wig|scarf/i],
   ["hat", /hat\b|cap\b|beanie|crown|beret/i],
   ["feet", /shoe|boot|sneaker|sock|sandal|slipper/i],
-  ["low", /pant|trouser|jean|short|skirt|legging/i],
+  ["low", /pant|trouser|jean|shorts\b|skirt|legging/i],
   ["all", /dress|suit|robe|gown|coat|overall|costume|armou?r|kimono/i],
   ["top", /shirt|jacket|top\b|hoodie|sweater|jumper|vest|blouse|tee\b/i],
 ];
@@ -236,6 +297,17 @@ const pointsOf = (n) =>
     for (let i = 0; i < P.length; i += step) out.push(turn3(R, [0, 1, 2].map((k) => P[i + k] * o.s[k])).map((v, k) => v + o.p[k]));
     return out;
   });
+// How much larger the points X, with the box own, must be to go around the body P: at the waist for what is worn
+// below, and else at the chest, from front to back, where sleeves do not count. For other places it is not known
+function girthOf(on, D, P, X, own) {
+  if (!/^(top|low|all)$/.test(on)) return 1 / 0;
+  const low = on == "low",
+    c = low ? 0 : 2,
+    from = own[1][1] - (own[1][1] - own[0][1]) * (low ? 0.15 : 0.5),
+    wide = (a) => a.reduce((m, v) => Math.max(m, v), -1e9) - a.reduce((m, v) => Math.min(m, v), 1e9),
+    body = onBody.ids.filter((i) => D.arm[i] < 0 && (low ? D.up[i] > 0.1 && D.up[i] < 0.22 : D.up[i] > 0.3 && D.up[i] < 0.9));
+  return wide(body.map((i) => P[i * 3 + c])) / (wide(X.filter((p) => p[1] > from).map((p) => p[c])) || 1);
+}
 // Puts the garment a in its place on the person, from `raw`, how it was, and `fit`, the choices. The person can
 // stand in any pose: the garment is tied to a body that stands straight, with the arms where its sleeves are
 function refit(a, hips) {
@@ -267,25 +339,44 @@ function refit(a, hips) {
   let { M, f } = stand(8);
   const P = bodyPoints(who, bonesOf(who, M, f)),
     D = bodyData(),
-    body = box(onBody.ids.filter((i) => on(D, i)).map((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])),
+    there = onBody.ids.filter((i) => on(D, i)).map((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]),
+    body = box(there),
     X = pointsOf(n),
     own = box(X),
-    big = ((body[1][side] - body[0][side]) / (own[1][side] - own[0][side] || 1)) * 1.04 * fit.size,
+    high = (body[1][side] - body[0][side]) / (own[1][side] - own[0][side] || 1),
+    girth = girthOf(fit.on, D, P, X, own),
+    // shorts, a crop top or a short dress are not made longer: they are as wide as the body
+    short = high > girth * 1.5,
+    big = (short ? girth : high) * 1.04 * fit.size,
     from = midB(own),
     to = midB(body).map((v, i) => v + [fit.side, fit.up, -fit.ahead][i]),
     put = (p) => p.map((v, i) => to[i] + (v - from[i]) * big);
   // a hat stands on the head, a little down on it
   if (fit.on == "hat") to[1] = body[0][1] + (body[1][1] - body[0][1]) * 0.7 + ((own[1][1] - own[0][1]) * big) / 2 + fit.up;
+  if (short) to[1] = body[1][1] + 0.02 * (body[1][1] - body[0][1]) - ((own[1][1] - own[0][1]) * big) / 2 + fit.up;
+  if (isUnder(a[0])) {
+    const mid = (Q, [lo, hi]) => Q.map((p) => p.map((v, c) => v - (c == 1 ? 0 : (lo[c] + hi[c]) / 2)));
+    to[1] = levelOf(fit.on, mid(there, body)) + (from[1] - levelOf(fit.on, mid(X, own))) * big + fit.up;
+  }
   if (fit.on == "top" || fit.on == "all") {
     // the ends of the sleeves tell how the arms were when it was made
     const { at } = formOf(who),
       s = sub3(at["arm.l"].J, at.hips.c),
       Y = X.map(put),
       wide = Math.max(...box(Y).map((v) => Math.abs(v[0])));
-    if (wide > Math.abs(s[0]) * 1.5) {
-      const ends = Y.filter((p) => Math.abs(p[0]) > wide * 0.88),
-        y = ends.reduce((q, p) => q + p[1], 0) / ends.length;
-      ({ M, f } = stand(cl((Math.atan2(wide * 0.94 - Math.abs(s[0]), s[1] - y) * 180) / PI, 6, 120)));
+    if (wide > Math.abs(s[0]) * 1.35) {
+      // from the shoulder to the middle of the end of the sleeve, a little closer each time
+      const S = Y.map((p) => [Math.abs(p[0]) - Math.abs(s[0]), p[1] - s[1]]).filter((p) => p[0] > Math.abs(s[0]) * 0.1);
+      let deg = 45;
+      for (let k = 0; k < 6; k++) {
+        const a = (deg * PI) / 180,
+          along = S.map(([x, y]) => x * Math.sin(a) - y * Math.cos(a)),
+          far = along.reduce((m, v) => Math.max(m, v), 0) * 0.9,
+          ends = S.filter((_, i) => along[i] > far),
+          [x, y] = [0, 1].map((c) => ends.reduce((q, p) => q + p[c], 0) / (ends.length || 1));
+        if (ends.length) deg = cl((Math.atan2(x, -y) * 180) / PI, 6, 120);
+      }
+      ({ M, f } = stand(deg));
     }
   }
   a.forEach((o, i) => {
@@ -298,12 +389,14 @@ function putOn(n, hips, on = guessPlace(n)) {
   if (n.reduce((s, o) => s + trisIn(o), 0) > MAX_WORN) return say(`Clothes can have at most ${MAX_WORN.toLocaleString("en")} triangles. Use Simplify under Shape first.`);
   const by = byPiece(limbsOf(hips));
   if (!BODY.pieces.every((k) => by.has(k))) return say("Something is missing on this person, so they cannot wear it.");
+  if (/^(bust|hips)$/.test(on) && !grown(hips.who)) return say("Underwear is only for grown-ups. Everybody younger wears the suit.");
   const { M, f } = standOf(hips, by),
     T = flip3(rotOf(hips)),
     c = midB(bnds(n)),
     name = ((n.length > 1 && n[0].gn) || n[0].n || nameOf(n[0])).slice(0, 30),
-    set = Math.max(0, ...S.o.map((o) => o.worn?.set || 0)) + 1;
-  for (const o of n) {
+    set = Math.max(0, ...S.o.map((o) => o.worn?.set || 0)) + 1,
+    layers = /^(top|low|all)$/.test(on) ? Math.min(3, new Set(wornBy(hips).map((o) => o.worn.set)).size) : 0;
+  n.forEach((o, i) => {
     delete o.at;
     o.worn = {
       n: name,
@@ -314,10 +407,14 @@ function putOn(n, hips, on = guessPlace(n)) {
       p: turn3(T, sub3(o.p, hips.p)).map(round4),
       R: mul3(T, rotOf(o)).map(round4),
       s: [...o.s],
+      // so what is worn below does not show through
+      ...({ bust: { out: 0.08 }, hips: { out: 0.01 } }[on] || {}),
+      // edges and waistbands come after the cloth in the file, and lie on top of it. So do clothes on those below
+      ...(i || layers ? { over: Math.min(i, 4) * 0.012 + layers * 0.1 } : {}),
       ...(on ? { raw: { p: sub3(o.p, c), R: rotOf(o), s: [...o.s] }, fit: { on, size: 1, side: 0, up: 0, ahead: 0, turn: 0, tip: 0 } } : {}),
     };
     Object.assign(o, { g: hips.g, gn: hips.gn, l: hips.l });
-  }
+  });
   if (on) refit(n, hips);
   plainPick();
   sel = hips.id;

@@ -17,7 +17,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { ACTS, BODY, bodyData, bodyShape, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, bodyData, bodyShape, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -336,6 +336,16 @@ const seen = (K, c) => {
           assert.equal(has("chest", "#dedbd4"), sex == "f", "wrong underwear on top");
         }
       }
+  }
+  // underwear finds its place by its name, and is never shown on somebody younger than 18
+  for (const [n, on] of [["bh-sport-y-rygg", "bust"], ["boxer-herre", "hips"], ["truse-lav", "hips"], ["red-shirt", "top"], ["shorts", "low"], ["short-dress", "all"], ["short-sleeve-shirt", "top"]]) assert.equal(D.guessPlace([{ n }]), on, n);
+  for (const age of [3, 17, 18, 40]) {
+    const a = D.person({ age }, 1, "x"),
+      { M, f } = D.standOf(a[0], D.byPiece(a)),
+      cloth = (on) => ({ ...a[0], limb: undefined, who: undefined, id: 999, type: "box", p: [...a[0].p], s: [0.2, 0.1, 0.2], worn: { n: "x", set: 1, who: a[0].who, f, M, p: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], s: [0.2, 0.1, 0.2], fit: { on } } }),
+      shown = (on) => D.smoothPeople([...a, cloth(on)]).some((o) => o.id == 999);
+    assert(shown("low"), "clothes are gone at " + age);
+    for (const on of ["bust", "hips"]) assert.equal(shown(on), age >= 18, "underwear at " + age);
   }
   // movements: walking gets somewhere, the feet stay on the floor, and it does not matter how one gets to a second
   for (const k in D.ACTS) {

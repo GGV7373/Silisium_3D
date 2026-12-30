@@ -40,6 +40,7 @@ Any 3D program works. In [Blender](https://www.blender.org), which is free:
 
 - **A good name.** The name tells where it belongs: *hat, cap, crown* go on top of the head. *Helmet, mask, glasses, scarf*
   go around it. *Shirt, jacket, sweater, hoodie* go on the upper body, *trousers, jeans, shorts, skirt* on the lower,
+  *boxer, brief, truse* on the hips, *bra, bh* on the chest,
   *dress, coat, suit, costume* on all of it, and *shoes, boots, socks* on the feet. Without such a word, the shape decides.
 - **Standing up, and facing the same way as the body you saved.**
 - **Sleeves on both sides, at the same angle.** They can point down, out or anything between. The app sees where they are.
@@ -56,5 +57,8 @@ a video the colors can change too, see **Change colors** in the [guide](guide.md
 ## Good to know
 
 - Clothes follow the body. They do not swing or fall like real cloth, and a skirt does not fold when somebody sits.
+- Shorts, crop tops and short dresses keep their length. Anything else is made as long as its part of the body.
+- What is put on last lies on top. Put on the trousers last to tuck in the shirt.
 - Put shoes, trousers and shirts on as separate garments, so each finds its own place.
+- Bras, briefs and boxers are only for grown-ups. Everybody younger keeps the suit.
 - Only use models that you have made, or that you are allowed to use.
