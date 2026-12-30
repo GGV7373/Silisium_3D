@@ -530,7 +530,7 @@
     check(glc.width >= ov.width * (dense ? 2 / Math.min(devicePixelRatio, 2) : 1) - 1, "the moving preview has too few pixels");
     check(!noCrew, "the workers do not draw the still preview");
     // the graphics card is lost for a moment
-    const lose = glc.getContext("webgl2").getExtension("WEBGL_lose_context");
+    const lose = glc.getContext("webgl2")?.getExtension("WEBGL_lose_context");
     if (lose) {
       lose.loseContext();
       check(await until(() => !GLS.ok && !$("nogl").hidden), "nothing tells that the graphics card is lost");
