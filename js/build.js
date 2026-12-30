@@ -485,7 +485,7 @@ function arranged(n, B, { ring, num, gap, axis, r, turn }) {
 function holeAt(ray) {
   if (!findHit(...ray) || hI < 0 || hO.copy) return null;
   const { id } = hO,
-    r = cl(Math.sqrt(K.b[hI * 4 + 3]) * 0.12, 0.04, 0.3),
+    r = cl(Math.sqrt(hO.br) * 0.12, 0.04, 0.3),
     o = fxObj("hole"),
     // out of the surface, on the side that was hit
     side = hx * ray[3] + hy * ray[4] + hz * ray[5] > 0 ? -1 : 1,

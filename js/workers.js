@@ -2,107 +2,34 @@
 // ---------- workers: the final render on all processor cores ----------
 // Browsers refuse to load worker files when the page is opened from a folder, so
 // the worker is put together from the functions that are already on this page.
-// If the ray tracer starts to use a new function or variable, add its name here.
+// If rustWork() or takeJob() start to use a new function or variable, add its name here.
 // tests/workers.test.js fails if one is missing.
 const workerCode = () => {
-  const fns = {
-      cl,
-      hyp,
-      noise,
-      fbm,
-      sky,
-      tsd,
-      loc,
-      meshHit,
-      nmRead,
-      meets,
-      hit,
-      toRust,
-      modelToRust,
-      sceneToRust,
-      newRust,
-      startRust,
-      camNumbers,
-      rustWork,
-      takeJob,
-      strike,
-      among,
-      veil,
-      shade,
-      fan,
-      shadow,
-      smear,
-      texel,
-      tex,
-      thread,
-      stamp,
-      height,
-      bump,
-      haze,
-      shine,
-      trace,
-      toB,
-      dot,
-      across,
-      dice,
-      puddle,
-      beams,
-      under,
-      foam,
-      ray,
-      between,
-      eye,
-      rows,
-      crisp,
-    },
-    data = { WASM, RUST_LISTS, TS, LS, CLOTH, E, pl, SUB, PN, SOFT, GLOW, HARD, BUBBLE };
+  const fns = { toRust, modelToRust, sceneToRust, newRust, camNumbers, rustWork, takeJob },
+    data = { WASM, RUST_LISTS, TS, LS };
   return [
     '"use strict";',
-    "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128), near = new Int32Array(1024), nearC = new Int32Array(4096), stack = new Int32Array(64);",
-    "let RS = null, RM = null, SENT = new WeakMap(), sent = 0, J, G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hO, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, ux, uy, uz, gw = 0, al = 1, farOff = 1e9, afar = false;",
+    "let RM = null, SENT, sent = 0, J;",
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
-    `const work = ${work};`,
-    `${eachMesh}`,
-    `const unpack = ${unpack};`,
-    "startRust();",
-    "onmessage = (e) => { const m = e.data; takeJob(m); if (m.y1 == null) return; const { data: d, hot } = (RS ? rustWork : work)(J, m.y0, m.y1); postMessage({ y0: m.y0, d, hot }, [d.buffer, hot.buffer]); };",
+    "const RS = newRust();",
+    "onmessage = (e) => { const m = e.data; takeJob(m); if (m.y1 == null) return; const { data: d, hot } = rustWork(J, m.y0, m.y1); postMessage({ y0: m.y0, d, hot }, [d.buffer, hot.buffer]); };",
   ].join("\n");
 };
 // What a worker does with a message: a new job, or the scene of the next frame
 function takeJob(m) {
   if (m.G) {
     J = { ...m, K: null };
-    G = J.G;
-    if (RS) {
-      toRust(G);
-      RS.noise();
-      J.meshes?.forEach(modelToRust);
-      J.meshes = null;
-      RS.keep();
-    }
+    toRust(m.G);
+    RS.noise();
+    J.meshes?.forEach(modelToRust);
+    J.meshes = null;
+    RS.keep();
   }
   if (!m.K) return;
-  if (!RS) return void (J.K = unpack(m.K, J.meshes));
   RS.frame();
   SENT = new WeakMap();
   sceneToRust(m.K, 0);
-}
-// Draws lines y0 to y1 of job J; runs inside the worker. J.cs has a camera for each
-// frame, and the lines count on from one frame to the next.
-function work(J, y0, y1) {
-  const { W, H, cs, sharp, aa } = J,
-    f = Math.floor(y0 / H),
-    c = cs[f],
-    d = new Uint8ClampedArray(W * (y1 - y0) * 4),
-    im = { data: d, top: y0 - f * H, hot: new Uint8Array(W * (y1 - y0)) },
-    cen = new Map();
-  y0 -= f * H;
-  y1 -= f * H;
-  ({ K, MD } = J);
-  if (sharp) for (let y = y0; y < y1; y++) crisp(im, W, H, c, y, cen, aa);
-  else rows(im, W, H, c, y0, y1, aa);
-  return im;
 }
 // K with f(model) in place of every model
 function eachMesh(K, f) {

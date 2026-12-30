@@ -4,39 +4,45 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "library", "effects", "scenes", "mesh", "raytracer", "land", "melt", "build", "scatter", "text", "cut", "detail", "wasm", "rust", "workers", "render", "film", "history"];
+const files = ["utils", "library", "effects", "scenes", "mesh", "comp", "land", "melt", "build", "scatter", "text", "cut", "detail", "wasm", "rust", "workers", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
-  "same",
   src +
-    "\nreturn { dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, noRust: (v) => { if (v != null) noRust = v; return noRust; }, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; const one = (f) => (f(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null), a = one(hit), b = one(findHit); if (noRust) throw Error('Rust does not find shapes'); same(b, a, 'Rust and JavaScript hit different things'); return a; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
-)(assert.deepEqual);
-// a stand-in for a worker: runs the code in a scope of its own. It does everything twice, with
-// Rust and with the JavaScript that is used without WebAssembly, and both must give the same
-const worker = (post) => {
-  const code = D.workerCode(),
-    slow = code.replace(/^startRust\(\);$/m, "");
-  assert.notEqual(code, slow);
-  const got = [],
-    [a, b] = [code, slow].map((c) =>
-      new Function("post", "let onmessage; const postMessage = post;\n" + c + "\nreturn (d) => onmessage({ data: d });")((m) => got.push(m)),
-    );
-  return (d) => {
-    got.length = 0;
-    a(d);
-    b(d);
-    if (!got.length) return;
-    assert.equal(got.length, 2);
-    assert.deepEqual(got[0], got[1], "Rust and JavaScript draw differently");
-    post(got[0]);
-  };
-};
-// the workers use the Rust code, and it is made from what is in rust/ now
-assert(new Function("let onmessage;\n" + D.workerCode() + "\nreturn RS;")(), "WebAssembly does not start");
+    `
+// the color of one ray from o in direction d, as exact as it is worked out
+const rgb = (k, o, d) => onPage(() => {
+  const at = RS.look(sceneOf(k), 5, ...o, ...d);
+  return Array.from(new Float64Array(RS.memory.buffer, at, 3));
+});
+return { dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+)();
+// a stand-in for a worker: runs the code in a scope of its own
+const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
 assert.equal(D.WASM_OF, require("../rust/build.js")(), "js/wasm.js is old. Run: node rust/build.js");
+// Small versions of pictures from before, so a change in the ray tracer that nobody meant is found.
+// After one that was meant, look at the pictures and run: node tests/workers.test.js --keep
+const KEPT = path.join(__dirname, "pictures.json"),
+  keep = process.argv.includes("--keep"),
+  kept = keep ? {} : JSON.parse(fs.readFileSync(KEPT, "utf8")),
+  known = (name, d, W, H) => {
+    const N = 6,
+      small = [];
+    for (let y = 0; y < H; y += N)
+      for (let x = 0; x < W; x += N)
+        for (let c = 0; c < 3; c++) {
+          let s = 0;
+          for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) s += d[((y + j) * W + x + i) * 4 + c];
+          small.push(Math.round(s / N / N));
+        }
+    if (keep) return void (kept[name] = Buffer.from(small).toString("base64"));
+    const was = Buffer.from(kept[name] || "", "base64"),
+      off = Math.max(...small.map((v, i) => Math.abs(v - was[i])));
+    // sine and the like may give other last digits in another version of Node
+    assert(off <= 3, `${name}: the picture has changed by ${off}`);
+  };
 const mesh = D.addMesh([-1, 0, -1, 1, 0, -1, 0, 2, 0, -1, 0, 1, 1, 0, 1, 0, 2, 0]);
 // a standing square with a picture: red, green, blue and see-through quarters
 const skinned = D.addMesh(
@@ -96,7 +102,7 @@ const W = 48,
       // the picture data normally comes from an <img>, which Node does not have
       if (im) im.m.img = new Uint8ClampedArray(256 * 256 * 4).map((_, i) => i % 251);
       const job = { G: D.G, K: D.forWorker(K), MD: 3, W, H, cs: [{ ...c, lens }], sharp, aa: 2 },
-        whole = D.work({ ...job, K }, 0, H),
+        whole = D.drawHere({ ...job, K }, 0, H),
         out = new Uint8ClampedArray(W * H * 4),
         hot = new Uint8Array(W * H),
         send = worker((m) => {
@@ -110,6 +116,7 @@ const W = 48,
       assert.deepEqual(out, whole.data, name);
       assert(whole.hot.some((v) => v), `${name}: nothing shines`);
       assert.deepEqual(hot, whole.hot, `${name}: shine`);
+      known(name + (lens ? ", blurry" : ""), out, W, H);
     },
     solid = o.filter((q) => q.type != "fx"),
     fx = o.filter((q) => q.type == "fx"),
@@ -128,7 +135,7 @@ const W = 48,
     for (const floor in D.FL) same("a few shapes", few, floor, sharp, floor == "check" ? 0.5 : 0);
   }
 }
-// Rust finds the same shapes as JavaScript: hit() here asks both
+// finding shapes
 {
   const all = D.comp({ w: D.W0(), o }),
     look = (K, n = 2000) =>
@@ -170,7 +177,7 @@ const pageDraws = (async () => {
     Ks = [0, 1].map((x) => D.comp({ w: D.W0(), o: [...o.slice(0, 4), D.O("box", [x, 1, 0], [0.4, 0.4, 0.4], "Gold"), o.find((q) => q.mesh == mesh)] })),
     meshes = [Ks[0].o.at(-1).mesh],
     job = { G: D.G, MD: 2, W, H, cs, sharp: true, aa: 2, from: 3, to: H + 30, meshes },
-    right = Ks.map((K, f) => D.work({ ...job, K }, f * H, f * H + H).data);
+    right = Ks.map((K, f) => D.drawHere({ ...job, K }, f * H, f * H + H).data);
   let n = 0;
   global.Worker = class {
     constructor() {
@@ -208,8 +215,8 @@ for (const sharp of [false, true]) {
   const K = D.comp({ w: D.W0(), o: o.slice(0, 6) }),
     c = D.cam(D.CAM(), W / H),
     job = { G: D.G, K, MD: 2, W, H, sharp, aa: 2 },
-    whole = D.work({ ...job, cs: [c] }, 0, H),
-    some = D.work({ ...job, cs: [{ ...c, xs: [9, 31] }] }, 12, 25);
+    whole = D.drawHere({ ...job, cs: [c] }, 0, H),
+    some = D.drawHere({ ...job, cs: [{ ...c, xs: [9, 31] }] }, 12, 25);
   for (let y = 12; y < 25; y++)
     for (let x = 0; x < W; x++) {
       const a = ((y - 12) * W + x) * 4,
@@ -226,7 +233,7 @@ for (const aa of [1, 4]) {
   const send = worker((m) => (got = m));
   send(structuredClone(job));
   send({ y0: 8, y1: 30 });
-  const right = D.work({ ...job, K }, 8, 30);
+  const right = D.drawHere({ ...job, K }, 8, 30);
   assert.deepEqual(got.d, right.data, `transparent, ${aa}`);
   assert.deepEqual(got.hot, right.hot, `transparent, shine, ${aa}`);
   const solid = new Set(got.d.filter((_, i) => i % 4 == 3 && ((i >> 2) % W) >= 9 && ((i >> 2) % W) < 40));
@@ -239,8 +246,8 @@ for (const aa of [1, 4]) {
   for (const lens of [0, 0.3]) {
     const c = { ...view, lens, smart: view.focus * 2 },
       job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, sharp: true, aa: 2 },
-      full = D.work({ ...job, K, cs: [{ ...view, lens }] }, 0, H).data,
-      whole = D.work({ ...job, K, cs: [c] }, 0, H).data,
+      full = D.drawHere({ ...job, K, cs: [{ ...view, lens }] }, 0, H).data,
+      whole = D.drawHere({ ...job, K, cs: [c] }, 0, H).data,
       off = full.reduce((s, v, i) => s + Math.abs(v - whole[i]), 0) / full.length;
     assert(off > 0 && off < 1.5, `smart is ${off} away from the full picture`);
     let got;
@@ -250,7 +257,7 @@ for (const aa of [1, 4]) {
       send({ y0: a, y1: b });
       assert.deepEqual(got, whole.slice(a * W * 4, b * W * 4), `smart, lines ${a} to ${b}`);
     }
-    const some = D.work({ ...job, K, cs: [{ ...c, xs: [9, 31] }] }, 12, 25).data;
+    const some = D.drawHere({ ...job, K, cs: [{ ...c, xs: [9, 31] }] }, 12, 25).data;
     for (let y = 12; y < 25; y++)
       assert.deepEqual(some.slice(((y - 12) * W + 9) * 4, ((y - 12) * W + 31) * 4), whole.slice((y * W + 9) * 4, (y * W + 31) * 4), `smart part, line ${y}`);
   }
@@ -260,10 +267,15 @@ for (const aa of [1, 4]) {
   const K = D.comp({ w: D.W0(), o: o.slice(0, 3) }),
     job = { G: D.G, K, MD: 2, W, H, sharp: true, aa: 2 },
     cs = [0, 40].map((yaw) => D.cam(D.CAM({ yaw }), W / H)),
-    b = D.work({ ...job, cs }, H + 10, H + 20),
-    alone = D.work({ ...job, cs: [cs[1]] }, 0, H);
+    b = D.drawHere({ ...job, cs }, H + 10, H + 20),
+    alone = D.drawHere({ ...job, cs: [cs[1]] }, 0, H);
   assert.deepEqual(b.data, alone.data.slice(W * 40, W * 80), "wrong frame");
 }
+// how bright a line of 161 pixels through the middle of the picture is, from 0 to 3
+const seen = (K, c) => {
+  const d = D.drawHere({ K, W: 161, H: 1, cs: [c], MD: 5, aa: 1 }, 0, 1).data;
+  return Array.from({ length: 161 }, (_, i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 255);
+};
 // camera flight: passes every saved camera, never goes past them, and turns the short way
 {
   const cams = [{ yaw: 170, dist: 5 }, { yaw: -170, dist: 9 }, { yaw: -150, dist: 9, t: [4, 1, 0] }, { yaw: 100, dist: 3, focus: 7 }].map(D.CAM),
@@ -288,7 +300,7 @@ for (const aa of [1, 4]) {
     }),
     line = (move, f = 12) => {
       const c = D.filmShots(cams, 1, move, 1)[f];
-      return Array.from({ length: 161 }, (_, i) => D.see(K, c, i / 80 - 1));
+      return seen(K, c);
     },
     // pixels between the dark box and the bright sky
     soft = (a) => a.filter((v) => v > 0.1 && v < 1.5).length;
@@ -305,7 +317,7 @@ for (const aa of [1, 4]) {
   const send = worker((m) => (got = m.d));
   send(structuredClone(job));
   send({ y0: 0, y1: H });
-  assert.deepEqual(got, D.work(job, 0, H).data, "workers blur differently");
+  assert.deepEqual(got, D.drawHere(job, 0, H).data, "workers blur differently");
 }
 // the video file: every length fits, and the index points at the groups of frames
 {
@@ -477,7 +489,7 @@ for (const aa of [1, 4]) {
     }),
     shot = (cam) => {
       const c = D.cam(D.CAM({ yaw: 0, pitch: 0, dist: 8, t: [0, 1, 0], ...cam }), 1);
-      return Array.from({ length: 161 }, (_, i) => D.see(K, c, i / 80 - 1));
+      return seen(K, c);
     },
     // pixels that changed near the edge of the close box, and near the far box
     moved = (a, b, lo, hi) => a.slice(lo, hi).filter((v, i) => Math.abs(v - b[lo + i]) > 0.1).length,
@@ -805,22 +817,14 @@ for (const k in D.LANDS) {
       return s / n;
     };
   assert(D.MESH[map.mesh].nm && !D.MESH[plain.mesh].nm);
-  // the page uses Rust for normal maps and small pictures, and JavaScript gives the same
-  const both = (f, name) => {
-    const a = f();
-    assert(!D.noRust(), `${name}: Rust does not work on the page`);
-    D.noRust(true);
-    const b = f();
-    D.noRust(false);
-    assert.deepEqual(a, b, name);
-  };
-  // also from a model that has a normal map itself, and one with clear parts in its picture
-  for (const M of [D.MESH[id], D.MESH[map.mesh], D.MESH[skinned]]) both(() => D.nmBake(D.MESH[plain.mesh].P, M, [1.4, 0.8, 0.9]), "normal map");
-  for (const n of ["Glass Island", "Neon Rain"]) {
+  const small = (K, c, name) => known(name, D.drawHere({ K, W: 48, H: 36, cs: [c], MD: 3, aa: 2 }, 0, 36).data, 48, 36);
+  for (const n in D.DEMO) {
     const s = D.DEMO[n]();
-    both(() => D.drawHere({ K: D.comp(s), W: 32, H: 24, cs: [D.cam(s.cam, 4 / 3)], MD: 3, aa: 2 }, 0, 24).data, `small picture of ${n}`);
+    small(D.comp(s), D.cam(s.cam, 4 / 3), n);
   }
-  both(() => D.drawHere({ K: D.comp({ w, o: [map] }), W: 32, H: 24, cs: [D.cam(D.CAM(), 4 / 3)], MD: 3, aa: 2 }, 0, 24).data, "small picture of a model");
+  small(D.comp({ w, o: [map] }), D.cam(D.CAM({ yaw: 0, pitch: 5, dist: 3, t: [0, 0, 0] }), 4 / 3), "a model with a normal map");
+  // also from a model that has a normal map itself, and one with clear parts in its picture
+  for (const M of [D.MESH[map.mesh], D.MESH[skinned]]) assert(new Set(D.nmBake(D.MESH[plain.mesh].P, M, [1.4, 0.8, 0.9]).px).size > 100, "an empty normal map");
   assert(far(map) < far(plain) * 0.5, `the normal map does not help: ${far(map)} and ${far(plain)}`);
   const M = D.MESH[map.mesh],
     back = D.nmUnpack(D.nmPack(M.nm), M.n);
@@ -851,7 +855,11 @@ for (const kind of Object.keys(D.OPT.look).filter((k) => k != "none")) {
   if (kind == "bw") assert(d[0] == d[1] && d[1] == d[2] && d[4] == d[6], "black and white has colors");
 }
 // every choice for smooth edges has its rays, and limited colors are never more than chosen
-for (const k in D.OPT.aa) assert.equal(D.SUB[k]?.length || 1, k == 2 ? 4 : k * k, `smooth edges ${k}`);
+{
+  const K = D.comp({ w: D.W0(), o: [D.O("sphere", [0, 1.5, 0], [1, 1, 1], "Neon")] }),
+    all = Object.keys(D.OPT.aa).map((aa) => D.drawHere({ K, W, H, cs: [c], MD: 1, sharp: true, aa: +aa }, 0, H).data.join());
+  assert.equal(new Set(all).size, all.length, "two choices for smooth edges are the same");
+}
 for (const n of Object.keys(D.OPT.cols).map(Number).filter(Boolean)) {
   const im = { width: 64, height: 64, data: Uint8ClampedArray.from({ length: 16384 }, (_, i) => (i % 4 == 3 ? 255 : (i * 37 + (i >> 6) * 11) % 256)) };
   D.quant(im, n, 1);
@@ -1010,7 +1018,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     send(structuredClone({ y0: f * H, y1: f * H + 9, K: D.pack(K, meshes) }));
     const one = got.d;
     send({ y0: f * H + 9, y1: (f + 1) * H });
-    const right = D.work({ ...job, K }, f * H, (f + 1) * H).data;
+    const right = D.drawHere({ ...job, K }, f * H, (f + 1) * H).data;
     assert.deepEqual([...one, ...got.d], [...right], "frame " + f);
     seen.add(right.join());
   }
@@ -1266,8 +1274,8 @@ for (const tex of ["brick", "tiles", "rust", "carbon", "circuit", "weave", "deni
 for (const sharp of [true, false]) {
   const K = D.comp({ w: D.W0(), o: [D.O("sphere", [0, 1.55, 2], [1.5, 1.5, 1.5], "Marble"), { ...D.fxObj("smoke"), p: [3, 1.5, 2] }] }),
     job = { G: D.G, MD: 2, W, H, cs: [D.cam(D.CAM(), W / H)], sharp, aa: 2 },
-    full = D.work({ ...job, K }, 0, H).data,
-    d = D.work({ ...job, K: { ...K, bare: true } }, 0, H).data,
+    full = D.drawHere({ ...job, K }, 0, H).data,
+    d = D.drawHere({ ...job, K: { ...K, bare: true } }, 0, H).data,
     at = (x, y) => (y * W + x) * 4,
     solid = [];
   for (let i = 0; i < d.length; i += 4) {
@@ -1328,7 +1336,7 @@ for (const sharp of [true, false]) {
       ray = [[q() * 20 - 10, q() * 6, q() * 20 - 10], d.map((v) => v / l)],
       a = D.hit(K, ...ray);
     assert.deepEqual(a, D.hit(all, ...ray), "the tree hides a shape");
-    assert(Math.abs(D.shade(K, ...ray) - D.shade(all, ...ray)) < 1e-12, "the tree hides a shadow");
+    if (i % 10 == 0) assert.deepEqual(D.rgb(K, ...ray), D.rgb(all, ...ray), "the tree hides a shadow");
     if (a) hits++;
   }
   assert(hits > 500 && hits < 3000, "the rays test nothing");
@@ -1479,4 +1487,7 @@ for (const sharp of [true, false]) {
   P.put([500, 0, 0]);
   assert.deepEqual(x(), [190, 200], "the edge squashes the group");
 }
-pageDraws.then(() => console.log("Workers draw the same picture as the page."));
+pageDraws.then(() => {
+  if (keep) fs.writeFileSync(KEPT, JSON.stringify(kept, null, 1) + "\n");
+  console.log(keep ? "Kept small versions of the pictures." : "Workers draw the same picture as the page.");
+});

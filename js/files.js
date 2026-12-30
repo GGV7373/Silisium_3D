@@ -50,7 +50,7 @@ function cleanFx(q) {
       : {}),
   };
 }
-// a logo on top of the pattern, see logoC() in raytracer.js
+// a logo on top of the pattern, see logoC() in comp.js
 const cleanLogo = (q) =>
   typeof q?.src == "string" && /^data:image\//.test(q.src)
     ? {

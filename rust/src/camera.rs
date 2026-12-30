@@ -1,6 +1,9 @@
 //! From rays to pixels: eye(), rows() and crisp()
 use crate::{PI, V3, World, along, cl, dot, len, max, min, part, scale, trace::Tracer};
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    sync::atomic::{AtomicBool, Ordering::Relaxed},
+};
 
 /// See cam()
 #[derive(Clone, Copy)]
@@ -63,6 +66,7 @@ pub struct Job {
     pub aa: usize,
 }
 /// The lines: 4 numbers for each pixel, and one for how much it shines in the bloom
+#[derive(Default)]
 pub struct Picture {
     pub d: Vec<u8>,
     pub hot: Vec<u8>,
@@ -228,7 +232,7 @@ fn put(im: &mut Picture, k: usize, p: Dot) {
     im.d[k * 4 + 3] = (f * 255.0).round_ties_even() as u8;
     im.hot[k] = (p[4] * 255.0) as u8;
 }
-// the places of the extra rays inside a pixel for each edge smoothing setting, see SUB
+// the places of the extra rays inside a pixel for each edge smoothing setting, `aa` in OPT
 fn places(aa: usize) -> Vec<[f64; 2]> {
     match aa {
         2 => vec![[0.375, 0.125], [0.875, 0.375], [0.625, 0.875], [0.125, 0.625]],
@@ -240,8 +244,9 @@ fn places(aa: usize) -> Vec<[f64; 2]> {
     }
 }
 
-/// Draws one strip of a picture. A line is the same however the picture is split
-pub fn draw(w: &World, job: &Job) -> Picture {
+/// Draws one strip of a picture. A line is the same however the picture is split. The rest of the lines
+/// are left empty when `stop` turns true
+pub fn draw(w: &World, job: &Job, stop: &AtomicBool) -> Picture {
     let mut t = Tracer::new(w, job.deep);
     if job.smart != 0.0 {
         t.far_off = job.smart;
@@ -254,6 +259,9 @@ pub fn draw(w: &World, job: &Job) -> Picture {
     if !job.sharp {
         let aa = job.aa;
         for y in job.y0..job.y1 {
+            if stop.load(Relaxed) {
+                break;
+            }
             for x in job.x0..job.x1 {
                 let mut sum = [0.0; 5];
                 for i in 0..aa * aa {
@@ -281,6 +289,9 @@ pub fn draw(w: &World, job: &Job) -> Picture {
     };
     let mut cen = HashMap::new();
     for y in job.y0..job.y1 {
+        if stop.load(Relaxed) {
+            break;
+        }
         let (up, down) = (y.saturating_sub(1), min_of(y + 1, job.h - 1));
         for l in [up, y, down] {
             eye.line(l, &mut cen);

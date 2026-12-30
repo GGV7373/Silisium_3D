@@ -40,9 +40,9 @@ cannot send, and it does not work when `index.html` is opened from a folder.
 
 1. **Done: the two slowest functions**, `meshHit()` and `haze()`
 2. **Done: the whole ray tracer in the workers.** One call draws a strip of lines, so rays no longer go
-   back and forth between the two languages. JavaScript takes over if WebAssembly does not start
-3. **Remove the JavaScript version.** First measure in Chrome, Firefox and the Linux program. The
-   page uses Rust for everything now, so the JavaScript version is only for browsers without WebAssembly
+   back and forth between the two languages
+3. **Done: the JavaScript version is removed.** Rust was faster in Chrome, Firefox and WebKitGTK, and
+   every pixel was the same. A browser without WebAssembly gets a message instead
 4. **The program.** Tauri instead of `silisium.py`: a window with the same page, and Rust behind it.
    It uses WebKitGTK 4.1 on Linux like today, and also works on Windows. The page prepares the scene
    with `comp()` and the program traces it, with one copy of each model
@@ -55,9 +55,7 @@ The website gets everything up to step 3, and nothing in it waits for the progra
 
 ## Decided on 30 December 2026
 
-- **Sine and powers come from Rust**, and a difference of 1 in 255 from JavaScript was to be allowed. That
-  was not needed: only `Math.hypot` gave other last digits, so `raytracer.js` has `hyp()` instead. In Node
-  the pictures are exactly the same, and `workers.test.js` checks that. Other browsers may still
-  differ in the JavaScript version, but not in the Rust one
+- **Sine and powers come from Rust**, so the picture is the same in every browser. `workers.test.js`
+  compares with small pictures it has kept, instead of with JavaScript
 - **Tauri replaces `silisium.py`** in step 4, since Windows comes with it. The price is a larger build,
   and the Flatpak must have the source of everything Tauri uses

@@ -1,4 +1,4 @@
-//! The scene as comp() in raytracer.js makes it. sceneToRust() in rust.js writes it as one long
+//! The scene as comp() in js/comp.js makes it. sceneToRust() in rust.js writes it as one long
 //! list of numbers, and Scene::read() reads them in the same order.
 use crate::{V3, through};
 

@@ -1,6 +1,6 @@
-//! The ray tracer in Rust. The names and the order of the calculations are as in js/raytracer.js,
-//! and tests/workers.test.js compares the pictures.
-// the numbers are the same as in raytracer.js, and NaN has to count as a hit
+//! The ray tracer. js/comp.js prepares the scene, and js/webgl.js draws the quick preview, which must
+//! look the same. tests/workers.test.js checks the pictures.
+// colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
 mod camera;
 mod dust;
@@ -9,6 +9,7 @@ pub mod library;
 mod mesh;
 mod scene;
 mod sky;
+mod store;
 mod surface;
 mod trace;
 #[cfg(target_arch = "wasm32")]
@@ -18,6 +19,7 @@ pub use camera::{Cam, Job, Picture, draw};
 pub use dust::Dust;
 pub use mesh::{Mesh, NormalMap, bake};
 pub use scene::{Floor, Pic, Scene};
+pub use store::{Model, Store};
 pub use trace::Tracer;
 
 /// Everything there is to draw

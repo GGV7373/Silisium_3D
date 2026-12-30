@@ -1,5 +1,5 @@
 //! Noise, and sky()
-use crate::{PI, V3, World, along, cl, dot, floor, max, min, mix, part};
+use crate::{Floor, PI, V3, World, along, cl, dot, floor, max, min, mix, part};
 
 /// A fixed random number for square i, j
 pub fn dice(g: &[f32], i: i64, j: i64) -> f64 {
@@ -68,5 +68,26 @@ impl World<'_> {
             }
         }
         c
+    }
+    /// Lines y0 to y1 of a picture of the whole sky for the preview, w wide and half as high, with
+    /// the horizon in the middle. Under a floor nobody sees the lower half, so it repeats the horizon
+    pub fn sky_rows(&self, w: usize, y0: usize, y1: usize) -> Vec<u8> {
+        let open = self.scene.fl == Floor::None;
+        let mut out = Vec::with_capacity(w * (y1 - y0) * 4);
+        for j in y0..y1 {
+            let up = (j as f64 + 0.5) / (w / 2) as f64 * 2.0 - 1.0;
+            if !open && up < 0.0 && j > y0 {
+                out.extend_from_within(out.len() - w * 4..);
+                continue;
+            }
+            let v = if open { up } else { max(up, 0.0) };
+            let (y, q) = (v * v.abs() * PI / 2.0).sin_cos();
+            for i in 0..w {
+                let (s, c) = (((i as f64 + 0.5) / w as f64 - 0.5) * 2.0 * PI).sin_cos();
+                out.extend(self.sky([s * q, y, c * q]).map(|v| (cl(v, 0.0, 1.0) * 255.0) as u8));
+                out.push(255);
+            }
+        }
+        out
     }
 }

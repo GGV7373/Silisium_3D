@@ -2,6 +2,13 @@
 // ---------- start ----------
 async function start() {
   try {
+    startPage();
+  } catch {
+    $("nogl").hidden = false;
+    $("nogl").textContent = "This browser cannot run WebAssembly, which draws the pictures. Use a newer one, or turn it on in its settings.";
+    return;
+  }
+  try {
     const v = localStorage.getItem("silisium-v");
     if (VN[v]) layout = v;
   } catch {}

@@ -98,7 +98,7 @@ float ck(vec2 q, vec2 w) {
   vec2 i = 2. * (abs(fract((q - .5 * w) * .5) - .5) - abs(fract((q + .5 * w) * .5) - .5)) / w;
   return .5 - .5 * i.x * i.y;
 }
-// light from lamps at p, without shadows; h gets the highlights. See trace() in raytracer.js
+// light from lamps at p, without shadows; h gets the highlights. See trace() in trace.rs
 vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
   vec3 s = vec3(0);
   h = s;
@@ -114,11 +114,11 @@ vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
   }
   return s;
 }
-// see puddle() in raytracer.js
+// see floor() in trace.rs
 float pud(vec2 q) {
   return clamp((fbm(q.x * .45 + 20., q.y * .45 + 20., 4) - .44) * 9., 0., 1.);
 }
-// what the water does to color c, seen through l of it. See under() in raytracer.js
+// what the water does to color c, seen through l of it. See under() in trace.rs
 vec3 wat(vec3 c, float l) {
   float a = exp(-l * .22);
   return c * exp(-l * (1. - fb) * .5) * a + fb * (amb + sc * .5 * max(sun.y, 0.)) * (1. - a);
@@ -212,7 +212,7 @@ vec3 env(vec3 p, vec3 d) {
   vec2 w = min(fwidth(h.xz / ft), vec2(3.));
   return d.y < -1e-4 && fl != 5 && p.y > 0. ? flo(h, d, T, w) : sky(d);
 }
-// env(), but blurry like smear() in raytracer.js: soft floor and sky that fade into each other
+// env(), but blurry like smear() in trace.rs: soft floor and sky that fade into each other
 vec3 enb(vec3 p, vec3 d, float b) {
   float s = b * .5, l = log2(1. + s * .32 * float(textureSize(uS, 0).x));
   vec3 k = sky(normalize(vec3(d.x, max(d.y, 0.), d.z)), l);
@@ -238,7 +238,7 @@ flat in mat3 cR;
 uniform highp sampler2D uN;
 uniform vec3 ca, cb, cc, siz, es, nd;
 uniform bool nm;
-// the logo, see logoC() in raytracer.js
+// the logo, see logoC() in comp.js
 uniform sampler2D uL;
 uniform bool lgo;
 uniform vec4 lgu, lgv;
@@ -251,7 +251,7 @@ uniform float rise;
 uniform int bk;
 uniform float refl, blr, gla, glo, k, glw, flk, own, bnd;
 uniform int tx, ty, mode;
-// see across() in raytracer.js
+// see across() in surface.rs
 vec2 acr(vec3 q) {
   vec3 a = abs(Ln);
   bool b = ty == 0 || ty == 6;
@@ -260,7 +260,7 @@ vec2 acr(vec3 q) {
                 b ? asin(clamp(L.y / length(L), -1., 1.)) * SZ.y * k : q.y);
   return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy;
 }
-// cloth, see thread() in raytracer.js
+// cloth, see thread() in surface.rs
 float rnd(float v) {
   return sqrt(max(sin(fract(v) * 3.14159265), 0.));
 }
@@ -382,7 +382,7 @@ vec3 tex() {
     t = thr(q);
   return mix(ca, cb, t);
 }
-// bumps: see height() and bump() in raytracer.js
+// bumps: see height() and bump() in surface.rs
 float hgt(vec3 q) {
   if (bk == 1) {
     float h = 0.;
@@ -465,7 +465,7 @@ void main() {
   vec3 lh, ll = lmp(W, n, d, gs, lh);
   pw = 90.;
   vec3 c = tex();
-  // see stamp() in raytracer.js. The picture is read here, since the size of a step on the
+  // see stamp() in surface.rs. The picture is read here, since the size of a step on the
   // screen is only known outside an if
   float rfl = refl, gls = gla;
   vec2 lu = vec2(dot(lgu, vec4(L, 1)), dot(lgv, vec4(L, 1)));
@@ -525,7 +525,7 @@ void main() {
   O = vec4(gm(env(e, normalize(f + u.x * hv.x * R + u.y * hv.y * U))), 1);
 }
 `;
-  // particles: squares that face the camera; see haze() in raytracer.js
+  // particles: squares that face the camera; see haze() in dust.rs
   const VP = `#version 300 es
 precision highp float;
 layout(location = 0) in vec4 P;
@@ -783,40 +783,16 @@ void main() {
     touch();
   };
   c.addEventListener("webglcontextlost", lost, { once: true });
-  // The whole sky as a picture, with the horizon in the middle. Under a floor nobody sees the
-  // lower half, so it repeats the horizon there, and nothing else leaks into blurry reflections.
-  function skyT(W, d = skyRows(new Uint8Array(W * W * 2), W, 0, W / 2)) {
+  // K with nothing but its sky, since the models in the preview are not made for rays
+  const bareSky = (K) => ({ ...K, ...solids([]), lamps: [], fx: [] });
+  // The whole sky as a picture, see sky_rows() in sky.rs
+  function skyT(W, K, d = skyHere(bareSky(K), W, 0, W / 2)) {
     const H = W / 2;
     g.activeTexture(g.TEXTURE1);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, d);
     // smaller versions for blurry reflections
     g.generateMipmap(g.TEXTURE_2D);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
-  }
-  // lines j0 to j1 of the sky, put in d
-  function skyRows(d, W, j0, j1) {
-    const H = W / 2;
-    for (let j = j0; j < j1; j++) {
-      const up = ((j + 0.5) / H) * 2 - 1;
-      if (K.fl != "none" && up < 0 && j > j0) {
-        d.copyWithin(j * W * 4, (j - 1) * W * 4, j * W * 4);
-        continue;
-      }
-      const v = K.fl == "none" ? up : Math.max(up, 0),
-        el = (v * Math.abs(v) * PI) / 2,
-        y = Si(el),
-        q = C(el);
-      for (let i = 0; i < W; i++) {
-        const a = ((i + 0.5) / W - 0.5) * 2 * PI;
-        sky(Si(a) * q, y, C(a) * q);
-        const n = (j * W + i) * 4;
-        d[n] = cl(r0, 0, 1) * 255;
-        d[n + 1] = cl(g0, 0, 1) * 255;
-        d[n + 2] = cl(b0, 0, 1) * 255;
-        d[n + 3] = 255;
-      }
-    }
-    return d;
   }
   const api = {
     ok: true,
@@ -827,19 +803,17 @@ void main() {
         me = key;
       if (sw >= W || making == me) return;
       making = me;
-      const d = new Uint8Array(W * W * 2);
+      const d = new Uint8Array(W * W * 2),
+        bare = bareSky(k);
       let j = 0;
       (function go() {
         if (making != me) return;
-        const t = performance.now(),
-          k0 = K;
-        K = k;
-        while (j < W / 2 && performance.now() - t < 8) skyRows(d, W, j, (j += 4));
-        K = k0;
+        const t = performance.now();
+        for (; j < W / 2 && performance.now() - t < 8; j += 4) d.set(skyHere(bare, W, j, j + 4), j * W * 4);
         if (j < W / 2) return setTimeout(go);
         making = "";
         sw = W;
-        skyT(W, d);
+        skyT(W, k, d);
       })();
     },
     // draws K, and gives how many ms the graphics card took
@@ -852,7 +826,7 @@ void main() {
     sharp() {
       if (sw && sw < 1600) {
         sw = 1600;
-        skyT(1600);
+        skyT(1600, K);
       }
     },
     draw(K, cm) {
@@ -875,7 +849,7 @@ void main() {
         sw = key ? 640 : 1600;
         key = k;
         making = "";
-        skyT(sw);
+        skyT(sw, K);
       }
       g.viewport(0, 0, c.width, c.height);
       g.clearColor(0, 0, 0, 1);

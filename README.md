@@ -121,7 +121,7 @@ There is no framework, and nothing to build unless you change the Rust code in `
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 
-Texture patterns, bumps, floor types, copies, normal maps, lamps and particles exist three times: in `rust/src/` and `js/raytracer.js` for the final
+Texture patterns, bumps, floor types, copies, normal maps, lamps and particles exist twice: in `rust/src/` for the final
 image and in `js/webgl.js` for the preview. If you change one, change the other.
 
 The [developer guide](docs/developers.md) explains the rest.
@@ -134,7 +134,7 @@ project, first choose **GitHub Actions** as the source under **Settings > Pages*
 
 ## Browser support
 
-Tested in Firefox and Chrome. It should work in any modern browser. The smooth
+Tested in Firefox and Chrome. It should work in any modern browser with WebAssembly. The smooth
 live preview needs WebGL2. Without it, the preview is slower and coarser.
 
 ## License

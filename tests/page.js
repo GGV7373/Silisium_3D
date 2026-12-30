@@ -25,9 +25,7 @@
       load({ name: "test", w: W0({ ...quiet, ...w }), cam: CAM({ yaw: 0, pitch: 12, dist: 7, t: [0, 1.2, 0], ...view }), o });
       K = comp(S);
       const c = cam(S.cam, W / H),
-        a = new ImageData(W, H);
-      MD = 2;
-      rows(a, W, H, c, 0, H, 2);
+        a = drawHere({ K, W, H, cs: [c], MD: 2, aa: 2 }, 0, H);
       glc.width = W;
       glc.height = H;
       GLS.draw(K, c);
@@ -114,8 +112,6 @@
       all.sort((p, q) => q[2] - p[2]);
       log.push(`Preview compared for ${all.length} things. Largest difference: ` + all.slice(0, 3).map(([n, m, t]) => `${n} ${m.toFixed(1)}/${t.toFixed(0)}`).join(", "));
     } else log.push("SKIPPED: this browser has no WebGL2, so the preview is not compared.");
-
-    check(!noRust, "the page does not use Rust for small pictures and normal maps");
 
     // ---------- the interface ----------
     window.confirm = () => true;
@@ -422,7 +418,7 @@
       let turns = 0,
         was = false;
       for (let i = 0; i <= 400; i++) {
-        const on = hit(o.p[0] + (i / 200 - 1) * o.s[0] * 1.01, o.p[1] - o.s[1] * 0.35, -20, 0, 0, 1);
+        const on = findHit(o.p[0] + (i / 200 - 1) * o.s[0] * 1.01, o.p[1] - o.s[1] * 0.35, -20, 0, 0, 1);
         if (on != was) turns++;
         was = on;
       }
@@ -749,7 +745,6 @@
       check(await until(() => $("res").duration > 0.9), "the video is empty");
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
-    check(!noRust && RS, "the page does not use Rust to find shapes");
     log.push("Buttons, mouse, keyboard, panel and render checked.");
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);

@@ -211,10 +211,10 @@ pages opened from a folder.
 | `library.js`    | Patterns, shape types, materials, objects and worlds. Made by `data/build.js` |
 | `effects.js`    | Particle effects                                                     |
 | `scenes.js`     | Gives the lists in the library their names, builds objects, and has the ready-made scenes, the scene `S` and the image settings `OUT` |
-| `mesh.js`       | OBJ and STL import, and finding what a ray hits in a model           |
+| `mesh.js`       | OBJ and STL import, and models with a tree for rays                   |
 | `glb.js`        | GLB import, and models in the pose of an animation                    |
 | `pose.js`       | The window that asks which pose to import                            |
-| `raytracer.js`  | Prepares the scene with `comp()` and traces rays                     |
+| `comp.js`       | Prepares the scene for drawing with `comp()`, aiming and the camera  |
 | `land.js`       | Terrain: the kinds, painting on top of them, and a quick model        |
 | `melt.js`       | Shapes that flow over in each other                                  |
 | `build.js`      | Shapes as triangles, bend and twist, and shapes that are made        |
@@ -251,21 +251,13 @@ working, so search before you name something.
 | `OUT`     | The image settings                                                          |
 | `MESH`    | Imported models, by id                                                      |
 | `sel`, `selO()` | The id of the selected shape, and all selected shapes as a list       |
-| `MD`      | The most times a ray may bounce                                             |
 | `$`, `el` | Find an element by id, and make a new one                                   |
 | `cl`      | Keep a number between two limits                                            |
 | `C`, `Si` | `Math.cos` and `Math.sin`                                                   |
 
-To be fast, the ray tracer gives its answers in global variables. The next call overwrites them, so
-copy what you need before you call anything else:
-
-| After                | Read                                                                  |
-| -------------------- | --------------------------------------------------------------------- |
-| `hit()`, `findHit()` | `hT` distance, `hI` place in `K.o` (-1 nothing, -2 the floor), `hx` `hy` `hz` which way the surface faces, `lx` `ly` `lz` the place on the shape |
-| `sky()`, `trace()`   | `r0` `g0` `b0` the color. After `trace()` also `gw`, how much it glows |
-| `tex()`, `texel()`   | `tr` `tg` `tb` the color                                              |
-| `bump()`             | `ux` `uy` `uz` how the surface tilts                                  |
-| `meets()`            | The list `near`, with as many places in `K.o` as it returns            |
+`findHit()` finds what a ray hits, and gives its answer in global variables. The next call overwrites them, so
+copy what you need first: `hT` distance, `hI` place in `K.o` (-1 nothing, -2 the floor), `hO` the shape, `hx` `hy` `hz`
+which way the surface faces, and `lx` `lz` the place on the shape. For a copy, `hO` is made on the spot, and is not in `K.o`.
 
 x is sideways, y is up and z points away from the viewer. The floor is at y = 0.
 
@@ -286,7 +278,7 @@ the look and the retro filter, then limits the colors. If workers fail, `crewRen
 For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
 workers see the frames as one tall picture, so no core has to wait between them. Finished frames
 go to the browser's `VideoEncoder` in order, and `webm()` puts the result in a file. With motion blur, `filmShots()` gives each camera a `to`,
-and `eye()` spreads its rays between the two.
+and `look()` in `camera.rs` spreads its rays between the two.
 
 When you change `S` in code, call `change()` afterwards. For something that is one
 finished step, call `settle()` instead. It also gives the sliders their new values.
@@ -308,8 +300,8 @@ stand, always the same for the same settings and surroundings, and keeps the las
 
 - `comp()` puts one entry in `K.sets` for each scatter: the places in `at`, a tree over the copies,
   and `kit`, the shapes that are copied, made ready like the scene itself
-- `among()` and `veil()` in the ray tracer move the ray into the place of a copy, instead of making
-  shapes for every copy. `hO` is what was hit. For a copy it is made on the spot, and is not in `K.o`
+- `hit()` and `shade()` in `trace.rs` move the ray into the place of a copy, instead of making
+  shapes for every copy
 - `webgl.js` draws them with instancing, and with `rough()` models if they have many triangles
 
 `comp({ w, o, all })` needs `all`, every shape in the scene, when `o` leaves some out. Otherwise the
@@ -326,8 +318,8 @@ coordinates.
 
 `readGLB()`, and `readOBJ()` with `readMTL()`, give `partsOf()` a list of triangles and their
 surfaces. It makes one part per texture. The picture and its coordinates belong to the model in
-`MESH`, not to the material, so undo steps stay small and copies share it. `meshHit()` finds the
-place in the picture and goes on through clear pixels, and `texel()` reads the color. In
+`MESH`, not to the material, so undo steps stay small and copies share it. `Mesh::hit()` finds the
+place in the picture and goes on through clear pixels. In
 `webgl.js` this is pattern number 11.
 
 ### Poses
@@ -344,44 +336,45 @@ and the pose (`a`, `at`). `changePose()` reads the file again from IndexedDB, or
 A page opened from a folder may not load worker files, so `workerCode()` builds the
 worker from the text of functions already on the page. This has three consequences:
 
-- A function used while tracing must be listed in `fns`, and a constant in `data`.
-  Variables go in the `let` line. `tests/workers.test.js` usually finds what is missing.
+- A function that moves scenes to Rust must be listed in `fns`, and a constant in `data`.
+  Variables go in the `let` line. `tests/workers.test.js` finds what is missing.
 - Values in `data` must survive `JSON.stringify`.
 - `K` is copied to each worker, so it cannot hold functions or page elements.
 
 Every worker has its own copy of the models and pictures. `copyBytes()` adds up their size, and
 `crewSize()` starts fewer workers if all the copies together would be larger than `COPY_ROOM`, but
 at least two. The browser uses about twice as much memory as that while it copies. Workers get the
-corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit()` reads those.
+corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `Mesh::hit()` reads those.
 
 ### Rust
 
-The workers draw with the ray tracer in `rust/src/`, and so does the page. `rust.js` connects them:
-`drawHere()` draws on the page, `findHit()` finds what a ray hits, and `onPage()` is for the rest. The one in
-JavaScript takes over in browsers without WebAssembly. So **change both**. They must give exactly the
-same pixels, and `workers.test.js` compares them. What comes next is in [the plan](rust.md).
+The ray tracer is in `rust/src/`, for the workers and the page. `rust.js` connects them:
+`drawHere()` draws on the page, `findHit()` finds what a ray hits, and `onPage()` is for the rest.
+What comes next is in [the plan](rust.md).
 
-| File         | What it does, and where the same is in JavaScript                          |
+| File         | What it does                                                               |
 | ------------ | -------------------------------------------------------------------------- |
 | `lib.rs`     | Short math names and what the other files share                            |
-| `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and `meets()` |
-| `camera.rs`  | `eye()`, `rows()` and `crisp()`                                            |
-| `trace.rs`   | `trace()`, `hit()`, `loc()`, shadows, floors and water                     |
-| `surface.rs` | `tex()`, `stamp()`, `height()` and `bump()`                                |
-| `sky.rs`     | `sky()`, `noise()` and `fbm()`                                             |
-| `mesh.rs`    | `meshHit()`, `nmRead()` and `nmBake()`                                     |
-| `dust.rs`    | `haze()`                                                                   |
-| `wasm.rs`    | What the workers and the page call. The only file with `unsafe`                         |
+| `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
+| `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
+| `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
+| `surface.rs` | Patterns, logos and bumps                                                  |
+| `sky.rs`     | The sky and noise                                                          |
+| `mesh.rs`    | Rays and models, and normal maps                                           |
+| `dust.rs`    | Particles                                                                  |
+| `store.rs`   | Keeps the models, pictures and scenes that are moved to Rust               |
+| `wasm.rs`    | What the workers and the page call                                         |
 | `library.rs` | Reads `data/library.json`, for a program later. Not in the WebAssembly     |
+
+`workers.test.js` compares pictures with small ones in `tests/pictures.json`. If you change how something looks, run
+`node tests/workers.test.js --keep` and commit the file.
 
 - The scene is one long list of numbers. A new setting must be added in the same place in
   `sceneToRust()` and `Scene::read()`.
 - A new pattern, bump, floor or shape type goes in `RUST_LISTS` in `rust.js`, and in the same place in
   `scene.rs`. Then the compiler tells you where the rest is missing.
 - A new field in `data/library.json` must be added in `library.rs`. `cargo test` in `rust` finds what is missing.
-- Use `findHit()` on the page, not `hit()`. The models and the last 8 scenes stay in Rust, so
-  do not change `K` after it is used. Only the floor may be taken away.
-- Use `hyp()` in `raytracer.js`, not `Math.hypot()`. That one gives other last digits.
+- The models and the last 8 scenes stay in Rust, so do not change `K` after it is used. Only the floor may be taken away.
 
 After a change, install [Rust](https://rustup.rs) if you do not have it, and run:
 
@@ -399,18 +392,17 @@ opens from a folder. The test fails if you forget it.
 `data/library.json`.
 
 The final image and the preview are separate programs that must look alike. **What you
-change in `raytracer.js` must also be changed in `rust/src/`, and usually in `webgl.js`.** The table leaves
-out the Rust part, see [Rust](#rust).
+change in `rust/src/` must usually also be changed in `webgl.js`.** New names also go in the lists, see [Rust](#rust).
 
 | To add                | Change these                                                             |
 | --------------------- | ------------------------------------------------------------------------ |
-| A texture pattern     | `TX`, `tex()` in `raytracer.js`, and in `webgl.js` both `tex()` and the pattern numbers in `draw()` |
-| A bump pattern        | `BUMPS`, `height()` in `raytracer.js`, and `hgt()` in `webgl.js`, which uses the order of the list |
-| A floor               | `FL`, `FLOOR0`, `trace()`, and in `webgl.js` both `flo()` and `FI`                 |
-| A shape type          | `TY`, `loc()`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
-| A particle kind       | The constants in `effects.js`, `haze()`, `FP` in `webgl.js`, and `data` in `workers.js` |
-| A world setting       | `W0`, `comp()`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
-| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, and `shapeUI()` or `materialUI()` in `panel.js` |
+| A texture pattern     | `TX`, `tex()` in `surface.rs`, and in `webgl.js` both `tex()` and the pattern numbers in `draw()` |
+| A bump pattern        | `BUMPS`, `height()` in `surface.rs`, and `hgt()` in `webgl.js`, which uses the order of the list |
+| A floor               | `FL`, `FLOOR0`, `floor()` in `trace.rs`, and in `webgl.js` both `flo()` and `FI`                 |
+| A shape type          | `TY`, `loc()` in `trace.rs`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
+| A particle kind       | The constants in `effects.js`, `haze()` in `dust.rs`, and `FP` in `webgl.js` |
+| A world setting       | `W0`, `comp()`, `sceneToRust()`, `scene.rs`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
+| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, `sceneToRust()`, `scene.rs`, and `shapeUI()` or `materialUI()` in `panel.js` |
 | An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, and `render()`                |
 
 Watch out for these:

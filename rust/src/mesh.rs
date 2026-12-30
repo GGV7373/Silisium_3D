@@ -2,6 +2,7 @@
 use crate::{E, V3, along, cl, dot, len, scale, scene::Pic, through};
 
 /// A model, see meshOf() in mesh.js
+#[derive(Clone)]
 pub struct Mesh<'a> {
     pub bb: &'a [f32],
     pub nd: &'a [i32],
@@ -18,6 +19,7 @@ pub struct Mesh<'a> {
     pub nm: Option<NormalMap<'a>>,
 }
 /// See nmGrid() in detail.js
+#[derive(Clone)]
 pub struct NormalMap<'a> {
     pub px: &'a [i8],
     pub cols: usize,

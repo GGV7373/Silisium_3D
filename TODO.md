@@ -7,8 +7,7 @@
 Strict types, fewer mistakes and more speed. What goes where and in which order is in
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
-- [ ] ⭐ **Measure again**: whole scenes in Chrome, Firefox and the Linux program, before the JavaScript version is removed (small)
-- [ ] **Remove the ray tracer in JavaScript**. Nothing uses it when WebAssembly works, but `workers.test.js` compares with it (medium)
+- [ ] **Preparing the scene in Rust**: `comp()` and what it uses, which rendering from the terminal needs (large)
 
 ## The program
 
@@ -23,8 +22,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [ ] **`browser.test.js` on Windows**: it does not find the browser by itself, cannot close it, and two checks of the smoke fail (small)
 
 ## Remove
-- [ ] **Remove most of the main features from the JavaScript version**, and remove the JavaScript version itself (medium)
-- [ ] **Simplify the online website** Have most of the features in the app, and remove the JavaScript version itself (medium)
+- [ ] **Simplify the online website** Have most of the features in the app (medium)
 
 ## Add for the app only
 

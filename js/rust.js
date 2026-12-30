@@ -1,9 +1,7 @@
 "use strict";
 // ---------- between JavaScript and the ray tracer in rust/src ----------
 // The workers draw with it, and so does the page: small pictures, normal maps, what a ray hits, and
-// everything when workers cannot be used. The ray tracer in JavaScript is for browsers without
-// WebAssembly. Both give exactly the same picture in Node, which workers.test.js checks. After a
-// change in rust/, run: node rust/build.js
+// everything when workers cannot be used. After a change in rust/, run: node rust/build.js
 let RS = null, // what rust/src/wasm.rs offers, or null
   RM = null, // the code, ready to start
   SENT = new WeakMap(), // the numbers of the models and pictures that are there
@@ -18,12 +16,6 @@ const RUST_LISTS = {
 function newRust() {
   RM ||= new WebAssembly.Module(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)));
   return new WebAssembly.Instance(RM).exports;
-}
-// for a worker
-function startRust() {
-  try {
-    RS = newRust();
-  } catch {}
 }
 // Copies some numbers into the memory of the Rust code
 function toRust(a) {
@@ -119,7 +111,9 @@ function sceneToRust(K, slot) {
   RS.scene(slot);
 }
 const camNumbers = (c) => [...c.e, ...c.f, ...c.R, ...c.U, c.h, c.v, c.lens, c.focus];
-// work(), in Rust. strip() in wasm.rs reads the numbers in the same order
+// Draws lines y0 to y1 of job J. J.cs has a camera for each frame, and the lines count on from one
+// frame to the next. `c.xs`, if there, is the first pixel of each line to draw and the one after the
+// last. Job::read() in store.rs has the numbers in the same order
 function rustWork(J, y0, y1, slot = 0) {
   const { W, H, cs, sharp, aa, MD } = J,
     f = Math.floor(y0 / H),
@@ -142,8 +136,7 @@ function rustWork(J, y0, y1, slot = 0) {
 // Models and the last scenes stay from one time to the next. A scene is made for every move of the
 // mouse, and copying a large model each time would be slow.
 const SLOTS = 8; // scenes that stay. Scatter goes back and forth between two
-let noRust = false,
-  scenes, // the number of each scene that is there
+let scenes, // the number of each scene that is there
   sceneN, // how many there have been
   most; // bytes to move before everything is forgotten
 function startPage() {
@@ -158,18 +151,16 @@ function forget() {
   scenes = new WeakMap();
   sceneN = sent = most = 0;
 }
-// Does something with rust(), or with js() if WebAssembly does not work
-function onPage(rust, js) {
-  if (!noRust)
-    try {
-      if (!RS) startPage();
-      return rust();
-    } catch (e) {
-      console.warn("Using JavaScript instead of Rust.", e);
-      RS = null;
-      noRust = true;
-    }
-  return js();
+// Does something with Rust on the page. If its memory is full, it gets a new one and tries again
+function onPage(f) {
+  if (!RS) startPage();
+  try {
+    return f();
+  } catch (e) {
+    console.warn("Starting the Rust code again.", e);
+    startPage();
+    return f();
+  }
 }
 // the number of scene K, which is moved there first if it is new
 function sceneOf(K) {
@@ -183,31 +174,36 @@ function sceneOf(K) {
   if (full || !most) most = sent * 2 + 5e7;
   return at % SLOTS;
 }
-// work() on the page
-const drawHere = (J, y0, y1) =>
-  onPage(
-    () => rustWork(J, y0, y1, sceneOf(J.K)),
-    () => {
-      const old = [K, MD],
-        im = work(J, y0, y1);
-      [K, MD] = old;
-      return im;
-    },
-  );
-// hit() for the page, with the answer in the same variables: hT, hI, hO, hx, hy, hz, lx and lz.
-// For a copy, hO has no place or size of its own. The floor may be taken out of K after comp()
+// draws lines y0 to y1 of job J on the page
+const drawHere = (J, y0, y1) => onPage(() => rustWork(J, y0, y1, sceneOf(J.K)));
+// lines y0 to y1 of a picture of the sky in K, w wide
+const skyHere = (K, w, y0, y1) =>
+  onPage(() => {
+    const at = RS.sky(sceneOf(K), w, y0, y1);
+    return new Uint8Array(RS.memory.buffer, at, w * (y1 - y0) * 4).slice();
+  });
+// The scene being shown, and what the last findHit() hit: how far away, the place in K.o (-1 nothing,
+// -2 the floor), the shape, which way the surface faces and the place on the shape
+let K,
+  hT = 0,
+  hI = -1,
+  hO = null,
+  hx = 0,
+  hy = 0,
+  hz = 0,
+  lx = 0,
+  lz = 0;
+// Finds what a ray hits in K, from a place and in a direction that is 1 long. For a copy, hO has no
+// place or size of its own. The floor may be taken out of K after comp()
 const findHit = (...ray) =>
-  onPage(
-    () => {
-      const at = RS.find(sceneOf(K), K.fl != "none", ...ray),
-        a = new Float64Array(RS.memory.buffer, at, 8),
-        Q = K.sets[a[2]];
-      [hT, hI, , hx, hy, hz, lx, lz] = a;
-      if (Q) {
-        hO = { ...Q.kit.o[hI], id: Q.id, copy: true };
-        hI = K.o.length;
-      } else if (hI >= 0) hO = K.o[hI];
-      return hI != -1;
-    },
-    () => hit(...ray),
-  );
+  onPage(() => {
+    const at = RS.find(sceneOf(K), K.fl != "none", ...ray),
+      a = new Float64Array(RS.memory.buffer, at, 8),
+      Q = K.sets[a[2]];
+    [hT, hI, , hx, hy, hz, lx, lz] = a;
+    if (Q) {
+      hO = { ...Q.kit.o[hI], id: Q.id, copy: true };
+      hI = K.o.length;
+    } else if (hI >= 0) hO = K.o[hI];
+    return hI != -1;
+  });

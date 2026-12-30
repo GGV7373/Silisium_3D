@@ -141,28 +141,6 @@ function nmPlaces({ cols, q, R, W, H }, n) {
   }
   return out;
 }
-// Reads the picture at u, v of triangle t into nx, ny and nz. See meshHit()
-function nmRead(m, t, u, v) {
-  const { px, cols, q, W, R } = m,
-    s = t >> 1,
-    x = u * R,
-    y = v * R,
-    i = x | 0,
-    j = y | 0,
-    a = x - i,
-    b = y - j,
-    d = t & 1 ? -1 : 1,
-    k = ((((s / cols) | 0) * q + (d < 0 ? q - 1 - j : j)) * W + (s % cols) * q + (d < 0 ? q - 1 - i : i)) * 4,
-    X = d * 4,
-    Y = d * W * 4,
-    c0 = (1 - a) * (1 - b),
-    c1 = a * (1 - b),
-    c2 = (1 - a) * b,
-    c3 = a * b;
-  nx = px[k] * c0 + px[k + X] * c1 + px[k + Y] * c2 + px[k + X + Y] * c3;
-  ny = px[k + 1] * c0 + px[k + X + 1] * c1 + px[k + Y + 1] * c2 + px[k + X + Y + 1] * c3;
-  nz = px[k + 2] * c0 + px[k + X + 2] * c1 + px[k + Y + 2] * c2 + px[k + X + Y + 2] * c3;
-}
 // Makes a picture for the simple triangles v, 9 numbers each, from the finer model M. Both have
 // the size of the shape, where M is `size` large. Returns it, or null if there are too many.
 function nmBake(v, M, size) {
@@ -170,51 +148,17 @@ function nmBake(v, M, size) {
     g = nmGrid(n);
   if (g.R < 3) return null;
   const low = meshOf(null, new Uint8Array(Int16Array.from(v, (w) => Math.round((w / 4) * 32767)).buffer), [1, 1, 1], 4);
-  return { ...g, px: onPage(() => rustBake(v, low.N, M, size, g), () => jsBake(v, low.N, M, size, g)) };
+  return { ...g, px: rustBake(v, low.N, M, size, g) };
 }
-// the pixels, in Rust and without it. N is which way the corners in v face
+// the pixels. N is which way the corners in v face
 function rustBake(v, N, M, size, { cols, q, W, H, R }) {
+  if (!RS) startPage();
   const model = modelToRust(M);
   toRust(Float64Array.from(v));
   toRust(N);
   const at = RS.normals(model, ...size, cols, q, W, H, R), // before the buffer, which is new when the memory grows
     px = new Int8Array(RS.memory.buffer, at, W * H * 4).slice();
   RS = null; // its memory never shrinks, and the model can be large
-  return px;
-}
-function jsBake(v, N, M, size, g) {
-  const px = new Int8Array(g.W * g.H * 4),
-    most = Math.max(...size) * 0.12, // how far away the finer surface may be
-    ray = (p, d) => {
-      const t = meshHit(M, ...p.map((w, k) => w / size[k]), ...d.map((w, k) => w / size[k]), most, false);
-      return t < most ? { t, n: unit([nx / size[0], ny / size[1], nz / size[2]]) } : null;
-    },
-    unit = (a) => {
-      const l = hyp(...a) || 1;
-      return a.map((w) => w / l);
-    };
-  for (let t = 0; t < v.length / 9; t++) {
-    const o = t * 9;
-    for (let j = 0; j <= g.R + 2; j++)
-      for (let i = 0; i + j <= g.R + 2; i++) {
-        let a = Math.min(i / g.R, 1),
-          b = Math.min(j / g.R, 1);
-        const over = Math.max(a + b - 1, 0) / 2;
-        a = cl(a - over, 0, 1);
-        b = cl(b - over, 0, 1 - a);
-        const c = 1 - a - b,
-          p = [0, 1, 2].map((k) => v[o + k] * c + v[o + 3 + k] * a + v[o + 6 + k] * b),
-          m = unit([0, 1, 2].map((k) => N[o + k] * c + N[o + 3 + k] * a + N[o + 6 + k] * b)),
-          // the nearest side of the finer model that faces the same way
-          [q] = [m, m.map((w) => -w)]
-            .map((d) => ray(p.map((w, k) => w - d[k] * most * 1e-3), d))
-            .filter((h) => h && h.n[0] * m[0] + h.n[1] * m[1] + h.n[2] * m[2] > 0.1)
-            .sort((x, y) => x.t - y.t),
-          w = q ? q.n : m,
-          at = nmPixel(g, t, i, j);
-        for (let k = 0; k < 3; k++) px[at + k] = Math.round(w[k] * 127);
-      }
-  }
   return px;
 }
 // The picture for a model whose size is changed by f along each side: slopes change with it

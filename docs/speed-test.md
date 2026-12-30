@@ -61,7 +61,28 @@ core, the best of 3 runs. No pixel is different.
 | Chrome Chess     | 1.49         |
 | **All together** | **2.22**     |
 
-With only `meshHit()` and `haze()` in Rust it was 1.34 all together. Not measured in a browser yet.
+With only `meshHit()` and `haze()` in Rust it was 1.34 all together.
+
+### In browsers
+
+The same scenes and size on Linux, on one core of another computer, the best of 3 runs. This was measured before the
+JavaScript version was removed. No pixel is different in any of them.
+
+| Scene            | Chrome 159 | Firefox 162 | WebKitGTK 2.54 |
+| ---------------- | ---------- | ----------- | -------------- |
+| Wizard Ruins     | 2.20       | 2.23        | 2.12           |
+| Northern Lights  | 2.03       | 1.90        | 1.95           |
+| Neon Rain        | 1.98       | 1.55        | 1.64           |
+| Volcano Storm    | 1.86       | 1.77        | 1.62           |
+| Sunny Room       | 1.58       | 1.26        | 1.40           |
+| Glass Island     | 1.48       | 1.38        | 1.21           |
+| Mars Launch      | 1.44       | 1.01        | 1.51           |
+| Sunset Harbor    | 1.43       | 1.00        | 1.50           |
+| Chrome Ball      | 1.42       | 1.23        | 1.21           |
+| Night Office     | 1.32       | 1.27        | 1.08           |
+| Chrome Chess     | 1.31       | 0.88        | 1.40           |
+| Empty Scene      | 1.24       | 1.24        | 2.53           |
+| **All together** | **1.68**   | **1.39**    | **1.64**       |
 
 ## On the page
 
