@@ -56,7 +56,10 @@ jobs:
           node-version: 24
       - name: Build the installer
         working-directory: app
-        run: npx --yes @tauri-apps/cli@2 build --bundles nsis -- --locked
+        # build.rs fills page/, but the folder must be there before that
+        run: |
+          New-Item -ItemType Directory -Force page
+          npx --yes @tauri-apps/cli@2 build --bundles nsis -- --locked
       - name: Install it
         run: |
           Move-Item (Get-Item app/target/release/bundle/nsis/*-setup.exe) silisium-3d-setup.exe
