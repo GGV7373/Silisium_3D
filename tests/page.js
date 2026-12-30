@@ -531,6 +531,12 @@
     press("Melt together");
     check(S.o.length == 1 && S.o[0].type == "melt" && S.o[0].mat.a == MATS.Gold.a && un.length == 1, "the shapes do not melt");
     check(clean(copy(S)).o[0]?.melt.of.length == 2, "a melted shape is lost when saving");
+    check(clean(copy(S)).o[0]?.melt.own, "a melted shape gets wider joints when saving");
+    delete S.o[0].melt.own;
+    check(!("own" in clean(copy(S)).o[0].melt), "an older melted shape changes when opened");
+    panel();
+    slide($("ff"), "Softness", 0.5);
+    check(S.o[0].melt.soft == 0.5 && S.o[0].melt.own, "the softness slider does not work");
     press("Take apart");
     check(S.o.length == 2 && S.o[1].type == "cyl" && Math.abs(S.o[1].p[0] - 0.5) < 1e-6 && Math.abs(S.o[1].s[1] - 0.8) < 1e-6, "the shapes do not come apart");
     // cutting a hole, and making the result simpler

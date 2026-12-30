@@ -622,14 +622,18 @@ for (const k in D.LANDS) {
   assert(!see([ball(-0.52), ball(0.52)], 0) && see([two], 0), "the balls do not flow over in each other");
   two.melt.soft = 0;
   assert(!see([two], 0), "no softness still melts them");
-  // two fingers on a ball stay apart however soft it is, and whichever shape comes first
+  // two fingers on a ball stay apart whichever shape comes first, but not in an older scene
   const finger = (x) => D.O("sphere", [x, 1.5, 0], [0.08, 0.3, 0.08], "Gold"),
     hand = [ball(0), finger(-0.13), finger(0.13)];
   for (const n of [hand, hand.toReversed()]) {
-    const o = D.melted(n);
-    o.melt.soft = 1;
-    const at = (x) => D.hit(D.comp({ w, o: [o] }), [x, 1.62, -5], [0, 0, 1]);
+    const o = D.melted(n),
+      at = (x) => D.hit(D.comp({ w, o: [o] }), [x, 1.62, -5], [0, 0, 1]);
+    o.melt.soft = 0.6;
     assert(at(-0.13) && !at(0) && at(0.13), "small shapes disappear into large ones");
+    o.melt.soft = 1;
+    assert(at(0), "the softest is no softer");
+    Object.assign(o.melt, { soft: 0.6, own: false });
+    assert(at(0), "an older melted shape has changed");
   }
   // taking a turned and stretched one apart puts the shapes back
   Object.assign(two, { ry: 90, p: [1, 2, 3], s: two.s.map((v) => v * 2) });

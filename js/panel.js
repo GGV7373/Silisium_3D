@@ -310,7 +310,7 @@ function meltButton(F, n) {
 }
 function meltUI(F, o) {
   F.append(h2("Melted shape"));
-  prop(F, "Softness", [o.melt], "soft", [0, 1, 0.01], [0, 1]);
+  slider(F, "Softness", 0, 1, 0.01, () => o.melt.soft, (v) => Object.assign(o.melt, { soft: cl(v, 0, 1), own: true }));
   slider(F, "Detail", 20, 80, 2, () => o.melt.fine, (v) => (o.melt.fine = Math.round(cl(v, 16, 96))));
   F.append(
     el("button", {

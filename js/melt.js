@@ -5,6 +5,7 @@
 //   b     half the size of the box they filled at first
 //   soft  how softly they flow over in each other, 0 to 1
 //   fine  how many steps the longest side is divided into
+//   own   true if small shapes get narrower joints. Older scenes do not have it, and look as before
 // The surface is found from distances: for every shape there is a function that tells how far
 // away a point is, below 0 inside. A soft minimum of them all has round joints.
 const MELTS = ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "tube", "dome", "rbox", "turn"],
@@ -100,9 +101,11 @@ function distOf(o) {
 }
 // The distance to all the shapes of a melt together. Small shapes get narrower joints, or
 // fingers would disappear into a body. The widest come first, so the smaller of two decides.
-function meltDist({ of, b, soft }) {
+function meltDist({ of, b, soft, own }) {
   const most = cl(soft, 0, 1) * 0.6 * Math.cbrt(b[0] * b[1] * b[2]),
-    a = of.map((o) => ({ ...distOf(o), k: Math.max(Math.min(most, 0.8 * Math.min(...o.s)), 1e-6) })).sort((p, q) => q.k - p.k);
+    // grows above the usual softness, so the slider works all the way
+    part = own ? 0.8 * Math.max(1, soft / 0.35) : Infinity,
+    a = of.map((o) => ({ ...distOf(o), k: Math.max(Math.min(most, part * Math.min(...o.s)), 1e-6) })).sort((p, q) => q.k - p.k);
   return (x, y, z) => {
     let d = 1e9;
     for (const q of a) {
@@ -207,7 +210,7 @@ function melted(n) {
     c = lo.map((v, k) => (v + hi[k]) / 2),
     b = lo.map((v, k) => Math.max((hi[k] - v) / 2, 0.01)),
     o = O("melt", c, b.slice(), n[0].mat);
-  o.melt = { of: kitFrom(n, c), b, soft: 0.35, fine: FINE };
+  o.melt = { of: kitFrom(n, c), b, soft: 0.35, fine: FINE, own: true };
   return o;
 }
 // The shapes that melt o was made of, where they are now

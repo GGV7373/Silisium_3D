@@ -176,6 +176,7 @@ const cleanMelt = (t) => ({
   b: v3(t.b, 0.01, 200, 1),
   soft: num(t.soft, 0, 1, 0.35),
   fine: Math.round(num(t.fine, 16, 96, FINE)),
+  ...(t.own === true ? { own: true } : {}),
 });
 const cleanLand = (t) => ({
   v: num(t?.v, 1, 999, 1),
