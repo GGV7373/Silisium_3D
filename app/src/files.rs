@@ -24,35 +24,40 @@ impl Files {
     pub fn allow(&self, p: &Path) {
         self.chosen.lock().unwrap().insert(p.into());
     }
-    fn check(&self, p: &Path) -> Result<(), String> {
+    pub fn check(&self, p: &Path) -> Result<(), String> {
         let ok = self.chosen.lock().unwrap().contains(p);
         if ok { Ok(()) } else { Err(format!("{} was not chosen", p.display())) }
     }
 }
-type Answer<T> = Result<T, String>;
-fn text(p: &Path) -> String {
+pub type Answer<T> = Result<T, String>;
+pub fn text(p: &Path) -> String {
     p.to_string_lossy().into()
 }
-fn list(app: &AppHandle) -> Option<PathBuf> {
-    Some(app.path().app_config_dir().ok()?.join("recent.txt"))
+/// The paths in a list that is kept for the next time
+pub fn listed(app: &AppHandle, name: &str) -> Vec<PathBuf> {
+    let f = app.path().app_config_dir().ok().map(|d| d.join(name));
+    let t = f.and_then(|f| fs::read_to_string(f).ok()).unwrap_or_default();
+    t.lines().map(PathBuf::from).collect()
+}
+/// A list that cannot be kept is no reason to fail
+pub fn write_list(app: &AppHandle, name: &str, a: &[PathBuf]) {
+    if let Ok(d) = app.path().app_config_dir() {
+        let _ = fs::create_dir_all(&d);
+        let _ = fs::write(d.join(name), a.iter().map(|p| text(p) + "\n").collect::<String>());
+    }
 }
 fn recent_paths(app: &AppHandle) -> Vec<PathBuf> {
-    let t = list(app).and_then(|f| fs::read_to_string(f).ok()).unwrap_or_default();
-    t.lines().map(PathBuf::from).filter(|p| p.is_file()).collect()
+    listed(app, "recent.txt").into_iter().filter(|p| p.is_file()).collect()
 }
 fn remember(app: &AppHandle, p: &Path) {
     let mut a = recent_paths(app);
     a.retain(|q| q != p);
     a.insert(0, p.into());
     a.truncate(RECENT);
-    // a list that cannot be kept is no reason to fail
-    if let Some(f) = list(app) {
-        let _ = f.parent().map(fs::create_dir_all);
-        let _ = fs::write(f, a.iter().map(|p| text(p) + "\n").collect::<String>());
-    }
+    write_list(app, "recent.txt", &a);
 }
 /// The old file is only replaced when the new one is complete
-fn put(p: &Path, data: &[u8]) -> io::Result<()> {
+pub fn put(p: &Path, data: &[u8]) -> io::Result<()> {
     let mut part = p.as_os_str().to_owned();
     part.push(".part");
     let part = PathBuf::from(part);
@@ -66,14 +71,14 @@ fn put(p: &Path, data: &[u8]) -> io::Result<()> {
     }
     done
 }
-fn data<'a>(q: &'a Request) -> Answer<&'a [u8]> {
+pub fn data<'a>(q: &'a Request) -> Answer<&'a [u8]> {
     match q.body() {
         InvokeBody::Raw(b) => Ok(b),
         InvokeBody::Json(_) => Err("no bytes".into()),
     }
 }
 /// A header that program.js has written with encodeURIComponent()
-fn header(q: &Request, name: &str) -> Answer<String> {
+pub fn header(q: &Request, name: &str) -> Answer<String> {
     let v = q.headers().get(name).and_then(|v| v.to_str().ok()).ok_or_else(|| format!("no {name}"))?;
     let b = v.as_bytes();
     let mut out = Vec::new();

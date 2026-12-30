@@ -157,6 +157,7 @@
           <div id="fw"></div>
         </div>
         <div data-p="file" hidden>
+          <div id="projf"></div>
           <h2>Your scene</h2>
           <div id="fo"></div>
           <p>Save the scene to continue on another computer.</p>
@@ -228,6 +229,28 @@
       <div class="foot">
         <button id="poseno">Cancel</button
         ><button id="poseok" class="hot">Add model</button>
+      </div>
+    </dialog>
+    <dialog id="projects" aria-labelledby="projh">
+      <h2 id="projh">Choose a project</h2>
+      <p id="projnone">A project is a folder with your scenes and models. Make your first one here.</p>
+      <div id="projlist"></div>
+      <form id="projform">
+        <h2>New project</h2>
+        <div class="f w">
+          <label for="projname">Name</label
+          ><input type="text" id="projname" maxlength="60" required autofocus autocomplete="off" />
+        </div>
+        <p id="projin"></p>
+        <div class="two">
+          <button type="button" id="projother">Another place</button
+          ><button class="hot">Make project</button>
+        </div>
+      </form>
+      <p id="projsay" role="alert"></p>
+      <div class="foot">
+        <button id="projopen">Open a folder</button
+        ><button id="projno">Go on without a project</button>
       </div>
     </dialog>
     <dialog id="word" aria-labelledby="wordh">
@@ -343,7 +366,9 @@
     <script src="js/brush.js"></script>
     <script src="js/layers.js"></script>
     <script src="js/people.js"></script>
+    <script src="js/clothes.js"></script>
     <script src="js/toolbar.js"></script>
+    <script src="js/project.js"></script>
     <script src="js/files.js"></script>
     <script src="js/input.js"></script>
     <script src="js/tutorial.js"></script>

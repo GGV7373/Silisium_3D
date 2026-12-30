@@ -343,15 +343,9 @@ function cutAt(T, P, N, f) {
 // hands and feet never bends, so with `stiff` it gives only those parts, and else only the others
 function bodyParts(w, M, f, stiff) {
   const D = bodyData(),
-    { V, u, at } = formOf(w),
+    { V, u } = formOf(w),
     { arm, leg, up, ref, parts } = D,
-    // what moves the points of each piece
-    B = BODY.pieces.map((k) => {
-      const q = at[k],
-        A = mul3(M[k].R, q.A).map((v) => v * u * f),
-        j = turn3(M[k].R, sub3(q.J, q.c)).map((v, i) => M[k].p[i] + v * f);
-      return { A, d: sub3(j, turn3(A, q.j)) };
-    }),
+    B = bonesOf(w, M, f),
     posed = (T, P = V) => {
       const out = new Float32Array(D.up.length * 3),
         done = new Uint8Array(D.up.length);
@@ -460,10 +454,7 @@ function smoothPeople(n) {
     // not two people in one group, or someone with a piece gone
     if (by.size < a.length || !hips?.who || !BODY.pieces.every((k) => by.has(k))) continue;
     const w = hips.who,
-      T = flip3(rotOf(hips)),
-      round = (v) => Math.round(v * 1e4) / 1e4,
-      f = round(hips.s[1] / formOf(w).at.hips.s[1]),
-      M = Object.fromEntries(BODY.pieces.map((k) => [k, { R: mul3(T, rotOf(by.get(k))).map(round), p: turn3(T, sub3(by.get(k).p, hips.p)).map(round) }])),
+      { M, f } = standOf(hips, by),
       look = JSON.stringify([w.age, w.sex, w.tall, w.wide, w.grip, w.hair, w.top, w.low, w.shoe, w.face]),
       key = look + JSON.stringify([f, M]);
     const boxed = (key, make) => {
@@ -480,7 +471,7 @@ function smoothPeople(n) {
           b = sub3(hi, c).map((v) => Math.max(v, 1e-3)),
           tris = q.p.map((v, i) => (v - c[i % 3]) / b[i % 3]);
         tris.N = q.n;
-        return { k: q.k, name: q.name, c, flesh: { key: key + i, b, tris } };
+        return { k: q.k, name: q.name, c, flesh: { key: key + i, b, tris, skin: q.skin } };
       });
       BODIES.set(key, list);
       if (BODIES.size > 60) BODIES.delete(BODIES.keys().next().value);
@@ -521,6 +512,13 @@ function smoothPeople(n) {
         rz: on.rz,
         ...(name == "hair" ? { mat: hair } : name == "skirt" ? { mat: hips.mat } : name == "lips" ? { mat: lips } : name == "lash" ? { mat: fullMat({ a: "#1c1614", gloss: 0.1 }) } : {}),
       });
+    for (const o of n)
+      if (o.g == hips.g && canWear(o)) {
+        out.delete(o);
+        const Q = tied(o),
+          [{ c, flesh }] = boxed(Q.key + key, () => [{ p: wornOn(Q, w, M, f), skin: Q.skin }]);
+        add(o, { type: "flesh", flesh, p: turn3(rotOf(hips), c).map((v, i) => hips.p[i] + v), s: flesh.b.slice(), rx: hips.rx, ry: hips.ry, rz: hips.rz });
+      }
     const D = bodyData(),
       r = BODY.eye;
     for (const d of ["l", "r"]) {
@@ -1176,6 +1174,7 @@ function personUI(F, n) {
   color(D, "Color below", () => w().lowC, set("lowC"));
   menu(D, "Shoes", "shoe", SHOES);
   color(D, "Shoe color", () => w().shoeC, set("shoeC"));
+  closetUI(D, hips);
   const P = sec(F, "Pose", "Pose, arms and legs");
   pick(P, "Ready pose", { "": "Choose …", ...Object.fromEntries(Object.keys(POSES).map((k) => [k, k])) }, () => "", (k) => k && posePerson(hips, relOf(POSES[k]), true));
   check(P, "Dots for pulling arms and legs", () => rigOn, (v) => {

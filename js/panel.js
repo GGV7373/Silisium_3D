@@ -447,7 +447,7 @@ function moveUI(F, n) {
           b = el("button", {
             textContent: (on ? "✓ " : "") + c.n,
             onclick() {
-              for (const o of n) o.at = { ...o.at, [i]: stance(o) };
+              for (const o of n) if (!o.worn) o.at = { ...o.at, [i]: stance(o) };
               commit();
               panel();
               say(moves(n[0]) ? "Saved. Press Preview flight under World, Camera to see it move." : "Saved. Now move it, and press another camera.");
@@ -741,10 +741,12 @@ function toolsUI(F, n) {
   simpleUI(F, n);
   moveUI(F, n);
   if (!FULL || n.every((o) => o.type == "fx")) return;
+  wearUI(F, n);
   const D = sec(F, "Keep", "Save to My models"),
     name = el("input", { type: "text", id: "modeln", maxLength: 30, value: (n.length > 1 && n[0].gn) || nameOf(n[0]) });
   field(D, "Name", name);
   D.append(el("button", { textContent: "Save to My models", onclick: () => busy || keepModel(name.value.trim(), n) }));
+  if (project) D.append(el("button", { textContent: "Save to the project", onclick: () => busy || (name.value.trim() && addToProject([new File([modelText(name.value.trim(), n)], name.value.trim().replace(/[^\p{L}\p{N} _-]/gu, "") + ".silisium.json")])) }));
 }
 function groupUI(F, n) {
   const B = () => bnds(n),

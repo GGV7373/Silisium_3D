@@ -247,6 +247,8 @@ pages opened from a folder.
 | `workers.js`    | Spreads the final render over the processor cores                    |
 | `body.js`       | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
+| `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
+| `clothes.js`    | Models that are worn: tied to the closest points of a body, and moved with it |
 | `people.js`     | People: `bodyOf()` makes the pieces from `who`, and `limb` joins them, which `shapesAt()` in `film.js` uses. `smoothPeople()` draws the body in `body.js` around the pieces, `pull()` moves a joint, and `ACTS` has the ready movements. Only the program has the buttons |
 | `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |

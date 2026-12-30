@@ -466,6 +466,18 @@ imported before textures were supported must be imported again.
 
 If a shape is selected, **Own file** puts an image on that shape.
 
+### Projects
+
+The app starts with a window where you choose a project. A project is a folder with your scenes in `scenes` and your models in
+`models`. New ones are made in **Documents/Silisium 3D**, or press **Another place**.
+
+- **Save scene** saves in the project. **New scene** and the list of scenes are under **File**.
+- Under the picture, **Project** has the models. Press **Add files**, or put GLB, OBJ and STL files in the folder `models` yourself
+  and press **Look for new files** under **File**.
+- To move everything to another computer, copy the folder and choose **Open a folder** there.
+
+**×** only takes a project off the list. The folder stays.
+
 ### My models
 
 In the app, **My models** under the picture is your own library, for every scene:
