@@ -46,10 +46,11 @@ Without them it opens in Firefox, Chrome or Chromium instead, and `./silisium.sh
 does. The program and each browser keep their own scenes, so use **Save scene** to bring them over. **Version 1.0 of
 the program does too: save your scene there before you install a newer one.**
 
-The program can also do what a web page cannot:
+The website is the small version, with a part of the worlds, scenes, objects, effects, materials and render settings, and room
+for 60 shapes. It opens and renders every scene. The program has everything below under
+[What it can do](#what-it-can-do), room for 1,000 shapes, and also:
 
-- **People** of all ages with real bodies: dress them, pull their hands and feet, and let them walk, run or dance
-- **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
+- **Videos**, and **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
 - **Save scene** saves over the same file, and the **File** tab has your recent files. Ctrl+S works too
 - Open a scene ending in `.silisium.json` by double-clicking it, or a GLB or STL model
 - Models up to 5,000,000 triangles and 1 GB, and pictures up to 13,504 pixels
@@ -73,6 +74,8 @@ again or to see the keyboard shortcuts.
   how the code works, and the scene file format
 
 ## What it can do
+
+This is the whole program. The website has less.
 
 - Shapes, ready-made objects such as columns and temples, and your own 3D
   models
@@ -105,7 +108,7 @@ again or to see the keyboard shortcuts.
 - **Haze** in the World tab makes far shapes fade like the floor does, as much as you like
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores
-- PNG or JPEG images up to 3840 pixels wide, and larger ones in the program, in 256 colors down to 4 or in full
+- PNG or JPEG images up to 13,504 pixels wide, in 256 colors down to 4 or in full
   color, drawn sharp or with chunky pixels
 - Scenes are remembered in the browser, can be saved as files and can be added to each
   other

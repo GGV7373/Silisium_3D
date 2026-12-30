@@ -19,14 +19,10 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [ ] **`browser.test.js` on Windows**: it does not find the browser by itself, cannot close it, and two checks of the smoke fail (small)
 
-## Remove
-- [ ] **Simplify the online website** Have most of the features in the app. The website must still open, show and render every scene (medium)
-
 ## Add for the app only
 
 - [ ] **Add a 3d modeler in the app**, for making models from scratch, and for cutting, melting and simplifying (large)
 - [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
-- [ ] **People**: move each finger, and skin with pores and freckles. Bodies, pulling joints and walking are done (medium)
 - [ ] **Make a better renderer that is faster and has more settings** (large) 
 
 ## Mabye later, if there is time

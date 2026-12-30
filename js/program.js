@@ -226,6 +226,7 @@ async function renderOnly(path) {
   }
 }
 async function startProgram() {
+  loadBody();
   $("saveas").hidden = $("saveweb").hidden = false;
   $("saveas").onclick = () => saveScene(true);
   $("saveweb").onclick = saveWeb;

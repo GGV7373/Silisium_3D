@@ -5,9 +5,9 @@ The jobs are in [TODO.md](../TODO.md) and the numbers in the [speed test](speed-
 
 ## The rule
 
-**A scene opens everywhere and gives the same picture everywhere.** So no material, shape, effect,
-world or look is only for the program. It only gets what a web page cannot do: use more memory,
-handle files freely and work without a window.
+**A scene opens everywhere and gives the same picture everywhere.** The website has
+fewer buttons, though: `js/web.js` lists what it has, and the program has everything. The program also gets what a web page
+cannot do: use more memory, handle files freely and work without a window.
 
 Speed is not a reason to keep something out of the browser. In the test, Rust as WebAssembly was
 nearly as fast as Rust in a program: 3.2–3.5 against 3.3–3.7 times JavaScript for particles.
@@ -16,10 +16,12 @@ nearly as fast as Rust in a program: 3.2–3.5 against 3.3–3.7 times JavaScrip
 
 | Feature | Website | Program | Why |
 | --- | --- | --- | --- |
-| The editor, all shapes, materials, effects, worlds and looks | Yes | Yes | The rule |
+| Showing and rendering every shape, material, effect, world and look | Yes | Yes | The rule |
+| The tools and choices for making them | Some, and up to 60 shapes | All | The website is a small version, see `js/web.js` |
 | The ray tracer on all cores | Yes | Yes | The same Rust code |
 | Import of GLB, OBJ, STL and images, and saving scenes | Yes | Yes | Works today |
-| Pictures in the sizes there are now, and WebM video | Yes | Yes | Works today |
+| Pictures up to 3 times the shape, such as 1920 × 1440 | Yes | Yes | Works today |
+| Larger pictures and WebM video | No | Yes | See `js/web.js` |
 | GLB files with Draco or Meshopt compression | Yes, later | Yes, later | Can be done in WebAssembly |
 | Quicker cutting, melting and simplifying | Yes, later | Yes, later | The same Rust code |
 | **Models over 1,000,000 triangles or 200 MB** | No | Yes | In the browser every worker has its own copy. A program has one for all cores |

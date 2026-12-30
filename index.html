@@ -80,7 +80,8 @@
           ><button role="tab" data-t="layers">Layers</button
           ><button role="tab" data-t="tex">Texture</button
           ><button role="tab" data-t="world">World</button
-          ><button role="tab" data-t="file">File</button>
+          ><button role="tab" data-t="file">File</button
+          ><button role="tab" data-t="app" id="appb" hidden>Get the app</button>
         </div>
         <div data-p="form">
           <h2 id="selh">Nothing selected</h2>
@@ -182,6 +183,23 @@
           <h2>Ready-made scenes</h2>
           <div id="demos"></div>
         </div>
+        <div data-p="app" hidden>
+          <h2>Silisium 3D as an app</h2>
+          <p>This website is the small version. The app is free, and has everything:</p>
+          <ul>
+            <li><b>Bigger scenes.</b> Up to 1,000 shapes, and <span id="webmax"></span> here</li>
+            <li><b>Videos.</b> Animate shapes and the camera on a timeline, with motion blur, and save a video</li>
+            <li><b>All the worlds, scenes, objects, effects and materials</b>, such as Mars, a neon street, fireworks and northern lights</li>
+            <li><b>Looks for the picture.</b> Bloom, lens flare, star glints, film grain, VHS tape and transparent backgrounds</li>
+            <li><b>Bigger pictures.</b> Up to 13,504 pixels, enough for a poster</li>
+            <li><b>More tools.</b> Cut, melt, simplify and scatter shapes, paint terrain, and make your own effects</li>
+            <li><b>Bigger models.</b> Up to 5,000,000 triangles, and 1,000,000 here</li>
+            <li><b>Your files.</b> Save over the same file, and open recent files</li>
+          </ul>
+          <a class="hot get" href="https://github.com/GGV7373/Silisium_3D/releases/latest" target="_blank" rel="noopener">Download for Linux</a>
+          <p>A version for Windows is planned. There will be none for macOS.</p>
+          <p>Take your scene with you: press Save scene under File, and open the file in the app.</p>
+        </div>
       </section>
     </main>
     <dialog id="rend" aria-labelledby="rendh">
@@ -278,7 +296,7 @@
         <dt>Ctrl+D</dt>
         <dd>Duplicate</dd>
         <dt>Ctrl+S</dt>
-        <dd>Save the scene, in the Linux program</dd>
+        <dd>Save the scene, in the app</dd>
         <dt>Ctrl+Z, Ctrl+Y</dt>
         <dd>Undo, redo</dd>
         <dt>Delete</dt>
@@ -291,6 +309,7 @@
     <script src="js/library.js"></script>
     <script src="js/effects.js"></script>
     <script src="js/scenes.js"></script>
+    <script src="js/web.js"></script>
     <script src="js/mesh.js"></script>
     <script src="js/glb.js"></script>
     <script src="js/pose.js"></script>
@@ -315,7 +334,6 @@
     <script src="js/panel.js"></script>
     <script src="js/brush.js"></script>
     <script src="js/layers.js"></script>
-    <script src="js/body.js" async onload="if (S) panel(), touch()"></script>
     <script src="js/people.js"></script>
     <script src="js/toolbar.js"></script>
     <script src="js/files.js"></script>

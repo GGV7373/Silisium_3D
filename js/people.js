@@ -70,6 +70,24 @@ function turnTo(a, b) {
 }
 // The body is a real model, see data/people.js. It is large, so the page does not wait for it
 const hasBody = () => typeof BODY != "undefined";
+let bodyOn; // the loading of it
+const loadBody = () =>
+  (bodyOn ||= hasBody()
+    ? Promise.resolve()
+    : new Promise((done) => {
+        const s = el("script", { src: "js/body.js" });
+        s.onload = () => {
+          done();
+          panel();
+          touch();
+        };
+        s.onerror = () => {
+          bodyOn = null;
+          done();
+          say("A part of the program could not be loaded. Try again.");
+        };
+        document.head.append(s);
+      }));
 let bodyNow;
 function bodyData() {
   if (bodyNow) return bodyNow;
@@ -429,7 +447,12 @@ function bodyParts(w, M, f, stiff) {
 const BODIES = new Map(); // the parts that were made last
 // The shapes n as they are drawn: a person gets a body instead of the pieces
 function smoothPeople(n) {
-  if (!hasBody() || !n.some((o) => o.limb)) return n;
+  if (!n.some((o) => o.limb)) return n;
+  if (!hasBody()) {
+    // shown as soon as it is there
+    loadBody();
+    return n;
+  }
   const out = new Map(n.map((o) => [o, o]));
   for (const a of Object.values(Object.groupBy(n.filter((o) => o.limb && o.g), (o) => o.g))) {
     const by = new Map(a.map((o) => [o.limb.k, o])),

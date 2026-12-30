@@ -17,6 +17,10 @@ function stopRender(why) {
 // a part: its left, top, right and bottom edge, from 0 to 1.
 async function render(film, area) {
   if (busy) return stopRender("Render cancelled.");
+  if (S.o.some((o) => o.limb) && !hasBody()) {
+    await loadBody();
+    if (busy) return; // Render was pressed twice
+  }
   leave();
   clearTimeout(fine);
   cancelAnimationFrame(fast);

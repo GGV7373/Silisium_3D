@@ -88,8 +88,9 @@ const MAX_CAMS = 100, // saved cameras in a scene
   MAX_SHAPES = 1000;
 // false, with a message, if n more shapes would be lost the next time the scene is opened
 const hasRoom = (n) => {
-  if (S.o.length + n <= MAX_SHAPES) return true;
-  say("A scene can hold 1,000 shapes, so nothing was added.");
+  const most = FULL ? MAX_SHAPES : WEB.shapes;
+  if (S.o.length + n <= most) return true;
+  say(FULL ? "A scene can hold 1,000 shapes, so nothing was added." : `The website has room for ${most} shapes, and the app for 1,000. Nothing was added. See Get the app.`);
   return false;
 };
 // the same for new shapes, which also need an open layer to go in

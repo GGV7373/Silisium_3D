@@ -63,7 +63,7 @@ const server = http.createServer((q, r) => {
     });
     return;
   }
-  const f = path.join(root, url == "/" ? "index.html" : url);
+  const f = path.join(root, url == "/" || url == "/web" ? "index.html" : url);
   if (!f.startsWith(root + path.sep) || !types[path.extname(f)] || !fs.existsSync(f)) {
     r.statusCode = 404;
     return r.end();
@@ -72,7 +72,7 @@ const server = http.createServer((q, r) => {
   // page.js shares the scope of the other scripts, so it can look inside
   if (url == "/")
     d = String(d)
-      .replace("<head>", '<head><script>localStorage.setItem("silisium-t", 1); window.errors = []; addEventListener("error", (e) => errors.push(e.message));</script>')
+      .replace("<head>", '<head><script>localStorage.setItem("silisium-t", 1); window.errors = []; window.EVERYTHING = true; addEventListener("error", (e) => errors.push(e.message));</script>')
       .replace("</body>", '<script src="tests/page.js"></script></body>');
   r.setHeader("content-type", types[path.extname(f)]);
   r.end(d);

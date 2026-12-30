@@ -161,6 +161,7 @@ function aimUI(F, n) {
   });
 }
 function scatterUI(F, n) {
+  if (!FULL) return;
   const D = sec(F, "Scatter");
   D.append(el("p", { textContent: "Spread copies of the selection over something else. They become one object, and you can change the number, size and pattern whenever you like." }));
   pickShape(
@@ -263,6 +264,7 @@ function scatUI(F, o) {
       textContent: "Make separate shapes",
       onclick() {
         const L = spread(o);
+        if (!FULL && !hasRoom(L.n * q.of.length - 1)) return;
         if (S.o.length - 1 + L.n * q.of.length > MAX_SHAPES)
           return say("That would be " + (L.n * q.of.length).toLocaleString("en") + " shapes, and a scene can hold 1,000. Choose fewer copies first.");
         let g = newG();
@@ -378,6 +380,7 @@ function mirrorUI(F, n) {
 // how to line up copies; kept while the page is open
 const ARR = { ring: false, num: 6, gap: 2, axis: 0, r: 4, turn: true };
 function arrangeUI(F, n) {
+  if (!FULL) return;
   const D = sec(F, "Rows", "Rows and circles");
   pick(D, "Place in", { "": "A row", 1: "A circle" }, () => (ARR.ring ? "1" : ""), (v) => (ARR.ring = !!v), true);
   slider(D, "How many", 2, 40, 1, () => ARR.num, (v) => (ARR.num = Math.round(cl(v, 2, 200))));
@@ -430,6 +433,7 @@ function poseUI(F, n) {
   );
 }
 function moveUI(F, n) {
+  if (!FULL) return;
   const D = sec(F, "Movement", "Movement in videos");
   if (S.cams.length < 2)
     return D.append(el("p", { textContent: "Save two cameras or more under World, Camera. Then you can choose where this stands at each of them." }));
@@ -471,6 +475,7 @@ function moveUI(F, n) {
 let keepTri = 50,
   keepLight = true; // and if they get a normal map
 function simpleUI(F, N) {
+  if (!FULL) return;
   const n = N.filter((o) => o.type == "mesh"),
     count = () => n.reduce((s, o) => s + MESH[o.mesh].n, 0);
   if (!n.length || count() < 50) return;
@@ -501,11 +506,13 @@ function simpleUI(F, N) {
 function alignUI(F, n) {
   const a = units(n);
   if (a.length < 2) return;
-  F.append(
-    el("button", { textContent: "Cut the first with the others", onclick: cutSelected }),
-    el("p", { textContent: "Makes a hole in the shape you selected first, where the others are. They disappear." }),
-  );
-  meltButton(F, n);
+  if (FULL) {
+    F.append(
+      el("button", { textContent: "Cut the first with the others", onclick: cutSelected }),
+      el("p", { textContent: "Makes a hole in the shape you selected first, where the others are. They disappear." }),
+    );
+    meltButton(F, n);
+  }
   pick(F, "Line up", { "": "Choose …", ...EDGE }, () => "", (v) => {
     if (!v) return;
     const [k, e] = v.split(",").map(Number),
@@ -692,8 +699,10 @@ function landUI(F, o) {
     o.mat = v ? groundMat(L.k || "hills") : copy(MATS.Leaves);
     panel();
   });
-  F.append(h2("Paint the terrain"));
-  brushUI(F, o, "land");
+  if (FULL) {
+    F.append(h2("Paint the terrain"));
+    brushUI(F, o, "land");
+  }
   if (L.h)
     F.append(
       el("button", {
@@ -863,6 +872,7 @@ function effectUI(F, f) {
 }
 // a name and a button that keeps the effects N under My effects
 function keepUI(F, N) {
+  if (!FULL) return;
   const n = el("input", {
     type: "text",
     id: "keepn",
@@ -896,7 +906,7 @@ function lightUI(h, N) {
 }
 // a menu for image setting k
 const outUI = (h, l, k, opt = OPT[k], keep = true) =>
-  pick(h, l, opt, () => OUT[k], (v) => {
+  pick(h, l, choices(k, opt), () => OUT[k], (v) => {
     OUT[k] = typeof OUT[k] == "number" ? +v : v;
     fit();
     store();
@@ -958,21 +968,25 @@ function viewsUI(D) {
   );
   if (S.cams.length < 2)
     return D.append(
-      el("p", { textContent: "Save two cameras or more to make a video that flies from one to the next." }),
+      el("p", { textContent: FULL ? "Save two cameras or more to make a video that flies from one to the next." : "Save two cameras or more to fly from one to the next." }),
     );
-  outUI(D, "Time between cameras", "leg");
-  outUI(D, "Motion blur", "move");
+  if (FULL) {
+    outUI(D, "Time between cameras", "leg");
+    outUI(D, "Motion blur", "move");
+  }
   D.append(
     el(
       "div",
       { className: "row" },
       el("button", { textContent: "Preview flight", onclick: () => playFlight() }),
-      el("button", {
-        textContent: "Make video",
-        onclick() {
-          if (!busy) askRender(true);
-        },
-      }),
+      FULL
+        ? el("button", {
+            textContent: "Make video",
+            onclick() {
+              if (!busy) askRender(true);
+            },
+          })
+        : el("button", { textContent: "Videos are in the app", onclick: toApp }),
     ),
   );
 }
@@ -1269,24 +1283,25 @@ function panel() {
   const px = Object.fromEntries(Object.entries(OPT.scale).map(([k, t]) => [k, t + ", " + wh().map((v) => v * k).join(" × ")]));
   outUI(Y, "Size", "scale", px);
   Y.append(h2("Style"));
-  outUI(Y, "Background", "back");
+  const some = (h, l, k) => hasChoice(k) && outUI(h, l, k);
+  some(Y, "Background", "back");
   pick(Y, "Detail", { 1: "Sharp", "": "Chunky pixels" }, () => (OUT.sharp ? "1" : ""), (v) => {
     OUT.sharp = !!v;
     store();
   }, true);
   outUI(Y, "Colors", "cols");
-  outUI(Y, "Look", "look");
-  outUI(Y, "Bloom", "bloom");
-  outUI(Y, "Lens flare", "flare");
-  outUI(Y, "Star glints", "glint");
-  outUI(Y, "Retro filter", "retro");
+  some(Y, "Look", "look");
+  some(Y, "Bloom", "bloom");
+  some(Y, "Lens flare", "flare");
+  some(Y, "Star glints", "glint");
+  some(Y, "Retro filter", "retro");
   outUI(Z, "File type", "type");
   const D = sec(Y, "Quality", "More render settings");
-  outUI(D, "Speed", "smart");
-  outUI(D, "Models far away", "far");
+  some(D, "Speed", "smart");
+  some(D, "Models far away", "far");
   outUI(D, "Smooth edges", "aa");
-  outUI(D, "Reflections", "deep");
-  outUI(D, "Dithering", "dither");
+  some(D, "Reflections", "deep");
+  some(D, "Dithering", "dither");
   ui();
 }
 function ui() {
@@ -1359,11 +1374,12 @@ function mats() {
   const w = W0({ planet: 0, stars: false, mount: 0.4, ft: 0.8 }),
     c = { yaw: 0, pitch: 8, dist: 3.2, t: [0, 1, 0], fov: 0.68 };
   $("mats").replaceChildren(
-    ...Object.entries(MATS).map(([n, M]) => {
+    ...only("mats", MATS).map(([n, M]) => {
       const b = el("button", {}, thumb(56, 56, w, ball(M), c), n);
       b.onclick = () => wear(M);
       return b;
     }),
+    ...moreB("mats", MATS, "materials"),
   );
   $("mymats").replaceChildren(
     ...myMats().map(({ n, m }) => {
@@ -1406,7 +1422,7 @@ $("matsave").onclick = () => {
 function worlds() {
   const c = { yaw: 0, pitch: 4, dist: 7, t: [0.6, 1.7, 0], fov: 1 };
   $("worlds").replaceChildren(
-    ...Object.entries(WORLDS).map(([n, w]) => {
+    ...only("worlds", WORLDS).map(([n, w]) => {
       const b = el("button", {}, thumb(96, 64, W0(w), ball("Chrome"), c), n);
       b.onclick = () => {
         if (busy) return;
@@ -1422,12 +1438,13 @@ function worlds() {
       };
       return b;
     }),
+    ...moreB("worlds", WORLDS, "worlds"),
   );
 }
 async function demos() {
   const wait = [];
   $("demos").replaceChildren(
-    ...Object.entries(DEMO).map(([n, make]) => {
+    ...only("demos", DEMO).map(([n, make]) => {
       const s = make(),
         pic = el("canvas", { width: 128, height: 96 }),
         b = el("button", {}, pic, n);
@@ -1441,6 +1458,7 @@ async function demos() {
       };
       return b;
     }),
+    ...moreB("demos", DEMO, "scenes"),
   );
   // with a pause after each, so the page can be used while they are drawn
   for (const draw of wait) {

@@ -725,7 +725,7 @@
     }
     // people: the program has this in the panel, and here it is opened by hand
     {
-      for (let i = 0; i < 100 && !hasBody(); i++) await wait(50);
+      await loadBody();
       fresh(person(PEOPLE.Boy, 1, "Boy"));
       sel = S.o[0].id;
       const hips = S.o[0],
@@ -849,6 +849,46 @@
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     log.push("Buttons, mouse, keyboard, panel and render checked.");
+    // ---------- the website, which has less ----------
+    {
+      const f = el("iframe", { src: "/web", width: 1100, height: 900 });
+      document.body.append(f);
+      check(await until(() => {
+        try {
+          return f.contentWindow.eval("!!S && $('demos').children.length > 0");
+        } catch {}
+      }), "the website does not start");
+      const web = (code) => f.contentWindow.eval(code),
+        bad = JSON.parse(web(`(() => {
+          const bad = [], check = (ok, t) => ok || bad.push("website: " + t), has = (id, t) => $(id).textContent.includes(t);
+          check(!FULL && !$("appb").hidden, "no tab for the app");
+          for (const k of ["worlds", "demos", "mats"]) check($(k).children.length == WEB[k].length + 1, "wrong number of " + k);
+          for (const [k, all] of [["worlds", WORLDS], ["demos", DEMO], ["parts", PARTS], ["fx", FX], ["mats", MATS]]) check(WEB[k].every((n) => Object.hasOwn(all, n)), "an unknown name in " + k);
+          $("worlds").lastChild.click();
+          check(tab == "app" && !document.querySelector('[data-p="app"]').hidden && !/people|person/i.test(document.querySelector('[data-p="app"]').textContent), "the tab does not open");
+          check(!SETS.People && !has("fr", "Bloom") && !has("fr", "Huge") && has("fr", "Large"), "wrong render settings");
+          // a setting that came with a scene can be turned off
+          OUT.bloom = 2; panel();
+          check(has("fr", "Bloom") && has("fr", "Off"), "bloom cannot be turned off");
+          OUT.bloom = 0;
+          // every scene still opens, but nothing can be added to a large one
+          for (const n in DEMO) { const s = DEMO[n](); load(clean(JSON.parse(JSON.stringify(s)))); check(S.o.length == s.o.length, n + " does not open whole"); }
+          load(DEMO["Neon Rain"]());
+          const many = S.o.length;
+          check(!insert([O("box", [0, 1, 0], [1, 1, 1], MATS.Chrome)]) && S.o.length == many && has("stat", "60 shapes"), "there is no limit");
+          load(DEMO["Empty Scene"]()); S.o = [];
+          check(insert(Array.from({ length: 60 }, () => O("box", [0, 1, 0], [1, 1, 1], MATS.Chrome))) && !insert([O("box", [0, 1, 0], [1, 1, 1], MATS.Chrome)]), "the limit is not 60");
+          sel = S.o[0].id; panel();
+          ms.add(S.o[1].id); panel();
+          check(!has("ff", "Cut the first") && !has("ff", "Melt together"), "cutting is still there");
+          ms.clear(); panel();
+          check(!has("ff", "Scatter") && !has("ff", "Simplify") && has("ff", "Mirror"), "wrong tools");
+          return JSON.stringify(bad);
+        })()`));
+      for (const t of bad) check(false, t);
+      f.remove();
+      log.push("The website has what it should.");
+    }
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);
   }

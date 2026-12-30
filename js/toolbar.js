@@ -147,7 +147,7 @@ const basic = [
     }),
   ),
   ...Object.keys(PARTS)
-    .filter((n) => !isSmall(n) && !PARTS[n].air)
+    .filter((n) => !isSmall(n) && !PARTS[n].air && onWeb("parts", n))
     .map(partB),
   ib("Text", '<path d="M5 9V4h18v5M14 4v19M10 23h8"/>', () => {
     if (busy) return;
@@ -241,13 +241,15 @@ const SETS = {
   Basic: basic,
   // the website shows people that are in a scene, but only the program can make them
   ...(APP ? { People: Object.keys(PEOPLE).map(personB) } : {}),
-  "Small world": Object.keys(PARTS).filter(isSmall).map(partB),
+  "Small world": [...Object.keys(PARTS).filter((n) => isSmall(n) && onWeb("parts", n)).map(partB), ...moreB("parts", PARTS, "objects")],
   Effects: [
-    ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].map((k) => ofKind(FX[k].kind, fxB(k))),
-    ...Object.keys(PARTS).filter((n) => PARTS[n].air).map((n) => ofKind("Show", partB(n))),
-    ofKind(FX.hole.kind, holeB),
+    ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].filter((k) => onWeb("fx", k)).map((k) => ofKind(FX[k].kind, fxB(k))),
+    ...Object.keys(PARTS).filter((n) => PARTS[n].air && onWeb("parts", n)).map((n) => ofKind("Show", partB(n))),
+    ...(FULL ? [ofKind(FX.hole.kind, holeB)] : []),
+    ...moreB("fx", FX, "effects"),
   ],
-  "My effects": mineSet,
+  // on the website only for those who made some there before
+  ...(FULL || myFx().length ? { "My effects": mineSet } : {}),
 };
 function showSet(k) {
   const a = SETS[k].call ? SETS[k]() : SETS[k],
@@ -255,8 +257,8 @@ function showSet(k) {
     kind = fx && $("kind").value;
   $("add").replaceChildren(...a.filter((b) => !kind || !b.dataset.kind || b.dataset.kind == kind));
   $("look").value = "";
-  $("kind").hidden = !fx;
-  $("bar").classList.toggle("long", fx);
+  $("kind").hidden = !fx || !FULL;
+  $("bar").classList.toggle("long", fx && FULL);
   $("add").scrollLeft = 0;
   for (const b of $("sets").children)
     b.setAttribute("aria-pressed", b.textContent == k);
@@ -432,7 +434,7 @@ const askRender = (video) => {
   if (busy) return render();
   endPart();
   film = !!video;
-  $("partb").hidden = film;
+  $("partb").hidden = film || !FULL;
   const n = film && filmCams().length;
   $("rendh").textContent = film ? "Make the video" : "Make the picture";
   $("rendp").textContent = film

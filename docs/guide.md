@@ -1,5 +1,10 @@
 # User guide
 
+> **The website is the small version.** The app has everything in this guide. On the website some things are missing:
+> videos, most worlds, scenes, objects, effects and materials, looks and filters for the picture, and the tools for
+> cutting, melting, simplifying, scattering, rows and painting. It has room for 60 shapes, and the app for 1,000. It still opens
+> and renders every scene, and **Get the app** there tells you more.
+
 - **New to 3D?** Follow the [tutorial with pictures](tutorial.md), then try the
   [recipes](#recipes). That is all you need to begin.
 - **Used 3D programs before?** Go to [Shortcuts](#shortcuts),
@@ -390,23 +395,6 @@ between them everything moves by itself:
 A red number means that the selected shape has a place at that moment. Turn **Record movement** off
 before you change the scene without making a movement. Every moment is also a saved camera, so **Make video** is under
 **World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
-
-**People, in the Linux program.** Press **People** under the picture and choose a boy, a girl, or somebody young or old.
-
-**Pose them** by pulling the dots in the 3D view. Pink dots are hands, feet and hips, and white ones are elbows, knees,
-the head and the upper body. A hand takes its arm with it, and the feet stay on the floor when you pull the hips down.
-Under **Shape** you also find ready poses, sliders for every joint, and **Close the hands**.
-
-**Make them move:** choose Walk, Run, Wave, Dance, Jump or Talk under **Movement**. That also makes a video of 4 seconds.
-Press **Play** to see it. People walk straight ahead, or along the places you give them on the timeline.
-
-You can also change:
-
-- **Age** from 3 to 95: the size, the face and the body. Old people stand a little bent
-- **Face and hair**, and the height and width
-- **Clothes**: shirts, trousers, skirts and shoes. Everybody wears a plain grey suit under them, which is always there
-
-Pick the people as a whole when you move them. The website shows and renders them too, but cannot change their age or pose.
 
 **Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in
 front of it: a window, columns or a tree. You see them best in a dark room with

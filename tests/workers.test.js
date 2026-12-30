@@ -1451,7 +1451,7 @@ for (const sharp of [true, false]) {
         cut("files", "const num =", "// Puts the shapes of scene q") +
         "let dr = null;\n" +
         cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
-        "const timeOn = false, recording = false, ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
+        "const FULL = true, timeOn = false, recording = false, ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
         "return { inView, canPick, canAdd, cur, toLayer, layNow, load, clean, cleanGlb, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
     )(),
     scene = (n) => P.clean({ o: Array.from({ length: n }, () => ({ type: "box" })) });
