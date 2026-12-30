@@ -382,7 +382,7 @@ open **Movement in videos** under **Shape** and press the first camera. Move or 
 next camera. **Preview flight** shows how it moves. A group turns as one piece, and its pieces can also move by
 themselves. A shape cannot change size on the way, and motion blur only follows the camera.
 
-**The timeline, in the Linux program.** Press **Animate** at the top, next to **Render**. A video is made of moments, and
+**The timeline, in the app.** Press **Animate** at the top, next to **Render**. A video is made of moments, and
 between them everything moves by itself:
 
 1. Place everything as it should be at the start and press **Add moment**.
@@ -395,6 +395,11 @@ between them everything moves by itself:
 A red number means that the selected shape has a place at that moment. Turn **Record movement** off
 before you change the scene without making a movement. Every moment is also a saved camera, so **Make video** is under
 **World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
+
+**Saved movements, in the app.** Record someone on the timeline, open **Movement** under **Shape**, give the movement a name
+and press **Save to My movements**. It is then in the list for everybody, in every scene, and fits both children and grown-ups.
+Select several with **Select multiple** to give them all the same movement at once. **Between each** makes them start
+one after another, and **Again and again** repeats it.
 
 **Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in
 front of it: a window, columns or a tree. You see them best in a dark room with
@@ -460,6 +465,16 @@ to get the texture back. Leaves and fences with holes in their texture work too.
 imported before textures were supported must be imported again.
 
 If a shape is selected, **Own file** puts an image on that shape.
+
+### My models
+
+In the app, **My models** under the picture is your own library, for every scene:
+
+- Press **Upload** to add a GLB, OBJ or STL file, or a scene from Silisium. Several at once is fine.
+- Select anything you made, open **Save to My models** at the bottom of **Shape**, give it a name and press the button.
+
+Press a model to add it, and **×** to delete it. Its places in a video are not saved. The library is kept on this computer only, so to move
+something to another one, use **Save scene**.
 
 ## Saving your work
 

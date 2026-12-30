@@ -787,6 +787,41 @@
       // a ready movement
       startAct(S.o[0], "walk");
       check(S.o[0].act && S.o[0].act.k == "walk", "the movement does not start");
+      // a movement of one's own, for someone smaller who stands elsewhere
+      {
+        const hips = S.o[0],
+          m = moveOf(hips, "Cheer up");
+        check(m?.keys.length == 2 && m.keys[1].s > 0, "the movement is not saved");
+        const a = person(PEOPLE.Boy, newG(), "Boy");
+        move(a, 3, 0, 0);
+        toLayer(a);
+        for (const o of a) o.id = nid++;
+        S.o.push(...a);
+        when = 0;
+        startAct(a[0], "own", m);
+        const walk = hips.act;
+        delete hips.act; // walking moves the arms too
+        const end = shapesAt(S.o, filmTimes().at(-1), filmTimes()),
+          turns = (g, w) => {
+            const by = new Map(end.filter((o) => o.g == g).map((o) => [o.limb.k, o])),
+              B = bodyOf(w);
+            return poseOf(B, 1, (k) => by.get(k)).rel["arm.l"];
+          };
+        check(turns(hips.g, hips.who).every((v, i) => Math.abs(v - turns(a[0].g, a[0].who)[i]) < 0.02), "someone else does not get the same movement");
+        hips.act = walk;
+        check(cleanAct(JSON.parse(JSON.stringify(a[0].act))).act.own.keys.length == 2 && !cleanAct({ k: "own", own: { keys: [{}] } }).act, "a movement is not cleaned");
+        // the person is kept as a model, and comes back whole
+        check(await keepModel("Test boy", a), "the model is not kept");
+        const many = S.o.length;
+        await addModel("Test boy");
+        await addModel("Test boy");
+        check(S.o.length == many + 2 * a.length && S.o.at(-a.length).act?.k == "own" && S.o.at(-a.length).who?.age == 8, "the model does not come back");
+        await shelf("readwrite", (s) => s.delete("model Test boy"));
+        await findModels();
+        S.o = S.o.filter((o) => o.g == hips.g);
+        sel = hips.id;
+        ms.clear();
+      }
       const kept = clean(JSON.parse(JSON.stringify(S))).o;
       check(kept[0].who?.age == 70 && kept[0].act?.k == "walk" && kept.every((o, i) => JSON.stringify(o.limb) == JSON.stringify(S.o[i].limb)), "a saved person is not a person any more");
       showTime(false);

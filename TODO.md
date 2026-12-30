@@ -11,7 +11,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 ## The program
 
-- [ ] ⭐ **Windows**: build the program in `app/` there and try it (medium)
+- [ ] ⭐ **Windows**: GitHub builds and tests it. Someone must try it on a real computer (small)
 - [ ] **A queue of renders**, MP4 and single pictures (large)
 - [ ] **Render from the terminal without a desktop**, when `comp()` is in Rust (large)
 

@@ -670,74 +670,209 @@ const ACTS = {
     { "arm.r": [35, 0, -25], "fore.r": [60], "arm.l": [12, 0, 8], "fore.l": [80], head: [-4, 8, 0] },
   ] },
 };
+// A movement that someone made has `keys` too, but each pose has its own second `s`, the way `p` to it, the
+// height `h` of the feet and the turn `R` of the hips. The way is seen from the first pose, in hip heights,
+// so it fits a child as well as a grown-up. This gives where it is after u seconds
+function ownAt({ keys }, loop, u) {
+  const T = keys.at(-1).s,
+    round = loop ? Math.floor(u / T) : 0,
+    s = Math.min(u - round * T, T),
+    i = cl(keys.findLastIndex((k) => k.s <= s), 0, keys.length - 2),
+    [P, Q] = [keys[i], keys[i + 1]],
+    x = cl((s - P.s) / (Q.s - P.s), 0, 1),
+    // as on the timeline, see placesAt()
+    t = x * x * (3 - 2 * x) + (i ? x * (1 - x) * (1 - x) : 0) - (i + 2 < keys.length ? x * x * (1 - x) : 0),
+    mid = (a, b) => a + (b - a) * t,
+    [RP, RQ] = [P, Q].map(({ R: [rx, ry, rz] }) => rotOf({ rx, ry, rz }));
+  return { P, Q, t, h: mid(P.h, Q.h), p: [0, 1].map((k) => mid(P.p[k], Q.p[k]) + round * keys.at(-1).p[k]), R: mul3(RP, partTurn(mul3(flip3(RP), RQ), t)) };
+}
+// which way someone turned by R looks, standing straight
+function headOf(R) {
+  const l = Math.hypot(R[2], R[8]) || 1,
+    [s, c] = [R[2] / l, R[8] / l];
+  return [c, 0, s, 0, 1, 0, -s, 0, c];
+}
 // The shapes n at second s, where everyone with `act` is in the middle of that movement. `act.t` is the
-// second they are at in the scene and `act.h` how high their feet are there, so it can start anywhere
+// second they are at in the scene, `act.h` how high their feet are there and `act.u` how far into a movement
+// of their own, so it can start anywhere. `act.from` is the second it starts
 function actedAt(n, s) {
   const to = new Map();
   for (const hips of n) {
-    const act = hips.act && hasBody() && hips.who && ACTS[hips.act.k];
+    const own = hips.act?.k == "own" && hips.act.own,
+      act = hips.act && hasBody() && hips.who && (own || ACTS[hips.act.k]);
     if (!act) continue;
     const a = n.filter((o) => o.limb && o.g == hips.g),
       by = new Map(a.map((o) => [o.limb.k, o])),
       B = bodyOf(hips.who);
     if (!B.every((q) => by.has(q.k))) continue;
     const f = hips.s[1] / B[0].s[1],
-      { fast, t: from, h: was, go } = hips.act,
-      len = act.keys.length,
-      x = ((((s * fast) / act.t) % 1) + 1) % 1 * len,
-      i = Math.floor(x) % len,
+      { fast, t: at, h: was, go, from = 0, loop } = hips.act,
+      tall = hipsHigh(B) * f,
+      // someone with places on the timeline is moved by those
+      free = !moves(hips);
+    let R = rotOf(hips),
+      p = hips.p,
+      u = 0,
+      P, Q, t, h;
+    if (own) {
+      u = Math.max(0, (s - from) * fast);
+      const A = ownAt(own, loop, hips.act.u),
+        Z = ownAt(own, loop, u),
+        Y = mul3(R, flip3(A.R));
+      ({ P, Q, t } = Z);
+      h = Z.h * tall;
+      if (free) {
+        R = mul3(Y, Z.R);
+        if (go) p = turn3(Y, [Z.p[0] - A.p[0], 0, Z.p[1] - A.p[1]]).map((v, k) => p[k] + v * tall);
+      }
+      [P, Q] = [P.rel, Q.rel];
+    } else {
+      const len = act.keys.length,
+        x = (((((s - from) * fast) / act.t) % 1) + 1) % 1 * len,
+        i = Math.floor(x) % len,
+        l = Math.hypot(R[2], R[8]) || 1,
+        far = act.go && go && free ? act.go * tall * fast * (s - at) : 0;
       // walking and running never stop, and the others are soft at each pose
-      t = act.go ? x - Math.floor(x) : along([[0, 0], [0.25, 0.156], [0.5, 0.5], [0.75, 0.844], [1, 1]], x - Math.floor(x)),
-      [P, Q] = [i, (i + 1) % len].map((k) => relOf(act.keys[k])),
-      rel = Object.fromEntries(
+      t = act.go ? x - Math.floor(x) : along([[0, 0], [0.25, 0.156], [0.5, 0.5], [0.75, 0.844], [1, 1]], x - Math.floor(x));
+      h = act.h ? (act.h[i] + (act.h[(i + 1) % len] - act.h[i]) * Si((t * PI) / 2) ** 2) * tall : 0;
+      p = p.map((v, k) => v - (R[k * 3 + 2] / l) * far * (k != 1));
+      [P, Q] = [act.keys[i], act.keys[(i + 1) % len]];
+    }
+    [P, Q] = [relOf(P), relOf(Q)];
+    const rel = Object.fromEntries(
         [...new Set([...Object.keys(P), ...Object.keys(Q)])].map((k) => {
           const p = P[k] || ONE;
           return [k, mul3(p, partTurn(mul3(flip3(p), Q[k] || ONE), t))];
         }),
       ),
-      R = rotOf(hips),
-      tall = hipsHigh(B) * f,
-      h = act.h ? (act.h[i] + (act.h[(i + 1) % len] - act.h[i]) * (act.k ? t : Si((t * PI) / 2) ** 2)) * tall : 0,
-      // someone with places on the timeline is moved by those
-      far = act.go && go && !moves(hips) ? act.go * tall * fast * (s - from) : 0,
-      l = Math.hypot(R[2], R[8]) || 1,
-      now = piecesOf(B, { p: hips.p.map((v, k) => v - (R[k * 3 + 2] / l) * far * (k != 1)), R, f, rel }),
-      up = lowest(a) - (moves(hips) ? 0 : was) + h - lowest(now);
+      now = piecesOf(B, { p, R, f, rel }),
+      up = lowest(a) - (free ? was : 0) + h - lowest(now);
     for (const q of now) to.set(by.get(q.limb.k), { p: [q.p[0], q.p[1] + up, q.p[2]], rx: q.rx, ry: q.ry, rz: q.rz });
-    to.get(hips).act = { ...hips.act, t: s, h };
+    to.get(hips).act = { ...hips.act, t: s, h, ...(own ? { u } : {}) };
   }
   return to.size ? n.map((o) => (to.has(o) ? { ...o, ...to.get(o) } : o)) : n;
 }
 const hipsHigh = (B) => B[0].J[1] / 0.93; // compared to a grown-up
 function cleanAct(q) {
-  return Object.hasOwn(ACTS, q?.k) ? { act: { k: q.k, fast: num(q.fast, 0.2, 3, 1), t: num(q.t, 0, 1e5, 0), h: num(q.h, 0, 50, 0), go: q.go !== false } } : {};
+  const own = q?.k == "own" && cleanMove(q.own);
+  if (!own && !Object.hasOwn(ACTS, q?.k)) return {};
+  return {
+    act: {
+      k: q.k,
+      fast: num(q.fast, 0.2, 3, 1),
+      t: num(q.t, 0, 1e5, 0),
+      h: num(q.h, -50, 50, 0),
+      go: q.go !== false,
+      ...(q.from ? { from: num(q.from, 0, 1e4, 0) } : {}),
+      ...(own ? { own, u: num(q.u, 0, 1e5, 0), loop: q.loop === true } : {}),
+    },
+  };
 }
-// Starts movement k for a person, and makes a video of 4 seconds if there is none
-function startAct(hips, k) {
+// a movement from a file or the browser, or undefined if it is broken
+function cleanMove(q) {
+  const keys = (Array.isArray(q?.keys) ? q.keys : []).slice(0, MAX_CAMS).map((k) => ({
+    s: num(k?.s, 0, 6000, 0),
+    p: [0, 1].map((i) => num(k?.p?.[i], -500, 500, 0)),
+    h: num(k?.h, -50, 50, 0),
+    R: v3(k?.R, -360, 360, 0),
+    rel: Object.fromEntries(
+      Object.entries(Object(k?.rel))
+        .filter(([j]) => LIMB.test(j) && Object.hasOwn(JOINTS, j.split(".")[0]))
+        .map(([j, v]) => [j, v3(v, -360, 360, 0)]),
+    ),
+  }));
+  if (keys.length > 1 && !keys[0].s && keys.every((k, i) => !i || k.s > keys[i - 1].s)) return { n: String(q.n || "Movement").slice(0, 30), keys };
+}
+// the movement a person has on the timeline, or undefined
+function moveOf(hips, n) {
+  const a = limbsOf(hips),
+    T = filmTimes(),
+    stops = [...new Set(a.flatMap((o) => Object.keys(o.at || {}).map(Number)))].filter((i) => i < T.length).sort((p, q) => p - q);
+  if (stops.length < 2) return;
+  const B = bodyOf(hips.who),
+    f = hips.s[1] / B[0].s[1],
+    tall = hipsHigh(B) * f,
+    round = (v, k) => Math.round(v * k) / k,
+    angles = (R) => {
+      const q = anglesOf(R);
+      return [q.rx, q.ry, q.rz].map((v) => round(v, 10));
+    },
+    poses = stops.map((i) => {
+      const now = placesAt(a, T[i], T),
+        by = new Map(now.map((o) => [o.limb.k, o]));
+      return { s: T[i], low: lowest(now), ...poseOf(B, f, (k) => by.get(k)) };
+    }),
+    first = poses[0],
+    back = flip3(headOf(first.R));
+  return cleanMove({
+    n,
+    keys: poses.map(({ s, p, R, low, rel }) => {
+      const d = turn3(back, sub3(p, first.p));
+      return {
+        s: round(s - first.s, 1000),
+        p: [d[0], d[2]].map((v) => round(v / tall, 1000)),
+        h: round((low - first.low) / tall, 1000),
+        R: angles(mul3(back, R)),
+        rel: Object.fromEntries(Object.entries(rel).map(([k, R]) => [k, angles(R)])),
+      };
+    }),
+  });
+}
+// does it end the way it starts? Then it can go round and round
+function goesRound({ keys }) {
+  const [a, b] = [keys[0], keys.at(-1)],
+    near = (p, q) => p.every((v, i) => Math.abs((((v - q[i] + 180) % 360) + 360) % 360 - 180) < 12);
+  return near(a.R, b.R) && Object.keys(a.rel).every((k) => near(a.rel[k], b.rel[k] || [0, 0, 0]));
+}
+// ---------- my movements ----------
+// kept in the browser for every scene, like My effects
+const myMoves = () => stored("silisium-moves").map(cleanMove).filter(Boolean),
+  storeMoves = (a) => keep("silisium-moves", a, "movements");
+function keepMove(m) {
+  const a = myMoves(),
+    old = a.findIndex((q) => q.n == m.n);
+  if (old >= 0 && !confirm("Replace " + m.n + " in My movements?")) return;
+  a.splice(old < 0 ? a.length : old, 1, m);
+  if (storeMoves(a)) say(m.n + " is saved. Find it under Movement for every person, in every scene.");
+}
+// puts everyone where their movements have them at the second that is shown. The shapes stay the same ones
+function actNow() {
+  const now = shapesAt(S.o, when, filmTimes());
+  S.o.forEach((o, i) => now[i] != o && Object.assign(o, now[i]));
+}
+// Starts movement k for a person, or `own`, and makes a video if there is none
+function startAct(hips, k, own) {
   if (!k) {
     delete hips.act;
     return;
   }
-  const first = when;
-  hips.act = { k, fast: hips.act?.fast || 1, go: hips.act?.go ?? true, t: S.cams.length ? first : 0, h: 0 };
-  if (S.cams.length < 2) {
+  if (own) k = "own";
+  const B = bodyOf(hips.who),
+    tall = hipsHigh(B) * (hips.s[1] / B[0].s[1]),
+    R = headOf(rotOf(hips)),
+    { fast = 1, go = true } = hips.act || {},
+    video = S.cams.length > 1;
+  hips.act = { k, fast, go, t: S.cams.length ? when : 0, h: 0, ...(own ? { own: copy(own), u: 0, loop: goesRound(own), ...(video && when ? { from: when } : {}) } : {}) };
+  // it may start with the body leaning
+  if (own && !moves(hips)) Object.assign(hips, anglesOf(mul3(R, ownAt(own, false, 0).R)));
+  if (!video) {
     if (!S.cams.length) {
       when = 0;
       addMoment(0, S.cam);
     }
-    S.cams[0].gap = 4;
-    const end = S.cams.length,
+    const long = own ? cl(own.keys.at(-1).s / fast, 1, 60) : 4,
+      end = S.cams.length,
       c = copy(S.cam),
-      B = bodyOf(hips.who),
-      R = rotOf(hips),
-      far = ACTS[k].go && !moves(hips) ? ACTS[k].go * hipsHigh(B) * (hips.s[1] / B[0].s[1]) * 4 : 0;
+      [x, z] = !go || moves(hips) ? [0, 0] : own ? own.keys.at(-1).p : [0, -(ACTS[k].go || 0) * long],
+      way = turn3(R, [x * tall, 0, z * tall]);
+    S.cams[0].gap = long;
     // the camera goes along
-    c.t = c.t.map((v, i) => (i == 1 ? v : v - R[i * 3 + 2] * far));
-    addMoment(4, c);
+    c.t = c.t.map((v, i) => v + way[i]);
+    addMoment(long, c);
     when = 0;
     S.cams[end].n = "Camera 2";
   }
-  S.o = shapesAt(S.o, when, filmTimes());
+  actNow();
 }
 // What can be moved: [setting, name, from, to, which way], where the side is for the left one
 const JOINTS = {
@@ -931,9 +1066,93 @@ function drawRig() {
 }
 // ---------- the editor, only in the program ----------
 let jointNow = "arm.l";
+let apart = 0.3; // seconds between those who start one after another
+// the movement of one person, or of everyone in `who`
+function actUI(F, who) {
+  const A = sec(F, "Act", "Movement"),
+    [hips] = who,
+    mine = myMoves(),
+    act = hips.act,
+    own = act?.k == "own" && act.own,
+    now = own ? "my " + own.n : act?.k || "",
+    all = (f) => {
+      who.forEach((o, i) => o.act && f(o.act, i));
+      actNow();
+    };
+  pick(
+    A,
+    who.length > 1 ? "For all " + who.length : "Movement",
+    {
+      "": "None",
+      ...Object.fromEntries(Object.entries(ACTS).map(([k, q]) => [k, q.n])),
+      ...Object.fromEntries([...mine, ...(own ? [own] : [])].map((q) => ["my " + q.n, q.n + " (mine)"])),
+    },
+    () => now,
+    (k) => {
+      const m = k.startsWith("my ") && (mine.find((q) => "my " + q.n == k) || own);
+      for (const o of who) startAct(o, k, m);
+      all((q, i) => i && (q.from = (q.from || 0) + i * apart));
+      showTime(true);
+    },
+  );
+  if (act) {
+    slider(A, "Speed, in %", 20, 300, 5, () => Math.round((hips.act?.fast || 1) * 100), (v) => all((q) => (q.fast = cl(v / 100, 0.2, 3))));
+    slider(A, "Starts at, in s", 0, 60, 0.1, () => hips.act?.from || 0, (v) => all((q, i) => (q.from = cl(v, 0, 1e4) + (who.length > 1 ? i * apart : 0))));
+    if (who.length > 1)
+      slider(A, "Between each, in s", 0, 3, 0.1, () => apart, (v) => {
+        apart = cl(v, 0, 60);
+        const first = hips.act?.from || 0;
+        all((q, i) => (q.from = first + i * apart));
+      });
+    if (own) check(A, "Again and again", () => hips.act?.loop, (v) => all((q) => q.own && (q.loop = v)));
+    if (own ? own.keys.some((k) => Math.hypot(...k.p) > 0.05) : ACTS[act.k].go) check(A, "Move ahead", () => hips.act?.go, (v) => all((q) => (q.go = v)));
+    A.append(el("button", { textContent: "Play", onclick: () => playFlight(0) }));
+    if (own)
+      A.append(
+        mine.some((q) => q.n == own.n)
+          ? el("button", {
+              textContent: "Delete from My movements",
+              onclick() {
+                if (!confirm("Delete " + own.n + " from My movements? People who use it keep it.")) return;
+                if (storeMoves(mine.filter((q) => q.n != own.n))) say(own.n + " deleted from My movements.");
+                panel();
+              },
+            })
+          : el("button", {
+              textContent: "Save to My movements",
+              onclick() {
+                keepMove(own);
+                panel();
+              },
+            }),
+      );
+  } else if (who.length == 1) {
+    if (!limbsOf(hips).some(moves))
+      return A.append(el("p", { textContent: "To make your own, press Animate and record some poses. Then you can save the movement here, and use it for others." }));
+    const n = el("input", { type: "text", maxLength: 30, value: "My movement", id: "moven" });
+    field(A, "Name", n);
+    A.append(
+      el("button", {
+        textContent: "Save to My movements",
+        onclick() {
+          const name = n.value.trim();
+          if (!name) return say("Give the movement a name first.");
+          commit();
+          const m = moveOf(hips, name);
+          if (!m) return say("Record this person at two moments or more first.");
+          keepMove(m);
+          panel();
+        },
+      }),
+    );
+  }
+}
 function personUI(F, n) {
+  if (!hasBody()) return;
+  const all = n.filter((o) => o.who && !o.limb?.up);
+  if (all.length > 1) return actUI(F, all);
   const hips = personIn(n);
-  if (!hips || !hasBody()) return;
+  if (!hips) return;
   const w = () => hips.who,
     set = (k) => (v) => changePerson(hips, { [k]: v }),
     menu = (h, l, k, opt) => pick(h, l, opt, () => w()[k], set(k));
@@ -942,16 +1161,7 @@ function personUI(F, n) {
   menu(F, "Body", "sex", { m: "Boy or man", f: "Girl or woman" });
   slider(F, "Height, in %", 80, 120, 1, () => w().tall * 100, (v) => set("tall")(cl(v / 100, 0.8, 1.2)));
   slider(F, "Width, in %", 70, 160, 1, () => w().wide * 100, (v) => set("wide")(cl(v / 100, 0.7, 1.6)));
-  const A = sec(F, "Act", "Movement");
-  pick(A, "Movement", { "": "None", ...Object.fromEntries(Object.entries(ACTS).map(([k, q]) => [k, q.n])) }, () => hips.act?.k || "", (k) => {
-    startAct(hips, k);
-    showTime(true);
-  });
-  if (hips.act) {
-    slider(A, "Speed, in %", 20, 300, 5, () => Math.round((hips.act?.fast || 1) * 100), (v) => hips.act && (hips.act.fast = cl(v / 100, 0.2, 3)));
-    if (ACTS[hips.act.k].go) check(A, "Move ahead", () => hips.act?.go, (v) => hips.act && (hips.act.go = v));
-    A.append(el("button", { textContent: "Play", onclick: () => playFlight(0) }));
-  }
+  actUI(F, [hips]);
   const L = sec(F, "Face", "Face and hair");
   color(L, "Skin", () => w().skin, set("skin"));
   color(L, "Eyes", () => w().eyeC, set("eyeC"));

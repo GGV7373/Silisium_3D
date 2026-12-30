@@ -3368,7 +3368,7 @@ dependencies = [
 
 [[package]]
 name = "silisium-3d"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "silisium",
  "tauri",

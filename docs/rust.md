@@ -47,7 +47,7 @@ cannot send, and it does not work when `index.html` is opened from a folder.
    every pixel was the same. A browser without WebAssembly gets a message instead
 4. **Done for Linux: the program.** Tauri instead of `silisium.py`: a window with the same page, and Rust
    behind it, in `app/`. The page prepares the scene with `comp()` and the program traces it, with one copy of each
-   model for all cores. Not tried on Windows yet
+   model for all cores. GitHub also tests it on Windows
 5. **Started: what only the program can do.** Done: saving over the same file, recent files, double-clicking,
    models up to 5,000,000 triangles with a smaller copy for the website, a timeline, pictures up to 13,504 pixels, and rendering from the terminal with a hidden
    window. Left: the queue, MP4 and single pictures

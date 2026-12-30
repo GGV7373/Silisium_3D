@@ -16,6 +16,11 @@ This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
 Open <https://ggv7373.github.io/Silisium_3D/>, or download the project and open
 `index.html` in a browser. There is nothing to install or build.
 
+**On Windows** you can install it as a program of its own. Download
+[silisium-3d-setup.exe](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d-setup.exe) and open it.
+The file is not signed, so Windows may say that it protected your PC. Press **More info** and **Run anyway** if you
+downloaded it from here.
+
 **On Linux** you can install it as a program of its own, without a browser. Download
 [silisium-3d.flatpak](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d.flatpak)
 and open it in your software center, or run this in the folder where it is:
@@ -53,6 +58,7 @@ The website is the small version, with a part of the worlds, scenes, objects, ef
 for 60 shapes. It opens and renders every scene. The program has everything below under
 [What it can do](#what-it-can-do), room for 1,000 shapes, and also:
 
+- **My models**: upload GLB, OBJ and STL files or save what you make, and use it again in every scene
 - **Videos**, and **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
 - **Save scene** saves over the same file, and the **File** tab has your recent files. Ctrl+S works too
 - Open a scene ending in `.silisium.json` by double-clicking it, or a GLB or STL model

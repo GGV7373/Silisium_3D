@@ -1,7 +1,7 @@
-# Makes silisium-3d.flatpak, the Linux program in one file, and tries it.
+# Makes silisium-3d.flatpak for Linux and silisium-3d-setup.exe for Windows, and tries them.
 # Runs for pull requests that change it, and by hand under Actions. Push a version tag such as
 # v1.0 to also publish it as a release.
-name: Linux program
+name: Programs
 
 on:
   push:
@@ -46,9 +46,33 @@ jobs:
           timeout 300 dbus-run-session xvfb-run -a node tests/program.test.js \
             flatpak run --filesystem=/tmp io.github.ggv7373.silisium3d
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the installer
+        working-directory: app
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis -- --locked
+      - name: Install it
+        run: |
+          Move-Item (Get-Item app/target/release/bundle/nsis/*-setup.exe) silisium-3d-setup.exe
+          Start-Process ./silisium-3d-setup.exe /S -Wait
+      - name: Render a picture and a video in it
+        timeout-minutes: 6
+        run: node tests/program.test.js "$env:LOCALAPPDATA/Silisium 3D/silisium-3d.exe"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: silisium-3d-windows
+          path: silisium-3d-setup.exe
+
   release:
     if: github.ref_type == 'tag'
-    needs: test
+    needs: [test, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -56,10 +80,16 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: silisium-3d
-      - run: gh release create "$GITHUB_REF_NAME" silisium-3d.flatpak --repo "$GITHUB_REPOSITORY" --generate-notes --notes "$NOTES"
+      - uses: actions/download-artifact@v8
+        with:
+          name: silisium-3d-windows
+      - run: gh release create "$GITHUB_REF_NAME" silisium-3d.flatpak silisium-3d-setup.exe --repo "$GITHUB_REPOSITORY" --generate-notes --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: |
+            **Install or update on Windows:** download `silisium-3d-setup.exe` below and open it. It is not signed, so
+            Windows may warn you. Press **More info** and **Run anyway**.
+
             **Install or update on Linux:** download `silisium-3d.flatpak` below and open it in your software center, or run
             `flatpak install silisium-3d.flatpak` in the folder where it is. It replaces an older version.
 

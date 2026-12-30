@@ -4,5 +4,10 @@
   "identifier": "io.github.ggv7373.silisium3d",
   "build": { "frontendDist": "page" },
   "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },
-  "bundle": { "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "ggv7373",
+    "icon": ["icons/icon.png", "icons/icon.ico"]
+  }
 }

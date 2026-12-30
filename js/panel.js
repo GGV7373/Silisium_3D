@@ -740,6 +740,11 @@ function toolsUI(F, n) {
   arrangeUI(F, n);
   simpleUI(F, n);
   moveUI(F, n);
+  if (!FULL || n.every((o) => o.type == "fx")) return;
+  const D = sec(F, "Keep", "Save to My models"),
+    name = el("input", { type: "text", id: "modeln", maxLength: 30, value: (n.length > 1 && n[0].gn) || nameOf(n[0]) });
+  field(D, "Name", name);
+  D.append(el("button", { textContent: "Save to My models", onclick: () => busy || keepModel(name.value.trim(), n) }));
 }
 function groupUI(F, n) {
   const B = () => bnds(n),

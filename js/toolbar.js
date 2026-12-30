@@ -234,6 +234,115 @@ function mineSet() {
     ? a
     : [el("p", { textContent: "Nothing here yet. Add an effect, change it, and press Save to My effects under Shape." })];
 }
+// ---------- my models ----------
+// People, imported models and anything else, kept in IndexedDB since they can be large. Each one is a scene
+// file with only that in it, under "model " and its name
+let models = []; // their names
+const ready = new Map(); // those that were used, so that ten copies share the triangles
+async function findModels() {
+  const a = await shelf("readonly", (s) => s.getAllKeys()).catch(() => []);
+  models = a.filter((k) => String(k).startsWith("model ")).map((k) => k.slice(6));
+  if ([...$("sets").children].some((b) => b.textContent == "My models" && b.getAttribute("aria-pressed") == "true")) showSet("My models");
+}
+async function keepModel(name, N) {
+  if (!name) return say("Give the model a name first.");
+  if (models.includes(name) && !confirm("Replace " + name + " in My models?")) return;
+  // without its place in this scene
+  const o = copy(N),
+    all = S.o,
+    [lo, hi] = bnds(o);
+  for (const q of o) {
+    for (const k of ["at", "l", "off"]) delete q[k];
+    // what a scatter stands on may not be with it
+    if (isScat(q)) q.scat.on = q.scat.on.filter((i) => o.some((t) => t.id == i));
+  }
+  move(o, -(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2);
+  let text;
+  try {
+    S.o = o; // usedMesh() looks there
+    text = JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh() });
+  } finally {
+    S.o = all;
+  }
+  try {
+    await shelf("readwrite", (s) => s.put(text, "model " + name));
+  } catch {
+    return say(name + " was not saved. There may be no more room on the disk.");
+  }
+  ready.delete(name);
+  await findModels();
+  say(name + " is saved. Find it under My models in every scene.");
+  return true;
+}
+async function addModel(name) {
+  if (busy) return;
+  let a = ready.get(name);
+  try {
+    if (!a) {
+      const j = JSON.parse(await shelf("readonly", (s) => s.get("model " + name)));
+      meshes(j.mesh, j.S);
+      a = clean(j.S).o;
+      if (!a.length) throw Error();
+      ready.set(name, a);
+    }
+  } catch {
+    return say("Could not read " + name + ".");
+  }
+  if (busy) return;
+  a = copy(a);
+  const G = newG(),
+    ids = new Map(),
+    [X, Z] = spot(bnds(a));
+  for (const o of a) {
+    ids.set(o.id, nid);
+    o.id = nid++;
+    if (o.g) o.g += G;
+    if (o.act) o.act.t = when;
+  }
+  remapOn(a, ids);
+  move(a, X, 0, Z);
+  if (!insert(a)) return;
+  for (const o of a.slice(1)) ms.add(o.id);
+  panel();
+  overlay();
+  say(name + " added.");
+}
+const upload = el("input", { type: "file", id: "upload", hidden: true, multiple: true, accept: ".glb,.obj,.mtl,.stl,.json,image/*" });
+document.body.append(upload);
+upload.onchange = async () => {
+  const all = [...upload.files],
+    main = all.filter((f) => /\.(glb|obj|stl|json)$/i.test(f.name)),
+    add = $("addto").checked;
+  upload.value = "";
+  if (!main.length) return say("Choose a GLB, OBJ or STL model, or a scene from Silisium.");
+  // a scene must not replace the one that is open
+  $("addto").checked = true;
+  try {
+    for (const f of main) {
+      const old = new Set(S.o.map((o) => o.id)),
+        { id } = S;
+      await take(f, null, all);
+      const a = S.o.filter((o) => !old.has(o.id));
+      if (a.length && S.id == id) await keepModel(f.name.replace(/(\.silisium)?\.\w+$/i, "").slice(0, 30) || "Model", a);
+    }
+  } finally {
+    $("addto").checked = add;
+  }
+};
+const CUBE = '<path d="M14 3l10 5v12l-10 5-10-5V8zM4 8l10 5 10-5M14 13v12"/>',
+  modelSet = () => [
+    ib("Upload", '<path d="M14 19V5M8 11l6-6 6 6M5 19v5h18v-5"/>', () => busy || upload.click()),
+    ...models.map((n) =>
+      withX(ib(n, CUBE, () => addModel(n)), n, async () => {
+        if (!confirm("Delete " + n + " from My models? Your scenes keep theirs.")) return;
+        await shelf("readwrite", (s) => s.delete("model " + n)).catch(() => {});
+        ready.delete(n);
+        await findModels();
+        say(n + " deleted from My models.");
+      }),
+    ),
+    ...(models.length ? [] : [el("p", { textContent: "Upload a GLB, OBJ or STL file. Or select a person or anything else you made, and press Save to My models under Shape." })]),
+  ];
 // the buttons of effects know their kind, for the menu beside the search
 const ofKind = (k, b) => ((b.dataset.kind = k), b);
 // the pages of buttons under the picture
@@ -250,6 +359,7 @@ const SETS = {
   ],
   // on the website only for those who made some there before
   ...(FULL || myFx().length ? { "My effects": mineSet } : {}),
+  ...(FULL ? { "My models": modelSet } : {}),
 };
 function showSet(k) {
   const a = SETS[k].call ? SETS[k]() : SETS[k],
@@ -281,6 +391,7 @@ $("look").oninput = () => {
   $("add").replaceChildren(...(a.length ? a : [el("p", { textContent: "Nothing is called that. Try a shorter word." })]));
 };
 showSet("Basic");
+if (FULL) findModels();
 // free place on the floor for something with these bounds
 const spot = (
   [lo, hi] = [
