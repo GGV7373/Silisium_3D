@@ -98,13 +98,15 @@ function distOf(o) {
     least: (x, y, z) => Math.hypot(x - px, y - py, z - pz) - ball,
   };
 }
-// the distance to all the shapes of a melt together
+// The distance to all the shapes of a melt together. Small shapes get narrower joints, or
+// fingers would disappear into a body. The widest come first, so the smaller of two decides.
 function meltDist({ of, b, soft }) {
-  const a = of.map(distOf),
-    k = Math.max(cl(soft, 0, 1) * 0.6 * Math.cbrt(b[0] * b[1] * b[2]), 1e-6);
+  const most = cl(soft, 0, 1) * 0.6 * Math.cbrt(b[0] * b[1] * b[2]),
+    a = of.map((o) => ({ ...distOf(o), k: Math.max(Math.min(most, 0.8 * Math.min(...o.s)), 1e-6) })).sort((p, q) => q.k - p.k);
   return (x, y, z) => {
     let d = 1e9;
     for (const q of a) {
+      const k = q.k;
       if (d < 1e8 && q.least(x, y, z) > d + k) continue;
       const e = q.d(x, y, z),
         h = Math.max(k - Math.abs(d - e), 0) / k;
