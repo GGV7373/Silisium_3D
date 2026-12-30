@@ -315,6 +315,15 @@ const seen = (K, c) => {
           assert([...o.p, ...o.s, o.rx, o.ry, o.rz].every(Number.isFinite) && Math.min(...o.s) > 0, o.limb.k + " is broken");
         });
       }
+  // only grown-ups have the shape of a man or a woman, and everybody has the suit or clothes on
+  for (const age of [3, 12, 17, 18, 40])
+    for (const sex of ["m", "f"])
+      for (const wide of [1, 1.5]) {
+        const a = D.person({ age, sex, wide }, 1, "x"),
+          of = (k) => a.find((o) => o.limb.k == k);
+        if (age < 18) assert.deepEqual([of("chest").limb.m, of("hips").limb.m], ["chestc", "hips"], "a child has the body of a grown-up");
+        assert(["chest", "hips", "short.l", "short.r"].every((k) => of(k).mat.a == "#a9a69e"), "the suit is gone");
+      }
   for (const n in D.PEOPLE) {
     const a = D.person(D.PEOPLE[n], 1, n),
       B = D.bodyOf(a[0].who),
