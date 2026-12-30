@@ -26,8 +26,9 @@ function toRust(a) {
 }
 // Other work is done by Rust code with a memory of its own, since RS can be busy with a scene, or be the program.
 // `name` in rust/src/wasm.rs gets the lists and the numbers, and gives lists of these kinds back. A list can also be
-// text, or an array of ordinary numbers
-let HELPER = null;
+// text, or an array of ordinary numbers. What comes back is a new list, or fills one that is given instead of its kind
+let HELPER = null,
+  roomy = false; // true while a finished picture is changed, since each step needs as much memory as the one before
 const F64 = Float64Array;
 function putIn(R, a) {
   if (typeof a == "string") a = new TextEncoder().encode(a);
@@ -43,16 +44,23 @@ function askRust(name, kinds, lists, ...numbers) {
   }
   HELPER = null; // it is not used again if something goes wrong
   const out = askIn(R, name, kinds, lists, numbers);
-  // the memory never shrinks, so after a large model it is let go
-  if (R.memory.buffer.byteLength < 1e8) HELPER = R;
+  HELPER = R;
+  if (!roomy) letGo();
   return out;
+}
+// the memory never shrinks, so after a large model or picture it is let go
+function letGo() {
+  if (HELPER?.memory.buffer.byteLength >= 1e8) HELPER = null;
 }
 // The same in the memory of R. If there is `more`, the first list starts with how many times lists of those kinds follow
 function askIn(R, name, kinds, lists, numbers, more = []) {
   for (const a of lists) putIn(R, a);
   const at = R[name](...numbers), // before the buffer, which is new when the memory grows
     m = R.memory.buffer,
-    list = (Kind, i) => new Kind(m, ...new Uint32Array(m, at + i * 8, 2)).slice(),
+    list = (Kind, i) => {
+      const [from, n] = new Uint32Array(m, at + i * 8, 2);
+      return typeof Kind == "function" ? new Kind(m, from, n).slice() : Kind.set(new Kind.constructor(m, from, n));
+    },
     out = kinds.map(list);
   if (more.length) for (let k = 0; k < out[0][0]; k++) more.forEach((Kind) => out.push(list(Kind, out.length)));
   return out;

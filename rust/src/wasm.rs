@@ -11,7 +11,7 @@ use crate::{
     land::{Land, Lands},
     melt,
     people::{Body, People, Stand, Who},
-    prepare::{self, Around, Tree},
+    post, prepare::{self, Around, Tree},
     scatter,
     shapes::{self, Asked, Shape},
     text,
@@ -224,6 +224,53 @@ extern "C" fn simple() -> *const [usize; 2] {
     let kind = s.store.text();
     let (p, n) = shapes::simple(&kind);
     s.give([p, n, shapes::facing_out(&kind)].map(|a| a.into_flattened().into()))
+}
+/// What is done to a finished picture, see js/render.js. The picture is in the first room and is changed there
+fn painted(w: usize, change: impl FnOnce(&mut [[u8; 4]], usize)) -> *const [usize; 2] {
+    let s = state();
+    let d = s.store.paint();
+    change(d, w);
+    s.places = vec![[d.as_ptr() as usize, d.len() * 4]];
+    s.places.as_ptr()
+}
+#[unsafe(no_mangle)]
+extern "C" fn bloom(w: usize, power: f64) -> *const [usize; 2] {
+    let hot = state().store.list();
+    painted(w, |d, w| post::bloom(d, &hot, w, power))
+}
+#[unsafe(no_mangle)]
+extern "C" fn unmix() -> *const [usize; 2] {
+    painted(0, |d, _| post::unmix(d))
+}
+#[unsafe(no_mangle)]
+extern "C" fn flare(w: usize) -> *const [usize; 2] {
+    let lights = state().store.list();
+    painted(w, |d, w| post::flare(d, w, lights.as_chunks().0))
+}
+#[unsafe(no_mangle)]
+extern "C" fn highlights(w: usize) -> *const [usize; 2] {
+    let s = state();
+    let hot = s.store.list();
+    s.give([post::highlights(hot, w).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn stars(w: usize) -> *const [usize; 2] {
+    let stars = state().store.list();
+    painted(w, |d, w| post::stars(d, w, stars.as_chunks().0))
+}
+#[unsafe(no_mangle)]
+extern "C" fn looks() -> *const [usize; 2] {
+    let kind = state().store.text();
+    painted(0, |d, _| post::look(d, &kind))
+}
+#[unsafe(no_mangle)]
+extern "C" fn retro(w: usize, frame: f64) -> *const [usize; 2] {
+    let kind = state().store.text();
+    painted(w, |d, w| post::retro(d, w, &kind, frame))
+}
+#[unsafe(no_mangle)]
+extern "C" fn fewer_colors(w: usize, n: usize, dither: f64) -> *const [usize; 2] {
+    painted(w, |d, w| post::fewer_colors(d, w, n, dither != 0.0))
 }
 /// The triangles of letters in a picture that is `w` wide, see js/text.js
 #[unsafe(no_mangle)]

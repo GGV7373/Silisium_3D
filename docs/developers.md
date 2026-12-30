@@ -288,7 +288,7 @@ pages opened from a folder.
 | `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
 | `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |
-| `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
+| `render.js`     | The Render button, and what is done to the finished picture through `post.rs`: bloom, lens flare, star glints, looks, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The tabs and the image settings                                      |
@@ -422,6 +422,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `lib.rs`     | Short math names and what the other files share                            |
 | `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
 | `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
+| `post.rs`    | Bloom, lens flare, star glints, looks, retro filters and fewer colors, on the finished picture |
 | `prepare.rs` | The slow parts of `comp()`: the tree over the shapes, the colors of the sky and the mountains |
 | `effects.rs` | The particles of each effect                                               |
 | `land.rs`    | The kinds of terrain                                                       |
@@ -483,7 +484,7 @@ change in `rust/src/` must usually also be changed in `webgl.js`.** New names al
 | A particle kind       | The constants in `effects.js`, `haze()` in `dust.rs`, and `FP` in `webgl.js` |
 | A world setting       | `W0`, `comp()`, `sceneToRust()`, `scene.rs`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
 | A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, `sceneToRust()`, `scene.rs`, and `shapeUI()` or `materialUI()` in `panel.js` |
-| An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, and `render()`                |
+| An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, `render()`, and `post.rs` if it changes the picture |
 
 Watch out for these:
 

@@ -89,13 +89,14 @@ how much faster it got, with the same pictures:
 | 3D text                               | 3.7          |
 | Smoke, fire and the other effects     | 3.6          |
 | Importing a large GLB model           | 2.6          |
+| Bloom around bright things            | 2.5          |
 | Making a new person                   | 2.5          |
 | Making a whole scene ready            | 2.5          |
 | Ray tracing in Chrome                 | 1.7          |
 | Ray tracing in Firefox                | 1.4          |
 
-A few small jobs are about as quick as before, and nothing we measured got slower. The price is a larger download, 452 kB
-instead of 116 kB for the Rust code. All numbers, and how they were measured, are in the [speed test](docs/speed-test.md).
+A few small jobs are about as quick as before, and only reducing the colors of a huge poster got slower, by about 10%.
+The price is a larger download, 470 kB instead of 116 kB for the Rust code. All numbers, and how they were measured, are in the [speed test](docs/speed-test.md).
 
 ## Documentation
 

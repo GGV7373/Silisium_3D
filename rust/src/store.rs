@@ -15,6 +15,8 @@ pub struct Model(Mesh<'static>, #[allow(dead_code)] Arc<Vec<Room>>);
 pub struct Store {
     // what has been filled, until something takes it over
     rooms: Vec<Room>,
+    // the picture that was changed last
+    painted: Room,
     // `G` in utils.js
     noise: Arc<Room>,
     meshes: Vec<Mesh<'static>>,
@@ -45,6 +47,7 @@ impl Store {
     }
     /// Makes room for so many bytes
     pub fn room(&mut self, bytes: usize) -> &mut [u64] {
+        self.painted = Room::default(); // it has been read, and the next can use its place
         self.rooms.push((vec![0; bytes.div_ceil(8)], bytes));
         &mut self.rooms.last_mut().unwrap().0
     }
@@ -83,6 +86,14 @@ impl Store {
     #[cfg(target_arch = "wasm32")]
     pub fn list<T: Number + Copy>(&mut self) -> Vec<T> {
         numbers(&self.take(1)[0]).to_vec()
+    }
+    /// Takes over the picture in the last room, to change it where it is, since it can be very large
+    #[cfg(target_arch = "wasm32")]
+    pub fn paint(&mut self) -> &mut [[u8; 4]] {
+        self.painted = self.take(1).remove(0);
+        let (v, bytes) = &mut self.painted;
+        // SAFETY: the bytes are in v, which nothing else uses
+        unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast(), *bytes / 4) }
     }
     /// The text in the last room
     #[cfg(target_arch = "wasm32")]

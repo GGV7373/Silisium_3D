@@ -154,6 +154,7 @@ async function render(film, area) {
   crewRender(jobData, strip, moving && sceneAt);
   if (!film) progress(0);
   function finish(im, f) {
+    roomy = true;
     if (bloom) addBloom(im, im.hot, bloom);
     if (glint || flare) setScene(f);
     if (glint) addGlints(im, im.hot, cs[f], glint);
@@ -169,6 +170,8 @@ async function render(film, area) {
       im = cx.getImageData(X0, Y0, w, h);
     }
     if (cols) quant(im, cols, dither);
+    roomy = false;
+    letGo();
     cx.putImageData(im, X0, Y0);
     const q = z.getContext("2d");
     q.imageSmoothingEnabled = false;
@@ -295,91 +298,18 @@ function leave() {
   fit();
   ui();
 }
-// Averages of 2r + 1 values along each line. The result is turned on its side, so
-// running it twice blurs both ways.
-function blurLines(a, w, h, r) {
-  const o = new Float32Array(a.length),
-    n = 1 / (2 * r + 1);
-  for (let y = 0; y < h; y++)
-    for (let c = 0; c < 3; c++) {
-      const at = (x) => (x < 0 || x >= w ? 0 : a[(y * w + x) * 3 + c]);
-      let s = 0;
-      for (let x = 0; x < r; x++) s += at(x);
-      for (let x = 0; x < w; x++) {
-        s += at(x + r) - at(x - r - 1);
-        o[(x * h + y) * 3 + c] = s * n;
-      }
-    }
-  return o;
-}
-// Soft halo around the pixels marked in `hot`, worked out in a small copy of the
-// picture so it looks the same and stays quick at every size.
-function addBloom(im, hot, power) {
-  const { width: W, height: H, data: d } = im,
-    s = Math.max(1, Math.round(Math.max(W, H) / 320)),
-    w = Math.ceil(W / s),
-    h = Math.ceil(H / s);
-  let a = new Float32Array(w * h * 3);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const q = hot[y * W + x] / (65025 * s * s);
-      if (!q) continue;
-      const i = (y * W + x) * 4,
-        k = (((y / s) | 0) * w + ((x / s) | 0)) * 3;
-      for (let c = 0; c < 3; c++) a[k + c] += d[i + c] * q;
-    }
-  const blur = (r) => {
-    for (let i = 0; i < 3; i++) a = blurLines(blurLines(a, w, h, r), h, w, r);
-    return a;
-  };
-  // a tight halo and a wide one
-  const near = blur(2),
-    wide = blur(8),
-    sum = near.map((v, i) => (v * 0.6 + wide[i] * 0.9) * power);
-  for (let y = 0; y < H; y++) {
-    const v = cl((y + 0.5) / s - 0.5, 0, h - 1),
-      j = v | 0,
-      fy = v - j,
-      j1 = Math.min(j + 1, h - 1);
-    for (let x = 0; x < W; x++) {
-      const u = cl((x + 0.5) / s - 0.5, 0, w - 1),
-        i = u | 0,
-        fx = u - i,
-        i1 = Math.min(i + 1, w - 1),
-        k = (y * W + x) * 4;
-      let top = 0;
-      for (let c = 0; c < 3; c++) {
-        const g =
-          (sum[(j * w + i) * 3 + c] * (1 - fx) + sum[(j * w + i1) * 3 + c] * fx) * (1 - fy) +
-          (sum[(j1 * w + i) * 3 + c] * (1 - fx) + sum[(j1 * w + i1) * 3 + c] * fx) * fy;
-        d[k + c] = 255 - (255 - d[k + c]) * (1 - Math.min(g, 1));
-        top = Math.max(top, g);
-      }
-      if (d[k + 3] < 255) d[k + 3] = 255 - (255 - d[k + 3]) * (1 - Math.min(top, 1));
-    }
-  }
-}
-// divides the colors by how solid they are, as picture files want them; see dot()
-function unmix(d) {
-  for (let i = 0; i < d.length; i += 4)
-    if (d[i + 3] && d[i + 3] < 255) for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] * 255) / d[i + 3];
-}
-// lightens pixel k with color c, from 0 to 1, without going past white
-function lighten(d, k, c, a) {
-  for (let i = 0; i < 3; i++) d[k + i] = 255 - (255 - d[k + i]) * (1 - Math.min(c[i] * a, 1));
-  // light in front of nothing
-  if (d[k + 3] < 255) d[k + 3] = 255 - (255 - d[k + 3]) * (1 - Math.min(Math.max(...c) * a, 1));
-}
-// calls f(place in the data, x, y) for the pixels up to r from X, Y; x and y go from -1 to 1
-function around({ width: W, height: H }, X, Y, r, f) {
-  for (let y = Math.max(Math.ceil(Y - r), 0); y <= Math.min(Y + r, H - 1); y++)
-    for (let x = Math.max(Math.ceil(X - r), 0); x <= Math.min(X + r, W - 1); x++)
-      f((y * W + x) * 4, (x - X) / r, (y - Y) / r);
-}
+// ---------- what is done to the finished picture ----------
+// rust/src/post.rs does the work. Here is what needs the scene: which lights and highlights the camera sees
+const paintOn = (name, d, lists, ...numbers) => void askRust(name, [d], [d, ...lists], ...numbers);
+// soft halo around the pixels marked in `hot`
+const addBloom = (im, hot, power) => paintOn("bloom", im.data, [hot], im.width, power);
+// divides the colors by how solid they are, as picture files want them; see dot() in camera.rs
+const unmix = (d) => paintOn("unmix", d, []);
 // Lens flare from the sun and the lamps that camera c can see: a glow with rays, and
 // circles on the line through the middle of the picture.
 function addFlare(im, c, power, onlySun) {
-  const { width: W, height: H, data: d } = im,
+  const { width: W, height: H } = im,
+    seen = [],
     lights = (onlySun ? [] : K.lamps.filter((l) => !l.unseen)).map((l) => ({ ...l, far: Math.hypot(...l.p.map((v, i) => v - c.e[i])) })),
     [sx, sy, sz] = K.sun,
     turn = (Math.atan2(sx, sz) / (2 * PI) + 1) % 1;
@@ -401,253 +331,33 @@ function addFlare(im, c, power, onlySun) {
     const [u, v] = at,
       s = power * see * Math.min(top / 4, 1) * cl((1.3 - Math.max(Math.abs(u), Math.abs(v))) / 0.3, 0, 1) * (L.sun ? 1 : 1 / (1 + (L.far / 25) ** 2));
     if (s < 0.01) continue;
-    const col = L.c.map((v) => v / top),
-      X = (u * W) / 2,
-      Y = (-v * H) / 2,
-      put = (t, r, f) => around(im, W / 2 + X * t - 0.5, H / 2 + Y * t - 0.5, r * H, f);
-    put(1, 0.42, (k, x, y) => {
-      const r = Math.hypot(x, y);
-      if (r >= 1) return;
-      const a = Math.atan2(y, x),
-        rays = 0.6 + 0.4 * C(a * 6 + 0.5) * C(a * 10);
-      lighten(d, k, col, s * (0.35 * (1 - r) ** 3 * rays + 0.9 * cl(1 - r * 7, 0, 1) ** 1.5));
-    });
-    // place on the line (1 is the light, -1 the opposite side), size, strength and tint
-    for (const [t, r, a, tint] of [
-      [0.62, 0.035, 0.3, [1, 0.75, 0.4]],
-      [0.4, 0.07, 0.16, [0.5, 1, 0.6]],
-      [0.18, 0.022, 0.35, [0.5, 0.8, 1]],
-      [-0.22, 0.045, 0.24, [1, 0.5, 0.4]],
-      [-0.45, 0.1, 0.13, [0.4, 0.7, 1]],
-      [-0.72, 0.03, 0.32, [0.8, 0.5, 1]],
-      [-1.05, 0.17, 0.12, [0.5, 1, 0.8]],
-    ]) {
-      const e = tint.map((v, i) => v * (0.4 + 0.6 * col[i]));
-      put(t, r, (k, x, y) => {
-        const q = Math.hypot(x, y);
-        // evenly filled, with a brighter edge
-        lighten(d, k, e, s * a * (0.55 + 0.6 * q ** 8) * cl((1 - q) * r * H * 0.6, 0, 1));
-      });
-    }
+    seen.push((u * W) / 2, (-v * H) / 2, s, ...L.c.map((v) => v / top));
   }
+  if (seen.length) paintOn("flare", im.data, [seen], W);
 }
 // Four-pointed stars on the highlights of shiny shapes. `hot` marks what shines.
 function addGlints(im, hot, c, power) {
-  const { width: W, height: H, data: d } = im,
-    done = new Uint8Array(W * H),
+  const { width: W, height: H } = im,
+    [found] = askRust("highlights", [F64], [hot], W),
     spots = [];
-  for (let i = 0; i < hot.length; i++) {
-    if (hot[i] < 100 || done[i]) continue;
-    // all shining pixels that touch each other are one highlight
-    const a = [i];
-    done[i] = 1;
-    for (let j = 0; j < a.length; j++) {
-      const x = a[j] % W;
-      for (const k of [x ? a[j] - 1 : -1, x < W - 1 ? a[j] + 1 : -1, a[j] - W, a[j] + W])
-        if (hot[k] >= 100 && !done[k]) {
-          done[k] = 1;
-          a.push(k);
-        }
-    }
-    const mx = a.reduce((s, k) => s + (k % W), 0) / a.length,
-      my = a.reduce((s, k) => s + ((k / W) | 0), 0) / a.length,
-      far = (k) => (k % W - mx) ** 2 + (((k / W) | 0) - my) ** 2,
-      k = a.reduce((b, k) => (far(k) < far(b) ? k : b)),
+  for (let i = 0; i < found.length; i += 2) {
+    const [k, n] = found.subarray(i, i + 2),
       x = k % W,
       y = (k / W) | 0;
     // only on something shiny, not on glowing shapes or sparks
     if (!findHit(...c.e, ...ray(c, ((x + 0.5) / W) * 2 - 1, 1 - ((y + 0.5) / H) * 2)) || hI < 0) continue;
     const M = hO.m;
-    if (M.gloss >= 0.8 && M.refl >= 0.1 && !M.glow) spots.push({ x, y, n: a.length });
+    if (M.gloss >= 0.8 && M.refl >= 0.1 && !M.glow) spots.push({ x, y, n });
   }
   spots.sort((p, q) => q.n - p.n);
-  for (const { x, y, n } of spots.slice(0, 24)) {
-    // larger highlights get larger stars
-    const r = H * 0.045 * power ** 0.5 * cl(0.5 + Math.sqrt(n) / (H * 0.02), 0.5, 2);
-    around(im, x, y, r, (k, u, v) => {
-      const a = Math.abs(u),
-        b = Math.abs(v),
-        l = Math.max(a, b),
-        w = (0.7 + 0.05 * r * (1 - l) ** 2) / r; // thin tips, at least a pixel wide
-      lighten(d, k, [1, 1, 1], (1 - l) ** 1.5 * cl(1.5 - Math.min(a, b) / w, 0, 1) + 0.5 * cl(1 - Math.hypot(u, v) * 3, 0, 1) ** 2);
-    });
-  }
+  // larger highlights get larger stars
+  const size = (n) => H * 0.045 * power ** 0.5 * cl(0.5 + Math.sqrt(n) / (H * 0.02), 0.5, 2),
+    stars = spots.slice(0, 24).flatMap(({ x, y, n }) => [x, y, size(n)]);
+  if (stars.length) paintOn("stars", im.data, [stars], W);
 }
 // Changes the colors of the finished picture, see `look` in OPT
-function addLook(d, kind) {
-  const [R, G, B] = { sepia: [1.12, 0.96, 0.74], warm: [1.12, 1, 0.82], cool: [0.85, 1, 1.14] }[kind] || [1, 1, 1],
-    gray = kind == "bw" || kind == "sepia";
-  for (let i = 0; i < d.length; i += 4) {
-    if (gray) d[i] = d[i + 1] = d[i + 2] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    if (kind == "bold")
-      for (let c = i; c < i + 3; c++) {
-        const v = d[c] / 255;
-        d[c] = 255 * v * v * (3 - 2 * v);
-      }
-    d[i] *= R;
-    d[i + 1] *= G;
-    d[i + 2] *= B;
-  }
-}
-// Scan lines, film grain or VHS on the finished picture. Everything is measured from
-// the size of the picture. The noise only depends on the number of the frame in a video.
-function addRetro(im, kind, frame = 0) {
-  const { width: W, height: H, data: d } = im,
-    lines = Math.max(2, Math.round(H / 240)),
-    dark = (y) => y % lines >= lines / 2;
-  let seed = 7 + frame * 7919;
-  const q = () =>
-    ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
-  if (kind == "scan") {
-    for (let y = 0; y < H; y++) {
-      const k = dark(y) ? 0.62 : 1.08;
-      for (let i = y * W * 4; i < (y + 1) * W * 4; i++) if (i % 4 != 3) d[i] *= k;
-    }
-    return;
-  }
-  if (kind == "grain") {
-    const s = Math.max(1, Math.round(H / 480)),
-      row = new Float32Array(Math.ceil(W / s));
-    for (let y = 0; y < H; y++) {
-      if (y % s == 0) for (let x = 0; x < row.length; x++) row[x] = (q() + q() - 1) * 26;
-      for (let x = 0; x < W; x++)
-        for (let c = 0; c < 3; c++) d[(y * W + x) * 4 + c] += row[(x / s) | 0];
-    }
-    return;
-  }
-  // VHS: sharp enough brightness, but smeared colors that sit too far right, lines
-  // that wobble, and a torn strip at the bottom
-  const smear = Math.max(1, Math.round(W / 80)),
-    Y = new Float32Array(W),
-    A = new Float32Array(W + 1), // running sums of the two color channels
-    B = new Float32Array(W + 1),
-    torn = H * 0.965;
-  let wob = 0;
-  for (let y = 0; y < H; y++) {
-    const o = y * W * 4,
-      tear = y > torn;
-    for (let x = 0; x < W; x++) {
-      const i = o + x * 4;
-      Y[x] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      A[x + 1] = A[x] + d[i] - Y[x];
-      B[x + 1] = B[x] + d[i + 2] - Y[x];
-    }
-    if (y % lines == 0)
-      wob = Math.round(
-        (Si((y / H) * 19) * 0.8 + (q() - 0.5) * (tear ? 26 : 1.6)) * (W / 640) +
-          (tear ? ((y - torn) / (H - torn)) * W * 0.05 : 0),
-      );
-    const k = dark(y) ? 0.9 : 1.02;
-    // white streaks where the tape is worn
-    let streak = 0;
-    for (let x = 0; x < W; x++) {
-      const at = cl(x + wob, 0, W - 1),
-        l = Math.max(at - smear * 2, 0),
-        r = Math.max(Math.min(at + 1, W), l + 1),
-        a = ((A[r] - A[l]) / (r - l)) * 0.95,
-        b = ((B[r] - B[l]) / (r - l)) * 0.95;
-      if (q() < (tear ? 0.02 : 0.00002) * (640 / W)) streak = Math.round(W * 0.03 * q());
-      const v =
-          ((Y[at] + Y[Math.max(at - 1, 0)]) / 2) * k * 0.94 +
-          10 +
-          (q() - 0.5) * 14 +
-          (streak-- > 0 ? 110 : 0),
-        i = o + x * 4;
-      d[i] = v + a;
-      d[i + 1] = v - (0.299 * a + 0.114 * b) / 0.587;
-      d[i + 2] = v + b;
-    }
-  }
-}
-function quant(im, n, dither) {
-  const d = im.data,
-    N = im.width * im.height,
-    W = im.width,
-    hist = new Uint32Array(32768),
-    used = [], // the colors in hist, in the order they turn up
-    v = [0, 0, 0];
-  for (let i = 0; i < N; i++) {
-    const k =
-      ((d[i * 4] >> 3) << 10) |
-      ((d[i * 4 + 1] >> 3) << 5) |
-      (d[i * 4 + 2] >> 3);
-    if (!hist[k]++) used.push(k);
-  }
-  const mk = (a) => {
-    let lo = [31, 31, 31],
-      hi = [0, 0, 0],
-      c = 0;
-    for (const p of a) {
-      c += p[3];
-      for (let i = 0; i < 3; i++) {
-        lo[i] = Math.min(lo[i], p[i]);
-        hi[i] = Math.max(hi[i], p[i]);
-      }
-    }
-    const e = hi.map((v, i) => v - lo[i]),
-      ch = e.indexOf(Math.max(...e));
-    return { a, c, ch, s: e[ch] * Math.sqrt(c) };
-  };
-  const bx = [
-    mk(used.map((k) => [k >> 10, (k >> 5) & 31, k & 31, hist[k]])),
-  ];
-  while (bx.length < n) {
-    let i = 0;
-    bx.forEach((b, j) => {
-      if (b.s > bx[i].s) i = j;
-    });
-    const b = bx[i];
-    if (!b.s) break;
-    b.a.sort((p, q) => p[b.ch] - q[b.ch]);
-    let s = 0,
-      j = 0;
-    while (j < b.a.length - 1 && s + b.a[j][3] <= b.c / 2) s += b.a[j++][3];
-    j = Math.max(1, j);
-    bx.splice(i, 1, mk(b.a.slice(0, j)), mk(b.a.slice(j)));
-  }
-  const pal = bx.map((b) =>
-      [0, 1, 2].map((i) =>
-        Math.min(
-          255,
-          (b.a.reduce((s, p) => s + p[i] * p[3], 0) / b.c) * 8.2258,
-        ),
-      ),
-    ),
-    cache = new Int16Array(32768).fill(-1),
-    er = new Float32Array((W + 2) * 3);
-  let nx = new Float32Array((W + 2) * 3),
-    cu = er;
-  for (let y = 0; y < im.height; y++) {
-    nx.fill(0);
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4,
-        e = (x + 1) * 3;
-      for (let c = 0; c < 3; c++) v[c] = cl(d[i + c] + cu[e + c], 0, 255);
-      const k = ((v[0] >> 3) << 10) | ((v[1] >> 3) << 5) | (v[2] >> 3);
-      let b = cache[k];
-      if (b < 0) {
-        let m = 1e9;
-        pal.forEach((p, j) => {
-          const q =
-            (p[0] - v[0]) ** 2 + (p[1] - v[1]) ** 2 * 1.6 + (p[2] - v[2]) ** 2;
-          if (q < m) {
-            m = q;
-            b = j;
-          }
-        });
-        cache[k] = b;
-      }
-      for (let c = 0; c < 3; c++) {
-        const q = pal[b][c],
-          f = cl(v[c] - q, -40, 40) / 16;
-        d[i + c] = q;
-        if (!dither) continue;
-        cu[e + 3 + c] += f * 7;
-        nx[e - 3 + c] += f * 3;
-        nx[e + c] += f * 5;
-        nx[e + 3 + c] += f;
-      }
-    }
-    [cu, nx] = [nx, cu];
-  }
-}
+const addLook = (d, kind) => paintOn("looks", d, [kind]);
+// Scan lines, film grain or VHS. The noise only depends on the number of the frame in a video
+const addRetro = (im, kind, frame = 0) => paintOn("retro", im.data, [kind], im.width, frame);
+// leaves only n colors
+const quant = (im, n, dither) => paintOn("fewer_colors", im.data, [], im.width, n, +dither);

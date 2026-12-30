@@ -165,12 +165,39 @@ The last two were mostly in Rust before, so there was little left to win.
 
 Part of the win in the small scenes is that the colors of the sky are now kept until the sky changes.
 
+### Filters on the finished picture
+
+The picture is 1920 × 1440. It is copied to Rust and back for each filter, which takes about 2 ms and is counted here.
+Every pixel is the same as before.
+
+| Filter                     | JavaScript | Rust    | Times faster |
+| -------------------------- | ---------- | ------- | ------------ |
+| Look: strong contrast      | 36.7 ms    | 4.9 ms  | 7.4          |
+| Scan lines                 | 16.7 ms    | 4.0 ms  | 4.2          |
+| Star glints                | 30.8 ms    | 8.5 ms  | 3.6          |
+| Look: warm or cool         | 14.8 ms    | 4.9 ms  | 3.0          |
+| Clear background           | 24.8 ms    | 8.9 ms  | 2.8          |
+| Look: sepia                | 23.3 ms    | 8.7 ms  | 2.7          |
+| Bloom                      | 85.7 ms    | 34.6 ms | 2.5          |
+| Film grain                 | 22.7 ms    | 10.0 ms | 2.3          |
+| Look: black and white      | 19.7 ms    | 8.8 ms  | 2.2          |
+| Lens flare                 | 134.7 ms   | 65.9 ms | 2.0          |
+| VHS tape                   | 65.2 ms    | 41.7 ms | 1.6          |
+| 256 colors                 | 119.2 ms   | 79.8 ms | 1.5          |
+| 16 colors                  | 63.9 ms    | 45.3 ms | 1.4          |
+
+In the largest posters of the app, 13,504 × 10,128, it was timed once: a look takes half the time and VHS a quarter less.
+Bloom takes the same time, and 256 colors about 10% longer (4.6 seconds instead of 4.2). The copy needs about 850 MB more
+memory while the picture is finished.
+
+One picture takes seconds to render, so this is hardly seen there. In a video it is saved for every frame.
+
 ### What it costs
 
 | | Before | After |
 | --- | --- | --- |
-| `js/wasm.js` | 291 kB | 1,205 kB |
-| The same, compressed with gzip | 116 kB | 452 kB |
+| `js/wasm.js` | 291 kB | 1,251 kB |
+| The same, compressed with gzip | 116 kB | 470 kB |
 | Opening the page in Firefox, from the same computer | 313 ms | 313 ms |
 
 On a slow connection the first visit takes a little longer.

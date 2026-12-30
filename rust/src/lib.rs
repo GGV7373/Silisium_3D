@@ -27,6 +27,8 @@ mod melt;
 mod mesh;
 pub mod people;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod post;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod prepare;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod scatter;
