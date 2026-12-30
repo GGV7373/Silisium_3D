@@ -16,7 +16,18 @@ This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
 Open <https://ggv7373.github.io/Silisium_3D/>, or download the project and open
 `index.html` in a browser. There is nothing to install or build.
 
-**On Linux** you can run it as a program of its own, without a browser. It uses less memory than
+**On Linux** you can install it as a program of its own, without a browser. Download
+[silisium-3d.flatpak](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d.flatpak)
+and open it in your software center, or run this in the folder where it is:
+
+```
+flatpak install --user silisium-3d.flatpak
+```
+
+Flatpak fetches the rest it needs by itself. Then open **Silisium 3D** from the app menu.
+If Flatpak is missing, see [how to set it up](https://flatpak.org/setup/).
+
+**Without Flatpak** you can run it straight from the project folder. It uses less memory than
 Firefox. Download the project, open a terminal in its folder and run:
 
 ```
@@ -31,7 +42,7 @@ sudo pacman -S --needed python-gobject webkit2gtk-4.1 gst-plugins-good
 ```
 
 Without them it opens in Firefox, Chrome or Chromium instead, and `./silisium.sh --browser` always
-does. The program and each browser keep their own scenes, so use **Save scene** to bring them over.
+does. The Flatpak, this program and each browser keep their own scenes, so use **Save scene** to bring them over.
 Do the same before you move the folder, since the scenes belong to its place.
 
 A short tutorial shows you each step the first time. Press **Help** to start it

@@ -1,0 +1,61 @@
+# Makes silisium-3d.flatpak, the Linux program in one file, and tries it.
+# Runs for pull requests that change it, and by hand under Actions. Push a version tag such as
+# v1.0 to also publish it as a release.
+name: Linux program
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["flatpak/**", "silisium.py", "tests/flatpak.py", ".github/workflows/flatpak.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: flatpak/io.github.ggv7373.silisium3d.yml
+          bundle: silisium-3d.flatpak
+          branch: stable
+          artifact-name: silisium-3d
+
+  # On a clean computer, the way someone who downloads it would do it
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: silisium-3d
+      - run: sudo apt-get update && sudo apt-get install -y flatpak xvfb dbus
+      - name: Install the file
+        run: flatpak install --user -y ./silisium-3d.flatpak
+      - name: Render a picture in it
+        run: |
+          timeout 180 dbus-run-session xvfb-run -a \
+            flatpak run --command=python3 io.github.ggv7373.silisium3d - < tests/flatpak.py
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: silisium-3d
+      - run: gh release create "$GITHUB_REF_NAME" silisium-3d.flatpak --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

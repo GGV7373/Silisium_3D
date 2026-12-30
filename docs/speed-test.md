@@ -1,0 +1,50 @@
+# Speed test: JavaScript, Rust, C and C++
+
+Measured on 30 December 2026, before deciding whether to move the ray tracer to another language.
+The job is in [TODO.md](../TODO.md).
+
+**In short:** C, C++ and Rust are about equally fast, and all clearly faster than JavaScript. Rust is
+the choice, since it has strict types, finds memory mistakes and also runs on the website.
+
+## The two slowest functions
+
+`haze()` draws particles and `meshHit()` finds where a ray hits a 3D model. In the slow scenes they
+take up to half of the time each. All versions got the same rays, taken from Wizard Ruins, Northern
+Lights, Chrome Chess and Mars Launch. The numbers say how many times faster than today's JavaScript.
+
+| Version                      | Particles, same method | Particles, better method | 3D models, same method |
+| ---------------------------- | ---------------------- | ------------------------ | ---------------------- |
+| JavaScript                   | 1 (today)              | 2.1–3.0                  | 1 (today)              |
+| Rust as WebAssembly          | 3.2–3.5                | 7.5–11                   | 1.3–2.5                |
+| Rust                         | 3.3–3.7                | 7.7–12                   | 1.6–3.3                |
+| C                            | 3.2–3.7                | 8.4–11                   | 1.6–3.3                |
+| C++                          | 3.4–4.0                | 8.4–12                   | 1.7–3.2                |
+
+The better method puts groups of particles in larger balls, so a ray can skip many at once.
+The order stays the same, so the picture does too.
+
+Every answer was exactly the same as in JavaScript. Only C with `-ffp-contract=fast` was not: 38 rays
+changed between hitting and missing a model.
+
+## Whole scenes
+
+All 12 ready-made scenes at 256 × 192, with only these functions replaced. No pixel changed.
+
+| Change                                         | All scenes together | Best scene (Volcano Storm) |
+| ---------------------------------------------- | ------------------- | -------------------------- |
+| Better particle method, in JavaScript          | 1.18                | 1.64                       |
+| Better particle method, in WebAssembly         | 1.18                | 1.59                       |
+| Both functions in WebAssembly                  | 1.31                | 1.86                       |
+
+The best scene for particles in WebAssembly was Wizard Ruins, with 1.67. The rest of the ray tracer was
+still JavaScript, and each ray had to go back and forth. The whole ray tracer in Rust has not been
+measured.
+
+## How it was done
+
+- One core, one version at a time. The functions: the middle of 7 runs after 2 to warm up. Whole
+  scenes: the middle of 3 runs after 1
+- Windows 11, Node 24.22, Rust 1.99, GCC 16.2. Compiled with `-O3`, and `-ffp-contract=off` for C and
+  C++. The table shows builds for any 64-bit Intel or AMD processor
+- Node has the same engine as Chrome. Firefox and the Linux program have others, so they will differ
+- Differences below about 15% in whole scenes can be chance

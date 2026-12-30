@@ -1,0 +1,47 @@
+# Silisium 3D as a Flatpak for Linux. Build and install it from this folder with:
+#   flatpak-builder --user --install --force-clean build io.github.ggv7373.silisium3d.yml
+id: io.github.ggv7373.silisium3d
+runtime: org.gnome.Platform
+# 51 is the last one with WebKitGTK 4.1, which silisium.py uses. Going past it means
+# moving silisium.py to GTK 4 and WebKitGTK 6.0
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: silisium-3d
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri # the graphics card, for the preview
+  - --socket=pulseaudio
+  - --share=network # the fonts
+modules:
+  - name: silisium
+    buildsystem: simple
+    build-commands:
+      - install -d /app/share/silisium
+      - cp -r index.html icon.svg silisium.py css js /app/share/silisium
+      - install -Dm755 silisium-3d /app/bin/silisium-3d
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/$FLATPAK_ID.svg
+      - install -Dm644 -t /app/share/applications $FLATPAK_ID.desktop
+      - install -Dm644 -t /app/share/metainfo $FLATPAK_ID.metainfo.xml
+    sources:
+      - type: file
+        path: ../index.html
+      - type: file
+        path: ../icon.svg
+      - type: file
+        path: ../silisium.py
+      - type: dir
+        path: ../css
+        dest: css
+      - type: dir
+        path: ../js
+        dest: js
+      - type: file
+        path: io.github.ggv7373.silisium3d.desktop
+      - type: file
+        path: io.github.ggv7373.silisium3d.metainfo.xml
+      - type: script
+        dest-filename: silisium-3d
+        commands:
+          - exec python3 /app/share/silisium/silisium.py

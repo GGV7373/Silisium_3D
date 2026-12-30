@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Silisium 3D
+Comment=Make 3D pictures that look like 1990
+Exec=silisium-3d
+Icon=io.github.ggv7373.silisium3d
+Terminal=false
+Categories=Graphics;3DGraphics;
+StartupWMClass=silisium-3d
