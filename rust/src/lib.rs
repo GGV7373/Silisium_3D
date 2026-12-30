@@ -17,7 +17,8 @@ mod wasm;
 pub use camera::{Cam, Job, Picture, draw};
 pub use dust::Dust;
 pub use mesh::{Mesh, NormalMap, bake};
-pub use scene::{Pic, Scene};
+pub use scene::{Floor, Pic, Scene};
+pub use trace::Tracer;
 
 /// Everything there is to draw
 pub struct World<'a> {

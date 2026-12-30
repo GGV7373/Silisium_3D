@@ -422,7 +422,7 @@ function addFlare(im, c, power, onlySun) {
     for (let i = 0; i < 9; i++) {
       const q = L.p.map((v, k) => (v - c.e[k]) / L.far + (i ? 0.006 * (C(i * 0.785) * c.R[k] + Si(i * 0.785) * c.U[k]) : 0)),
         l = Math.hypot(...q);
-      hit(...c.e, ...q.map((v) => v / l));
+      findHit(...c.e, ...q.map((v) => v / l));
       if (hT >= L.far * 0.99 || (hI >= 0 && hO.lit)) see += 1 / 9;
     }
     const [u, v] = at,
@@ -483,7 +483,7 @@ function addGlints(im, hot, c, power) {
       x = k % W,
       y = (k / W) | 0;
     // only on something shiny, not on glowing shapes or sparks
-    if (!hit(...c.e, ...ray(c, ((x + 0.5) / W) * 2 - 1, 1 - ((y + 0.5) / H) * 2)) || hI < 0) continue;
+    if (!findHit(...c.e, ...ray(c, ((x + 0.5) / W) * 2 - 1, 1 - ((y + 0.5) / H) * 2)) || hI < 0) continue;
     const M = hO.m;
     if (M.gloss >= 0.8 && M.refl >= 0.1 && !M.glow) spots.push({ x, y, n: a.length });
   }

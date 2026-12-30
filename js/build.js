@@ -483,7 +483,7 @@ function arranged(n, B, { ring, num, gap, axis, r, turn }) {
 // ---------- bullet holes ----------
 // a bullet hole where this ray hits a shape, and the id of that shape; null if it misses
 function holeAt(ray) {
-  if (!hit(...ray) || hI < 0 || hO.copy) return null;
+  if (!findHit(...ray) || hI < 0 || hO.copy) return null;
   const { id } = hO,
     r = cl(Math.sqrt(K.b[hI * 4 + 3]) * 0.12, 0.04, 0.3),
     o = fxObj("hole"),

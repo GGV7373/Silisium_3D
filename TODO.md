@@ -8,7 +8,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
 - [ ] ⭐ **Measure again**: whole scenes in Chrome, Firefox and the Linux program, before the JavaScript version is removed (small)
-- [ ] **The rest of the page in Rust**, and then remove the JavaScript version: finding what is under the mouse, painting, scatter, star glints and lens flare, the coarse view without a graphics card, and rendering when workers fail (medium)
+- [ ] **The rest of the page in Rust**, and then remove the JavaScript version: the coarse view without a graphics card, and rendering when workers fail (small)
 
 ## The program
 

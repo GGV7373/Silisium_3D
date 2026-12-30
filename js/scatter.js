@@ -161,7 +161,7 @@ function placeAll(q, A, on, others, before) {
       return true;
     },
     // the way out of a closed shape goes through its back
-    inside = (x, y, z) => hit(x, y, z, 0, 1, 0) && hy > 0;
+    inside = (x, y, z) => findHit(x, y, z, 0, 1, 0) && hy > 0;
   for (const b of before) b.spots.forEach(take);
   let n = 0,
     miss = 0;
@@ -177,7 +177,7 @@ function placeAll(q, A, on, others, before) {
         up = [0, 1, 0];
       if (ground) {
         K = ground;
-        if (!hit(x, y + 1, z, 0, -1, 0)) continue;
+        if (!findHit(x, y + 1, z, 0, -1, 0)) continue;
         y += 1 - hT;
         up = hy < 0 ? [-hx, -hy, -hz] : [hx, hy, hz];
         if (up[1] < 0.4) continue; // too steep to stand on

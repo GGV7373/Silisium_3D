@@ -42,8 +42,8 @@ cannot send, and it does not work when `index.html` is opened from a folder.
 2. **Done: the whole ray tracer in the workers.** One call draws a strip of lines, so rays no longer go
    back and forth between the two languages. JavaScript takes over if WebAssembly does not start
 3. **Remove the JavaScript version.** First measure in Chrome, Firefox and the Linux program. Small
-   pictures and normal maps use Rust now. The page still needs `hit()` for the mouse, painting, scatter, star
-   glints and lens flare, and draws by itself without a graphics card or when workers fail
+   pictures, normal maps and finding what a ray hits use Rust now. The page still draws in JavaScript
+   without a graphics card or when workers fail
 4. **The program.** Tauri instead of `silisium.py`: a window with the same page, and Rust behind it.
    It uses WebKitGTK 4.1 on Linux like today, and also works on Windows. The page prepares the scene
    with `comp()` and the program traces it, with one copy of each model

@@ -730,6 +730,7 @@
       check(await until(() => $("res").duration > 0.9), "the video is empty");
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
+    check(!noRust && FIND, "the page does not use Rust to find shapes");
     log.push("Buttons, mouse, keyboard, panel and render checked.");
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);

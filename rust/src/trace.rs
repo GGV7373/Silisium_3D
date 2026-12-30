@@ -274,6 +274,24 @@ impl<'a> Tracer<'a> {
         }
         (far, what, n)
     }
+    /// What a ray hits, for the page: how far away, the place of the shape in its list (-1 is nothing
+    /// and -2 the floor), the scatter it is a copy in or -1, which way it faces, and x and z on the shape
+    pub fn find(&mut self, o: V3, d: V3) -> [f64; 8] {
+        let (t, what, n) = self.hit(o, d);
+        let (i, set, l) = match what {
+            What::Sky => (-1.0, -1.0, [0.0; 3]),
+            What::Floor => (-2.0, -1.0, [0.0; 3]),
+            What::Shape(a) => {
+                let k = &self.w.scene;
+                let place = |s: &Solids| s.o.iter().position(|q| std::ptr::eq(q, a.o));
+                let own = place(&k.solids).map(|i| (i, -1.0));
+                let copy = || k.sets.iter().enumerate().find_map(|(n, s)| Some((place(&s.kit)?, n as f64)));
+                let (i, set) = own.or_else(copy).expect("the shape is in the scene");
+                (i as f64, set, a.l)
+            }
+        };
+        [t, i, set, n[0], n[1], n[2], l[0], l[2]]
+    }
     // how much light gets past the shapes in k
     fn veil(&mut self, k: &Solids, o: V3, d: V3, far: f64, lamp: bool) -> f64 {
         let mut near = std::mem::take(&mut self.near);

@@ -260,7 +260,7 @@ copy what you need before you call anything else:
 
 | After                | Read                                                                  |
 | -------------------- | --------------------------------------------------------------------- |
-| `hit()`              | `hT` distance, `hI` place in `K.o` (-1 nothing, -2 the floor), `hx` `hy` `hz` which way the surface faces, `lx` `ly` `lz` the place on the shape |
+| `hit()`, `findHit()` | `hT` distance, `hI` place in `K.o` (-1 nothing, -2 the floor), `hx` `hy` `hz` which way the surface faces, `lx` `ly` `lz` the place on the shape |
 | `sky()`, `trace()`   | `r0` `g0` `b0` the color. After `trace()` also `gw`, how much it glows |
 | `tex()`, `texel()`   | `tr` `tg` `tb` the color                                              |
 | `bump()`             | `ux` `uy` `uz` how the surface tilts                                  |
@@ -356,8 +356,8 @@ corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit(
 ### Rust
 
 The workers draw with the ray tracer in `rust/src/`, and the page uses it for small pictures and normal
-maps, through `onPage()`. The one in JavaScript finds what is under the mouse, and takes over in browsers
-without WebAssembly. So **change both**. They must give exactly the
+maps, through `onPage()`, and to find what a ray hits, with `findHit()`. The one in JavaScript takes over in
+browsers without WebAssembly, and draws on the page itself when there is no graphics card or workers fail. So **change both**. They must give exactly the
 same pixels, and `workers.test.js` compares them. What comes next is in [the plan](rust.md).
 
 | File         | What it does, and where the same is in JavaScript                          |
@@ -378,6 +378,8 @@ same pixels, and `workers.test.js` compares them. What comes next is in [the pla
 - A new pattern, bump, floor or shape type goes in `RUST_LISTS` in `workers.js`, and in the same place in
   `scene.rs`. Then the compiler tells you where the rest is missing.
 - A new field in `data/library.json` must be added in `library.rs`. `cargo test` in `rust` finds what is missing.
+- Use `findHit()` on the page, not `hit()`. It keeps the models and the last 8 scenes in a memory of its
+  own. `K.fl` may change after `comp()`, but nothing else in `K`.
 - Use `hyp()` in `raytracer.js`, not `Math.hypot()`. That one gives other last digits.
 
 After a change, install [Rust](https://rustup.rs) if you do not have it, and run:

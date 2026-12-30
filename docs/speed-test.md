@@ -73,6 +73,18 @@ Small pictures and normal maps, in Node on one core, the best of 3 runs. Every p
 | The buttons of all ready-made scenes             | 3306 ms    | 744 ms | 4.45         |
 | A normal map, from 44,700 to 2,234 triangles      | 2405 ms    | 739 ms | 3.25         |
 
+### Finding what a ray hits
+
+With one ray for each scene, moving the scene to Rust takes longer than the ray. So this is not quicker, but
+it is still well under one frame. The middle column is with the models there already.
+
+| Job                                          | JavaScript | Rust   | Rust, the first time |
+| -------------------------------------------- | ---------- | ------ | -------------------- |
+| Mouse move over terrain and 30 rocks         | 0.2 ms     | 0.3 ms | 4.1 ms               |
+| Mouse move over 2,000 copies                 | 0.3 ms     | 1.1 ms | 5.2 ms               |
+| Mouse move over a model of 405,000 triangles | 0.2 ms     | 0.2 ms | 6.4 ms               |
+| Placing 2,000 copies among 30 rocks          | 19 ms      | 22 ms  | 75 ms                |
+
 ## How it was done
 
 - One core, one version at a time. The functions: the middle of 7 runs after 2 to warm up. Whole

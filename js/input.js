@@ -155,7 +155,7 @@ function at(e, v) {
   const n = selO(),
     // what the side views do not show cannot be pressed either
     r = aimRay(e, v, v != "p" && onlySel && n.length ? canPick().filter((o) => n.includes(o)) : canPick());
-  hit(...r);
+  findHit(...r);
   return hI < 0 ? hitFx(...r, hT) : hO.id;
 }
 // Bullet holes: while `shoot` is on, a click on a shape makes one. The hole joins the
@@ -198,7 +198,7 @@ function placeAt(e, v) {
   }
   const r = aimRay(e, v, inView().filter((o) => o.type != "fx"));
   if (v == "p" && S.w.floor == "clear") K.fl = "clear"; // on the water, not under it
-  const on = hit(...r);
+  const on = findHit(...r);
   // above the horizon there is nothing to stand on: as far away as what the camera looks at
   const t = v == "t" ? (on ? hT : r[1]) : on && hT < 60 ? hT : S.cam.dist;
   placeTo([0, 1, 2].map((i) => r[i] + r[i + 3] * t));

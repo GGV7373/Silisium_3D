@@ -54,7 +54,7 @@ function brushHit(e, v) {
     const t = (o.p[1] - r[1]) / r[4];
     return t > 0 && t < 400 ? { p: [0, 1, 2].map((k) => r[k] + r[k + 3] * t) } : null;
   }
-  if (!hit(...r)) return null;
+  if (!findHit(...r)) return null;
   return { p: [0, 1, 2].map((k) => r[k] + r[k + 3] * hT), l: [lx, lz] };
 }
 function brushStart(e, v) {

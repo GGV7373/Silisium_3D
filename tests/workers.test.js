@@ -10,9 +10,10 @@ const src = files
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
+  "same",
   src +
-    "\nreturn { smallPic, nmBake, noRust: (v) => { if (v != null) noRust = v; return noRust; }, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; return hit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI } : null; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
-)();
+    "\nreturn { dropScenes: () => (FIND.scenes = new WeakMap()), oldModels: () => (FIND.bytes = 1e9), findBytes: () => FIND.bytes, smallPic, nmBake, noRust: (v) => { if (v != null) noRust = v; return noRust; }, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, shade: (k, o, d) => { K = k; return shade(...o, d, 50, false); }, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, work, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, SUB, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb: (k, o, d) => { K = k; trace(...o, ...d, 0); return [r0, g0, b0]; }, hit: (k, o, d) => { K = k; const one = (f) => (f(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null), a = one(hit), b = one(findHit); if (noRust) throw Error('Rust does not find shapes'); same(b, a, 'Rust and JavaScript hit different things'); return a; }, SIDES, BEND, see: (k, c, u) => { K = k; eye(c, u, 0); return r0 + g0 + b0; }, at: (k, o, d) => { K = k; trace(...o, ...d, 0); return r0 + g0 + b0; } };",
+)(assert.deepEqual);
 // a stand-in for a worker: runs the code in a scope of its own. It does everything twice, with
 // Rust and with the JavaScript that is used without WebAssembly, and both must give the same
 const worker = (post) => {
@@ -126,6 +127,42 @@ const W = 48,
     same("effects", [...o.slice(0, 2), ...fx], "plain", sharp);
     for (const floor in D.FL) same("a few shapes", few, floor, sharp, floor == "check" ? 0.5 : 0);
   }
+}
+// Rust finds the same shapes as JavaScript: hit() here asks both
+{
+  const all = D.comp({ w: D.W0(), o }),
+    look = (K, n = 2000) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = [Math.sin(i * 7.1) * 6, 1 + Math.sin(i * 3.3), -5],
+          d = [Math.sin(i * 5.7) * 6 - a[0], Math.sin(i * 2.9) * 2 + 1.2 - a[1], 14];
+        return D.hit(K, a, d.map((v) => v / Math.hypot(...d)));
+      });
+  const first = look(all);
+  assert(first.some((h) => h?.copy) && first.some((h) => h && !h.copy && h.i >= 0) && first.some((h) => h?.i == -2), "nothing to compare");
+  // the floor can be taken away after the scene is made
+  all.fl = "none";
+  assert(look(all).every((h) => h?.i != -2), "a floor that is not there");
+  // more scenes than there is room for, and then the first one again
+  for (let i = 0; i < 12; i++) look(D.comp({ w: D.W0(), o: o.slice(i, i + 9) }), 60);
+  look(all, 200);
+  // a picture with clear parts that comes later than the model
+  const M = D.MESH[skinned],
+    K = D.comp({ w: D.W0({ floor: "none" }), o: o.filter((q) => q.mesh == skinned && !q.twist) }),
+    px = M.pic.px,
+    p = K.o[0].p,
+    see = () => [-0.3, 0.3].map((x) => D.hit(K, [p[0] + x, p[1] - 0.3, -5], [0, 0, 1])),
+    has = [];
+  M.pic.px = null;
+  has.push(see().filter(Boolean).length);
+  M.pic.px = px;
+  D.dropScenes(); // as after the next move of the mouse
+  has.push(see().filter(Boolean).length);
+  assert.deepEqual(has, [2, 1], "the clear part of a picture");
+  // models that are not used any more are forgotten
+  D.oldModels();
+  look(D.comp({ w: D.W0(), o: o.slice(0, 5) }), 60);
+  assert.equal(D.findBytes(), 0, "old models stay");
+  look(all, 200);
 }
 for (const k in D.FX) assert(!D.FX[k].aim || Object.hasOwn(D.SIDES, D.FX[k].aim), `effect ${k}: unknown side`);
 // a part of the picture has exactly the same pixels as the whole

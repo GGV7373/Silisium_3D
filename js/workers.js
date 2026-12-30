@@ -20,6 +20,7 @@ const workerCode = () => {
       toRust,
       modelToRust,
       sceneToRust,
+      newRust,
       startRust,
       camNumbers,
       rustWork,
@@ -58,7 +59,7 @@ const workerCode = () => {
   return [
     '"use strict";',
     "const C = Math.cos, Si = Math.sin, PI = Math.PI, stk = new Int32Array(128), near = new Int32Array(1024), nearC = new Int32Array(4096), stack = new Int32Array(64);",
-    "let RS = null, J, G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hO, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, ux, uy, uz, gw = 0, al = 1, farOff = 1e9, afar = false;",
+    "let RS = null, RM = null, J, G, K, MD, cM, r0, g0, b0, nx, ny, nz, hT, hI, hO, hx, hy, hz, lx, ly, lz, qx, qy, qz, mU, mV, hU, hV, tr, tg, tb, ux, uy, uz, gw = 0, al = 1, farOff = 1e9, afar = false;",
     ...Object.entries(data).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
     ...Object.entries(fns).map(([k, f]) => `const ${k} = ${f};`),
     `const work = ${work};`,
@@ -70,9 +71,10 @@ const workerCode = () => {
 };
 // ---------- Rust ----------
 // The workers use the ray tracer in rust/src, and so does the page for small pictures and normal
-// maps. The one in JavaScript finds what is under the mouse, and is for browsers without WebAssembly. They give exactly the same picture in Node, which
+// maps, and to find what a ray hits. The one in JavaScript is for browsers without WebAssembly. They give exactly the same picture in Node, which
 // workers.test.js checks. After a change in rust/, run: node rust/build.js
-let RS = null; // what rust/src/wasm.rs offers, or null
+let RS = null, // what rust/src/wasm.rs offers, or null
+  RM = null; // the code, ready to start
 // Rust gets the places in these lists instead of the names. scene.rs has the same order
 const RUST_LISTS = {
   shape: ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "mesh"],
@@ -80,14 +82,22 @@ const RUST_LISTS = {
   bump: ["", "scratches", "bark", "scales", "folds"],
   floor: ["check", "water", "marble", "grid", "plain", "sand", "grass", "snow", "street", "clear", "none"],
 };
+function newRust() {
+  RM ||= new WebAssembly.Module(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)));
+  return new WebAssembly.Instance(RM).exports;
+}
 function startRust() {
   try {
-    const b = Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0));
-    RS = new WebAssembly.Instance(new WebAssembly.Module(b)).exports;
+    RS = newRust();
   } catch {}
 }
 // Does something on the page itself with rust(), or with js() if WebAssembly does not work
 let noRust = false;
+function rustFails(e) {
+  console.warn("Using JavaScript instead of Rust.", e);
+  RS = FIND = null;
+  noRust = true;
+}
 function onPage(rust, js) {
   if (!noRust)
     try {
@@ -98,11 +108,76 @@ function onPage(rust, js) {
       }
       return rust();
     } catch (e) {
-      console.warn("Using JavaScript instead of Rust.", e);
-      RS = null;
-      noRust = true;
+      rustFails(e);
     }
   return js();
+}
+// ---------- what a ray hits, in Rust ----------
+// This has a memory of its own, where models stay from one scene to the next. A scene is made for
+// every move of the mouse, and copying a large model each time would be slow.
+let FIND = null; // rs, the models and scenes that are there, how many scenes so far, and bytes of models
+const FINDS = 8, // scenes that stay. Scatter goes back and forth between two
+  O3 = [0, 0, 0],
+  // rays only need the shapes, so this is what the rest of the scene is
+  BLANK = { lamps: [], fx: [], lut: [], mt: [], P: O3, R: O3, U: O3, pr: 0, pc: 0, ps: 0, pcol: O3, sun: O3, amb: O3, sc: O3, cloud: O3, m1: O3, m2: O3, clouds: 0, hz: O3, fl: "none", fa: O3, fb: O3, fr: 0, ft: 0, deep: 0, soft: 0, haze: 0, rays: 0 },
+  BLANK_MAT = { tex: "plain", bump: "", a: O3, b: O3, c: O3, refl: 0, glass: 0, gloss: 0, k: 0, glow: 0, flick: 0, bend: 0, blur: 0, rock: 0, snow: 0 };
+// the picture of a model only matters if rays go through some of it
+const findMesh = (M) => ({ ...slimMesh(M), ...(!(M.uv && M.pic?.px?.cut) && { uv: null, pic: null }) });
+// the number of scene K there, which is moved there first if it is new
+function finderOf(K) {
+  const at = FIND?.scenes.get(K);
+  if (at >= FIND?.n - FINDS) return at % FINDS;
+  const need = copyBytes(meshesOf(K).map(findMesh), []);
+  // forget the models when many are not used any more. The memory itself never shrinks
+  if (FIND && FIND.bytes > need * 2 + 5e7) {
+    const { rs } = FIND;
+    rs.frame();
+    FIND = rs.memory.buffer.byteLength > need * 4 + 2e8 ? null : { rs };
+  }
+  if (!FIND?.scenes) FIND = { rs: FIND?.rs || newRust(), models: new WeakMap(), scenes: new WeakMap(), n: 0, bytes: 0 };
+  const F = FIND,
+    old = RS,
+    model = (M) => {
+      const q = F.models.get(M);
+      // the picture can come later than the model
+      if (q && q.px == M.pic?.px && q.nm == M.nm) return q.i;
+      const m = findMesh(M),
+        i = modelToRust(m);
+      F.models.set(M, { i, px: M.pic?.px, nm: M.nm });
+      F.bytes += copyBytes([m], []);
+      return i;
+    },
+    bare = (q) => ({ tree: q.tree, o: q.o.map((o) => ({ ...o, m: BLANK_MAT, mesh: o.mesh && model(o.mesh) })) });
+  RS = F.rs;
+  try {
+    sceneToRust({ ...BLANK, ...bare(K), sets: K.sets.map((q) => ({ at: q.at, tree: q.tree, kit: bare(q.kit) })) });
+    RS.finder(F.n % FINDS);
+  } finally {
+    RS = old;
+  }
+  F.scenes.set(K, F.n);
+  return F.n++ % FINDS;
+}
+// hit() for the page, with the answer in the same variables: hT, hI, hO, hx, hy, hz, lx and lz.
+// For a copy, hO has no place or size of its own
+function findHit(...ray) {
+  if (!noRust)
+    try {
+      const i = finderOf(K),
+        { rs } = FIND,
+        at = rs.find(i, K.fl != "none", ...ray),
+        a = new Float64Array(rs.memory.buffer, at, 8),
+        Q = K.sets[a[2]];
+      [hT, hI, , hx, hy, hz, lx, lz] = a;
+      if (Q) {
+        hO = { ...Q.kit.o[hI], id: Q.id, copy: true };
+        hI = K.o.length;
+      } else if (hI >= 0) hO = K.o[hI];
+      return hI != -1;
+    } catch (e) {
+      rustFails(e);
+    }
+  return hit(...ray);
 }
 // The pixels of a small picture of K, drawn at once
 function smallPic(K1, W, H, c) {
