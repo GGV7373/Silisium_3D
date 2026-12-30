@@ -249,9 +249,19 @@
       </form>
       <p id="projsay" role="alert"></p>
       <div class="foot">
-        <button id="projopen">Open a folder</button
-        ><button id="projno">Go on without a project</button>
+        <button id="projscene">Open a scene file</button
+        ><button id="projopen">Open a folder</button
+        ><button id="projno">No project</button>
       </div>
+    </dialog>
+    <dialog id="ask" aria-labelledby="askh">
+      <h2 id="askh">Save the scene?</h2>
+      <p>It has changes that are not saved. They are gone if you do not save them.</p>
+      <form method="dialog" class="foot">
+        <button>Cancel</button
+        ><button value="drop">Do not save</button
+        ><button value="save" class="hot" autofocus>Save</button>
+      </form>
     </dialog>
     <dialog id="word" aria-labelledby="wordh">
       <h2 id="wordh">3D text</h2>

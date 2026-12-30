@@ -6,15 +6,28 @@ let project = null; // { path, name, scenes, models }, with whole paths
 const KEPT = new Map(), // what each scene was when it was saved or opened, by S.id
   plainName = (p) => baseOf(p).replace(/(\.silisium)?\.\w+$/i, "");
 const keptNow = () => KEPT.set(S.id, editKey());
-// Saves what would be lost, after asking. Gives false if the user wants to stay
-async function mayLeave() {
-  if (busy) return false;
+// Is there something that only this window has?
+function unsaved() {
   commit();
   const was = KEPT.get(S.id);
-  if (was == null ? !un.length : was == editKey()) return true;
-  if (!confirm("Save " + (S.name || "the scene") + " first? Press Cancel to stay in it.")) return false;
-  await saveScene();
-  return KEPT.get(S.id) == editKey();
+  return was == null ? un.length > 0 : was != editKey();
+}
+// Asks what to do with a scene that is not saved: "save", "drop", or "" to stay in it
+const askSave = () =>
+  new Promise((done) => {
+    const D = $("ask");
+    $("askh").textContent = "Save " + (S.name || "the scene") + "?";
+    D.returnValue = "";
+    D.onclose = () => done(D.returnValue);
+    D.showModal();
+  });
+// Before another scene is opened. Gives false if the user wants to stay
+async function mayLeave() {
+  if (busy) return false;
+  if (!unsaved()) return true;
+  const how = await askSave();
+  if (how == "save") await saveScene();
+  return how == "drop" || (how == "save" && !unsaved());
 }
 function setProject([path, scenes, models]) {
   project = { path, name: baseOf(path), scenes, models };
@@ -29,20 +42,33 @@ async function readProject() {
   }
 }
 async function openProject(path) {
+  if (busy) return;
   try {
-    const q = await APP.invoke("open_project", { path }),
-      here = PATHS.get(S.id);
-    // the scene from last time may have changes that are not in its file
-    if (!q[1].includes(here)) {
-      if (!(await mayLeave())) return;
-      project = null;
-      if (q[1].length) await openPath(q[1][0]); // the newest
-      else blankScene(baseOf(path));
+    // the scene from last time may be one of the project, with changes that are not in its file
+    const here = PATHS.get(S.id),
+      stay = !!here && ["/", "\\"].some((c) => here.startsWith(path + c));
+    let how = "";
+    if (!stay && unsaved()) {
+      how = await askSave();
+      if (!how) return;
+      if (how == "save" && (here || project)) {
+        await saveScene();
+        if (unsaved()) return;
+        how = "";
+      }
     }
+    const q = await APP.invoke("open_project", { path });
     setProject(q);
-    if (!q[1].length) await saveScene();
+    // a scene that has no file yet is saved in the project that opens
+    if (how == "save") {
+      await saveScene();
+      if (unsaved()) return;
+    }
+    if (!stay && q[1].length) await openPath(q[1][0]); // the newest
+    else if (!stay && how != "save") blankScene(project.name);
     $("projects").close();
     store();
+    projectUI();
     say("Project " + project.name + " is open.");
   } catch (e) {
     $("projsay").textContent = "Could not open it. " + e;
@@ -52,11 +78,14 @@ function blankScene(name) {
   load(DEMO["Empty Scene"]());
   S.name = name.slice(0, 60);
   settle();
+  keptNow(); // there is nothing to lose yet
+  store();
 }
 async function newScene() {
   if (!(await mayLeave())) return;
   blankScene("Scene " + (project.scenes.length + 1));
-  await saveScene();
+  projectUI();
+  say("A new scene. Press Save scene to keep it in the project.");
 }
 // Puts a file in the project, and gives its path. A name that is taken gets a number
 async function toProject(folder, name, data) {
@@ -150,6 +179,14 @@ async function showProjects() {
   };
   $("projects").showModal();
 }
+// a scene file from anywhere
+async function chooseScene() {
+  const p = await APP.invoke("choose");
+  if (!p || (!$("addto").checked && !(await mayLeave()))) return;
+  await openPath(p);
+  $("projects").close();
+}
+$("projscene").onclick = chooseScene;
 $("projform").onsubmit = async (e) => {
   e.preventDefault();
   try {

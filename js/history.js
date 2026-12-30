@@ -47,6 +47,7 @@ function store() {
   if (APP)
     try {
       localStorage.setItem("silisium-at", PATHS.get(S.id) || "");
+      localStorage.setItem("silisium-kept", KEPT.get(S.id) == editKey() ? "1" : "");
     } catch {}
   saves++;
   next = null;

@@ -2,6 +2,7 @@
 use crate::files::{Answer, Files, data, header, listed, put, text, write_list};
 use std::{
     fs,
+    io::Read,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -46,6 +47,18 @@ fn found(folder: &Path, ends: &[&str]) -> Vec<PathBuf> {
     inside(folder, ends, 3, &mut a);
     a.sort_by_cached_key(|p| std::cmp::Reverse(fs::metadata(p).and_then(|m| m.modified()).ok()));
     a.truncate(MOST);
+    a
+}
+
+/// Is this a scene from Silisium? Other programs have .json files too
+fn is_scene(p: &Path) -> bool {
+    let mut b = [0; 12];
+    fs::File::open(p).and_then(|mut f| f.read_exact(&mut b)).is_ok() && b.starts_with(b"{\"silisium\"")
+}
+/// The files of a kind in one folder of the project, and those that lie beside it
+fn both(root: &Path, folder: &str, ends: &[&str]) -> Vec<PathBuf> {
+    let mut a = found(&root.join(folder), ends);
+    inside(root, ends, 0, &mut a);
     a
 }
 
@@ -95,8 +108,10 @@ pub async fn open_project(
     for f in ["scenes", "models"] {
         fs::create_dir_all(path.join(f)).map_err(|e| e.to_string())?;
     }
-    let scenes = found(&path.join("scenes"), &["json"]);
-    let models = found(&path.join("models"), &["glb", "obj", "stl", "json", "mtl", "png", "jpg", "jpeg", "webp", "bmp"]);
+    let mut scenes = both(&path, "scenes", &["json"]);
+    scenes.retain(|p| is_scene(p));
+    let mut models = both(&path, "models", &["glb", "obj", "stl", "json", "mtl", "png", "jpg", "jpeg", "webp", "bmp"]);
+    models.retain(|p| !scenes.contains(p));
     scenes.iter().chain(&models).for_each(|p| files.allow(p));
     let mut a = known(&app);
     a.retain(|p| p != &path);
@@ -149,5 +164,10 @@ fn names_and_files() {
         fs::write(dir.join(f), b"x").unwrap();
     }
     assert_eq!(found(&dir, &["glb", "obj"]).len(), 2);
+    fs::write(dir.join("d.json"), b"{\"silisium\":1}").unwrap();
+    fs::write(dir.join("e.json"), b"{\"name\":\"other\"}").unwrap();
+    let mut a = both(&dir, "scenes", &["json"]);
+    a.retain(|p| is_scene(p));
+    assert_eq!(a, [dir.join("d.json")]);
     fs::remove_dir_all(&dir).unwrap();
 }

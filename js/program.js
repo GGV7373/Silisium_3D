@@ -142,6 +142,7 @@ async function saveScene(asNew) {
     try {
       await call("save", new TextEncoder().encode(text), { path: encodeURIComponent(path) });
       keptNow();
+      store();
       return say("Saved " + baseOf(path) + "." + large);
     } catch (e) {
       return say("The scene was not saved. " + e);
@@ -202,7 +203,8 @@ async function openPath(path, near = []) {
       { id } = S,
       add = $("addto").checked;
     // a scene among the models is something to add, and one of the project is not
-    if (/\.json$/i.test(path) && project) $("addto").checked = near.length > 0;
+    if (/\.json$/i.test(path) && near.length) $("addto").checked = true;
+    else if (project?.scenes.includes(path)) $("addto").checked = false;
     try {
       await take(f, null, [f, ...more]);
     } finally {
@@ -230,7 +232,7 @@ async function showRecent() {
   const a = await APP.invoke("recent"),
     here = PATHS.get(S.id);
   $("recent").replaceChildren(
-    ...a.filter((p) => p != here).map((p) => el("button", { textContent: baseOf(p), title: p, onclick: () => openPath(p) })),
+    ...a.filter((p) => p != here).map((p) => el("button", { textContent: baseOf(p), title: p, onclick: async () => ($("addto").checked || (await mayLeave())) && openPath(p) })),
   );
   $("recenth").hidden = !$("recent").children.length;
 }
@@ -283,10 +285,9 @@ async function startProgram() {
   $("saveas").onclick = () => saveScene(true);
   $("saveweb").onclick = saveWeb;
   $("savejson").onclick = () => saveScene();
-  $("open").onclick = async (e) => {
+  $("open").onclick = (e) => {
     e.preventDefault();
-    const p = await APP.invoke("choose");
-    if (p) openPath(p);
+    chooseScene();
   };
   const out = await APP.invoke("rendering");
   if (out) return renderOnly(out);
@@ -296,7 +297,8 @@ async function startProgram() {
   const at = localStorage.getItem("silisium-at"),
     look = (o) => JSON.stringify(o.map((q) => [q.type, q.p, q.s, q.mat.a]));
   if (at) PATHS.set(S.id, at);
-  if (look(S.o) != look(DEMO["Chrome Ball"]().o)) KEPT.set(S.id, "from last time");
+  if (localStorage.getItem("silisium-kept") == "1") keptNow();
+  else if (look(S.o) != look(DEMO["Chrome Ball"]().o)) KEPT.set(S.id, "from last time");
   const files = await openWaiting();
   showRecent();
   if (!files) showProjects();

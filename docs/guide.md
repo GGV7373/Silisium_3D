@@ -474,6 +474,8 @@ The app starts with a window where you choose a project. A project is a folder w
 - **Save scene** saves in the project. **New scene** and the list of scenes are under **File**.
 - Under the picture, **Project** has the models. Press **Add files**, or put GLB, OBJ and STL files in the folder `models` yourself
   and press **Look for new files** under **File**.
+- If the scene you have open is not saved, you are asked if you want to save it. A scene without a file is saved in the project that opens.
+- **Open a scene file** opens one `.json` file from anywhere, without a project.
 - To move everything to another computer, copy the folder and choose **Open a folder** there.
 
 **×** only takes a project off the list. The folder stays.
