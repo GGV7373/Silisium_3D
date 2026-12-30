@@ -4,7 +4,7 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "worlds", "objects", "effects", "scenes", "mesh", "raytracer", "land", "melt", "build", "scatter", "text", "cut", "detail", "wasm", "workers", "render", "film", "history"];
+const files = ["utils", "library", "effects", "scenes", "mesh", "raytracer", "land", "melt", "build", "scatter", "text", "cut", "detail", "wasm", "workers", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");

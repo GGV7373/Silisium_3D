@@ -1,4 +1,52 @@
 "use strict";
+// ---------- the library: patterns, shapes, materials, objects and worlds ----------
+// They are in data/library.json, which Rust reads too. How to add one is in docs/developers.md
+const {
+  patterns: TX,
+  bumps: BUMPS,
+  cloth: CLOTH, // patterns with threads, which also show through a logo
+  oneColor: ONE_COLOR, // patterns that do not use color 2
+  shapes: TY,
+  // for turned shapes, from the bottom: [distance from the middle, height]. Hollow ones go up on
+  // the outside and down on the inside. `h` is the height compared to the width
+  outlines: OUTLINES,
+  objects: PARTS,
+  skies: SKIES,
+  floors: FL,
+  floorColors: FLOOR0, // set when one of these floors is chosen
+  worlds: WORLDS,
+} = LIBRARY;
+// what a material does not say is as in the standard one
+const fullMat = (q) => ({ ...LIBRARY.material, ...q }),
+  MATS = Object.fromEntries(Object.entries(LIBRARY.materials).map(([n, q]) => [n, fullMat(q)])),
+  BEND = LIBRARY.material.bend, // how much see-through materials bend light
+  // one matte color
+  paint = (a, glow = 0) => fullMat({ a, glow }),
+  // every world setting, with its standard value
+  W0 = (o) => ({ ...LIBRARY.world, ...o });
+let nid = 1;
+const O = (type, p, s, mat, ry, rx) => ({
+  id: nid++,
+  type,
+  p,
+  s,
+  ry: ry || 0,
+  rx: rx || 0,
+  rz: 0,
+  mat: Object.assign({}, MATS[mat] || mat),
+});
+// the shapes of the object n, as group g
+const build = (n, g) =>
+  PARTS[n].pieces.map(({ type, at, size, mat = PARTS[n].mat, turn, tilt, roll, line, sharp, land, curve }) =>
+    Object.assign(
+      O(type, [at[0], at[1] + size[1] / 2, at[2]], size.map((v) => v / 2), MATS[mat] || fullMat(mat), turn, tilt),
+      { rz: roll || 0, g, gn: n },
+      line && { turn: { p: line.map((q) => [...q]), smooth: !sharp } },
+      land && { land: { ...land } },
+      curve && { curve },
+    ),
+  );
+
 // ---------- ready-made scenes and image settings ----------
 // lens: how blurry things out of focus are, 0 = everything is sharp.
 // focus: distance to what is sharp, 0 = the point the camera is aimed at.
@@ -57,7 +105,7 @@ const DEMO = {
         "octa",
         [1.75, 0.95, -2.2],
         [0.62, 0.68, 0.62],
-        m("plain", "#0dbfb8", "#808080", 0.3, 0, 1),
+        fullMat({ a: "#0dbfb8", refl: 0.3, gloss: 1 }),
         30,
       ),
       O("sphere", [-2.2, 0.42, -1.5], [0.42, 0.42, 0.42], "Plastic"),
@@ -144,7 +192,7 @@ const DEMO = {
   }),
   "Neon Rain": () => {
     const glow = (c) => ({ ...MATS.Neon, a: c, glow: 1 }),
-      wall = m("plain", "#262a3c", "#808080", 0.08, 0, 0.5),
+      wall = fullMat({ a: "#262a3c", refl: 0.08, gloss: 0.5 }),
       // a tower with lit windows on the side toward the street
       tower = (x, z, w, h, c, g) => {
         const q = Math.sign(x);

@@ -106,7 +106,7 @@ const LANDS = {
 // the surface with grass, rock and snow for kind k
 const groundMat = (k) => {
   const [a, b, c, rock, snow] = LANDS[k].mat;
-  return { ...m("ground", a, b, 0.01, 0, 0.12), c, rock, snow };
+  return { ...fullMat({ tex: "ground", a, b, refl: 0.01, gloss: 0.12 }), c, rock, snow };
 };
 // The heights of all the points before painting, where 1 is the top
 const BASE = new Map();

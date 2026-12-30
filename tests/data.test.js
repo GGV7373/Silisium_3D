@@ -4,7 +4,12 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const src = ["utils", "worlds", "objects", "effects", "scenes"]
+assert.equal(
+  fs.readFileSync(path.join(__dirname, "../js/library.js"), "utf8").replace(/\r\n/g, "\n"),
+  require("../data/build.js")(),
+  "js/library.js is old. Run: node data/build.js",
+);
+const src = ["utils", "library", "effects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(

@@ -27,6 +27,7 @@ jobs:
         run: |
           for f in js/*.js; do node --check "$f"; done
           for f in tests/*.test.js; do node "$f"; done
+          cargo test --manifest-path rust/Cargo.toml
       - name: Collect the website
         run: |
           mkdir _site

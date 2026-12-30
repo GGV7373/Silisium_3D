@@ -4,6 +4,8 @@
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
 mod camera;
 mod dust;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod library;
 mod mesh;
 mod scene;
 mod sky;

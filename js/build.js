@@ -126,30 +126,6 @@ const TRI = (() => {
 // the corners of a shape before it is bent, with every triangle facing out
 // ---------- shapes that are made from their settings ----------
 const EDGE_W = 0.25; // how thick a tube is, or how round the edges of a box are
-// Outlines for turned shapes, from the bottom: [distance from the middle, height]. Hollow
-// ones go up on the outside and down on the inside. `h` is the height compared to the width.
-const OUTLINES = {
-  vase: {
-    n: "Vase",
-    h: 1.5,
-    p: [[0.45, -1], [0.85, -0.55], [1, -0.1], [0.6, 0.45], [0.4, 0.7], [0.6, 1], [0.5, 1], [0.3, 0.7], [0.5, 0.4], [0.85, -0.1], [0.7, -0.5], [0, -0.85]],
-  },
-  goblet: {
-    n: "Goblet",
-    h: 1.8,
-    p: [[0.7, -1], [0.7, -0.94], [0.12, -0.85], [0.1, -0.3], [0.2, -0.15], [0.8, 0.1], [1, 0.5], [0.9, 1], [0.82, 1], [0.9, 0.5], [0.7, 0.18], [0, -0.02]],
-  },
-  pawn: {
-    n: "Chess piece",
-    h: 1.9,
-    p: [[1, -1], [1, -0.85], [0.75, -0.7], [0.45, -0.5], [0.3, 0], [0.3, 0.2], [0.6, 0.28], [0.6, 0.36], [0.3, 0.42], [0.5, 0.6], [0.5, 0.8], [0.3, 0.95], [0, 1]],
-  },
-  bowl: {
-    n: "Bowl",
-    h: 0.5,
-    p: [[0.4, -1], [0.4, -0.9], [0.8, -0.4], [1, 1], [0.92, 1], [0.7, -0.3], [0, -0.75]],
-  },
-};
 const MAX_LINE = 24, // points in an outline
   TURN = (k = "vase") => ({ p: copy(OUTLINES[k].p), smooth: true });
 // the whole outline of a turned shape, from the middle and back to it

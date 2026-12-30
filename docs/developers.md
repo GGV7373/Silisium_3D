@@ -46,40 +46,51 @@ as `v1.0` to publish it as a release. The download link in the README always giv
 Each of these is one entry in a list, and gets its own button. Run
 `node tests/data.test.js` afterwards.
 
-### A material
+Materials, objects, worlds and skies are in [data/library.json](../data/library.json), which both JavaScript
+and Rust read. A page opened from a folder cannot read a JSON file, so after a change there, run:
 
-In `MATS` in [js/objects.js](../js/objects.js). The values are pattern, color, color 2,
-reflection, transparency, gloss, density, glow, how much it bends light, blur and bump (a key in
-`BUMPS`). The last five can be left out.
-
-```js
-"Red glass": m("plain", "#ff3b3b", "#808080", 0.12, 0.8, 1),
+```
+node data/build.js
 ```
 
-The patterns are the keys of `TX` in the same file.
+That makes `js/library.js`, which belongs in the commit. The test fails if you forget it.
+
+### A material
+
+In `materials`. What you leave out gets the value in `material`, just above the list. The fields are
+explained under `mat` in [Scene files](#scene-files).
+
+```json
+"Red glass": { "a": "#ff3b3b", "refl": 0.12, "glass": 0.8, "gloss": 1 },
+```
+
+The patterns are the keys of `patterns` in the same file, and the bumps those of `bumps`.
 
 ### An object
 
-In `PARTS` in [js/objects.js](../js/objects.js).
+In `objects`.
 
-```js
+```json
 "Street Lamp": {
-  small: true, // under Small world instead of Basic
-  icon: '<path d="M14 25V8M10 25h8M11 3h6v5h-6z"/>', // on a 28 x 28 grid
-  mat: "Black marble", // for pieces without their own
-  pieces: [
-    { type: "cyl", at: [0, 0, 0], size: [0.4, 0.1, 0.4] },
-    { type: "cyl", at: [0, 0.1, 0], size: [0.1, 2, 0.1] },
-    { type: "sphere", at: [0, 2.1, 0], size: [0.4, 0.4, 0.4], mat: paint("#ffe27a", 1) },
-  ],
+  "small": true,
+  "icon": "<path d=\"M14 25V8M10 25h8M11 3h6v5h-6z\"/>",
+  "mat": "Black marble",
+  "pieces": [
+    { "type": "cyl", "at": [0, 0, 0], "size": [0.4, 0.1, 0.4] },
+    { "type": "cyl", "at": [0, 0.1, 0], "size": [0.1, 2, 0.1] },
+    { "type": "sphere", "at": [0, 2.1, 0], "size": [0.4, 0.4, 0.4], "mat": { "a": "#ffe27a", "glow": 1 } }
+  ]
 },
 ```
 
+- `icon` is SVG on a 28 x 28 grid.
+- `mat` is for pieces without their own. It is a name in `materials`, or a material written like there.
 - `at` is `[sideways, underside above the floor, depth]`, and `size` is the full
   `[width, height, length]`.
 - A piece can also have `turn`, `tilt` and `roll`, in degrees, and `curve` to bend it.
-- A `turn` piece needs `line`, its outline from the bottom and up as `[width, height]`, and a `land`
-  piece can have `land: { v, n }`. `from()` makes a piece that leans out from a point, like a leaf.
+- A `turn` piece needs `line`, its outline from the bottom and up as `[width, height]`, and
+  `sharp: true` gives it hard edges. A `land` piece can have `land: { v, n }`.
+- `small: true` puts the button under Small world instead of Basic.
 - `stretch: true` makes the Height slider stretch the middle and keep the ends.
 - `wide: true` gives separate Width and Length sliders, even with round pieces.
 - `air: true` puts the button under Effects, and the object around the camera's target.
@@ -88,14 +99,32 @@ In `PARTS` in [js/objects.js](../js/objects.js).
 
 ### A world or sky
 
-In `WORLDS` in [js/worlds.js](../js/worlds.js). Settings you leave out get the value in
-`W0`, where each one is explained.
+In `worlds`. Settings you leave out get the value in `world`.
 
-```js
-"Desert Night": { sky: "night", floor: "plain", fa: "#8a6a4a", fb: "#5a4030", frefl: 0 },
+```json
+"Desert Night": { "sky": "night", "floor": "plain", "fa": "#8a6a4a", "fb": "#5a4030", "frefl": 0 },
 ```
 
-A new sky goes in `SKIES` in the same file. Use its key as `sky` in a world.
+| Setting                 | Meaning                                                         |
+| ----------------------- | --------------------------------------------------------------- |
+| `sky`, `floor`          | A key in `skies` and in `floors`                                |
+| `top`, `mid`, `low`     | For the sky `own`: colors straight up, a bit above the horizon and at it |
+| `sunc`, `sunp`          | For the sky `own`: sun color, and strength from 0 to 3          |
+| `clouds`, `stars`       | Clouds from 0 to 1, and stars on or off                         |
+| `mount`                 | Mountain height, 0 to 1.5                                       |
+| `planet`, `pcol`        | Planet size, where 0 is no planet, and its color                |
+| `paz`, `palt`           | Planet direction, -180 to 180, and height, 0 to 60              |
+| `saz`, `salt`           | Sun direction, -180 to 180, and height, 3 to 88                 |
+| `fa`, `fb`, `frefl`     | Both floor colors, and its reflection from 0 to 1               |
+| `ft`, `deep`            | Tile size, and how deep clear water is                          |
+| `refl`, `shad`          | Reflections on shapes and floor, and shadows                    |
+| `soft`, `rays`          | How soft shadow edges are, and light rays from the sun, 0 to 1  |
+| `haze`                  | How fast shapes fade with distance, 0 to 3. The floor always fades as if this is 1 or more |
+
+A new sky goes in `skies`. Use its key as `sky` in a world. `n` is the name in the menu, and `r` the colors
+from the horizon (0) to straight up (1), lowest first. `amb` is the light in shadows and `sun` the
+sunlight, both as red, green and blue where 1 is full. `cloud` is the cloud color, and `m1` and `m2` the
+foot and top of the mountains.
 
 ### A kind of terrain
 
@@ -163,7 +192,7 @@ In `DEMO` in [js/scenes.js](../js/scenes.js).
 ```
 
 `O(type, position, size, material, turn, tilt)` uses the **center** and **half** the
-size, unlike `PARTS`.
+size, unlike `objects` in the library.
 
 ### A tutorial step
 
@@ -179,10 +208,9 @@ pages opened from a folder.
 | File            | What it does                                                         |
 | --------------- | -------------------------------------------------------------------- |
 | `utils.js`      | Short math names, colors and noise                                   |
-| `worlds.js`     | Skies, floors and worlds                                             |
-| `objects.js`    | Patterns, shape types, materials and objects                         |
+| `library.js`    | Patterns, shape types, materials, objects and worlds. Made by `data/build.js` |
 | `effects.js`    | Particle effects                                                     |
-| `scenes.js`     | Ready-made scenes, the scene `S` and the image settings `OUT`        |
+| `scenes.js`     | Gives the lists in the library their names, builds objects, and has the ready-made scenes, the scene `S` and the image settings `OUT` |
 | `mesh.js`       | OBJ and STL import, and finding what a ray hits in a model           |
 | `glb.js`        | GLB import, and models in the pose of an animation                    |
 | `pose.js`       | The window that asks which pose to import                            |
@@ -342,11 +370,13 @@ same pixels, and `workers.test.js` compares them. What comes next is in [the pla
 | `mesh.rs`    | `meshHit()` and `nmRead()`                                                 |
 | `dust.rs`    | `haze()`                                                                   |
 | `wasm.rs`    | What the workers call. The only file with `unsafe`                         |
+| `library.rs` | Reads `data/library.json`, for a program later. Not in the WebAssembly     |
 
 - The scene is one long list of numbers. A new setting must be added in the same place in
   `sceneToRust()` and `Scene::read()`.
 - A new pattern, bump, floor or shape type goes in `RUST_LISTS` in `workers.js`, and in the same place in
   `scene.rs`. Then the compiler tells you where the rest is missing.
+- A new field in `data/library.json` must be added in `library.rs`. `cargo test` in `rust` finds what is missing.
 - Use `hyp()` in `raytracer.js`, not `Math.hypot()`. That one gives other last digits.
 
 After a change, install [Rust](https://rustup.rs) if you do not have it, and run:
@@ -360,6 +390,9 @@ That makes `js/wasm.js`, which belongs in the commit. Then nobody else needs Rus
 opens from a folder. The test fails if you forget it.
 
 ## Change the engine
+
+`TX`, `BUMPS`, `TY`, `FL`, `FLOOR0` and `W0` are `patterns`, `bumps`, `shapes`, `floors`, `floorColors` and `world` in
+`data/library.json`.
 
 The final image and the preview are separate programs that must look alike. **What you
 change in `raytracer.js` must also be changed in `rust/src/`, and usually in `webgl.js`.** The table leaves

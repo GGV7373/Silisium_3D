@@ -48,7 +48,8 @@ cannot send, and it does not work when `index.html` is opened from a folder.
    with `comp()` and the program traces it, with one copy of each model
 5. **What only the program can do**, one at a time: saving over the same file and double-clicking
    first, then large models and pictures, the queue and MP4
-6. **Preparing the scene in Rust**, and then rendering from the terminal
+6. **Preparing the scene in Rust**, and then rendering from the terminal. The materials, objects and
+   worlds are ready for it: `library.rs` reads them from `data/library.json`
 
 The website gets everything up to step 3, and nothing in it waits for the program.
 

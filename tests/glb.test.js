@@ -4,7 +4,7 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const src = ["utils", "worlds", "objects", "scenes", "mesh", "raytracer", "glb", "pose"]
+const src = ["utils", "library", "scenes", "mesh", "raytracer", "glb", "pose"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures } = new Function(
