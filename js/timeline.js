@@ -112,7 +112,7 @@ function record() {
 function showTime(on) {
   timeOn = on;
   if (!on) $("timerec").checked = recording = false;
-  $("animate")?.setAttribute("aria-pressed", on);
+  $("animate").setAttribute("aria-pressed", on);
   if (on && S.cams.length) goTo(when);
   fit();
   ui();
@@ -120,6 +120,7 @@ function showTime(on) {
   if (on && !S.cams.length) say("Press Add moment to keep how it is now. Then add one more, and move something while it records.");
 }
 function timeUI() {
+  $("animate").disabled = busy;
   $("time").hidden = !timeOn || busy || shown || !!part;
   if (!timeOn || !S) return;
   const T = filmTimes(),

@@ -377,7 +377,7 @@ open **Movement in videos** under **Shape** and press the first camera. Move or 
 next camera. **Preview flight** shows how it moves. A group turns as one piece, and its pieces can also move by
 themselves. A shape cannot change size on the way, and motion blur only follows the camera.
 
-**The timeline, in the Linux program.** Press **Animate** under the picture. A video is made of moments, and
+**The timeline, in the Linux program.** Press **Animate** at the top, next to **Render**. A video is made of moments, and
 between them everything moves by itself:
 
 1. Place everything as it should be at the start and press **Add moment**.
