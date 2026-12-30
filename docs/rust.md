@@ -53,11 +53,10 @@ cannot send, and it does not work when `index.html` is opened from a folder.
 
 The website gets everything up to step 3, and nothing in it waits for the program.
 
-## To decide
+## Decided on 30 December 2026
 
-- **Sine and powers, before step 2.** `Math.sin`, `Math.pow` and `Math.hypot` can give slightly
-  different last digits in each browser and in Rust. The functions moved so far do not use them.
-  Suggestion: use those in Rust, so every browser and the program get the same picture, and let
-  `workers.test.js` accept a difference of 1 in 255 from JavaScript for that step
-- **Tauri or `silisium.py`, before step 4.** Suggestion: Tauri, since Windows comes with it. The price is
-  a larger build, and the Flatpak must have the source of everything Tauri uses
+- **Sine and powers come from Rust.** `Math.sin`, `Math.pow` and `Math.hypot` can give slightly
+  different last digits in each browser. With those in Rust, every browser and the program get the same
+  picture. From step 2, `workers.test.js` accepts a difference of 1 in 255 from JavaScript
+- **Tauri replaces `silisium.py`** in step 4, since Windows comes with it. The price is a larger build,
+  and the Flatpak must have the source of everything Tauri uses
