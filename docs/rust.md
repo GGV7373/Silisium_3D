@@ -36,7 +36,7 @@ A scene with a model that is too large for the website breaks the rule. When the
 it should offer to save a simplified copy for the website too. `simplify()` does that already.
 
 Workers could share one copy of a model with `SharedArrayBuffer`, but that needs headers GitHub Pages
-cannot send, and it does not work when `index.html` is opened from a folder.
+cannot send, and it does not work when `demo.html` is opened from a folder.
 
 ## The steps
 

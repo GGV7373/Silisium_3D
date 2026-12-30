@@ -36,6 +36,8 @@ function moreB(k, all, what) {
   const n = Object.keys(all).length - only(k, all).length;
   return n ? [el("button", { className: "more", textContent: `${n} more ${what} in the app`, onclick: toApp })] : [];
 }
+// the name at the top goes to the home page, which the program does not have
+if (!FULL) Object.assign($("home"), { href: "index.html", title: "Home page" });
 $("appb").hidden = FULL;
 $("tabs").classList.toggle("web", !FULL);
 $("webmax").textContent = WEB.shapes;

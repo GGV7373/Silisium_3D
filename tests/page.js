@@ -1012,6 +1012,7 @@
         bad = JSON.parse(web(`(() => {
           const bad = [], check = (ok, t) => ok || bad.push("website: " + t), has = (id, t) => $(id).textContent.includes(t);
           check(!FULL && !$("appb").hidden, "no tab for the app");
+          check($("home").getAttribute("href") == "index.html" && !parent.document.getElementById("home").hasAttribute("href"), "wrong link to the home page");
           for (const k of ["worlds", "demos", "mats"]) check($(k).children.length == WEB[k].length + 1, "wrong number of " + k);
           for (const [k, all] of [["worlds", WORLDS], ["demos", DEMO], ["parts", PARTS], ["fx", FX], ["mats", MATS]]) check(WEB[k].every((n) => Object.hasOwn(all, n)), "an unknown name in " + k);
           $("worlds").lastChild.click();

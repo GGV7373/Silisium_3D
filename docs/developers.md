@@ -11,7 +11,7 @@ program, see the [user guide](guide.md).
 
 ## Get started
 
-Open `index.html` in a browser, edit a file in `js/` and reload.
+Open `demo.html` in a browser, edit a file in `js/` and reload.
 
 The tests need [Node.js](https://nodejs.org) and nothing else. GitHub uses version 24.
 
@@ -220,7 +220,7 @@ In `TOUR` in [js/tutorial.js](../js/tutorial.js). The fields are explained above
 
 ### The files
 
-`index.html` loads these in order as classic scripts, because browsers block modules on
+`demo.html` loads these in order as classic scripts, because browsers block modules on
 pages opened from a folder.
 
 | File            | What it does                                                         |

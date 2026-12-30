@@ -17,8 +17,14 @@ fn main() {
     // files that are gone must not stay in the program
     let _ = fs::remove_dir_all(page);
     fs::create_dir_all(page).unwrap();
-    for f in ["index.html", "icon.svg", "css", "js"] {
-        copy(&Path::new("..").join(f), &page.join(f));
+    // the program opens straight in the editor, without the home page of the website
+    for (from, to) in [
+        ("demo.html", "index.html"),
+        ("icon.svg", "icon.svg"),
+        ("css", "css"),
+        ("js", "js"),
+    ] {
+        copy(&Path::new("..").join(from), &page.join(to));
     }
     tauri_build::build()
 }

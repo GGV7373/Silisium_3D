@@ -46,7 +46,7 @@ if [ "${1:-}" != --browser ]; then
 fi
 
 # spaces and such in the path must be written as %20 in an address
-page="file://$(printf %s "$here/index.html" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')"
+page="file://$(printf %s "$here/demo.html" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')"
 
 firefox_profile() {
   mkdir -p "$data/firefox/chrome"

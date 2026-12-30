@@ -63,7 +63,7 @@ const server = http.createServer((q, r) => {
     });
     return;
   }
-  const f = path.join(root, url == "/" || url == "/web" ? "index.html" : url);
+  const f = path.join(root, url == "/" || url == "/web" ? "demo.html" : url);
   if (!f.startsWith(root + path.sep) || !types[path.extname(f)] || !fs.existsSync(f)) {
     r.statusCode = 404;
     return r.end();

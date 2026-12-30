@@ -14,7 +14,7 @@ This picture is the ready-made scene **Chrome Ball**. To make it yourself, open
 ## Start
 
 Open <https://ggv7373.github.io/Silisium_3D/>, press **Try demo**, or download the project and
-open `index.html` in a browser. There is nothing to install or build.
+open `index.html` in a browser. That is the home page, and `demo.html` is the 3D editor. There is nothing to install or build.
 
 **On Windows** you can install it as a program of its own. Download
 [silisium-3d-setup.exe](https://github.com/ggv7373/Silisium_3D/releases/latest/download/silisium-3d-setup.exe) and open it.
@@ -146,7 +146,7 @@ played. Export GLB files without Draco or Meshopt compression.
 
 ## How the code is organized
 
-There is no framework, and nothing to build unless you change the Rust code in `rust/`. `index.html` loads the files in `js/` in
+There is no framework, and nothing to build unless you change the Rust code in `rust/`. `index.html` is the home page. `demo.html` is the editor: it loads the files in `js/` in
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 

@@ -107,6 +107,16 @@ h1 {
   margin: 0;
   flex: 1 1 160px;
 }
+h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+h1 a:hover[href] {
+  text-decoration: underline;
+}
+h1 a:focus-visible {
+  outline-color: currentColor;
+}
 main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 350px);
