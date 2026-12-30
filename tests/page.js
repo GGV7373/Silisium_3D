@@ -810,6 +810,42 @@
         check(turns(hips.g, hips.who).every((v, i) => Math.abs(v - turns(a[0].g, a[0].who)[i]) < 0.02), "someone else does not get the same movement");
         hips.act = walk;
         check(cleanAct(JSON.parse(JSON.stringify(a[0].act))).act.own.keys.length == 2 && !cleanAct({ k: "own", own: { keys: [{}] } }).act, "a movement is not cleaned");
+        // a shirt of one's own: put on a grown-up, it bends with the arm and also fits a child
+        {
+          const part = bodyParts({ ...WHO(), top: "tee" }, standOf(a[0], new Map(person({ ...WHO() }, 1, "x").map((o) => [o.limb.k, o]))).M, 1, false).find((q) => q.name != "skin");
+          check(part?.p.length > 900, "no cloth to try");
+          const id = addMesh(part.p),
+            shirt = O("mesh", [0, 1, 0], MESH[id].dim.map((v) => v * 0.4), "Marble"),
+            size = (l) => {
+              const o = l.find((o) => o.id == shirt.id);
+              return Math.max(...o.s);
+            };
+          Object.assign(shirt, { mesh: id, n: "Shirt", id: nid++ });
+          toLayer([shirt]);
+          S.o.push(shirt);
+          fitTo([shirt], hips, "top");
+          putOn([shirt], hips);
+          check(shirt.worn && shirt.g == hips.g, "it is not on");
+          const before = smoothPeople(S.o).find((o) => o.id == shirt.id && o.type == "flesh");
+          check(before && before.flesh.tris.every(Number.isFinite), "the shirt is not drawn");
+          const back = clean(JSON.parse(JSON.stringify(S))).o.find((o) => o.worn);
+          check(JSON.stringify(back?.worn) == JSON.stringify(shirt.worn), "the shirt is not saved");
+          const tall = size(smoothPeople(S.o));
+          hips.who.age = 8;
+          check(size(smoothPeople(S.o)) != tall, "the shirt does not fit a child");
+          hips.who.age = 70;
+          check(await shelve("cloth ", "Test shirt", copy([shirt])), "the shirt is not kept");
+          await wearSaved("Test shirt", a[0]);
+          check(wornBy(a[0]).length == 1, "nobody else can wear it");
+          S.o = S.o.filter((o) => !(o.worn && o.g == a[0].g));
+          await dropped();
+          async function dropped() {
+            await shelf("readwrite", (s) => s.delete("cloth Test shirt"));
+          }
+          takeOff([shirt], hips);
+          check(!shirt.worn && !shirt.g, "it does not come off");
+          S.o = S.o.filter((o) => o != shirt);
+        }
         // the person is kept as a model, and comes back whole
         check(await keepModel("Test boy", a), "the model is not kept");
         const many = S.o.length;

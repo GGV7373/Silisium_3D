@@ -237,19 +237,17 @@ function mineSet() {
 // ---------- my models ----------
 // People, imported models and anything else, kept in IndexedDB since they can be large. Each one is a scene
 // file with only that in it, under "model " and its name
-let models = []; // their names
+let models = [], // their names
+  closet = []; // and those of clothes, see clothes.js
 const ready = new Map(); // those that were used, so that ten copies share the triangles
 async function findModels() {
   const a = await shelf("readonly", (s) => s.getAllKeys()).catch(() => []);
-  models = a.filter((k) => String(k).startsWith("model ")).map((k) => k.slice(6));
+  [models, closet] = ["model ", "cloth "].map((t) => a.filter((k) => String(k).startsWith(t)).map((k) => k.slice(6)));
   if ([...$("sets").children].some((b) => b.textContent == "My models" && b.getAttribute("aria-pressed") == "true")) showSet("My models");
 }
-async function keepModel(name, N) {
-  if (!name) return say("Give the model a name first.");
-  if (models.includes(name) && !confirm("Replace " + name + " in My models?")) return;
-  // without its place in this scene
+// the shapes N as the text of a scene, without their place in this one
+function modelText(name, N) {
   const o = copy(N),
-    all = S.o,
     [lo, hi] = bnds(o);
   for (const q of o) {
     for (const k of ["at", "l", "off"]) delete q[k];
@@ -257,39 +255,56 @@ async function keepModel(name, N) {
     if (isScat(q)) q.scat.on = q.scat.on.filter((i) => o.some((t) => t.id == i));
   }
   move(o, -(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2);
-  let text;
+  return aloneText(name, o);
+}
+function aloneText(name, o) {
+  const all = S.o;
   try {
     S.o = o; // usedMesh() looks there
-    text = JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh() });
+    return JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh() });
   } finally {
     S.o = all;
   }
+}
+// Puts text on the shelf, where `kind` is "model " or "cloth ". Shapes are made to text first
+async function shelve(kind, name, a) {
   try {
-    await shelf("readwrite", (s) => s.put(text, "model " + name));
+    await shelf("readwrite", (s) => s.put(typeof a == "string" ? a : aloneText(name, a), kind + name));
   } catch {
-    return say(name + " was not saved. There may be no more room on the disk.");
+    say(name + " was not saved. There may be no more room on the disk.");
+    return false;
   }
-  ready.delete(name);
+  ready.delete(kind + name);
   await findModels();
+  return true;
+}
+// a copy of the shapes that are on the shelf, or undefined
+async function unshelve(kind, name) {
+  let a = ready.get(kind + name);
+  try {
+    if (!a) {
+      const j = JSON.parse(await shelf("readonly", (s) => s.get(kind + name)));
+      meshes(j.mesh, j.S);
+      a = clean(j.S).o;
+      if (!a.length) throw Error();
+      ready.set(kind + name, a);
+    }
+    return copy(a);
+  } catch {
+    say("Could not read " + name + ".");
+  }
+}
+async function keepModel(name, N) {
+  if (!name) return say("Give the model a name first.");
+  if (models.includes(name) && !confirm("Replace " + name + " in My models?")) return;
+  if (!(await shelve("model ", name, modelText(name, N)))) return;
   say(name + " is saved. Find it under My models in every scene.");
   return true;
 }
 async function addModel(name) {
   if (busy) return;
-  let a = ready.get(name);
-  try {
-    if (!a) {
-      const j = JSON.parse(await shelf("readonly", (s) => s.get("model " + name)));
-      meshes(j.mesh, j.S);
-      a = clean(j.S).o;
-      if (!a.length) throw Error();
-      ready.set(name, a);
-    }
-  } catch {
-    return say("Could not read " + name + ".");
-  }
-  if (busy) return;
-  a = copy(a);
+  const a = await unshelve("model ", name);
+  if (!a || busy) return;
   const G = newG(),
     ids = new Map(),
     [X, Z] = spot(bnds(a));
@@ -329,6 +344,17 @@ upload.onchange = async () => {
     $("addto").checked = add;
   }
 };
+// clothes that are uploaded for a person, see clothes.js
+const wardrobe = el("input", { type: "file", hidden: true, multiple: true, accept: ".glb,.obj,.mtl,.stl,image/*" });
+document.body.append(wardrobe);
+wardrobe.onchange = async () => {
+  const all = [...wardrobe.files],
+    main = all.find((f) => /\.(glb|obj|stl)$/i.test(f.name));
+  wardrobe.value = "";
+  if (!main) return say("Choose a GLB, OBJ or STL model.");
+  openS.add("Wear");
+  await take(main, null, all);
+};
 const CUBE = '<path d="M14 3l10 5v12l-10 5-10-5V8zM4 8l10 5 10-5M14 13v12"/>',
   modelSet = () => [
     ib("Upload", '<path d="M14 19V5M8 11l6-6 6 6M5 19v5h18v-5"/>', () => busy || upload.click()),
@@ -336,7 +362,7 @@ const CUBE = '<path d="M14 3l10 5v12l-10 5-10-5V8zM4 8l10 5 10-5M14 13v12"/>',
       withX(ib(n, CUBE, () => addModel(n)), n, async () => {
         if (!confirm("Delete " + n + " from My models? Your scenes keep theirs.")) return;
         await shelf("readwrite", (s) => s.delete("model " + n)).catch(() => {});
-        ready.delete(n);
+        ready.delete("model " + n);
         await findModels();
         say(n + " deleted from My models.");
       }),
@@ -360,6 +386,7 @@ const SETS = {
   // on the website only for those who made some there before
   ...(FULL || myFx().length ? { "My effects": mineSet } : {}),
   ...(FULL ? { "My models": modelSet } : {}),
+  ...(APP ? { Project: () => projectSet() } : {}),
 };
 function showSet(k) {
   const a = SETS[k].call ? SETS[k]() : SETS[k],

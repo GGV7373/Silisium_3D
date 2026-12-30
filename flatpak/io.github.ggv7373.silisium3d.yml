@@ -15,6 +15,7 @@ finish-args:
   - --device=dri # the graphics card, for the preview
   - --socket=pulseaudio
   - --share=network # the fonts
+  - --filesystem=xdg-documents # projects, in the folder Silisium 3D
 modules:
   - name: silisium
     buildsystem: simple

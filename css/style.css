@@ -410,6 +410,7 @@ main {
   display: grid;
 }
 #add .mine button + button,
+#projlist .mine button + button,
 #mymats .mine button + button {
   position: absolute;
   top: 2px;
@@ -786,7 +787,37 @@ dialog {
   margin: 12px 0;
   background: #06191e;
 }
+dialog:modal {
+  overscroll-behavior: contain;
+}
+#projects {
+  padding-bottom: 0;
+}
+#projlist {
+  display: grid;
+  gap: 6px;
+  max-height: 40dvh;
+  overflow: auto;
+}
+#projlist .mine > button:first-child {
+  display: grid;
+  gap: 4px;
+  padding-right: 40px;
+  text-align: left;
+}
+#projlist small,
+#projin {
+  overflow-wrap: anywhere;
+}
+.scene {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  text-align: left;
+}
 dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: #0009;
 }
 dialog > h2:first-child {

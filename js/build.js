@@ -244,7 +244,7 @@ function rboxLines(e, rx, rz) {
 // triangles alone would make flat sides look round.
 const BUILT = {
   // the parts of a person, see people.js. The triangles are there already
-  flesh: { set: ({ flesh: { key, b, tris } }) => Object.defineProperty({ key, b }, "tris", { value: tris }), tris: (t) => t.tris, lines: () => [] },
+  flesh: { set: ({ flesh: { key, b, tris, skin } }) => Object.defineProperties({ key, b }, { tris: { value: tris }, skin: { value: skin } }), tris: (t) => t.tris, lines: () => [] },
   land: { set: (o) => o.land || LAND(), tris: landTris, lines: landLines },
   melt: { set: (o) => o.melt, tris: meltTris, lines: (t) => meltLines(t) },
   tube: { set: (o) => o.edge ?? EDGE_W, tris: (e) => spin(tubeLine(e)), lines: (e) => spinLines(tubeLine(e), tubeLine(e)) },
@@ -384,7 +384,7 @@ function made(o) {
     let p = baseTris(o, rx, rz);
     const out = p.N; // which way each corner faces, if that is known already
     let
-      skin = o.type == "mesh" ? MESH[o.mesh].skin : null;
+      skin = o.type == "mesh" ? MESH[o.mesh].skin : set?.skin || null;
     const dim = [rx, 1, rz];
     if (bent) {
       const f = warp(o, rx, rz),

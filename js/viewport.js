@@ -333,7 +333,9 @@ function bnd(o) {
   return [lo, hi];
 }
 const bnds = (a) => {
-  const b = a.map(bnd);
+  // clothes are where the person is, see clothes.js
+  const n = a.filter((o) => !o.worn),
+    b = (n.length ? n : a).map(bnd);
   return [
     [0, 1, 2].map((i) => Math.min(...b.map((q) => q[0][i]))),
     [0, 1, 2].map((i) => Math.max(...b.map((q) => q[1][i]))),
@@ -631,7 +633,7 @@ function overlay() {
   ox.clearRect(0, 0, w, h);
   if (shown || busy) return;
   const n = new Set(selO()),
-    all = inView();
+    all = inView().filter((o) => !o.worn);
   if (layout != "p") {
     const some = onlySel && n.size ? all.filter((o) => n.has(o)) : all,
       pts = new Map(some.map((o) => [o, isScat(o) ? copyBoxes(o, 1500) : worldLines(o)]));

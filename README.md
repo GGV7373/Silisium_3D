@@ -55,6 +55,7 @@ The website is the small version, with a part of the worlds, scenes, objects, ef
 for 60 shapes. It opens and renders every scene. The program has everything below under
 [What it can do](#what-it-can-do), room for 1,000 shapes, and also:
 
+- **Projects**: a folder with your scenes and models, chosen when the program starts
 - **My models**: upload GLB, OBJ and STL files or save what you make, and use it again in every scene
 - **Videos**, and **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
 - **Save scene** saves over the same file, and the **File** tab has your recent files. Ctrl+S works too

@@ -248,6 +248,7 @@ function cleanShape(o, i) {
     ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
     ...cleanAt(o.at),
     ...cleanLimb(o),
+    ...cleanWorn(o.worn),
     ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
     mat: cleanMat(o.mat || {}),
   };

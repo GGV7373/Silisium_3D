@@ -90,7 +90,7 @@ function record() {
     // a new size or model may move the middle, but that is no movement
     moved = S.o.filter((o) => {
       const q = old.get(o.id);
-      return q && !other.has(o.g) && !same(stance(o), stance(q)) && (o.at || (same(o.s, q.s) && o.mesh == q.mesh));
+      return q && !o.worn && !other.has(o.g) && !same(stance(o), stance(q)) && (o.at || (same(o.s, q.s) && o.mesh == q.mesh));
     });
   if (!moved.length) return;
   let i = momentAt(when);

@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod draw;
 mod files;
+mod projects;
 
 use files::Files;
 use std::path::{Path, PathBuf};
@@ -83,10 +84,13 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(draw::Renders::default())
         .manage(files)
+        .manage(projects::Project::default())
         .manage(Output(out))
         .invoke_handler(tauri::generate_handler![
             draw::begin, draw::frame, draw::strip, draw::stop,
             files::save_as, files::save, files::choose, files::read, files::recent, files::waiting,
+            projects::projects, projects::project_home, projects::pick_folder, projects::new_project,
+            projects::open_project, projects::forget_project, projects::project_file, projects::show_project,
             rendering, rendered, version,
         ])
         .setup(move |app| {

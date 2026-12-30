@@ -141,13 +141,25 @@ async function saveScene(asNew) {
   if (path && !asNew)
     try {
       await call("save", new TextEncoder().encode(text), { path: encodeURIComponent(path) });
+      keptNow();
       return say("Saved " + baseOf(path) + "." + large);
     } catch (e) {
       return say("The scene was not saved. " + e);
     }
-  const p = await saveAs(fn() + ".silisium.json", text);
+  let p;
+  if (project && !asNew)
+    try {
+      p = await toProject("scenes", fn() + ".silisium.json", text);
+      say("Saved " + baseOf(p) + " in the project.");
+    } catch (e) {
+      return say("The scene was not saved. " + e);
+    }
+  else p = await saveAs(fn() + ".silisium.json", text);
   if (!p) return;
   PATHS.set(id, p);
+  if (S.id == id) keptNow();
+  store();
+  projectUI();
   if (large) say("Saved " + baseOf(p) + "." + large);
   showRecent();
 }
@@ -181,13 +193,28 @@ async function saveWeb() {
   }
   await saveAs(fn() + "-website.silisium.json", text);
 }
-async function openPath(path) {
+// `near` has the files that may belong to an OBJ model
+async function openPath(path, near = []) {
   try {
-    const b = await APP.invoke("read", { path }),
-      { id } = S;
-    await take(new File([b], baseOf(path)));
+    const file = async (p) => new File([await APP.invoke("read", { path: p })], baseOf(p)),
+      f = await file(path),
+      more = /\.obj$/i.test(path) ? await Promise.all(near.filter((p) => /\.(mtl|png|jpe?g|webp|bmp)$/i.test(p)).map(file)) : [],
+      { id } = S,
+      add = $("addto").checked;
+    // a scene among the models is something to add, and one of the project is not
+    if (/\.json$/i.test(path) && project) $("addto").checked = near.length > 0;
+    try {
+      await take(f, null, [f, ...more]);
+    } finally {
+      $("addto").checked = add;
+    }
     // models are added to the scene that is there
-    if (S.id != id) PATHS.set(S.id, path);
+    if (S.id != id) {
+      PATHS.set(S.id, path);
+      keptNow();
+      store();
+      projectUI();
+    }
   } catch (e) {
     say("Could not open " + baseOf(path) + ". " + e);
   }
@@ -195,7 +222,9 @@ async function openPath(path) {
 }
 // the files the program was started with, or that were double-clicked while it was open
 async function openWaiting() {
-  for (const p of await APP.invoke("waiting")) await openPath(p);
+  const a = await APP.invoke("waiting");
+  for (const p of a) await openPath(p);
+  return a.length;
 }
 async function showRecent() {
   const a = await APP.invoke("recent"),
@@ -262,6 +291,13 @@ async function startProgram() {
   const out = await APP.invoke("rendering");
   if (out) return renderOnly(out);
   askNew();
-  await openWaiting();
+  projectUI();
+  // the scene from last time may not be saved. One that nobody has changed needs no question
+  const at = localStorage.getItem("silisium-at"),
+    look = (o) => JSON.stringify(o.map((q) => [q.type, q.p, q.s, q.mat.a]));
+  if (at) PATHS.set(S.id, at);
+  if (look(S.o) != look(DEMO["Chrome Ball"]().o)) KEPT.set(S.id, "from last time");
+  const files = await openWaiting();
   showRecent();
+  if (!files) showProjects();
 }
