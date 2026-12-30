@@ -42,12 +42,13 @@ async function render(film, area) {
   // twice as far away as what the camera looks at
   if (smart) for (const c of cs) c.smart = c.focus * 2;
   // the scene of frame f, if shapes move
-  const moving = film && S.o.some(moves);
+  const moving = film && S.o.some(moves),
+    T = filmTimes();
   let sceneNow = -1;
   const setScene = (f) => {
     if (!moving || sceneNow == f) return;
     sceneNow = f;
-    K = comp({ ...S, o: shapesAt(S.o, f / (OUT.leg * FPS), S.cams.length) }, true);
+    K = comp({ ...S, o: shapesAt(S.o, f / FPS, T) }, true);
   };
   K = comp(S, true);
   setScene(0);

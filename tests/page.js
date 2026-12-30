@@ -740,6 +740,40 @@
     check(S.o[1].p[1] > 1.1 && S.cam.yaw > 0, "the shape does not move in the preview");
     stopFlight();
     check(Math.abs(S.o[1].p[1] - 1) < 1e-6, "the shape does not go back after the preview");
+    // the timeline: what is moved while it records is kept at that moment
+    two();
+    S.cams = [];
+    commit();
+    showTime(true);
+    press("Add moment", $("time"));
+    press("Add moment", $("time"));
+    check(S.cams.length == 2 && when == 1, "no two moments: " + when);
+    $("timerec").click();
+    const [still, goes] = S.o.map((o) => o.id),
+      it = () => S.o.find((o) => o.id == goes);
+    sel = goes;
+    it().p[1] = 4;
+    commit();
+    check(it().at?.[0]?.p[1] == 1 && it().at[1]?.p[1] == 4, "the movement is not recorded: " + JSON.stringify(it().at));
+    $("timeat").value = 0.5;
+    $("timeat").oninput();
+    $("timeat").onchange();
+    check(Math.abs(it().p[1] - 2.5) < 1e-6, "the slider does not move the shape: " + it().p[1]);
+    // between two moments it makes a new one, and the last one keeps its time
+    it().p[0] += 2;
+    commit();
+    check(S.cams.length == 3 && filmTimes().join() == "0,0.5,1" && it().at[2]?.p[1] == 4 && it().at[1], "no new moment: " + JSON.stringify([filmTimes(), it().at]));
+    check(!S.o.find((o) => o.id == still).at, "a shape that was not moved is recorded");
+    const kept = JSON.parse(JSON.stringify(clean(S)));
+    check(kept.cams[0].gap == 0.5 && kept.o.find((o) => o.at), "the times are not saved");
+    $("undo").click();
+    check(S.cams.length == 2 && !it().at[2] && Math.abs(it().p[1] - 2.5) < 1e-6, "undo leaves the moment: " + JSON.stringify([it().at, it().p, when]));
+    $("redo").click();
+    check(S.cams.length == 3, "redo does not bring the moment back");
+    press("Delete moment", $("time"));
+    check(S.cams.length == 2 && filmTimes()[1] == 1 && it().at[1]?.p[1] == 4, "the moment is not deleted: " + JSON.stringify([filmTimes(), it().at]));
+    showTime(false);
+    check(!recording, "it still records");
     render(true);
     if (await until(() => !busy, 60000) && $("res")?.tagName == "VIDEO") {
       check(await until(() => $("res").duration > 0.9), "the video is empty");

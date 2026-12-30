@@ -377,6 +377,20 @@ open **Movement in videos** under **Shape** and press the first camera. Move or 
 next camera. **Preview flight** shows how it moves. A group turns as one piece, and its pieces can also move by
 themselves. A shape cannot change size on the way, and motion blur only follows the camera.
 
+**The timeline, in the Linux program.** Press **Animate** under the picture. A video is made of moments, and
+between them everything moves by itself:
+
+1. Place everything as it should be at the start and press **Add moment**.
+2. Press **Add moment** again. It comes at the end, and you can change **Seconds to the next** on the one before.
+3. Turn on **Record movement**, and move or turn shapes. They go there from where they were at the moment before.
+4. Drag the slider to any time, and press **Play** to see it. Move something between two moments, and a new
+   moment is made there.
+5. Move the camera and press **Use this view** to change where it is at a moment.
+
+A red number means that the selected shape has a place at that moment. Turn **Record movement** off
+before you change the scene without making a movement. Every moment is also a saved camera, so **Make video** is under
+**World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
+
 **Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in
 front of it: a window, columns or a tree. You see them best in a dark room with
 the camera inside, and only in the finished picture and in the preview when you stop moving. They make the render slower.
@@ -391,7 +405,7 @@ press **Group** to keep them together.
 **A camera flight.**
 
 1. Look around until you like the view. Under **World > Camera**, press **Save this camera**.
-2. Move the camera and save another one. Two are enough, but you can have up to 20.
+2. Move the camera and save another one. Two are enough, but you can have up to 100.
 3. Choose **Time between cameras** and press **Preview flight** to see it.
 4. Press **Make video**, choose **Tiny** size for a first try and press **Start render**.
 5. Press **Save video**. You get a `.webm` file, which plays in browsers and most video players.
@@ -419,7 +433,8 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | Become a texture, or a standing picture                              |
 | `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
-A model can have up to 1,000,000 triangles and be up to 200 MB. In the Linux program it is 5,000,000 and 1 GB. It is scaled to 2.4 units
+A model can have up to 1,000,000 triangles and be up to 200 MB. In the Linux program it is 5,000,000 and 1 GB, and **Save a copy for
+the website** under **File** makes the models small enough for the website. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
 
 **OBJ models** keep their colors in other files. Select the `.obj`, the `.mtl` and all the

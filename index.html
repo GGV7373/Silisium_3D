@@ -45,6 +45,17 @@
           </div>
         </div>
         <div id="under"><div id="stat" role="status">Select a shape to begin.</div></div>
+        <div id="time" role="group" aria-label="Timeline" hidden>
+          <div id="marks"></div>
+          <input type="range" id="timeat" min="0" step="0.1" aria-label="Time in seconds" />
+          <div class="row">
+            <button id="timeplay">Play</button><button id="timeadd">Add moment</button
+            ><button id="timeview">Use this view</button><button id="timedel">Delete moment</button>
+            <label class="ck"><input type="checkbox" id="timerec" />Record movement</label>
+            <label id="timegapl">Seconds to the next <input type="number" id="timegap" min="0.1" max="60" step="0.1" /></label>
+            <output id="timenow" for="timeat"></output>
+          </div>
+        </div>
         <p id="nogl" role="alert" hidden></p>
         <div id="done" class="row" hidden>
           <button id="savepng" class="hot">Save image</button>
@@ -150,6 +161,7 @@
             /></label>
           </div>
           <button id="saveas" hidden>Save scene as a new file</button>
+          <button id="saveweb" hidden>Save a copy for the website</button>
           <h2 id="recenth" hidden>Recent files</h2>
           <div id="recent"></div>
           <label class="ck"
@@ -294,6 +306,7 @@
     <script src="js/wasm.js"></script>
     <script src="js/rust.js"></script>
     <script src="js/workers.js"></script>
+    <script src="js/timeline.js"></script>
     <script src="js/program.js"></script>
     <script src="js/render.js"></script>
     <script src="js/film.js"></script>

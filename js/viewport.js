@@ -31,7 +31,7 @@ function fit() {
     q = L == "q",
     edge = 6, // both borders
     mw = $("stage").clientWidth - (ph ? 32 : 24) - edge,
-    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - 370),
+    mh = ph ? innerHeight * 0.42 : Math.max(300, innerHeight - (timeOn ? 480 : 370)),
     w = Math.floor(Math.min(q ? (mw - 2) * 0.75 : mw, mh * a)), // the 3D view
     h = Math.round(w / a),
     col = q ? Math.floor(cl(mw - 2 - w, w / 3, Math.max(w / 3, h * 0.62))) : 0;

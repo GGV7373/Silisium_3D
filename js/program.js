@@ -137,7 +137,7 @@ async function saveScene(asNew) {
   const { id } = S,
     path = PATHS.get(id),
     text = sceneText(),
-    large = shapesIn(comp(S)).some((o) => o.mesh?.n > WEB_TRI) ? " It has a model that is too large for the website. Simplify it before you use the scene there." : "";
+    large = shapesIn(comp(S)).some((o) => o.mesh?.n > WEB_TRI) ? " It has a model that is too large for the website. For that, press Save a copy for the website." : "";
   if (path && !asNew)
     try {
       await call("save", new TextEncoder().encode(text), { path: encodeURIComponent(path) });
@@ -150,6 +150,36 @@ async function saveScene(asNew) {
   PATHS.set(id, p);
   if (large) say("Saved " + baseOf(p) + "." + large);
   showRecent();
+}
+// a copy of the scene where every model is small enough for the website
+async function saveWeb() {
+  if (busy) return;
+  commit();
+  const old = S.o,
+    size = (o) => MESH[o.mesh].n;
+  if (!S.o.flatMap((o) => (o.scat ? [o, ...o.scat.of] : o)).some((o) => o.type == "mesh" && size(o) > WEB_TRI))
+    return say("The website can open this scene as it is, so press Save scene.");
+  say("Making the models smaller. This can take some minutes …");
+  await new Promise((r) => setTimeout(r, 30));
+  if (busy || S.o != old) return say("The scene changed, so no copy was made.");
+  const made = [];
+  let text;
+  try {
+    S.o = copy(old);
+    for (const o of S.o.flatMap((o) => (o.scat ? [o, ...o.scat.of] : o)))
+      if (o.type == "mesh" && size(o) > WEB_TRI) {
+        simplify([o], WEB_TRI / size(o), true);
+        made.push(o.mesh);
+        if (size(o) > WEB_TRI) throw Error((o.n || "A model") + " cannot be made small enough.");
+      }
+    text = sceneText();
+  } catch (e) {
+    return say("No copy was made. " + (e.message || e));
+  } finally {
+    S.o = old;
+    for (const id of made) delete MESH[id];
+  }
+  await saveAs(fn() + "-website.silisium.json", text);
 }
 async function openPath(path) {
   try {
@@ -196,8 +226,9 @@ async function renderOnly(path) {
   }
 }
 async function startProgram() {
-  $("saveas").hidden = false;
+  $("saveas").hidden = $("saveweb").hidden = false;
   $("saveas").onclick = () => saveScene(true);
+  $("saveweb").onclick = saveWeb;
   $("savejson").onclick = () => saveScene();
   $("open").onclick = async (e) => {
     e.preventDefault();

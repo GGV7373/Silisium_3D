@@ -291,6 +291,16 @@ const seen = (K, c) => {
   assert(a.slice(1).every((f, i) => Math.abs(f.yaw - a[i].yaw) < 20), "turns the long way");
   assert(a[1].yaw - a[0].yaw < a[5].yaw - a[4].yaw, "does not start gently");
 }
+// cameras with their own time to the next one
+{
+  const cams = [{ dist: 5, gap: 0.5 }, { dist: 9 }, { dist: 3 }].map((c) => ({ ...D.CAM(c), gap: c.gap })),
+    a = D.flight(cams, 10, 2);
+  assert.equal(a.length, 26);
+  for (const [f, d] of [[0, 5], [5, 9], [25, 3]]) assert(Math.abs(a[f].dist - d) < 1e-9, "a camera comes at the wrong time");
+  const o = { ...D.O("box", [0, 0, 0], [1, 1, 1], D.MATS.Neon) };
+  o.at = { 0: D.stance(o), 1: { ...D.stance(o), p: [4, 0, 0] } };
+  assert.equal(D.shapesAt([o], 0.5, [0, 0.5, 2.5])[0].p[0], 4);
+}
 // motion blur: soft edges while the camera turns, off by default, and workers can do it
 {
   const cams = [0, 60].map((yaw) => D.CAM({ yaw, pitch: 0, dist: 6, t: [0, 1, 0] })),
@@ -978,7 +988,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   put(a[1], 0, [2, 0, 0], 0);
   put(a[0], 2, [2, 10, 0], 180);
   put(a[1], 2, [0, 10, 0], 180);
-  const at = (u) => D.shapesAt([...a, still], u, 3),
+  const at = (u) => D.shapesAt([...a, still], u, [0, 1, 2]),
     near = (p, q, text) => assert(p.every((v, i) => Math.abs(v - q[i]) < 1e-6), `${text}: ${p}, not ${q}`);
   near(at(0)[0].p, [0, 0, 0], "start");
   near(at(2)[0].p, [2, 10, 0], "end");
@@ -1005,7 +1015,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     o.twist = 90;
     o.at[1] = D.stance(o);
   }
-  const frame = (u) => D.comp({ w: D.W0(), o: D.shapesAt(crowd, u, 2) }),
+  const frame = (u) => D.comp({ w: D.W0(), o: D.shapesAt(crowd, u, [0, 1]) }),
     meshes = [...new Set(frame(0).o.map((o) => o.mesh))],
     cs = [0, 1, 2].map(() => D.cam(D.CAM(), W / H)),
     job = { G: D.G, MD: 2, W, H, cs, sharp: true, aa: 2 };
@@ -1379,7 +1389,7 @@ for (const sharp of [true, false]) {
         cut("files", "const num =", "// Puts the shapes of scene q") +
         "let dr = null;\n" +
         cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
-        "const ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
+        "const timeOn = false, recording = false, ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
         "return { inView, canPick, canAdd, cur, toLayer, layNow, load, clean, cleanGlb, commit, step, comp, put, O, W0, CAM, S: () => S, nid: () => nid, un: () => un, re: () => re, drag: (n) => (dr = { n, p: n.map((o) => o.p.slice()) }) };",
     )(),
     scene = (n) => P.clean({ o: Array.from({ length: n }, () => ({ type: "box" })) });
@@ -1430,7 +1440,7 @@ for (const sharp of [true, false]) {
     assert(c.turn.p.length > 2 && !("edge" in d) && !("turn" in d));
   }
   // places at the cameras
-  assert.deepEqual(P.clean({ o: [{ type: "box", at: { 1: { p: [1, 999, "x"], ry: 40 }, 77: { p: [1, 1, 1] }, 2: 5 } }] }).o[0].at, {
+  assert.deepEqual(P.clean({ o: [{ type: "box", at: { 1: { p: [1, 999, "x"], ry: 40 }, 177: { p: [1, 1, 1] }, 2: 5 } }] }).o[0].at, {
     1: { p: [1, 200, 0], rx: 0, ry: 40, rz: 0, twist: 0, curve: 0 },
   });
   assert(!("at" in P.clean({ o: [{ type: "box", at: "no" }] }).o[0]));

@@ -899,6 +899,7 @@ const outUI = (h, l, k, opt = OPT[k], keep = true) =>
     OUT[k] = typeof OUT[k] == "number" ? +v : v;
     fit();
     store();
+    if (timeOn) goTo(when);
   }, keep);
 // saved cameras: a name, a button to go there and one to delete
 function viewsUI(D) {
@@ -918,10 +919,12 @@ function viewsUI(D) {
         textContent: "Show",
         onclick() {
           if (busy) return;
-          const { n, ...c } = copy(v);
+          if (timeOn) return goTo(filmTimes()[i]);
+          const { n, gap, ...c } = copy(v),
+            T = filmTimes();
           S.cam = c;
           // shapes that move go to their place at this camera
-          S.o = shapesAt(S.o, i, S.cams.length);
+          S.o = shapesAt(S.o, T[i], T);
           done();
           touch();
           say(n + " is the camera now.");
@@ -930,12 +933,7 @@ function viewsUI(D) {
       del = el("button", {
         textContent: "Delete",
         onclick() {
-          S.cams.splice(i, 1);
-          for (const o of S.o)
-            if (o.at) {
-              o.at = Object.fromEntries(Object.entries(o.at).flatMap(([k, q]) => (+k == i ? [] : [[+k > i ? k - 1 : k, q]])));
-              if (!Object.keys(o.at).length) delete o.at;
-            }
+          dropCam(i);
           done();
           say(v.n + " deleted. Undo brings it back.");
         },
@@ -967,7 +965,7 @@ function viewsUI(D) {
     el(
       "div",
       { className: "row" },
-      el("button", { textContent: "Preview flight", onclick: playFlight }),
+      el("button", { textContent: "Preview flight", onclick: () => playFlight() }),
       el("button", {
         textContent: "Make video",
         onclick() {
@@ -1305,6 +1303,7 @@ function ui() {
   $("fs").hidden = pic instanceof Blob || !!pic?.bare;
   // the finished picture gets its own buttons instead of the editing ones
   for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown || !!part;
+  timeUI();
   for (const i of ["dup", "del", "drop"]) $(i).disabled = !sel;
   const n = selO(),
     g = n.length > 1 && n[0].g && n.every((o) => o.g == n[0].g);

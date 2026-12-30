@@ -1,45 +1,53 @@
 "use strict";
 // ---------- camera flight: a video through the saved cameras ----------
 const FPS = 24;
-// The cameras of every frame, `n` frames from each saved camera to the next. The way is
-// a smooth curve that never goes past a saved camera, and starts and stops gently.
-function flight(cams, n) {
+// When the video reaches each camera, in seconds. A camera with `gap` has its own time to the next
+const timesOf = (cams, leg) => cams.reduce((T, c, i) => (T.push(i ? T[i - 1] + (cams[i - 1].gap || leg) : 0), T), []);
+// Gives the camera at any second. The way is a smooth curve that never goes past a saved camera, and
+// starts and stops gently.
+function pathOf(cams, leg) {
   const keys = ["yaw", "pitch", "dist", "fov", "lens", "focus"],
+    T = timesOf(cams, leg),
     a = cams.map((c) => [
       ...keys.map((k) => (k == "focus" ? c.focus || c.dist : c[k] || 0)),
       ...c.t,
-    ]),
-    out = [];
+    ]);
   // turn the short way around
   for (let i = 1; i < a.length; i++)
     a[i][0] = a[i - 1][0] + ((((a[i][0] - a[i - 1][0] + 180) % 360) + 360) % 360) - 180;
-  // speed at camera i
+  // speed at camera i, for each second
   const speed = (i, k) => {
     if (!i || i == a.length - 1) return 0;
-    const p = a[i][k] - a[i - 1][k],
-      q = a[i + 1][k] - a[i][k];
+    const p = (a[i][k] - a[i - 1][k]) / (T[i] - T[i - 1]),
+      q = (a[i + 1][k] - a[i][k]) / (T[i + 1] - T[i]);
     return p * q > 0 ? (2 * p * q) / (p + q) : 0;
   };
-  for (let f = 0; f <= n * (a.length - 1); f++) {
-    const i = Math.min(Math.floor(f / n), a.length - 2),
-      t = f / n - i,
+  return (s) => {
+    const i = cl(T.findLastIndex((v) => v <= s), 0, a.length - 2),
+      far = T[i + 1] - T[i],
+      t = cl((s - T[i]) / far, 0, 1),
       v = a[i].map((p, k) => {
         const q = a[i + 1][k];
         return (
           p +
           (q - p) * t * t * (3 - 2 * t) +
-          speed(i, k) * t * (1 - t) * (1 - t) -
-          speed(i + 1, k) * t * t * (1 - t)
+          speed(i, k) * far * t * (1 - t) * (1 - t) -
+          speed(i + 1, k) * far * t * t * (1 - t)
         );
       });
-    out.push({ ...Object.fromEntries(keys.map((k, j) => [k, v[j]])), t: v.slice(6) });
-  }
-  return out;
+    return { ...Object.fromEntries(keys.map((k, j) => [k, v[j]])), t: v.slice(6) };
+  };
 }
-const filmCams = () => flight(S.cams, OUT.leg * FPS);
+// the cameras of every frame, with n frames for each second
+function flight(cams, n, leg = 1) {
+  const at = pathOf(cams, leg);
+  return Array.from({ length: Math.floor(timesOf(cams, leg).at(-1) * n + 1e-6) + 1 }, (_, f) => at(f / n));
+}
+const filmCams = () => flight(S.cams, FPS, OUT.leg),
+  filmTimes = () => timesOf(S.cams, OUT.leg);
 // The same for a render: each camera has the one it moves to while the shutter is open.
 function filmShots(cams, leg, move, a) {
-  const half = flight(cams, leg * FPS * 2), // two steps for each frame
+  const half = flight(cams, FPS * 2, leg), // two steps for each frame
     out = [];
   for (let i = 0; i < half.length; i += 2) {
     const c = cam(half[i], a),
@@ -91,8 +99,8 @@ function partTurn(R, t) {
     k = s < 1e-9 ? 0 : (Si(a) / s) * (w < 0 ? -1 : 1);
   return matOf([x * k, y * k, z * k, C(a)]);
 }
-// The shapes n at time u, where camera i is reached at u = i. Groups turn as one.
-function shapesAt(n, u, cams) {
+// The shapes n after s seconds, where camera i is reached at T[i]. Groups turn as one.
+function shapesAt(n, s, T) {
   if (!n.some(moves)) return n;
   const sets = Object.groupBy(n, (o) => (moves(o) ? (o.g ? "g" + o.g : "o" + o.id) : "still")),
     to = new Map();
@@ -100,12 +108,12 @@ function shapesAt(n, u, cams) {
     if (k == "still") continue;
     const a = sets[k],
       // the cameras where one of them has a place
-      stops = [...new Set(a.flatMap((o) => Object.keys(o.at).map(Number)))].filter((i) => i < cams).sort((p, q) => p - q);
+      stops = [...new Set(a.flatMap((o) => Object.keys(o.at).map(Number)))].filter((i) => i < T.length).sort((p, q) => p - q);
     if (!stops.length) continue;
-    const j = Math.max(0, stops.findLastIndex((i) => i <= u)),
+    const j = Math.max(0, stops.findLastIndex((i) => T[i] <= s)),
       i0 = stops[j],
       i1 = stops[Math.min(j + 1, stops.length - 1)],
-      x = i1 > i0 ? cl((u - i0) / (i1 - i0), 0, 1) : 0,
+      x = i1 > i0 ? cl((s - T[i0]) / (T[i1] - T[i0]), 0, 1) : 0,
       // starts and stops gently, and keeps its speed at the stops between
       m0 = j ? 1 : 0,
       m1 = j + 1 < stops.length - 1 ? 1 : 0,
@@ -114,7 +122,7 @@ function shapesAt(n, u, cams) {
       place = (o, i) => o.at[Object.keys(o.at).map(Number).filter((q) => q <= i).sort((p, q) => q - p)[0] ?? Object.keys(o.at)[0]],
       A = a.map((o) => place(o, i0)),
       B = a.map((o) => place(o, i1)),
-      mid = (l) => [0, 1, 2].map((k) => l.reduce((s, q) => s + q.p[k], 0) / l.length),
+      mid = (l) => [0, 1, 2].map((k) => l.reduce((n, q) => n + q.p[k], 0) / l.length),
       ca = mid(A),
       cb = mid(B),
       RA = A.map(rotOf),
@@ -142,7 +150,7 @@ function shapesAt(n, u, cams) {
 }
 // Shows the flight in the 3D view. Any click or key stops it, see input.js.
 let stopFlight = () => {};
-function playFlight() {
+function playFlight(from = 0) {
   if (busy) return;
   stopFlight();
   commit(); // nothing may be saved while the camera is on its way
@@ -153,15 +161,17 @@ function playFlight() {
     ui();
   }
   const a = filmCams(),
+    T = filmTimes(),
     old = S.cam,
     shapes = S.o,
-    t0 = performance.now();
+    t0 = performance.now() - from * 1000;
   let id = 0;
   stopFlight = () => {
     cancelAnimationFrame(id);
     stopFlight = () => {};
     S.cam = old;
     S.o = shapes;
+    showWhen(when);
     touch();
     say0();
   };
@@ -170,7 +180,8 @@ function playFlight() {
     const i = Math.floor(((performance.now() - t0) / 1000) * FPS);
     if (i >= a.length) return stopFlight();
     S.cam = a[i];
-    S.o = shapesAt(shapes, i / (OUT.leg * FPS), S.cams.length);
+    S.o = shapesAt(shapes, i / FPS, T);
+    showWhen(i / FPS);
     touch();
     id = requestAnimationFrame(go);
   })();

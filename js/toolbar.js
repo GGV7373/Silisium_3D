@@ -525,6 +525,8 @@ tools.append(
   turnB,
   sb,
   el("button", { textContent: "Center", id: "center", onclick: center }),
+  // the website shows and renders movement, but the tools for making it are in the program
+  ...(APP ? [el("button", { textContent: "Animate", id: "animate", onclick: () => showTime(!timeOn) })] : []),
 );
 $("vb").append(views, tools);
 $("helpb").onclick = () => $("help").showModal();

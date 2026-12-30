@@ -278,6 +278,49 @@ main {
 #under #fly [data-k="q"] {
   order: 2;
 }
+#time {
+  margin-top: 6px;
+}
+/* the thumb of the slider is about 16px wide, so the marks stand over its middle */
+#marks {
+  position: relative;
+  height: 28px;
+  margin: 0 8px;
+}
+#marks button {
+  position: absolute;
+  transform: translateX(-50%);
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+/* the selected shape has a place at this moment */
+#marks .has {
+  color: var(--hot);
+}
+#timeat {
+  display: block;
+  width: 100%;
+  margin: 2px 0 6px;
+}
+#time .row {
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 14px;
+}
+#time .row > * {
+  flex: none;
+  width: auto;
+}
+#time .row button {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 4px 12px;
+}
+#timegap {
+  width: 70px;
+}
 #vb {
   display: flex;
   gap: 16px;

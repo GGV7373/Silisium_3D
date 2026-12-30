@@ -48,6 +48,7 @@ the program does too: save your scene there before you install a newer one.**
 
 The program can also do what a web page cannot:
 
+- **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
 - **Save scene** saves over the same file, and the **File** tab has your recent files. Ctrl+S works too
 - Open a scene ending in `.silisium.json` by double-clicking it, or a GLB or STL model
 - Models up to 5,000,000 triangles and 1 GB, and pictures up to 13,504 pixels

@@ -83,7 +83,7 @@ const cleanMat = (M) => ({
   ...(/^data:image\//.test(M.src) ? { src: M.src } : {}),
   ...cleanLogo(M.logo),
 });
-const MAX_CAMS = 20, // saved cameras in a scene
+const MAX_CAMS = 100, // saved cameras in a scene
   MAX_LAYERS = 50,
   MAX_SHAPES = 1000;
 // false, with a message, if n more shapes would be lost the next time the scene is opened
@@ -155,6 +155,7 @@ function clean(q) {
     cams: (Array.isArray(q.cams) ? q.cams : []).slice(0, MAX_CAMS).map((v) => ({
       n: String(v?.n ?? "Camera").slice(0, 30),
       ...cleanCam(v),
+      ...(v?.gap ? { gap: num(v.gap, 0.1, 60, 3) } : {}), // seconds to the next one
     })),
     layers: cleanLayers(q.layers),
     ...(Number.isInteger(q.lay) ? { lay: q.lay } : {}),

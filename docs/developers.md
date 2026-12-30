@@ -245,6 +245,7 @@ pages opened from a folder.
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 | `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
 | `workers.js`    | Spreads the final render over the processor cores                    |
+| `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
@@ -487,7 +488,7 @@ layer that new shapes go in.
 | `unseen`         | `true` for a lamp that shines but is not in finished pictures         |
 | `lc`, `reach`    | Lamp color, if not that of the shape, and how far it shines, 1 to 200 |
 | `glb`            | The file and pose a model came from. See Poses |
-| `at`             | Where it stands at each saved camera, for videos: `{ "0": { p, rx, ry, rz, twist, curve } }` by the number of the camera |
+| `at`             | Where it stands at each saved camera, for videos: `{ "0": { p, rx, ry, rz, twist, curve } }` by the number of the camera. A camera can have `gap`, the seconds to the next one |
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address. `logo` is a picture on top: `src`, `on` (`front`, `back`, `right`, `left`, `top` or `bottom`), `size` (0.05 to 3, where 1 fills the shortest way across), `x` and `y` (-1 to 1) and `turn` |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |

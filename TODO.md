@@ -12,7 +12,6 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 ## The program
 
 - [ ] ⭐ **Windows**: build the program in `app/` there and try it (medium)
-- [ ] **Offer a copy for the website** when a scene has a model with over 1,000,000 triangles. Now it only says so (small)
 - [ ] **A queue of renders**, MP4 and single pictures (large)
 - [ ] **Render from the terminal without a desktop**, when `comp()` is in Rust (large)
 
@@ -21,13 +20,13 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [ ] **`browser.test.js` on Windows**: it does not find the browser by itself, cannot close it, and two checks of the smoke fail (small)
 
 ## Remove
-- [ ] **Simplify the online website** Have most of the features in the app (medium)
+- [ ] **Simplify the online website** Have most of the features in the app. The website must still open, show and render every scene (medium)
 
 ## Add for the app only
 
 - [ ] **Add a 3d modeler in the app**, for making models from scratch, and for cutting, melting and simplifying (large)
 - [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
-- [ ] **Easy animation** in the app, for moving objects, persons(hands, legs, head and more) and cameras (large)
+- [ ] **Persons that can be animated**: hands, legs, head and more. The timeline for shapes and cameras is done (large)
 - [ ] **Make a better renderer that is faster and has more settings** (large) 
 
 ## Mabye later, if there is time

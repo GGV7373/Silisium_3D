@@ -89,6 +89,7 @@ async function stowed() {
 function commit() {
   clearTimeout(ht);
   if (editKey() != lastKey) {
+    if (recording) record();
     un.push(last);
     if (un.length > 60) un.shift();
     re.length = 0; // step() may be holding this list
@@ -118,6 +119,7 @@ function step(a, b) {
     for (const k of ORBIT) S.cam[k] = cam[k];
     S.lay = lay;
   }
+  if (timeOn) S.o = shapesAt(S.o, when, filmTimes());
   mark();
   if (!cur() || !pickable(cur())) sel = null;
   if (sel == null) solo = false;
