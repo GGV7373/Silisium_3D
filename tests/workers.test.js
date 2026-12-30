@@ -4,7 +4,7 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "clothes", "cut", "detail", "wasm", "rust", "workers", "program", "render", "film", "history"];
+const files = ["utils", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "wasm", "rust", "workers", "program", "render", "film", "history"];
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
@@ -316,7 +316,7 @@ const seen = (K, c) => {
         });
         for (const o of D.smoothPeople(a)) assert([...o.p, ...o.s, ...(o.flesh?.tris || [])].every(Number.isFinite), `${k} ${v} at ${age} is drawn wrong`);
       }
-  // only grown-ups have the shape of a man or a woman, and everybody has the suit or clothes on
+  // only grown-ups have the shape of a man or a woman, and everybody has the suit, underwear or clothes on
   {
     const { shapes, parts, arm, leg, up } = D.bodyData(),
       was = shapes.fyoung,
@@ -326,10 +326,15 @@ const seen = (K, c) => {
     assert.deepEqual(ages(), before, "a child has the body of a grown-up");
     shapes.fyoung = was;
     assert(parts.skin.every((i) => arm[i] > -0.7 || leg[i] > 0.1 || up[i] > 0.7), "there is a body under the suit");
-    for (const age of [3, 17, 40])
+    for (const age of [3, 17, 18, 40])
       for (const sex of ["m", "f"]) {
-        const a = D.smoothPeople(D.person({ age, sex }, 1, "x"));
-        for (const k of ["chest", "hips"]) assert(a.some((o) => o.limb.k == k && o.type == "flesh" && o.mat.a == "#a9a69e"), "the suit is gone");
+        const a = D.smoothPeople(D.person({ age, sex }, 1, "x")),
+          has = (k, c) => a.some((o) => o.limb.k == k && o.type == "flesh" && o.mat.a == c);
+        if (age < 18) for (const k of ["chest", "hips"]) assert(has(k, "#a9a69e"), "the suit is gone");
+        else {
+          assert(has("hips", "#dedbd4"), "the underwear is gone");
+          assert.equal(has("chest", "#dedbd4"), sex == "f", "wrong underwear on top");
+        }
       }
   }
   // movements: walking gets somewhere, the feet stay on the floor, and it does not matter how one gets to a second

@@ -50,144 +50,19 @@ const skinOf = (u, k, src) => ({
 function meshOf(name, q, dim, k = 1, skin = null) {
   const I = new Int16Array(q.buffer, 0, q.byteLength >> 1),
     n = (I.length / 9) | 0,
-    P = new Float32Array(n * 9);
-  for (let i = 0; i < P.length; i++) P[i] = (I[i] / 32767) * k;
-  const N = new Int16Array(n * 9), // the way each corner faces, where 32767 is 1
-    F = new Float32Array(n * 3),
-    ids = new Map(), // a number for each point, from its place
-    id = new Int32Array(n * 3),
-    at = []; // the triangles at each point
-  for (let t = 0; t < n; t++) {
-    const k = t * 9,
-      g = (i) => P[k + i] * dim[i % 3],
-      ax = g(3) - g(0),
-      ay = g(4) - g(1),
-      az = g(5) - g(2),
-      bx = g(6) - g(0),
-      by = g(7) - g(1),
-      bz = g(8) - g(2),
-      x = ay * bz - az * by,
-      y = az * bx - ax * bz,
-      z = ax * by - ay * bx,
-      l = Math.hypot(x, y, z) || 1;
-    F[t * 3] = x / l;
-    F[t * 3 + 1] = y / l;
-    F[t * 3 + 2] = z / l;
-    for (let v = 0; v < 3; v++) {
-      const c = k + v * 3,
-        key = ((I[c] + 32768) * 65536 + I[c + 1] + 32768) * 65536 + I[c + 2] + 32768;
-      let p = ids.get(key);
-      if (p === undefined) {
-        ids.set(key, (p = at.length));
-        at.push([]);
-      }
-      id[t * 3 + v] = p;
-      at[p].push(t);
-    }
-  }
-  const ed = [],
-    seen = new Map();
-  for (let t = 0; t < n; t++)
-    for (let v = 0; v < 3; v++) {
-      const k = t * 9 + v * 3,
-        key = id[t * 3 + v],
-        a = at[key];
-      let x = 0,
-        y = 0,
-        z = 0;
-      for (let j = 0; j < a.length && j < 40; j++) {
-        const f = a[j] * 3;
-        if (
-          F[f] * F[t * 3] + F[f + 1] * F[t * 3 + 1] + F[f + 2] * F[t * 3 + 2] >
-          0.75
-        ) {
-          x += F[f];
-          y += F[f + 1];
-          z += F[f + 2];
-        }
-      }
-      if (!(x || y || z)) {
-        x = F[t * 3];
-        y = F[t * 3 + 1];
-        z = F[t * 3 + 2];
-      }
-      const l = Math.hypot(x, y, z) || 1;
-      N[k] = Math.round((x / l) * 32767);
-      N[k + 1] = Math.round((y / l) * 32767);
-      N[k + 2] = Math.round((z / l) * 32767);
-      const w = t * 9 + ((v + 1) % 3) * 3,
-        k2 = id[w / 3],
-        e = Math.min(key, k2) * at.length + Math.max(key, k2),
-        o = seen.get(e);
-      if (o === undefined) seen.set(e, [t, k, w]);
-      else if (o) {
-        if (
-          F[o[0] * 3] * F[t * 3] +
-            F[o[0] * 3 + 1] * F[t * 3 + 1] +
-            F[o[0] * 3 + 2] * F[t * 3 + 2] <
-          0.8
-        )
-          ed.push([k, w]);
-        seen.set(e, null);
-      }
-    }
-  for (const o of seen.values()) if (o) ed.push([o[1], o[2]]);
-  const st = Math.max(1, Math.ceil(ed.length / 2500)),
-    v3 = (k) => [P[k], P[k + 1], P[k + 2]];
-  let L = ed.filter((_, i) => i % st == 0).map(([a, b]) => [v3(a), v3(b)]);
+    // the corners as ordinary numbers, the way each one faces, where 32767 is 1, and the tree
+    { P, N, id2, bb, nd, edges } = buildInRust(I, k, dim),
+    v3 = (k) => [P[k], P[k + 1], P[k + 2]],
+    // the lines to draw: some of the edges, or some triangles if there are few
+    st = Math.max(1, Math.ceil(edges.length / 2 / 2500)),
+    L = [];
+  for (let i = 0; i < edges.length; i += 2 * st) L.push([v3(edges[i]), v3(edges[i + 1])]);
   if (L.length < 12) {
     const s2 = Math.max(1, Math.ceil(n / 500));
-    for (let t = 0; t < n; t += s2)
-      L.push([v3(t * 9), v3(t * 9 + 3), v3(t * 9 + 6)]);
+    for (let t = 0; t < n; t += s2) L.push([v3(t * 9), v3(t * 9 + 3), v3(t * 9 + 6)]);
   }
-  const id2 = new Int32Array(n).map((_, i) => i),
-    cen = new Float32Array(n * 3);
-  for (let t = 0; t < n; t++)
-    for (let c = 0; c < 3; c++)
-      cen[t * 3 + c] = (P[t * 9 + c] + P[t * 9 + 3 + c] + P[t * 9 + 6 + c]) / 3;
-  // the tree: for each node the second child, first triangle and number of triangles.
-  // Nodes with children have -1, -2 or -3 there, for a split along x, y or z.
-  const bb = [],
-    nd = [];
-  (function go(a, b) {
-    const me = nd.length / 3;
-    nd.push(0, a, b - a);
-    const lo = [9, 9, 9],
-      hi = [-9, -9, -9];
-    for (let i = a; i < b; i++)
-      for (let j = 0; j < 9; j++) {
-        const v = P[id2[i] * 9 + j],
-          c = j % 3;
-        if (v < lo[c]) lo[c] = v;
-        if (v > hi[c]) hi[c] = v;
-      }
-    bb.push(...lo.map((v) => v - 1e-5), ...hi.map((v) => v + 1e-5));
-    if (b - a <= 5) return;
-    const e = hi.map((v, i) => v - lo[i]),
-      ax = e.indexOf(Math.max(...e));
-    id2.subarray(a, b).sort((p, q) => cen[p * 3 + ax] - cen[q * 3 + ax]);
-    const m = (a + b) >> 1;
-    nd[me * 3 + 2] = -1 - ax;
-    go(a, m);
-    nd[me * 3] = nd.length / 3;
-    go(m, b);
-  })(0, n);
-  const M = {
-    q,
-    dim,
-    n,
-    k,
-    I, // the corners as in q
-    P, // and as ordinary numbers
-    N,
-    L,
-    id2,
-    bb: new Float32Array(bb),
-    nd: new Int32Array(nd),
-    skin,
-    uv: skin?.uv,
-    pic: skin?.pic,
-  };
+  // I has the corners as in q
+  const M = { q, dim, n, k, I, P, N, L, id2, bb, nd, skin, uv: skin?.uv, pic: skin?.pic };
   if (name) MESH[name] = M;
   return M;
 }

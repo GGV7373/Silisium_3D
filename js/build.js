@@ -243,7 +243,7 @@ function rboxLines(e, rx, rz) {
 // length compared to the height. `smooth` gives the exact way out at a point, if the
 // triangles alone would make flat sides look round.
 const BUILT = {
-  // the parts of a person, see people.js. The triangles are there already
+  // the parts of a person, see figure.js. The triangles are there already
   flesh: { set: ({ flesh: { key, b, tris, skin, rest } }) => Object.defineProperties({ key, b }, { tris: { value: tris }, skin: { value: skin }, rest: { value: rest } }), tris: (t) => t.tris, lines: () => [] },
   land: { set: (o) => o.land || LAND(), tris: landTris, lines: landLines },
   melt: { set: (o) => o.melt, tris: meltTris, lines: (t) => meltLines(t) },
@@ -398,15 +398,24 @@ function made(o) {
       p = c.flatMap(f);
       if (skin) skin = { pic: skin.pic, uv: Float32Array.from(c.flatMap((v) => v.slice(3))) };
     }
-    const k = p.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
-      q = Int16Array.from(p, (v) => Math.round((v / k) * 32767));
+    let k = 0;
+    for (const v of p) k = Math.max(k, Math.abs(v));
+    const q = new Int16Array(p.length);
+    for (let i = 0; i < p.length; i++) q[i] = Math.round((p[i] / k) * 32767);
     D = meshOf(null, new Uint8Array(q.buffer), dim, k, skin);
-    if (out && !bent)
+    // plain numbers here and below, since there are many corners and a person makes new ones for each pose
+    if (out && !bent) {
+      const [a, b, c] = dim.map((v, i) => set.b[i] / v);
       for (let i = 0; i < p.length; i += 3) {
-        const m = [0, 1, 2].map((c) => (out[i + c] * set.b[c]) / dim[c]),
-          l = Math.hypot(...m) || 1;
-        for (let c = 0; c < 3; c++) D.N[i + c] = Math.round((m[c] / l) * 32767);
+        const x = out[i] * a,
+          y = out[i + 1] * b,
+          z = out[i + 2] * c,
+          l = 32767 / (Math.sqrt(x * x + y * y + z * z) || 1);
+        D.N[i] = Math.round(x * l);
+        D.N[i + 1] = Math.round(y * l);
+        D.N[i + 2] = Math.round(z * l);
       }
+    }
     if (B?.smooth && !bent)
       for (let i = 0; i < p.length; i += 3) {
         const m = B.smooth(p.slice(i, i + 3), set, rx, rz),
@@ -415,9 +424,9 @@ function made(o) {
       }
     if (set?.rest && !bent) D.rest = set.rest;
     D.far = [farPoints(p, dim)];
-    D.r = 0; // radius compared to half the height
-    for (let i = 0; i < p.length; i += 3)
-      D.r = Math.max(D.r, Math.hypot(p[i] * dim[0], p[i + 1], p[i + 2] * dim[2]));
+    let far = 0;
+    for (let i = 0; i < p.length; i += 3) far = Math.max(far, (p[i] * rx) ** 2 + p[i + 1] ** 2 + (p[i + 2] * rz) ** 2);
+    D.r = Math.sqrt(far); // radius compared to half the height
   }
   MADE.set(key, D);
   if (MADE.size > 200) MADE.delete(MADE.keys().next().value);

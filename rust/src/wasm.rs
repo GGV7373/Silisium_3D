@@ -1,7 +1,7 @@
 //! What the workers and the page call, see js/rust.js. What they do is explained in store.rs.
 //!
 //! Every worker has a memory of its own with one thread, so nothing else can touch it.
-use crate::{Floor, NormalMap, Picture, Store, Tracer, draw};
+use crate::{Floor, NormalMap, Picture, Store, Tracer, build::Built, draw};
 use std::{ptr::addr_of_mut, sync::atomic::AtomicBool};
 
 #[derive(Default)]
@@ -10,6 +10,9 @@ struct State {
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
     found: [f64; 11],
+    // the lists from the last build(), and where they are
+    built: Built,
+    lists: [usize; 12],
 }
 static mut STATE: Option<State> = None;
 fn state() -> &'static mut State {
@@ -28,6 +31,23 @@ extern "C" fn mesh(
     k: f64, x: f64, y: f64, z: f64, w: f64, h: f64, cut: f64, cols: f64, q: f64, nw: f64, nr: f64,
 ) -> usize {
     state().store.mesh([k, x, y, z, w, h, cut, cols, q, nw, nr])
+}
+/// Makes the triangles in the last room ready. Gives the place of 12 numbers: where each list in Built is, and
+/// how long
+#[unsafe(no_mangle)]
+extern "C" fn build(k: f64, x: f64, y: f64, z: f64) -> *const usize {
+    let s = state();
+    s.built = s.store.build(k, [x, y, z]);
+    let b = &s.built;
+    s.lists = [
+        b.p.as_ptr() as usize, b.p.len(),
+        b.n.as_ptr() as usize, b.n.len(),
+        b.id2.as_ptr() as usize, b.id2.len(),
+        b.bb.as_ptr() as usize, b.bb.len(),
+        b.nd.as_ptr() as usize, b.nd.len(),
+        b.edges.as_ptr() as usize, b.edges.len(),
+    ];
+    s.lists.as_ptr()
 }
 #[unsafe(no_mangle)]
 extern "C" fn pic(w: usize, h: usize) -> usize {

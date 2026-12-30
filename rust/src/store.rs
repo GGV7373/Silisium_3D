@@ -79,6 +79,12 @@ impl Store {
         };
         self.add(Model(mesh, Arc::new(a)))
     }
+    /// Makes the triangles in the last room ready, see build()
+    #[cfg(target_arch = "wasm32")]
+    pub fn build(&mut self, k: f64, dim: [f64; 3]) -> crate::build::Built {
+        let a = self.take(1);
+        crate::build::build(numbers(&a[0]), k, dim)
+    }
     /// Adds a model that is somewhere else already. Gives its number.
     pub fn add(&mut self, m: Model) -> usize {
         self.meshes.push(m.0.clone());

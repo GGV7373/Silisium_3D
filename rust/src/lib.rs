@@ -2,6 +2,8 @@
 //! look the same. tests/workers.test.js checks the pictures.
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
+#[cfg(any(test, target_arch = "wasm32"))]
+mod build;
 mod camera;
 mod dust;
 #[cfg(not(target_arch = "wasm32"))]

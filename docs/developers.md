@@ -245,12 +245,15 @@ pages opened from a folder.
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 | `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
 | `workers.js`    | Spreads the final render over the processor cores                    |
-| `body.js`       | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out |
+| `body.js`       | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
 | `clothes.js`    | Models that are worn: `refit()` finds the place, size and arm angle, `tied()` ties them to the closest points of a body, and they move with it |
 | `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change between moments, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
-| `people.js`     | People: `bodyOf()` makes the pieces from `who`, and `limb` joins them, which `shapesAt()` in `film.js` uses. `smoothPeople()` draws the body in `body.js` around the pieces, `pull()` moves a joint, and `ACTS` has the ready movements. Only the program has the buttons |
+| `people.js`     | Who a person is, `who`, and the body from `body.js` for that age and size. `bodyOf()` makes the pieces, and `limb` joins them |
+| `figure.js`     | Draws people. `lookOf()` cuts out skin, clothes and hair once for each person, and `bend()` moves them for each pose. Start at `smoothPeople()` |
+| `moves.js`      | Poses, and movements such as walking. `ACTS` has the ready ones, and `shapesAt()` in `film.js` uses them |
+| `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
 | `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
@@ -382,6 +385,7 @@ What comes next is in [the plan](rust.md).
 | ------------ | -------------------------------------------------------------------------- |
 | `lib.rs`     | Short math names and what the other files share                            |
 | `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
+| `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |

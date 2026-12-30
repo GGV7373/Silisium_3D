@@ -7,39 +7,12 @@
 const MAX_WORN = 60000, // triangles
   BINDS = new Map(); // the clothes that were tied last
 const round4 = (v) => Math.round(v * 1e4) / 1e4;
-// how the pieces of a person stand, seen from the hips, as { M, f } for bonesOf()
-function standOf(hips, by) {
-  const T = flip3(rotOf(hips));
-  return {
-    f: round4(hips.s[1] / formOf(hips.who).at.hips.s[1]),
-    M: Object.fromEntries(BODY.pieces.map((k) => [k, { R: mul3(T, rotOf(by.get(k))).map(round4), p: turn3(T, sub3(by.get(k).p, hips.p)).map(round4) }])),
-  };
-}
-// what moves the points of each piece of the body: p in the model goes to A p + d
-function bonesOf(w, M, f) {
-  const { u, at } = formOf(w);
-  return BODY.pieces.map((k) => {
-    const q = at[k],
-      A = mul3(M[k].R, q.A).map((v) => v * u * f),
-      j = turn3(M[k].R, sub3(q.J, q.c)).map((v, i) => M[k].p[i] + v * f);
-    return { A, d: sub3(j, turn3(A, q.j)) };
-  });
-}
 // all the triangles of the body and the suit, and where their points are
 let onBody;
 function bodyPoints(w, B) {
-  const D = bodyData(),
-    V = formOf(w).V;
+  const D = bodyData();
   onBody ||= { T: [...D.parts.tights, ...D.parts.skin], ids: [...new Set([...D.parts.tights, ...D.parts.skin])] };
-  const P = new Float32Array(D.up.length * 3);
-  for (const i of onBody.ids)
-    for (let q = 0; q < 4; q++) {
-      const g = D.bones[i * 8 + 4 + q] / 255;
-      if (!g) continue;
-      const { A, d } = B[D.bones[i * 8 + q]];
-      for (let c = 0; c < 3; c++) P[i * 3 + c] += g * (A[c * 3] * V[i * 3] + A[c * 3 + 1] * V[i * 3 + 1] + A[c * 3 + 2] * V[i * 3 + 2] + d[c]);
-    }
-  return P;
+  return bend(formOf(w).V.subarray(0, D.up.length * 3), D.W, B).P;
 }
 // evens out the numbers in a, `n` for each point, between points that share a side
 function blend(T, a, n, times) {
@@ -170,34 +143,22 @@ function solve3(A, b) {
   if (Math.abs(det) < 1e-12) return b;
   return [0, 1, 2].map((i) => (st[i] * b[0] + tr[i] * b[1] + rs[i] * b[2]) / det);
 }
-// the triangles of garment Q on person w, who stands as in M, seen from the hips
+// garment Q on person w, who stands as in M, seen from the hips
 function wornOn(Q, w, M, f) {
   const F = formOf(w),
-    B = bonesOf(w, M, f),
-    m = BODY.pieces.length,
-    n = Q.rest.length / 3,
-    P = new Float32Array(n * 3),
-    // how far another body is from the one it was tied to
-    move = new Float32Array(n * 3);
+    P = Q.rest.slice();
   if (F != Q.form) {
-    for (let v = 0; v < n; v++)
-      for (let k = 0; k < 4; k++) for (let c = 0; c < 3; c++) move[v * 3 + c] += Q.far[v * 4 + k] * (F.V[Q.near[v * 4 + k] * 3 + c] - Q.form.V[Q.near[v * 4 + k] * 3 + c]);
-    blend(Q.T, move, 3, 4);
+    // how far this body is from the one it was tied to
+    const move = new Float32Array(P.length);
+    for (let i = 0; i < P.length; i++)
+      for (let k = 0; k < 4; k++) {
+        const v = (i / 3) | 0,
+          p = Q.near[v * 4 + k] * 3 + (i % 3);
+        move[i] += Q.far[v * 4 + k] * (F.V[p] - Q.form.V[p]);
+      }
+    blend(Q.T, move, 3, 4).forEach((v, i) => (P[i] += v));
   }
-  for (let v = 0; v < n; v++) {
-    const [x, y, z] = [0, 1, 2].map((c) => Q.rest[v * 3 + c] + move[v * 3 + c]);
-    for (let k = 0; k < m; k++) {
-      const g = Q.W[v * m + k];
-      if (g < 1e-4) continue;
-      const { A, d } = B[k];
-      for (let c = 0; c < 3; c++) P[v * 3 + c] += g * (A[c * 3] * x + A[c * 3 + 1] * y + A[c * 3 + 2] * z + d[c]);
-    }
-  }
-  const out = new Array(Q.T.length * 3);
-  Q.T.forEach((v, i) => {
-    for (let c = 0; c < 3; c++) out[i * 3 + c] = P[v * 3 + c];
-  });
-  return out;
+  return { T: [...Q.T], P: bend(P, Q.W, bonesOf(w, M, f)).P };
 }
 const canWear = (o) => !!o.worn && hasBody() && BODY.pieces.every((k) => o.worn.M[k]) && (o.type != "mesh" || !!MESH[o.mesh]);
 function cleanWorn(q) {
@@ -291,7 +252,7 @@ function refit(a, hips) {
     stand = (deg) => {
       const b = piecesOf(bodyOf(who), { p: bodyOf(who)[0].c, R: ONE, f: 1, rel: relOf({ arm: [0, 0, deg] }) });
       b[0].who = who;
-      return standOf(b[0], new Map(b.map((o) => [o.limb.k, o])));
+      return standOf(b[0], byPiece(b));
     },
     box = (P) => {
       const lo = [1e9, 1e9, 1e9],
@@ -335,7 +296,7 @@ const trisIn = (o) => (made(o)?.P || (o.type == "mesh" ? MESH[o.mesh].P : baseTr
 // Puts the shapes n on a person. `on` is a key in PLACES, or null to tie them just as they stand now
 function putOn(n, hips, on = guessPlace(n)) {
   if (n.reduce((s, o) => s + trisIn(o), 0) > MAX_WORN) return say(`Clothes can have at most ${MAX_WORN.toLocaleString("en")} triangles. Use Simplify under Shape first.`);
-  const by = new Map(limbsOf(hips).map((o) => [o.limb.k, o]));
+  const by = byPiece(limbsOf(hips));
   if (!BODY.pieces.every((k) => by.has(k))) return say("Something is missing on this person, so they cannot wear it.");
   const { M, f } = standOf(hips, by),
     T = flip3(rotOf(hips)),
@@ -413,7 +374,7 @@ async function addWorn(hips, add) {
 async function saveBody(hips) {
   const b = piecesOf(bodyOf(hips.who), { p: bodyOf(hips.who)[0].c, R: ONE, f: 1, rel: relOf({ arm: [0, 0, 45] }) });
   b[0].who = hips.who;
-  const { M, f } = standOf(b[0], new Map(b.map((o) => [o.limb.k, o]))),
+  const { M, f } = standOf(b[0], byPiece(b)),
     P = bodyPoints(hips.who, bonesOf(hips.who, M, f)),
     { parts } = bodyData(),
     ids = new Map(),

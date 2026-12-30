@@ -829,9 +829,10 @@
         check(cleanAct(JSON.parse(JSON.stringify(a[0].act))).act.own.keys.length == 2 && !cleanAct({ k: "own", own: { keys: [{}] } }).act, "a movement is not cleaned");
         // a shirt of one's own: put on a grown-up, it bends with the arm and also fits a child
         {
-          const part = bodyParts({ ...WHO(), top: "tee" }, standOf(a[0], new Map(person({ ...WHO() }, 1, "x").map((o) => [o.limb.k, o]))).M, 1, false).find((q) => q.name != "skin");
-          check(part?.p.length > 900, "no cloth to try");
-          const id = addMesh(part.p),
+          const M = standOf(a[0], new Map(person({ ...WHO() }, 1, "x").map((o) => [o.limb.k, o]))).M,
+            part = lookOf({ ...WHO(), top: "tee" }).soft.find((q) => q.name == "top");
+          check(part?.T.length > 300, "no cloth to try");
+          const id = addMesh(eachCorner(part.T, bend(part.P, part.W, bonesOf(WHO(), M, 1)).P)),
             shirt = O("mesh", [0, 1, 0], MESH[id].dim.map((v) => v * 0.4), "Marble"),
             size = (l) => {
               const o = l.find((o) => o.id == shirt.id);
