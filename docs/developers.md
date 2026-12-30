@@ -37,6 +37,10 @@ shape type, it is compared by itself. For anything else that both renderers draw
 
 Every push to `main` runs the tests and publishes the site if they pass.
 
+The Linux program is made from the `flatpak` folder by `.github/workflows/flatpak.yml`, which also
+installs it, renders a picture and checks that videos work, with `tests/flatpak.py`. Push a tag such
+as `v1.0` to publish it as a release. The download link in the README always gives the newest one.
+
 ## Add your own content
 
 Each of these is one entry in a list, and gets its own button. Run

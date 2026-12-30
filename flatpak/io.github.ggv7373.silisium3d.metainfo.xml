@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ggv7373.silisium3d</id>
+  <name>Silisium 3D</name>
+  <summary>Make 3D pictures that look like 1990</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.ggv7373">
+    <name>ggv7373</name>
+  </developer>
+  <description>
+    <p>
+      A small 3D editor and ray tracer that makes pictures like computer graphics from the late
+      80s and early 90s: chrome spheres, checkerboard floors, marble columns, big planets and sunsets.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.ggv7373.silisium3d.desktop</launchable>
+  <url type="homepage">https://github.com/ggv7373/Silisium_3D</url>
+  <content_rating type="oars-1.1" />
+</component>
