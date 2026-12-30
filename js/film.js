@@ -101,6 +101,9 @@ function partTurn(R, t) {
 }
 // The shapes n after s seconds, where camera i is reached at T[i]. Groups turn as one.
 function shapesAt(n, s, T) {
+  return n.some((o) => o.act) ? actedAt(placesAt(n, s, T), s) : placesAt(n, s, T);
+}
+function placesAt(n, s, T) {
   if (!n.some(moves)) return n;
   const sets = Object.groupBy(n, (o) => (moves(o) ? (o.g ? "g" + o.g : "o" + o.id) : "still")),
     to = new Map();

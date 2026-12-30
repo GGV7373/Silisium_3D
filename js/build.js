@@ -243,6 +243,8 @@ function rboxLines(e, rx, rz) {
 // length compared to the height. `smooth` gives the exact way out at a point, if the
 // triangles alone would make flat sides look round.
 const BUILT = {
+  // the parts of a person, see people.js. The triangles are there already
+  flesh: { set: ({ flesh: { key, b, tris } }) => Object.defineProperty({ key, b }, "tris", { value: tris }), tris: (t) => t.tris, lines: () => [] },
   land: { set: (o) => o.land || LAND(), tris: landTris, lines: landLines },
   melt: { set: (o) => o.melt, tris: meltTris, lines: (t) => meltLines(t) },
   tube: { set: (o) => o.edge ?? EDGE_W, tris: (e) => spin(tubeLine(e)), lines: (e) => spinLines(tubeLine(e), tubeLine(e)) },

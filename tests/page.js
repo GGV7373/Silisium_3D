@@ -725,6 +725,7 @@
     }
     // people: the program has this in the panel, and here it is opened by hand
     {
+      for (let i = 0; i < 100 && !hasBody(); i++) await wait(50);
       fresh(person(PEOPLE.Boy, 1, "Boy"));
       sel = S.o[0].id;
       const hips = S.o[0],
@@ -740,7 +741,7 @@
       personUI(F, S.o);
       const small = bnds(S.o)[1][1];
       set("Ready pose", "Wave");
-      set("Move", "arm.r");
+      set("Joint", "arm.r");
       F.replaceChildren();
       personUI(F, S.o);
       set("Forward", 30);
@@ -753,10 +754,23 @@
       check(S.o[0] == hips && hips.who.age == 40 && bnds(S.o)[1][1] > small * 1.2, "the person does not grow");
       check(Math.abs(bnds(S.o)[0][1]) < 5e-3, "the feet leave the floor: " + bnds(S.o)[0][1]);
       check(near(poseOf(bodyOf(hips.who), 1, limb).rel["arm.r"], turn) && limb("hand.r").mat.a == "#123456", "the pose or a surface is lost");
-      check(limb("short.l") && smoothPeople(S.o).length < S.o.length, "the body is not smooth");
-      check(limbAt(limb("hips"), limb("short.l").p).limb.k != "chest", "the wrong piece is found");
+      check(smoothPeople(S.o).some((o) => o.type == "flesh"), "the body is not drawn");
+      check(limbAt(limb("hips"), limb("shin.l").p).limb.k == "shin.l", "the wrong piece is found");
+      // pulling a hand and the hips: they get there, arms and legs keep their length, and the feet stay
+      {
+        const was = copy(S.o),
+          feet = jointAt(limb("foot.l")),
+          to = jointAt(limb("hand.l")).map((v, i) => v + [0.1, 0.25, -0.1][i]),
+          len = () => Math.hypot(...sub3(jointAt(limb("fore.l")), jointAt(limb("hand.l")))),
+          long = len();
+        pull(hips, was, "hand.l", to);
+        check(near(jointAt(limb("hand.l")).map((v) => v / 100), to.map((v) => v / 100)) && Math.abs(len() - long) < 1e-5, "the hand does not follow: " + jointAt(limb("hand.l")) + " / " + to);
+        pull(hips, was, "hips", jointAt(limb("hips")).map((v, i) => v - (i == 1) * 0.2));
+        check(near(jointAt(limb("foot.l")), feet), "the feet move with the hips");
+        for (const o of was) Object.assign(S.o.find((q) => q.id == o.id), o);
+      }
       set("Below", "gown");
-      check(limb("skirt") && !limb("short.l") && limb("hips") == hips, "the clothes do not change");
+      check(smoothPeople(S.o).some((o) => o.mat.a == hips.mat.a && o.type == "flesh") && hips.mat.a == hips.who.lowC && limb("hips") == hips, "the clothes do not change");
       // on the timeline all the joints are kept, and then another age changes them all
       S.cams = [];
       commit();
@@ -770,8 +784,11 @@
       changePerson(personIn(S.o), { age: 70 });
       commit();
       check(S.cams.length == 2 && S.o.every((o) => Object.keys(o.at).length == 2 && near(o.at[1].p, o.p)), "another age breaks the movement");
+      // a ready movement
+      startAct(S.o[0], "walk");
+      check(S.o[0].act && S.o[0].act.k == "walk", "the movement does not start");
       const kept = clean(JSON.parse(JSON.stringify(S))).o;
-      check(kept[0].who?.age == 70 && kept.every((o, i) => JSON.stringify(o.limb) == JSON.stringify(S.o[i].limb)), "a saved person is not a person any more");
+      check(kept[0].who?.age == 70 && kept[0].act?.k == "walk" && kept.every((o, i) => JSON.stringify(o.limb) == JSON.stringify(S.o[i].limb)), "a saved person is not a person any more");
       showTime(false);
       F.remove();
     }

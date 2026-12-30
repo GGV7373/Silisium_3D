@@ -245,7 +245,8 @@ pages opened from a folder.
 | `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 | `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
 | `workers.js`    | Spreads the final render over the processor cores                    |
-| `people.js`     | People: `bodyOf()` makes the pieces from `who`, and `limb` joins them, which `shapesAt()` in `film.js` uses. `smoothPeople()` draws the pieces as one skin. Only the program has the buttons |
+| `body.js`       | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out |
+| `people.js`     | People: `bodyOf()` makes the pieces from `who`, and `limb` joins them, which `shapesAt()` in `film.js` uses. `smoothPeople()` draws the body in `body.js` around the pieces, `pull()` moves a joint, and `ACTS` has the ready movements. Only the program has the buttons |
 | `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |

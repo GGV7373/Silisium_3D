@@ -151,6 +151,13 @@ function aimRay(e, v, on = canPick()) {
       ? [x, y, -200, 0, 0, 1]
       : [200, y, x, -1, 0, 0];
 }
+// the pointer in the 3D view, as far away as the dot that is pulled
+function rigPoint(e) {
+  const c = cc(),
+    d = ray(c, ...uv(e, "p")),
+    t = dot3(sub3(dr.rig.p, c.e), c.f) / dot3(d, c.f);
+  return c.e.map((v, i) => v + d[i] * t);
+}
 function at(e, v) {
   const n = selO(),
     // what the side views do not show cannot be pressed either
@@ -305,6 +312,7 @@ view.addEventListener("pointerdown", (e) => {
     if (dr && mode != "orbit" && mode != "pan") {
       put([0, 0, 0]);
       dr.n.forEach((o, i) => Object.assign(o, dr.r[i], { s: dr.s[i].slice() }));
+      if (dr.rig) for (const q of dr.rig.was) Object.assign(S.o.find((o) => o.id == q.id) || {}, { p: q.p, rx: q.rx, ry: q.ry, rz: q.rz });
     }
     const [a, b] = [...pt.values()];
     pd = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -329,6 +337,16 @@ view.addEventListener("pointerdown", (e) => {
     return;
   }
   if (placing) return; // a click places, and a drag moves the view
+  const dot = v == "p" && !e.ctrlKey && dotUnder(e);
+  if (dot) {
+    const hips = rigged();
+    begin();
+    // where the pointer is on the plane through the dot, compared to the dot itself
+    dr.rig = { ...dot, hips, was: copy(limbsOf(hips)) };
+    dr.rig.off = sub3(dot.p, rigPoint(e));
+    mode = "rig";
+    return;
+  }
   const ar = v == "p" && !e.ctrlKey && arrowAt(e);
   if (ar) {
     begin();
@@ -455,6 +473,14 @@ view.addEventListener("pointermove", (e) => {
   } else if (mode == "slide") {
     slide(dx, dy);
     touch();
+  } else if (mode == "rig") {
+    const { hips, was, k, off } = dr.rig;
+    if (hips.act) {
+      delete hips.act;
+      say("The movement is off now, so the pose can stay.");
+    }
+    pull(hips, was, k, rigPoint(e).map((v, i) => v + off[i]));
+    touch();
   } else if (mode == "axis") {
     const { i, u, x, y } = dr.ar,
       d = [0, 0, 0];
@@ -570,7 +596,7 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!busy && !mv && !e.button && !["zoom", "axis", "brush"].includes(mode) && e.type == "pointerup") {
+  if (!busy && !mv && !e.button && !["zoom", "axis", "brush", "rig"].includes(mode) && e.type == "pointerup") {
     if (placing) {
       placeAt(e, pane);
       endPlace(true);
@@ -584,7 +610,7 @@ const up = (e) => {
   } else mode = "zoom";
   if (mv) {
     commit();
-    if (["move", "size", "axis", "spin", "brush"].includes(m)) panel();
+    if (["move", "size", "axis", "spin", "brush", "rig"].includes(m)) panel();
     else $("secCamera")?.sync?.();
     touch();
   }

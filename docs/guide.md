@@ -392,17 +392,20 @@ before you change the scene without making a movement. Every moment is also a sa
 **World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
 
 **People, in the Linux program.** Press **People** under the picture and choose a boy, a girl, or somebody young or old.
-Everything about them can be changed under **Shape**:
 
-- **Age** from 3 to 95 changes the size, the shape of the body and the hair. Old people stand a little bent
+**Pose them** by pulling the dots in the 3D view. Pink dots are hands, feet and hips, and white ones are elbows, knees,
+the head and the upper body. A hand takes its arm with it, and the feet stay on the floor when you pull the hips down.
+Under **Shape** you also find ready poses, sliders for every joint, and **Close the hands**.
+
+**Make them move:** choose Walk, Run, Wave, Dance, Jump or Talk under **Movement**. That also makes a video of 4 seconds.
+Press **Play** to see it. People walk straight ahead, or along the places you give them on the timeline.
+
+You can also change:
+
+- **Age** from 3 to 95: the size, the face and the body. Old people stand a little bent
 - **Face and hair**, and the height and width
-- **Clothes**: people start in a plain grey suit, and you choose shirts, trousers, skirts and shoes yourself. The
-  suit is always there, so nobody is naked
-- **Pose, arms and legs**: choose a ready pose such as **Run** or **Sit**, then choose what to move, such as the left elbow. Clicking
-  an arm in the picture chooses it too
+- **Clothes**: shirts, trousers, skirts and shoes. Everybody wears a plain grey suit under them, which is always there
 
-To make somebody move, open **Animate**, turn on **Record movement** and choose another pose at each moment. Add
-**Walk, left foot** and **Walk, right foot** one after the other, and move the person a step each time, to make them walk.
 Pick the people as a whole when you move them. The website shows and renders them too, but cannot change their age or pose.
 
 **Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in

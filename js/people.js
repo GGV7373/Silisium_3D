@@ -15,7 +15,7 @@ const SKINS = ["#f3cfb3", "#e3b08c", "#c68b62", "#a0683f", "#7a4a2b", "#4f2f1d"]
   LOWS = { none: "None", long: "Trousers", shorts: "Shorts", skirt: "Skirt", gown: "Long skirt" },
   SHOES = { none: "None", shoes: "Shoes" },
   FACES = { none: "None", beard: "Beard", glasses: "Glasses", both: "Beard and glasses" },
-  WHO = () => ({ age: 30, sex: "m", tall: 1, wide: 1, skin: SKINS[1], hair: "short", hairC: "", top: "none", topC: "#2f6fb0", low: "none", lowC: "#2e3440", shoe: "none", shoeC: "#3a2a20", eyeC: "#4a3524", face: "none" }),
+  WHO = () => ({ age: 30, sex: "m", tall: 1, wide: 1, grip: 0.3, skin: SKINS[1], hair: "short", hairC: "", top: "none", topC: "#2f6fb0", low: "none", lowC: "#2e3440", shoe: "none", shoeC: "#3a2a20", eyeC: "#4a3524", face: "none" }),
   PEOPLE = {
     Boy: { age: 8 },
     Girl: { age: 8, sex: "f", hair: "tail" },
@@ -32,6 +32,7 @@ function cleanWho(q) {
   w.age = num(q.age, 3, 100, 30);
   w.tall = num(q.tall, 0.8, 1.2, 1);
   w.wide = num(q.wide, 0.7, 1.6, 1);
+  w.grip = num(q.grip, 0, 1, 0.3);
   one("sex", { m: 1, f: 1 });
   one("hair", HAIR);
   one("top", TOPS);
@@ -45,8 +46,8 @@ const LIMB = /^[a-z]{1,8}(\.[lr])?$/,
   cleanLimb = (o) =>
     LIMB.test(o.limb?.k)
       ? {
-          limb: { k: o.limb.k, ...(Object.hasOwn(LOFT, o.limb.m) && Array.isArray(o.limb.t) ? { m: o.limb.m, t: [num(o.limb.t[0], 0.1, 3, 1), num(o.limb.t[1], -3, -0.1, -1)] } : {}), ...(LIMB.test(o.limb.up) ? { up: o.limb.up } : {}), j: v3(o.limb.j, -50, 50, 0) },
-          ...(o.who && !o.limb.up ? { who: cleanWho(o.who) } : {}),
+          limb: { k: o.limb.k, ...(LIMB.test(o.limb.up) ? { up: o.limb.up } : {}), j: v3(o.limb.j, -50, 50, 0) },
+          ...(o.who && !o.limb.up ? { who: cleanWho(o.who), ...cleanAct(o.act) } : {}),
         }
       : {};
 // ---------- the body ----------
@@ -56,423 +57,481 @@ function along(a, x) {
     [[p, u], [q, v]] = [a[i], a[i + 1]];
   return u + (v - u) * cl((x - p) / (q - p), 0, 1);
 }
-// A hand that hangs loose: every finger has three parts, each a little smaller and more bent towards the palm
-function handBalls(e) {
-  const out = [[0, 0.95, 0, 0.5, 0.4, 0.5], [0, 0.55, 0.02, 0.42, 0.36, 0.7], [0.02, 0.22, 0.02, 0.38, 0.3, 0.8], [-0.14, 0.45, -0.5, 0.36, 0.34, 0.34], [-0.1, 0.45, 0.45, 0.3, 0.4, 0.3]];
-  const finger = (p, long, wide, side, bent, more) => {
-    let a = bent;
-    [0.42, 0.32, 0.26].forEach((part, i) => {
-      const l = long * part,
-        d = [-Si(a) * 1.25, -C(a), side],
-        m = p.map((v, k) => v + (d[k] * l) / 2);
-      out.push([...m, wide * 1.12 * (1 - i * 0.1), l * 0.68, wide * (1 - i * 0.1)]);
-      // the knuckle
-      if (i) out.push([...p, wide * 1.15 * (1 - i * 0.08), wide * 0.62, wide * 1.04 * (1 - i * 0.08)]);
-      p = p.map((v, k) => v + d[k] * l);
-      a += more;
-    });
+const sub3 = (a, b) => a.map((v, i) => v - b[i]),
+  dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+// the shortest turn from direction a to b
+function turnTo(a, b) {
+  const l = Math.hypot(...a) * Math.hypot(...b),
+    c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    w = l + dot3(a, b),
+    n = Math.hypot(...c, w);
+  return n < 1e-9 ? [1, 0, 0, 0, -1, 0, 0, 0, -1] : matOf([...c.map((v) => v / n), w / n]);
+}
+// The body is a real model, see data/people.js. It is large, so the page does not wait for it
+const hasBody = () => typeof BODY != "undefined";
+let bodyNow;
+function bodyData() {
+  if (bodyNow) return bodyNow;
+  const { n, size, pieces, joints } = BODY,
+    // the model looks the other way
+    points = (t) => Float32Array.from(new Int16Array(un64(t).buffer), (v, i) => ((v / 32767) * size) * (i % 3 == 2 ? -1 : 1)),
+    shapes = Object.fromEntries(Object.entries(BODY.shapes).map(([k, t]) => [k, points(t)])),
+    parts = Object.fromEntries(
+      Object.entries(BODY.parts).map(([k, t]) => {
+        const q = new Uint16Array(un64(t).buffer),
+          out = new Uint32Array((q.length / 4) * 6);
+        for (let i = 0, o = 0; i < q.length; i += 4) for (const c of [0, 2, 1, 0, 3, 2]) out[o++] = q[i + c];
+        return [k, out];
+      }),
+    ),
+    bones = un64(BODY.bones),
+    stiff = { "": [] },
+    ref = shapes.myoung.map((v, i) => (v + shapes.fyoung[i]) / 2),
+    jointOf = (P, k) => Array.from(P.subarray((n + joints.indexOf(k)) * 3, (n + joints.indexOf(k)) * 3 + 3)),
+    // Where each point is on the body, for hems: `arm` is 1 at the elbow and 2 at the wrist, `leg` the same
+    // for the knee and the ankle, and `up` goes from 0 at the hips to 1 at the neck
+    arm = new Float32Array(n),
+    leg = new Float32Array(n),
+    up = new Float32Array(n),
+    part = (i, r) => [0, 1, 2, 3].reduce((s, q) => s + (r.test(pieces[bones[i * 8 + q]]) ? bones[i * 8 + 4 + q] / 255 : 0), 0),
+    [S, E, W, H, K, A] = ["arm.l", "fore.l", "hand.l", "thigh.l", "shin.l", "foot.l"].map((k) => jointOf(ref, k)),
+    neck = jointOf(ref, "neck")[1];
+  for (let i = 0; i < n; i++) {
+    const p = [Math.abs(ref[i * 3]), ref[i * 3 + 1], ref[i * 3 + 2]],
+      on = (a, b) => dot3(sub3(p, a), sub3(b, a)) / dot3(sub3(b, a), sub3(b, a)),
+      wa = part(i, /^(arm|fore|hand)/),
+      low = part(i, /^(fore|hand)/) > part(i, /^arm/);
+    arm[i] = Math.min(low ? 1 + Math.max(on(E, W), 0) : Math.min(on(S, E), 1), wa * 4 - 1);
+    leg[i] = wa > 0.3 ? -1 : p[1] > K[1] ? (H[1] - p[1]) / (H[1] - K[1]) : 1 + (K[1] - p[1]) / (K[1] - A[1]);
+    up[i] = wa > 0.5 ? 0.85 : (p[1] - 0.25 * p[2] - H[1]) / (neck - H[1]);
+  }
+  // the skin that only one piece moves, by its name, and all the rest
+  for (let t = 0; t < parts.skin.length; t += 3) {
+    const a = parts.skin.subarray(t, t + 3),
+      k = bones[a[0] * 8];
+    (stiff[a.every((i) => bones[i * 8] == k && bones[i * 8 + 4] > 253) ? pieces[k] : ""] ??= []).push(...a);
+  }
+  return (bodyNow = { stiff, hands: BODY.hands.map(points), shapes, parts, bones, ref, jointOf, arm, leg, up });
+}
+// Only grown-ups get the shape of a man or a woman. Everybody younger grows towards the same plain body
+function bodyShape({ age, sex, wide, grip }) {
+  const { shapes } = bodyData(),
+    grow = sex == "f" && age < 18 ? "m" : sex,
+    old = cl((age - 35) / 55, 0, 1),
+    t = cl((age - 10) / 9, 0, 1),
+    young = age < 10 ? cl((10 - age) / 9, 0, 1) : 0,
+    out = new Float32Array(shapes.myoung.length),
+    add = (k, f) => {
+      if (f) shapes[k].forEach((v, i) => (out[i] += v * f));
+    };
+  add(sex + "baby", young);
+  add(sex + "child", (1 - young) * (1 - t));
+  add(grow + "young", t * (1 - old));
+  add(grow + "old", t * old);
+  const [w, f] = wide > 1 ? ["max", (wide - 1) / 0.6] : ["min", (1 - wide) / 0.3];
+  for (const [k, q] of [[sex + "child", 1 - t], [grow + "young", t]]) {
+    add(k + w, q * f);
+    add(k, -q * f);
+  }
+  // the hands of a child are smaller
+  const { hands, jointOf } = bodyData(),
+    reach = (P) => Math.hypot(...sub3(jointOf(P, "hand.l"), jointOf(P, "fore.l"))),
+    small = reach(out) / reach(hands[0]),
+    [a, b, x] = grip < 0.4 ? [0, 1, grip / 0.4] : [1, 2, (grip - 0.4) / 0.6];
+  return out.map((v, i) => v + (hands[a][i] + (hands[b][i] - hands[a][i]) * x - hands[0][i]) * small);
+}
+const HANG = { chest: "hips", neck: "chest", head: "neck", arm: "chest", fore: "arm", hand: "fore", thigh: "hips", shin: "thigh", foot: "shin" },
+  hangs = (k) => {
+    const [n, d] = k.split("."),
+      up = HANG[n];
+    return up && d && !/^(hips|chest)$/.test(up) ? up + "." + d : up;
   };
-  finger([0.02, 0.08, -0.58], 0.98, 0.17, -0.05, 0.12, 0.2);
-  finger([0.05, 0.06, -0.19], 1.1, 0.175, 0, 0.16, 0.24);
-  finger([0.03, 0.08, 0.2], 1, 0.165, 0.04, 0.22, 0.27);
-  finger([-0.02, 0.14, 0.57], 0.8, 0.145, 0.1, 0.28, 0.3);
-  finger([-0.12, 0.56, -0.62], 0.95, 0.2, -0.55, 0.25, 0.12);
-  return out.map(([x, ...q]) => [x * e, ...q]);
+// What only depends on age, sex and size: the points V of the model, how large 1 is there, and where every
+// piece is when the arms and legs hang straight down
+const forms = new Map();
+function formOf(w) {
+  const key = [w.age, w.sex, w.tall, w.wide, w.grip].join();
+  let F = forms.get(key);
+  if (F) return F;
+  const D = bodyData(),
+    V = bodyShape(w),
+    H = (w.sex == "m" ? 1.78 : 1.66) * w.tall * along([[3, 0.54], [5, 0.62], [8, 0.73], [11, 0.83], [14, 0.93], [18, 1], [60, 1], [100, 0.95]], w.age);
+  let lo = 1e9,
+    hi = -1e9;
+  for (const i of D.parts.skin) {
+    lo = Math.min(lo, V[i * 3 + 1]);
+    hi = Math.max(hi, V[i * 3 + 1]);
+  }
+  const u = H / (hi - lo),
+    J = (k) => (k == "hips" ? mix3(D.jointOf(V, "thigh.l"), D.jointOf(V, "thigh.r"), 0.5) : D.jointOf(V, k == "chest" ? "waist" : k)),
+    at = {};
+  for (const k of BODY.pieces) {
+    const [n, d] = k.split("."),
+      up = at[hangs(k)],
+      j = J(k),
+      before = up?.base || ONE,
+      next = { arm: "fore.", fore: "hand.", thigh: "shin.", shin: "foot." }[n],
+      // arms and legs hang straight down
+      base = next ? mul3(turnTo(turn3(before, sub3(J(next + d), j)), [0, -1, 0]), before) : n == "hand" ? before : ONE,
+      // the thumbs point ahead
+      A = /^(fore|hand)$/.test(n) ? mul3(rotOf({ rx: 0, ry: (n == "hand" ? 32 : 16) * (d == "l" ? -1 : 1), rz: 0 }), base) : base;
+    at[k] = { j, base, A, J: up ? turn3(up.A, sub3(j, up.j)).map((v, i) => up.J[i] + v * u) : j.map((v, i) => (v - (i == 1 ? lo : 0)) * u), lo: [9, 9, 9], hi: [-9, -9, -9] };
+  }
+  for (const list of [D.parts.skin, D.parts.tights])
+    for (const i of list) {
+      const q = at[BODY.pieces[D.bones[i * 8]]],
+        p = turn3(q.A, [0, 1, 2].map((c) => V[i * 3 + c] - q.j[c])).map((v, c) => q.J[c] + v * u);
+      p.forEach((v, c) => {
+        q.lo[c] = Math.min(q.lo[c], v);
+        q.hi[c] = Math.max(q.hi[c], v);
+      });
+    }
+  // the feet are on the floor
+  const floor = Math.min(at["foot.l"].lo[1], at["foot.r"].lo[1]);
+  for (const q of Object.values(at)) {
+    q.c = mix3(q.lo, q.hi, 0.5);
+    q.s = q.hi.map((v, c) => Math.max((v - q.lo[c]) / 2, 0.01));
+    q.J[1] -= floor;
+    q.c[1] -= floor;
+  }
+  F = { V, u, at };
+  forms.set(key, F);
+  if (forms.size > 30) forms.delete(forms.keys().next().value);
+  return F;
 }
-// A bare foot with an arch on the inside, a heel, an ankle and five toes
-function footBalls(e) {
-  const out = [
-    [0, 0.95, 0.42, 0.62, 0.7, 0.32], [0, -0.1, 0.62, 0.52, 0.85, 0.32], // ankle and heel
-    [-0.56, 0.75, 0.42, 0.14, 0.24, 0.1], [0.56, 0.6, 0.46, 0.14, 0.24, 0.1], // the bones beside the ankle
-    [0.02, 0.25, 0.12, 0.5, 0.7, 0.4], [0.1, -0.2, -0.15, 0.56, 0.52, 0.42], [0.22, -0.62, 0.1, 0.42, 0.34, 0.7], // the back of the foot
-    [-0.02, -0.5, -0.48, 0.72, 0.42, 0.26], [-0.4, -0.55, -0.55, 0.3, 0.38, 0.2], // the ball
-  ];
-  for (const [x, z, w, l] of [[-0.46, -0.84, 0.21, 0.17], [-0.12, -0.86, 0.135, 0.15], [0.14, -0.81, 0.125, 0.14], [0.38, -0.74, 0.12, 0.13], [0.6, -0.65, 0.115, 0.12]])
-    out.push([x, -0.62, z + 0.1, w * 0.85, 0.26, l], [x, -0.7, z - 0.03, w, 0.24, l * 0.6]);
-  return out.map(([x, ...q]) => [x * e, ...q]);
-}
-// Melted pieces, always made with the same numbers and then stretched, so each is only worked out
-// once. A ball is [x, y, z, half the width, height and depth]
-const MOLDS = {};
-function mold(k) {
-  if (MOLDS[k]) return MOLDS[k];
-  const e = k.endsWith("r") ? -1 : 1, // the left hand is made, and the right one is its mirror image
-    two = (x, ...q) => [[x, ...q], [-x, ...q]],
-    scalp = [[0, 0.32, 0.2, 0.84, 0.76, 0.92], [0, -0.05, 0.5, 0.72, 0.6, 0.5]],
-    balls = {
-      chestm: [[0, 0.24, 0, 0.8, 0.62, 0.9], [0, -0.5, 0, 0.66, 0.62, 0.82], ...two(0.32, 0.78, 0.12, 0.42, 0.16, 0.42), ...two(0.34, 0.36, -0.48, 0.36, 0.24, 0.38), [0, 0.88, 0.08, 0.3, 0.14, 0.42], ...two(0.72, 0.6, 0.05, 0.33, 0.25, 0.48)],
-      chestf: [[0, 0.22, 0, 0.78, 0.62, 0.86], [0, -0.55, 0, 0.66, 0.6, 0.8], ...two(0.32, 0.78, 0.12, 0.4, 0.15, 0.4), [0, 0.88, 0.08, 0.28, 0.14, 0.38], ...two(0.72, 0.6, 0.05, 0.32, 0.23, 0.48)],
-      chestc: [[0, 0.22, 0, 0.8, 0.62, 0.88], [0, -0.5, 0, 0.74, 0.62, 0.9], ...two(0.32, 0.78, 0.12, 0.42, 0.16, 0.4), [0, 0.88, 0.08, 0.3, 0.14, 0.4], ...two(0.72, 0.6, 0.05, 0.32, 0.24, 0.45)],
-      round: [[0, 0.28, 0, 0.82, 0.6, 0.8], [0, -0.42, -0.14, 0.86, 0.62, 0.98], ...two(0.32, 0.78, 0.12, 0.42, 0.16, 0.4), [0, 0.88, 0.08, 0.32, 0.14, 0.4], ...two(0.72, 0.6, 0.05, 0.33, 0.25, 0.48)],
-      hips: [[0, 0.3, 0, 0.92, 0.7, 0.92], ...two(0.46, -0.25, 0.08, 0.52, 0.62, 0.86)],
-      hipsf: [[0, 0.3, 0, 0.92, 0.7, 0.92], ...two(0.46, -0.25, 0.08, 0.52, 0.62, 0.86)],
-      arm: [[0, 0.72, 0, 1.04, 0.28, 1.06], [0, 0.2, 0, 0.94, 0.7, 1.02], [0, -0.55, 0, 0.78, 0.45, 0.8]],
-      fore: [[0, 0.45, 0, 1, 0.55, 1.02], [0, -0.4, 0, 0.66, 0.6, 0.78]],
-      thigh: [[0, 0.5, 0, 1.04, 0.55, 1.1], [0, -0.35, -0.02, 0.76, 0.65, 0.82]],
-      shin: [[0, 0.84, -0.12, 0.78, 0.16, 0.8], [0, 0.32, 0.18, 0.95, 0.55, 1.02], [0, -0.45, 0.04, 0.6, 0.55, 0.68]],
-      // cloth hangs straighter, and is cut off by HEM
-      sleeve: [[0, 0.45, 0, 1, 0.55, 1.02], [0, -0.5, 0, 0.98, 0.9, 1]],
-      shorts: [[0, 0.3, 0, 1, 0.95, 1.06], [0, -0.45, 0, 1.02, 1, 1.05]],
-      cloth: [[0, 0.4, 0, 1, 0.6, 1.04], [0, -0.5, 0.02, 0.86, 0.9, 0.92]],
-      head: [
-        [0, 0.25, 0.1, 0.76, 0.73, 0.87], [0, -0.06, -0.2, 0.62, 0.55, 0.62], ...two(0.34, -0.3, -0.36, 0.28, 0.28, 0.32), [0, -0.55, -0.2, 0.47, 0.36, 0.5],
-        [0, -0.8, -0.5, 0.2, 0.14, 0.2], [0, 0.13, -0.7, 0.42, 0.07, 0.13], [0, -0.06, -0.84, 0.06, 0.2, 0.1], [0, -0.25, -0.94, 0.1, 0.085, 0.13], ...two(0.085, -0.28, -0.86, 0.07, 0.06, 0.09), ...two(0.77, -0.1, 0.12, 0.07, 0.2, 0.13),
-      ],
-      shoe: [[0, -0.25, -0.45, 0.8, 0.6, 0.55], [0, 0.15, 0.4, 0.68, 0.9, 0.5], [0, -0.6, 0, 0.8, 0.35, 0.98]],
-      ...Object.fromEntries(["l", "r"].flatMap((d) => [["hand" + d, handBalls(e)], ["bare" + d, footBalls(e)]])),
-      short: scalp,
-      long: [...scalp, [0, -0.75, 0.55, 0.74, 0.95, 0.4], ...two(0.76, -0.4, 0.22, 0.2, 0.75, 0.42)],
-      bun: [...scalp, [0, 0.75, 0.95, 0.36, 0.36, 0.36]],
-      tail: [...scalp, [0, 0.4, 1.12, 0.2, 0.2, 0.2], [0, -0.3, 1.3, 0.22, 0.75, 0.24]],
-      curly: [...scalp, ...Array.from({ length: 22 }, (_, i) => {
-        // spread evenly over the back and the top
-        const y = 1 - (i + 0.5) / 15,
-          r = Math.sqrt(Math.max(0, 1 - y * y)),
-          a = i * 2.4;
-        return [0.8 * r * C(a), 0.35 + 0.75 * y, 0.25 + 0.85 * r * Si(a), 0.27, 0.25, 0.27];
-      }).filter((q) => q[2] > -0.35 || q[1] > 0.75)],
-      thin: [...two(0.7, -0.02, 0.35, 0.16, 0.32, 0.45), [0, -0.05, 0.82, 0.6, 0.36, 0.22]],
-      beard: [[0, -0.86, -0.42, 0.42, 0.3, 0.38], ...two(0.42, -0.55, -0.3, 0.16, 0.4, 0.3)],
-    }[k],
-    o = melted(balls.map(([x, y, z, ...s]) => O("sphere", [x, y, z], s, "Marble")));
-  if (/^(hand|bare)/.test(k)) o.melt.soft = 0.3;
-  return (MOLDS[k] = { c: o.p, s: o.s, melt: { ...o.melt, fine: /^(head|hand|bare)/.test(k) ? 64 : 40 } });
-}
-// where the front of the head is at x, y, in the numbers of its mold
-function faceAt(x, y) {
-  const { c, melt } = mold("head"),
-    f = meltDist(melt);
-  let z = -1.2;
-  while (z < 0.5 && f(x - c[0], y - c[1], z - c[2]) > 0) z += 0.005;
-  return z;
-}
-const NECK = { p: [[1, -1], [0.82, -0.7], [0.72, -0.2], [0.7, 0.6], [0.6, 0.9], [0.05, 1]], smooth: true },
-  SKIRT = { p: [[0.96, -1], [1, -0.97], [0.8, -0.2], [0.58, 0.8], [0.52, 1]], smooth: true };
 const hairOf = (w) => w.hairC || (w.age > 68 ? "#dcd9d2" : w.age > 52 ? "#8d8880" : "#4a2f1d");
 // The pieces of person w standing with the arms down, hips first and every piece after the one it hangs on:
-// { k, up, J: the joint, c: the middle, s, type, mat, bend: how it is turned for this age, R: its own turn }
+// { k, up, J: the joint, c: the middle, s, type, mat, bend: how it is turned for this age }.
+// They are what is moved, clicked and saved. smoothPeople() draws the body around them
 function bodyOf(w) {
-  const { age, wide } = w,
-    m = w.sex == "m",
-    grown = cl((age - 10) / 8, 0, 1),
-    // only grown-ups have the body shape of a man or a woman, always under the suit or clothes
-    adult = age >= 18,
-    H = (m ? 1.78 : 1.66) * w.tall * along([[3, 0.54], [5, 0.62], [8, 0.73], [11, 0.83], [14, 0.93], [18, 1], [60, 1], [100, 0.95]], age),
-    hh = H / along([[3, 4.9], [5, 5.4], [8, 6], [11, 6.5], [14, 7], [18, 7.5]], age),
-    hip = H * along([[3, 0.42], [8, 0.47], [14, 0.505], [18, 0.52]], age),
-    sh = H - hh * 1.14, // the shoulders
-    sw = H * (0.098 + grown * (m ? 0.02 : 0.004)) * (0.75 + 0.25 * wide),
-    hw = H * (0.074 + (adult && !m ? 0.01 : 0)) * (0.6 + 0.4 * wide),
-    deep = H * 0.062 * (0.35 + 0.65 * wide),
-    r = H * (0.028 - 0.002 * grown) * (0.5 + 0.5 * wide) * (m || grown < 1 ? 1 : 0.9),
-    old = cl((age - 60) / 30, 0, 1),
-    skin = fullMat({ a: w.skin, gloss: 0.15 }),
+  const { at } = formOf(w),
+    skin = fullMat({ a: w.skin, gloss: 0.18 }),
     cloth = (a) => fullMat({ a, gloss: 0.05, refl: 0 }),
-    hairM = fullMat({ a: hairOf(w), gloss: 0.35 }),
-    suit = cloth(SUIT),
-    top = w.top == "none" ? suit : cloth(w.topC),
-    low = w.low == "none" ? suit : cloth(w.lowC),
-    out = [],
-    add = (k, up, J, c, s, type, mat, more) => out.push({ k, up, J, c, s, type, mat, ...more }),
-    // a melted piece with the middle c, where 1 in the mold is u
-    form = (k, up, J, n, c, u, mat, more) => {
-      const q = mold(n);
-      add(k, up, J, c.map((v, i) => v + q.c[i] * u[i]), q.s.map((v, i) => v * u[i]), "melt", mat, {
-        melt: q.melt,
-        // which outline, and where it starts and ends on the piece
-        ...(LOFT[n] ? { m: n, t: [1, -1].map((e) => (e * (more?.half || u[1]) - q.c[1] * u[1]) / (q.s[1] * u[1])) } : {}),
-        ...more,
-      });
-    },
-    // a piece that hangs from height a to b, a little longer so the joints are round
-    rod = (k, up, n, x, a, b, rad, mat) => {
-      const h = (a - b) / 2 + rad * 0.55;
-      form(k, up, [x, a, 0], n, [x, (a + b) / 2, 0], [rad, h, rad], mat, { half: (a - b) / 2 });
-    };
-  form("hips", undefined, [0, hip, 0], adult && !m ? "hipsf" : "hips", [0, hip + H * 0.025, 0], [hw * 1.15, H * 0.062, deep * 1.02], low);
-  const waist = [0, hip + H * 0.06, 0],
-    tall = (sh + H * 0.012 - hip - H * 0.035) / 2,
-    turnX = (a) => rotOf({ rx: a, ry: 0, rz: 0 });
-  form("chest", "hips", waist, adult && wide > 1.2 ? "round" : !adult ? "chestc" : m ? "chestm" : "chestf", [0, hip + H * 0.035 + tall, 0], [sw * 1.02, tall, deep * 1.06], top, { bend: turnX(-16 * old) });
-  const neck = [0, H - hh * 0.95, deep * 0.1];
-  add("neck", "chest", [0, sh, 0], [0, (sh + H - hh * 0.68) / 2, deep * 0.12], [r * 1.75, (H - hh * 0.68 - sh) / 2 + H * 0.008, r * 1.75], "turn", skin, { turn: NECK, bend: turnX(-6 * old) });
-  // the head, and what sits on it, in the numbers of its mold
-  const u = [hh * (0.43 - 0.03 * grown), hh / 2, hh * 0.44],
-    hc = [0, H - hh / 2, -deep * 0.08],
-    on = (x, y, z) => [hc[0] + x * u[0], hc[1] + y * u[1], hc[2] + z * u[2]],
-    size = (...s) => s.map((v, i) => v * u[i]);
-  form("head", "neck", neck, "head", hc, u, skin, { bend: turnX(14 * old) });
-  if (w.hair != "none") form("hair", "head", hc, w.hair, hc, u, hairM);
-  const big = 1.2 - 0.2 * grown, // children have large eyes
-    ey = -0.02 - 0.08 * (1 - grown);
-  for (const [d, x] of [["l", 0.3], ["r", -0.3]]) {
-    const z = faceAt(x, ey);
-    add("eye." + d, "head", hc, on(x, ey, z + 0.07), size(0.15 * big, 0.105 * big, 0.12), "sphere", fullMat({ a: "#f6f3ee", gloss: 0.8 }));
-    add("iris." + d, "head", hc, on(x * 0.98, ey, z - 0.025), size(0.07 * big, 0.08 * big, 0.04), "sphere", fullMat({ a: w.eyeC, gloss: 1 }));
-    add("lid." + d, "head", hc, on(x, ey + 0.065 * big, z + 0.085), size(0.175 * big, 0.085 * big, 0.15), "sphere", skin);
-    add("brow." + d, "head", hc, on(x, ey + 0.23 * big, faceAt(x, ey + 0.23 * big) + 0.02), size(0.17, 0.028, 0.06), "sphere", hairM);
-  }
-  const lips = fullMat({ a: "#" + w.skin.slice(1).match(/../g).map((v, i) => Math.round(parseInt(v, 16) * [0.86, 0.6, 0.6][i]).toString(16).padStart(2, "0")).join(""), gloss: 0.3 });
-  for (const [k, y, h] of [["mouth", -0.47, 0.03], ["lip", -0.525, 0.04]]) add(k, "head", hc, on(0, y, faceAt(0, y) + 0.05), size(0.19, h, 0.085), "sphere", lips);
-  if (w.face == "beard" || w.face == "both") form("beard", "head", hc, "beard", hc, u, hairM);
-  if (w.face == "glasses" || w.face == "both") {
-    const metal = fullMat({ a: "#2a2a2e", gloss: 0.8 }),
-      z = faceAt(0.1, ey) - 0.12;
-    for (const [d, x] of [["l", 0.31], ["r", -0.31]]) {
-      add("lens." + d, "head", hc, on(x, ey, z), [0.32 * u[0], 0.025 * u[2], 0.26 * u[1]], "tube", metal, { R: turnX(90), edge: 0.12 });
-      add("temple." + d, "head", hc, on(x * 2.05, ey + 0.05, z / 2 + 0.05), size(0.02, 0.025, 0.46), "box", metal);
-    }
-    add("bridge", "head", hc, on(0, ey + 0.04, z), size(0.09, 0.025, 0.03), "box", metal);
-  }
-  const arm = H * (0.155 + 0.015 * grown),
-    fore = H * (0.13 + 0.015 * grown),
-    leg = 0.045 * H * (0.45 + 0.55 * wide),
-    knee = hip * 0.53,
-    ankle = H * 0.045;
-  for (const [d, e] of [["l", 1], ["r", -1]]) {
-    const x = e * (sw - r * 0.75),
-      y = sh - r * 1.15;
-    const sleeves = w.top == "long",
-      wrist = y - arm - fore,
-      t = e * hw * 0.52,
-      legs = w.low == "long";
-    rod("arm." + d, "chest", "arm", x, y, y - arm, sleeves ? r * 1.12 : r, sleeves ? top : skin);
-    if (w.top == "tee") rod("sleeve." + d, "arm." + d, "sleeve", x, y, y - arm * 0.55, r * 1.3, top);
-    rod("fore." + d, "arm." + d, sleeves ? "cloth" : "fore", x, y - arm, wrist, r * (sleeves ? 1 : 0.84), sleeves ? top : skin);
-    form("hand." + d, "fore." + d, [x, wrist, 0], "hand" + d, [x, wrist - H * 0.038, 0], [H * 0.02, H * 0.05, H * 0.026], skin);
-    rod("thigh." + d, "hips", legs ? "cloth" : "thigh", t, hip, knee, legs ? leg * 1.08 : leg, legs ? low : skin);
-    if (w.low == "shorts" || w.low == "none") rod("short." + d, "thigh." + d, "shorts", t, hip, w.low == "none" ? hip * 0.8 : hip * 0.64, leg * (w.low == "none" ? 1.2 : 1.3), low);
-    rod("shin." + d, "thigh." + d, legs ? "cloth" : "shin", t, knee, ankle, leg * (legs ? 0.96 : 0.78), legs ? low : skin);
-    if (w.shoe == "none") form("foot." + d, "shin." + d, [t, ankle, 0], "bare" + d, [t, H * 0.026, -H * 0.028], [H * 0.027, H * 0.027, H * 0.066], skin);
-    else form("foot." + d, "shin." + d, [t, ankle, 0], "shoe", [t, H * 0.03, -H * 0.03], [H * 0.031, H * 0.031, H * 0.074], cloth(w.shoeC));
-  }
-  if (w.low == "skirt" || w.low == "gown") {
-    const a = hip + H * 0.06,
-      b = w.low == "gown" ? H * 0.07 : hip * 0.48;
-    add("skirt", "hips", waist, [0, (a + b) / 2, 0], [hw * 1.9, (a - b) / 2, Math.max(deep * 2, hw * 1.45)], "turn", low, { turn: SKIRT });
+    top = cloth(w.top == "none" ? SUIT : w.topC),
+    low = cloth(w.low == "none" ? SUIT : w.lowC),
+    shoe = w.shoe == "none" ? skin : cloth(w.shoeC),
+    old = cl((w.age - 60) / 30, 0, 1),
+    bend = { chest: -9 * old, neck: -5 * old, head: 12 * old },
+    out = BODY.pieces.map((k) => {
+      const { J, c, s } = at[k],
+        n = k.split(".")[0];
+      return { k, up: hangs(k), J, c, s, type: n == "foot" ? "box" : "sphere", mat: { chest: top, hips: low, foot: shoe }[n] || skin, ...(bend[n] ? { bend: rotOf({ rx: bend[n], ry: 0, rz: 0 }) } : {}) };
+    });
+  if (w.hair != "none") {
+    const { c, s } = at.head;
+    out.push({ k: "hair", up: "head", J: c, c: [c[0], c[1] + s[1] * 0.25, c[2] + s[2] * 0.2], s: s.map((v) => v * 0.8), type: "sphere", mat: fullMat({ a: hairOf(w), gloss: 0.35 }) });
   }
   return out;
 }
-// ---------- smooth bodies ----------
-// The pieces are drawn as one skin where they have the same surface: a shirt with its arms, trousers with
-// both legs. They only flow together around a joint, or an arm would grow into the side of the body.
-const FUSED = /^(hips|chest|arm|sleeve|fore|thigh|short|shin)\b/,
-  HEM = { sleeve: -0.62, short: -0.62, fore: -0.9, shin: -0.88, chest: -0.9 }; // where cloth ends
-// The outline of each piece from the joint at the top to the one at the bottom, as on a real body:
-// [how far down, half the width, half the depth, how far out, how far back], compared to the size of the piece
-const LOFT = {
-    chestm: [[0, 0.3, 0.42, 0, 0.1], [0.05, 0.4, 0.5, 0, 0.12], [0.11, 0.66, 0.64, 0, 0.1], [0.17, 0.87, 0.76, 0, 0.06], [0.24, 0.92, 0.86, 0, 0.02], [0.36, 0.88, 0.97, 0, -0.02], [0.52, 0.82, 0.95], [0.7, 0.74, 0.87], [0.86, 0.69, 0.82], [1, 0.69, 0.84]],
-    chestf: [[0, 0.29, 0.42, 0, 0.1], [0.05, 0.38, 0.5, 0, 0.12], [0.11, 0.65, 0.62, 0, 0.1], [0.17, 0.85, 0.74, 0, 0.06], [0.24, 0.89, 0.84, 0, 0.02], [0.38, 0.84, 0.96, 0, -0.03], [0.54, 0.76, 0.9], [0.72, 0.66, 0.8], [0.86, 0.63, 0.78], [1, 0.67, 0.84]],
-    chestc: [[0, 0.32, 0.42, 0, 0.1], [0.05, 0.42, 0.5, 0, 0.1], [0.11, 0.62, 0.62, 0, 0.08], [0.17, 0.8, 0.74, 0, 0.05], [0.25, 0.85, 0.86, 0, 0.02], [0.4, 0.83, 0.94], [0.6, 0.79, 0.93, 0, -0.03], [0.8, 0.76, 0.94, 0, -0.05], [1, 0.76, 0.94, 0, -0.02]],
-    round: [[0, 0.3, 0.4, 0, 0.12], [0.05, 0.4, 0.46, 0, 0.14], [0.11, 0.62, 0.56, 0, 0.12], [0.17, 0.82, 0.68, 0, 0.08], [0.25, 0.9, 0.8, 0, 0.02], [0.4, 0.9, 0.92, 0, -0.04], [0.6, 0.92, 1.02, 0, -0.1], [0.8, 0.93, 1.04, 0, -0.12], [1, 0.9, 0.98, 0, -0.06]],
-    hips: [[0, 0.88, 0.84], [0.25, 0.97, 0.94, 0, 0.05], [0.55, 1.06, 1.06, 0, 0.12], [0.8, 1.04, 1.03, 0, 0.13], [1, 0.95, 0.9, 0, 0.08]],
-    hipsf: [[0, 0.77, 0.82], [0.2, 0.88, 0.92, 0, 0.05], [0.45, 1.02, 1.06, 0, 0.13], [0.72, 1.07, 1.1, 0, 0.17], [1, 0.95, 0.92, 0, 0.09]],
-    arm: [[0, 0.6, 0.72, -0.1], [0.06, 0.86, 0.98, 0], [0.14, 1.02, 1.1, 0.06], [0.25, 1.02, 1.1, 0.08], [0.42, 0.93, 1.03, 0.02, -0.02], [0.6, 0.87, 1, 0, -0.05], [0.78, 0.8, 0.88, 0, -0.02], [0.93, 0.77, 0.8], [1, 0.78, 0.78]],
-    fore: [[0, 0.95, 0.94], [0.12, 1.03, 1, 0.03], [0.28, 1.04, 0.98, 0.04, -0.02], [0.5, 0.9, 0.84], [0.75, 0.66, 0.69], [0.92, 0.5, 0.62], [1, 0.48, 0.62]],
-    thigh: [[0, 1.02, 1.1], [0.15, 1.06, 1.14, 0.02, -0.02], [0.35, 1, 1.08, 0.03, -0.07], [0.6, 0.85, 0.94, 0.01, -0.08], [0.82, 0.72, 0.8, 0, -0.04], [0.94, 0.67, 0.74, 0, -0.04], [1, 0.65, 0.72, 0, -0.04]],
-    shin: [[0, 0.95, 1, 0, -0.08], [0.09, 0.88, 0.94, 0, -0.02], [0.2, 0.94, 1.02, 0, 0.1], [0.33, 0.98, 1.06, 0.01, 0.18], [0.5, 0.84, 0.94, 0, 0.16], [0.7, 0.62, 0.72, 0, 0.1], [0.88, 0.5, 0.6, 0, 0.05], [1, 0.52, 0.66, 0, 0.06]],
-    sleeve: [[0, 0.85, 0.95], [0.2, 1, 1.05], [0.5, 1, 1.06], [1, 0.98, 1.04]],
-    shorts: [[0, 0.95, 1.02], [0.2, 1, 1.05], [0.6, 1, 1.05], [1, 0.98, 1.03]],
-    cloth: [[0, 0.93, 1, 0, -0.03], [0.15, 0.97, 1.02], [0.5, 0.93, 0.98], [1, 0.9, 0.95]],
-  },
-  // muscles and bones on top of that: [side, down, back, half the width, height and depth]
-  MUSCLE = {
-    arm: [[0, 0.42, -0.62, 0.55, 0.2, 0.42], [0, 0.4, 0.6, 0.55, 0.24, 0.42]], // biceps and triceps
-    fore: [[0, 0.02, 0.66, 0.42, 0.09, 0.32], [0.35, 0.22, 0.1, 0.62, 0.17, 0.62]], // elbow
-    thigh: [[-0.3, 0.8, -0.42, 0.36, 0.09, 0.4], [0.3, 0.72, -0.42, 0.36, 0.13, 0.42]],
-    shin: [[0, 0, -0.68, 0.48, 0.08, 0.36], [0.4, 0.3, 0.72, 0.42, 0.16, 0.42], [-0.4, 0.33, 0.72, 0.44, 0.17, 0.44]], // kneecap and calf
-    chestf: [[0.37, 0.42, -0.62, 0.36, 0.13, 0.46], [-0.37, 0.42, -0.62, 0.36, 0.13, 0.46], [0.38, 0.3, 0.6, 0.3, 0.14, 0.24], [-0.38, 0.3, 0.6, 0.3, 0.14, 0.24]],
-    chestm: [[0.36, 0.33, -0.62, 0.38, 0.13, 0.3], [-0.36, 0.33, -0.62, 0.38, 0.13, 0.3], [0.4, 0.3, 0.62, 0.32, 0.14, 0.26], [-0.4, 0.3, 0.62, 0.32, 0.14, 0.26]],
-  };
-const STEPS = 48,
-  lofts = {};
-// the outline in many small steps, along a soft curve
-function loftOf(k) {
-  if (lofts[k]) return lofts[k];
-  const L = LOFT[k],
-    out = new Float64Array((STEPS + 1) * 4);
-  for (let i = 0; i <= STEPS; i++) {
-    const t = i / STEPS,
-      n = cl(L.findLastIndex((q) => q[0] <= t), 0, L.length - 2),
-      [p, q] = [L[n], L[n + 1]],
-      u = (t - p[0]) / (q[0] - p[0]);
-    for (let c = 1; c < 5; c++) {
-      const v = (j) => L[cl(j, 0, L.length - 1)],
-        // the slope at a row, so the curve has no corners there
-        m = (j) => ((v(j + 1)[c] || 0) - (v(j - 1)[c] || 0)) / (v(j + 1)[0] - v(j - 1)[0] || 1),
-        far = q[0] - p[0],
-        [a, b] = [p[c] || 0, q[c] || 0];
-      out[i * 4 + c - 1] = a + (b - a) * u * u * (3 - 2 * u) + m(n) * far * u * (1 - u) ** 2 - m(n + 1) * far * u * u * (1 - u);
-    }
+// ---------- drawing people ----------
+// how far down clothes go, see bodyData(): on arms for tops, and on legs below
+const SLEEVE = { none: 0.24, tank: -0.12, tee: 0.62, long: 1.93 },
+  LEG = { none: 0.36, long: 1.9, shorts: 0.82, skirt: 0.36, gown: 0.36 },
+  COLLAR = 1.03,
+  // the lowest hair, from the back of the head to the front
+  HAIRLINE = [[-1, 6.4], [-0.1, 6.6], [0.02, 7], [0.1, 7.5], [0.5, 7.52], [0.58, 7.3], [0.72, 7.6], [0.95, 7.95], [1.4, 8.1]];
+// which way each point of the triangles T is out, for places P
+function outOf(T, P) {
+  const N = new Float32Array(P.length);
+  for (let t = 0; t < T.length; t += 3) {
+    const [a, b, c] = [T[t] * 3, T[t + 1] * 3, T[t + 2] * 3],
+      ux = P[b] - P[a],
+      uy = P[b + 1] - P[a + 1],
+      uz = P[b + 2] - P[a + 2],
+      vx = P[c] - P[a],
+      vy = P[c + 1] - P[a + 1],
+      vz = P[c + 2] - P[a + 2],
+      n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) N[i + k] += n[k];
   }
-  return (lofts[k] = out);
+  for (let i = 0; i < N.length; i += 3) {
+    const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
+    for (let k = 0; k < 3; k++) N[i + k] /= l;
+  }
+  return N;
 }
-// The distance to an outline: m its name, p the joint at the top, R its turn, s [half the width, length, half
-// the depth] and e the side, 1 or -1
-function loftDist({ m, p, s, e, ...turn }) {
-  const R = rotOf(turn),
-    T = loftOf(m),
-    [w, len, d] = s,
-    most = Math.max(w, d) * 1.4,
-    c = [0, 1, 2].map((k) => p[k] - (R[k * 3 + 1] * len) / 2),
-    ball = Math.hypot(len / 2, most);
-  return {
-    least: (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) - ball,
-    d(x, y, z) {
-      x -= p[0];
-      y -= p[1];
-      z -= p[2];
-      const X = R[0] * x + R[3] * y + R[6] * z,
-        Y = -(R[1] * x + R[4] * y + R[7] * z) / len,
-        Z = R[2] * x + R[5] * y + R[8] * z,
-        t = cl(Y, 0, 1) * STEPS,
-        i = Math.min(t | 0, STEPS - 1),
-        u = t - i,
-        at = (k) => T[i * 4 + k] + (T[i * 4 + 4 + k] - T[i * 4 + k]) * u,
-        a = at(0) * w,
-        b = at(1) * d,
-        q = (X - at(2) * w * e) / a,
-        r = (Z - at(3) * d) / b,
-        n = Math.hypot(q, r),
-        g = Math.hypot(q / a, r / b),
-        flat = n > 1e-6 && g > 1e-6 ? (n * (n - 1)) / g : -Math.min(a, b),
-        // where the outline gets wider quickly, the nearest point is not straight to the side
-        steep = ((T[i * 4 + 4] - T[i * 4]) * w * STEPS) / len,
-        side = flat / Math.sqrt(1 + steep * steep),
-        // round ends
-        over = Math.abs(Y - cl(Y, 0, 1)) * len;
-      return over > 0 ? Math.hypot(Math.max(side + Math.min(a, b) * 0.6, 0), over) - Math.min(a, b) * 0.6 : side;
-    },
-  };
-}
-// The distance to the pieces in `body`, each { loft, balls: [middle, half sizes, turn], up, j, k, cut }, see meltDist()
-function bodyDist(body) {
-  const a = body.map(({ loft, balls, up, j, k, cut }) => ({
-      r: Math.min(loft.s[0], loft.s[2]),
-      loft: loftDist(loft),
-      up,
-      j,
-      k,
-      cut,
-      balls: balls.map(([p, s, R]) => ({ d: distOf({ type: "sphere", p, s, ...R }), k: Math.min(...s) * 0.8 })),
-    })),
-    at = new Float64Array(a.length),
-    join = (d, e, k) => {
-      const h = Math.max(k - Math.abs(d - e), 0) / (k || 1);
-      return Math.min(d, e) - (h * h * k) / 4;
-    };
-  return (x, y, z) => {
-    a.forEach((q, i) => {
-      const l = q.loft.least(x, y, z);
-      let d = l > 0.06 ? l : q.loft.d(x, y, z);
-      for (const b of q.balls) {
-        const least = b.d.least(x, y, z);
-        // far away only the sign matters
-        d = least > 0.06 ? Math.min(d, least) : join(d, b.d.d(x, y, z), b.k);
+// evens out the places P, so cloth does not show every fold of the body
+function soften(T, P, times) {
+  for (; times--; ) {
+    const s = new Float32Array(P.length),
+      n = new Uint16Array(P.length / 3);
+    for (let t = 0; t < T.length; t += 3)
+      for (let e = 0; e < 3; e++) {
+        const a = T[t + e],
+          b = T[t + ((e + 1) % 3)];
+        for (let k = 0; k < 3; k++) s[a * 3 + k] += P[b * 3 + k];
+        n[a]++;
       }
-      if (q.cut) d = Math.max(d, q.cut[0] * x + q.cut[1] * y + q.cut[2] * z - q.cut[3]);
-      at[i] = d;
-    });
-    for (let i = a.length - 1; i > 0; i--) {
-      const { up, j, k, r } = a[i],
-        near = Math.max(0, 1 - Math.hypot(x - j[0], y - j[1], z - j[2]) / (r * 3));
-      at[up] = join(at[up], at[i], k * near);
-    }
-    return at[0];
-  };
+    for (let i = 0; i < n.length; i++) if (n[i]) for (let k = 0; k < 3; k++) P[i * 3 + k] += (s[i * 3 + k] / n[i] - P[i * 3 + k]) * 0.5;
+  }
+  return P;
 }
-// The shapes n as they are drawn, where people are smooth. `final` is for finished pictures
-function smoothPeople(n, final) {
-  if (!n.some((o) => o.limb)) return n;
+// The triangles T as four each. The points in the arrays A get the ones between them, with 1 or 3 numbers each
+function finer(T, A) {
+  const out = [],
+    from = [],
+    mid = new Map(),
+    n = A[0].length / 3,
+    half = (a, b) => {
+      const k = Math.min(a, b) * 1e6 + Math.max(a, b);
+      if (!mid.has(k)) mid.set(k, n + from.push([a, b]) - 1);
+      return mid.get(k);
+    };
+  for (let t = 0; t < T.length; t += 3) {
+    const [a, b, c] = [T[t], T[t + 1], T[t + 2]],
+      [x, y, z] = [half(a, b), half(b, c), half(c, a)];
+    out.push(a, x, z, x, b, y, z, y, c, x, y, z);
+  }
+  return [
+    out,
+    ...A.map((P) => {
+      const s = P.length / n,
+        Q = new Float32Array(P.length + from.length * s);
+      Q.set(P);
+      from.forEach(([a, b], i) => {
+        for (let k = 0; k < s; k++) Q[(n + i) * s + k] = (P[a * s + k] + P[b * s + k]) / 2;
+      });
+      return Q;
+    }),
+  ];
+}
+// The triangles T with places P where f(point) is above 0, cut off exactly there: { p, n } with 9 numbers each
+function cutAt(T, P, N, f) {
+  const p = [],
+    n = [],
+    put = ([i, j, t]) => {
+      for (let k = 0; k < 3; k++) {
+        p.push(P[i * 3 + k] + (P[j * 3 + k] - P[i * 3 + k]) * t);
+        n.push(N[i * 3 + k] + (N[j * 3 + k] - N[i * 3 + k]) * t);
+      }
+    };
+  for (let t = 0; t < T.length; t += 3) {
+    const out = [];
+    for (let e = 0; e < 3; e++) {
+      const a = T[t + e],
+        b = T[t + ((e + 1) % 3)],
+        x = f(a),
+        y = f(b);
+      if (x > 0) out.push([a, a, 0]);
+      if (x > 0 != y > 0) out.push([a, b, x / (x - y)]);
+    }
+    for (let k = 2; k < out.length; k++) [out[0], out[k - 1], out[k]].forEach(put);
+  }
+  return { p, n };
+}
+// The parts of person w as { k: the piece it belongs to, name, p, n }, in the numbers of the hips. `M` has the
+// turn R and the place p of every piece there, and f is the size compared to bodyOf(). Most of the head,
+// hands and feet never bends, so with `stiff` it gives only those parts, and else only the others
+function bodyParts(w, M, f, stiff) {
+  const D = bodyData(),
+    { V, u, at } = formOf(w),
+    { arm, leg, up, ref, parts } = D,
+    // what moves the points of each piece
+    B = BODY.pieces.map((k) => {
+      const q = at[k],
+        A = mul3(M[k].R, q.A).map((v) => v * u * f),
+        j = turn3(M[k].R, sub3(q.J, q.c)).map((v, i) => M[k].p[i] + v * f);
+      return { A, d: sub3(j, turn3(A, q.j)) };
+    }),
+    posed = (T, P = V) => {
+      const out = new Float32Array(D.up.length * 3),
+        done = new Uint8Array(D.up.length);
+      for (const i of T) {
+        if (done[i]) continue;
+        done[i] = 1;
+        const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+        for (let q = 0; q < 4; q++) {
+          const g = D.bones[i * 8 + 4 + q] / 255;
+          if (!g) continue;
+          const { A, d } = B[D.bones[i * 8 + q]];
+          for (let c = 0; c < 3; c++) out[i * 3 + c] += g * (A[c * 3] * p[0] + A[c * 3 + 1] * p[1] + A[c * 3 + 2] * p[2] + d[c]);
+        }
+      }
+      return out;
+    },
+    size = u * f, // 1 in the model
+    out = [],
+    // a layer around the places P: far(i) from them, where f(i) is above 0
+    layer = (k, T, P, N, far, f, name) => {
+      const Q = P.map((v, i) => v + N[i] * far((i / 3) | 0) * size),
+        q = cutAt(T, Q, outOf(T, Q), f);
+      if (q.p.length) out.push({ k, name, ...q });
+    },
+    sleeve = SLEEVE[w.top],
+    long = LEG[w.low];
+  // skin, a little further than the hems
+  const P = posed(parts.skin),
+    N = outOf(parts.skin, P);
+  const bare = (i) => Math.max(arm[i] - sleeve + 0.12, w.shoe == "none" ? leg[i] - long + 0.12 : Math.min(leg[i] - long + 0.12, 1.95 - leg[i]), leg[i] < 0 && arm[i] < 0 ? (up[i] - COLLAR) * 5 + 0.5 : -1);
+  for (const [k, T] of Object.entries(D.stiff)) if (stiff == (k != "")) layer(k || "head", T, P, N, () => 0, bare, "skin");
+  if (stiff) {
+    onHead();
+    return out;
+  }
+  // clothes
+  const T = parts.tights,
+    // `soft` is how even it hangs at each point
+    cloth = (k, soft, far, f, name) => {
+      let Q = V;
+      if (soft) {
+        Q = soften(T, V.slice(0, D.up.length * 3), 5);
+        Q.forEach((v, i) => (Q[i] = V[i] + (v - V[i]) * soft((i / 3) | 0)));
+      }
+      const c = posed(T, Q);
+      layer(k, T, c, outOf(T, c), far, f, name);
+    },
+    trousers = w.low == "long",
+    waist = 0.2;
+  cloth("hips", trousers || w.low == "shorts" ? (i) => cl(leg[i] * 3, 0, 1) : () => 0.9, (i) => (trousers ? 0.09 + 0.13 * cl(leg[i], 0, 1.6) : w.low == "shorts" ? 0.09 + 0.2 * cl(leg[i], 0, 1) : 0.03), (i) => Math.min(long - leg[i], (waist - up[i]) * 4), "low");
+  const loose = w.top == "tee" || w.top == "long";
+  cloth("chest", loose ? (i) => cl((up[i] - 0.25) * 5, 0, 1) : () => 0.5, (i) => (loose ? 0.12 + 0.06 * cl(arm[i], 0, 1) + 0.2 * cl(0.45 - up[i], 0, 0.45) : 0.045), (i) => Math.min((COLLAR - up[i]) * 4, sleeve - arm[i], (up[i] - (w.low == "skirt" || w.low == "gown" ? 0.2 : loose ? 0.02 : 0.13)) * 4), "top");
+  if (w.shoe != "none") cloth("foot.l", () => 0.8, () => 0.1, (i) => leg[i] - 1.88, "shoe");
+  if (w.low == "skirt" || w.low == "gown") {
+    const c = posed(parts.skirt);
+    layer("hips", parts.skirt, c, outOf(parts.skirt, c), () => 0.08, (i) => (w.low == "gown" ? 1.8 : 0.85) - leg[i], "skirt");
+  }
+  return out;
+  // hair, eyebrows and a beard grow on the head
+  function onHead() {
+  const [bx, by, bz] = D.jointOf(ref, "eye.l"),
+    inHead = (g) => parts.skin.filter((_, i, a) => [0, 1, 2].some((e) => g(a[i - (i % 3) + e]) > -0.4)),
+    X = (i, R) => Math.abs(R[i * 3]),
+    grow = (g, far, name, times) => {
+      let list = inHead((i) => (ref[i * 3 + 1] > 5.9 && arm[i] < 0 ? g(i, ref) : -9)),
+        Q = P,
+        n = N,
+        R = ref.subarray(0, P.length);
+      for (; times--; ) [list, Q, n, R] = finer(list, [Q, n, R]);
+      layer("head", list, Q, n, (i) => far(cl(g(i, R), 0, 1), i, R), (i) => g(i, R), name);
+    };
+  grow((i, R) => (R[i * 3 + 2] < -0.5 ? 1 - ((X(i, R) - bx - 0.03) / 0.25) ** 2 - ((R[i * 3 + 1] - by - 0.27 + 0.6 * (X(i, R) - bx) ** 2) / 0.03) ** 2 : -9), () => 0.012, "hair", 2);
+  grow((i, R) => (R[i * 3 + 2] < -1.1 ? 1 - (X(i, R) / 0.27) ** 2 - ((R[i * 3 + 1] - 6.725) / 0.075) ** 2 : -9), () => 0.004, "lips", 2);
+  const line = (i, R) => R[i * 3 + 1] - along(HAIRLINE, -R[i * 3 + 2]);
+  if (w.hair != "none") {
+    const thick = { curly: 0.3, long: 0.2, short: 0.16, thin: 0.07 }[w.hair] || 0.12;
+    grow(
+      w.hair == "thin" ? (i, R) => Math.min(line(i, R), 7.75 - R[i * 3 + 1]) : line,
+      (g, i, R) => 0.02 + thick * Math.min(1, g * 3) * (w.hair == "curly" ? 1 + 0.35 * Si(R[i * 3] * 17) * Si(R[i * 3 + 1] * 17) * Si(R[i * 3 + 2] * 17) : 1 + 0.12 * Si(Math.atan2(R[i * 3], R[i * 3 + 2] + 0.2) * 40)),
+      "hair",
+      2,
+    );
+  }
+  if (w.face == "beard" || w.face == "both") grow((i, R) => (R[i * 3 + 2] < -0.35 ? Math.min(6.85 - R[i * 3 + 1] + 0.5 * cl(X(i, R) - 0.35, 0, 0.6), R[i * 3 + 1] - 6.25, 9) : -9), (g) => 0.02 + 0.1 * Math.min(1, g * 4), "hair", 1);
+  const lash = posed(parts.lash);
+  layer("head", parts.lash, lash, outOf(parts.lash, lash), () => 0, () => 1, "lash");
+  if (w.hair == "long") {
+    const c = posed(parts.hair);
+    layer("head", parts.hair, c, outOf(parts.hair, c), () => 0.1, (i) => Math.min(ref[i * 3 + 1] - 4.9, 0.35 + ref[i * 3 + 2]), "hair");
+  }
+  }
+}
+const BODIES = new Map(); // the parts that were made last
+// The shapes n as they are drawn: a person gets a body instead of the pieces
+function smoothPeople(n) {
+  if (!hasBody() || !n.some((o) => o.limb)) return n;
   const out = new Map(n.map((o) => [o, o]));
   for (const a of Object.values(Object.groupBy(n.filter((o) => o.limb && o.g), (o) => o.g))) {
-    const by = new Map(a.map((o) => [o.limb.k, o]));
-    if (by.size < a.length) continue; // two people in one group
-    const can = (o) => FUSED.test(o.limb.k) && o.limb.m && o.type == "melt" && !o.light && !o.twist && !o.curve,
-      look = new Map(a.map((o) => [o, JSON.stringify([o.mat, o.clear, o.unseen])])),
-      sets = new Map(), // the first piece of each, and all its pieces with the one they hang on
-      home = new Map();
-    for (const o of a) {
-      if (!can(o)) continue;
-      let up = by.get(o.limb.up),
-        steps = 0;
-      while (up && !(can(up) && look.get(up) == look.get(o)) && steps++ < 9) up = by.get(up.limb.up);
-      const first = home.get(up) || o;
-      home.set(o, first);
-      if (first == o) sets.set(o, []);
-      sets.get(first).push([o, up]);
-    }
-    for (const [first, set] of sets) {
-      const T = flip3(rotOf(first)),
-        no = new Map(set.map(([o], i) => [o, i])),
-        round = (v) => Math.round(v * 1e4) / 1e4,
-        here = (p) => turn3(T, p.map((v, i) => v - first.p[i])),
-        body = set.map(([o, up]) => {
-          const R = rotOf(o),
-            name = o.limb.k.split(".")[0],
-            // a hem, unless more of the same comes after it
-            hem = look.get(o) == look.get(by.get("hips") || o) || name != "chest" ? HEM[name] : HEM.chest,
-            more = set.some(([, q]) => q == o),
-            cloth = /^(sleeve|short)$/.test(name) || (/^(fore|shin)$/.test(name) && look.get(o) == look.get(by.get(name == "fore" ? "chest" : "hips") || o)),
-            down = turn3(T, [-R[1], -R[4], -R[7]]),
-            { m, t } = o.limb,
-            // the top of the outline, and its size
-            top = o.p.map((v, i) => v + R[i * 3 + 1] * t[0] * o.s[1]),
-            size = [o.s[0], (t[0] - t[1]) * o.s[1], o.s[2]],
-            { rx, ry, rz } = anglesOf(mul3(T, R)),
-            own = { rx: round(rx), ry: round(ry), rz: round(rz) };
-          return {
-            loft: { m, p: here(top).map(round), s: size.map(round), e: o.limb.k.endsWith(".r") ? -1 : 1, ...own },
-            balls: (MUSCLE[m] || []).map(([x, y, z, ...q]) => [
-              here(top.map((v, i) => v + turn3(R, [x * size[0] * (o.limb.k.endsWith(".r") ? -1 : 1), -y * size[1], z * size[2]])[i])).map(round),
-              q.map((v, i) => round(v * size[i])),
-              own,
-            ]),
-            ...(up ? { up: no.get(up), // an elbow or a knee goes straight on, and would swell with a wide joint
-              k: round(Math.min(o.s[0], o.s[2]) * (name == "arm" ? 0.7 : name == "thigh" ? 0.65 : /^(sleeve|short)$/.test(name) ? 0.5 : 0.25)) } : {}),
-            // the joint is at the top of a sleeve too
-            j: here(o.p.map((v, i) => v + turn3(R, o.limb.j.map((q, k) => q * o.s[k]))[i])).map(round),
-            ...((name == "chest" || (cloth && !more)) && hem ? { cut: [...down.map(round), round(down.reduce((s, v, i) => s + v * here(o.p)[i], 0) - hem * o.s[1])] } : {}),
-          };
+    const by = new Map(a.map((o) => [o.limb.k, o])),
+      hips = by.get("hips");
+    // not two people in one group, or someone with a piece gone
+    if (by.size < a.length || !hips?.who || !BODY.pieces.every((k) => by.has(k))) continue;
+    const w = hips.who,
+      T = flip3(rotOf(hips)),
+      round = (v) => Math.round(v * 1e4) / 1e4,
+      f = round(hips.s[1] / formOf(w).at.hips.s[1]),
+      M = Object.fromEntries(BODY.pieces.map((k) => [k, { R: mul3(T, rotOf(by.get(k))).map(round), p: turn3(T, sub3(by.get(k).p, hips.p)).map(round) }])),
+      look = JSON.stringify([w.age, w.sex, w.tall, w.wide, w.grip, w.hair, w.top, w.low, w.shoe, w.face]),
+      key = look + JSON.stringify([f, M]);
+    const boxed = (key, make) => {
+      let list = BODIES.get(key);
+      if (list) return list;
+      list = make().map((q, i) => {
+        const lo = [1e9, 1e9, 1e9],
+          hi = [-1e9, -1e9, -1e9];
+        q.p.forEach((v, i) => {
+          lo[i % 3] = Math.min(lo[i % 3], v);
+          hi[i % 3] = Math.max(hi[i % 3], v);
+        });
+        const c = mix3(lo, hi, 0.5),
+          b = sub3(hi, c).map((v) => Math.max(v, 1e-3)),
+          tris = q.p.map((v, i) => (v - c[i % 3]) / b[i % 3]);
+        tris.N = q.n;
+        return { k: q.k, name: q.name, c, flesh: { key: key + i, b, tris } };
+      });
+      BODIES.set(key, list);
+      if (BODIES.size > 60) BODIES.delete(BODIES.keys().next().value);
+      return list;
+    };
+    for (const o of a) out.delete(o);
+    const head = by.get("head"),
+      { at, u, V } = formOf(w),
+      RH = rotOf(head),
+      size = u * f,
+      add = (o, more) => {
+        const q = { ...o, ...more };
+        delete q.twist;
+        delete q.curve;
+        out.set(q, q);
+      },
+      // something on the head, at p in the model
+      on = (p, s, type, mat, more) => add(head, { type, mat, s: s.map((v) => v * size), p: turn3(RH, sub3(p, at.head.j).map((v, i) => at.head.J[i] + v * u - at.head.c[i])).map((v, i) => head.p[i] + v * f), ...more }),
+      hair = by.get("hair")?.mat || fullMat({ a: hairOf(w), gloss: 0.35 });
+    const lips = fullMat({ a: "#" + w.skin.slice(1).match(/../g).map((v, i) => Math.round(parseInt(v, 16) * [0.9, 0.74, 0.74][i]).toString(16).padStart(2, "0")).join(""), gloss: 0.35 });
+    const rest = formOf(w).at,
+      still = boxed(look, () =>
+        bodyParts(w, Object.fromEntries(BODY.pieces.map((k) => [k, { R: ONE, p: sub3(rest[k].c, rest.hips.c) }])), 1, true).map((q) => {
+          // in the numbers of its own piece
+          const d = sub3(rest[q.k].c, rest.hips.c);
+          return { ...q, p: q.p.map((v, i) => v - d[i % 3]) };
         }),
-        lo = [1e9, 1e9, 1e9],
-        hi = [-1e9, -1e9, -1e9];
-      const grow = (p, s, q) => {
-        const R = rotOf(q);
-        for (let k = 0; k < 3; k++) {
-          const e = Math.hypot(R[k * 3] * s[0], R[k * 3 + 1] * s[1], R[k * 3 + 2] * s[2]);
-          lo[k] = Math.min(lo[k], p[k] - e);
-          hi[k] = Math.max(hi[k], p[k] + e);
-        }
-      };
-      for (const { loft, balls } of body) {
-        const [w, len, d] = loft.s,
-          R = rotOf(loft);
-        // an outline may be wider than its piece
-        grow(loft.p.map((v, k) => v - (R[k * 3 + 1] * len) / 2), [w * 1.15, len * 0.6 + d * 0.3, d * 1.25], loft);
-        for (const q of balls) grow(...q);
+      ).map((q) => [q, by.get(q.k), f]),
+      soft = boxed(key, () => bodyParts(w, M, f, false)).map((q) => [q, hips, 1]);
+    for (const [{ k, name, c, flesh }, on, g] of [...still, ...soft])
+      add(by.get(k), {
+        type: "flesh",
+        flesh,
+        p: turn3(rotOf(on), c).map((v, i) => on.p[i] + v * g),
+        s: flesh.b.map((v) => v * g),
+        rx: on.rx,
+        ry: on.ry,
+        rz: on.rz,
+        ...(name == "hair" ? { mat: hair } : name == "skirt" ? { mat: hips.mat } : name == "lips" ? { mat: lips } : name == "lash" ? { mat: fullMat({ a: "#1c1614", gloss: 0.1 }) } : {}),
+      });
+    const D = bodyData(),
+      r = BODY.eye;
+    for (const d of ["l", "r"]) {
+      const e = D.jointOf(V, "eye." + d),
+        ahead = (z) => [e[0], e[1], e[2] - z * r];
+      on(e, [r, r, r], "sphere", fullMat({ a: "#efe9e2", gloss: 0.8 }));
+      on(ahead(0.9), [r * 0.47, r * 0.47, r * 0.13], "sphere", fullMat({ a: w.eyeC, gloss: 1 }));
+      on(ahead(0.985), [r * 0.2, r * 0.2, r * 0.07], "sphere", fullMat({ a: "#0a0808", gloss: 1 }));
+    }
+    const back = (y, z) => [0, at.head.j[1] + y, at.head.j[2] + z];
+    if (w.hair == "bun") on(back(1.15, 1.15), [0.42, 0.4, 0.38], "sphere", hair);
+    if (w.hair == "tail") {
+      on(back(1, 1.12), [0.2, 0.2, 0.2], "sphere", hair);
+      on(back(0.2, 1.3), [0.24, 0.85, 0.22], "sphere", hair);
+    }
+    if (w.face == "glasses" || w.face == "both") {
+      const metal = fullMat({ a: "#2a2a2e", gloss: 0.8 });
+      for (const d of ["l", "r"]) {
+        const e = D.jointOf(V, "eye." + d),
+          x = Math.sign(e[0]);
+        on([e[0] * 1.05, e[1] - 0.03, e[2] - 0.33], [0.27, 0.02, 0.22], "tube", metal, { edge: 0.1, ...anglesOf(mul3(RH, rotOf({ rx: 90, ry: 0, rz: 0 }))) });
+        on([x * 0.78, e[1] + 0.03, e[2] + 0.25], [0.015, 0.02, 0.58], "box", metal);
+        on([x * 0.69, e[1] + 0.03, e[2] - 0.33], [0.1, 0.02, 0.02], "box", metal);
       }
-      const c = lo.map((v, k) => round((v + hi[k]) / 2)),
-        b = lo.map((v, k) => round((hi[k] - v) / 2)),
-        mid = turn3(flip3(T), c);
-      for (const q of body) {
-        q.loft.p = q.loft.p.map((v, k) => round(v - c[k]));
-        for (const l of q.balls) l[0] = l[0].map((v, k) => round(v - c[k]));
-        if (q.cut) q.cut[3] = round(q.cut[3] - c.reduce((s, v, k) => s + v * q.cut[k], 0));
-        q.j = q.j.map((v, k) => round(v - c[k]));
-      }
-      for (const [o] of set) out.delete(o);
-      out.set(first, { ...first, p: first.p.map((v, i) => v + mid[i]), s: b, melt: { body, b, fine: final ? 96 : 56 } });
+      on([0, D.jointOf(V, "eye.l")[1], D.jointOf(V, "eye.l")[2] - 0.35], [0.07, 0.02, 0.02], "box", metal);
     }
   }
   return [...out.values()];
 }
-// the piece of a person that was hit at point p, since many are drawn as one
+// the piece of a person that was hit at point p, since the body is drawn as one
 function limbAt(o, p) {
   if (!o?.limb || !o.g) return o;
-  const a = S.o.filter((q) => q.g == o.g && q.limb && FUSED.test(q.limb.k) && JSON.stringify(q.mat) == JSON.stringify(o.mat)),
-    far = (q) => Math.min(...unmelt(q).map((b) => distOf(b).d(...p)));
-  return FUSED.test(o.limb.k) && a.length ? a.reduce((x, q) => (far(q) < far(x) ? q : x)) : o;
+  const far = (q) => Math.hypot(...turn3(flip3(rotOf(q)), sub3(p, q.p)).map((v, i) => v / q.s[i]));
+  return S.o.filter((q) => q.g == o.g && q.limb).reduce((x, q) => (far(q) < far(x) ? q : x), o);
 }
 // ---------- poses ----------
 // A pose is { p, R: place and turn of the hips, f: the size compared to bodyOf(), rel: turns of the other pieces }
@@ -514,10 +573,7 @@ function piecesOf(B, pose) {
     return {
       ...O(q.type, [...p], q.s.map((v) => v * pose.f), q.mat),
       ...anglesOf(mul3(R, own)),
-      ...(q.melt ? { melt: copy(q.melt) } : {}),
-      ...(q.edge ? { edge: q.edge } : {}),
-      ...(q.turn ? { turn: copy(q.turn) } : {}),
-      limb: { k: q.k, ...(q.m ? { m: q.m, t: q.t } : {}), ...(q.up ? { up: q.up, j } : { j: [0, 0, 0] }) },
+      limb: { k: q.k, ...(q.up ? { up: q.up, j } : { j: [0, 0, 0] }) },
     };
   });
 }
@@ -552,6 +608,114 @@ function relOf(P) {
   }
   return rel;
 }
+// ---------- movements ----------
+// Ready movements. `keys` are poses that follow each other again and again, one round in `t` seconds. `go` is how
+// far a grown-up walks each second, and `h` how high the feet are in each pose
+const ACTS = {
+  walk: { n: "Walk", t: 1.1, go: 1.3, keys: [
+    { "thigh.l": [26], "shin.l": [-4], "foot.l": [10], "thigh.r": [-20], "shin.r": [-18], "foot.r": [-14], "arm.l": [-24, 0, 6], "arm.r": [24, 0, -6], fore: [18], chest: [-2, 5, 0] },
+    { "thigh.l": [4], "shin.l": [-6], "thigh.r": [16], "shin.r": [-58], "foot.r": [-6], arm: [0, 0, 6], fore: [16], chest: [-2] },
+    { "thigh.r": [26], "shin.r": [-4], "foot.r": [10], "thigh.l": [-20], "shin.l": [-18], "foot.l": [-14], "arm.r": [-24, 0, -6], "arm.l": [24, 0, 6], fore: [18], chest: [-2, -5, 0] },
+    { "thigh.r": [4], "shin.r": [-6], "thigh.l": [16], "shin.l": [-58], "foot.l": [-6], arm: [0, 0, 6], fore: [16], chest: [-2] },
+  ] },
+  run: { n: "Run", t: 0.72, go: 3.4, h: [0.07, 0, 0.07, 0], keys: [
+    { "thigh.l": [58], "shin.l": [-60], "thigh.r": [-28], "shin.r": [-45], "foot.r": [-25], "arm.l": [-50, 0, 8], "arm.r": [45, 0, -8], fore: [90], chest: [-12, 8, 0], head: [8] },
+    { "thigh.l": [12], "shin.l": [-22], "thigh.r": [18], "shin.r": [-105], arm: [0, 0, 8], fore: [90], chest: [-12], head: [8] },
+    { "thigh.r": [58], "shin.r": [-60], "thigh.l": [-28], "shin.l": [-45], "foot.l": [-25], "arm.r": [-50, 0, -8], "arm.l": [45, 0, 8], fore: [90], chest: [-12, -8, 0], head: [8] },
+    { "thigh.r": [12], "shin.r": [-22], "thigh.l": [18], "shin.l": [-105], arm: [0, 0, 8], fore: [90], chest: [-12], head: [8] },
+  ] },
+  wave: { n: "Wave", t: 0.9, keys: [
+    { "arm.l": [2, 0, 7], "fore.l": [12], "arm.r": [0, 0, -120], "fore.r": [0, 0, -20], head: [0, 0, -5] },
+    { "arm.l": [2, 0, 7], "fore.l": [12], "arm.r": [0, 0, -120], "fore.r": [0, 0, -65], head: [0, 0, 3] },
+  ] },
+  dance: { n: "Dance", t: 1.9, keys: [
+    { "thigh.l": [18, 0, 8], "shin.l": [-30], "thigh.r": [2, 0, -8], arm: [30, 0, 45], fore: [95], chest: [0, 12, 8], head: [0, 0, -8] },
+    { thigh: [14, 0, 8], shin: [-26], arm: [20, 0, 60], fore: [70], chest: [-6] },
+    { "thigh.r": [18, 0, -8], "shin.r": [-30], "thigh.l": [2, 0, 8], arm: [30, 0, 45], fore: [95], chest: [0, -12, -8], head: [0, 0, 8] },
+    { thigh: [6, 0, 6], shin: [-10], arm: [10, 0, 150], fore: [20], chest: [4], head: [8] },
+  ] },
+  jump: { n: "Jump", t: 1.3, h: [0, 0, 0.42, 0], keys: [
+    { arm: [2, 0, 7], fore: [12] },
+    { thigh: [70], shin: [-105], foot: [32], chest: [-30], arm: [-45, 0, 8], fore: [15] },
+    { thigh: [6], shin: [-12], foot: [-35], arm: [150, 0, 12], fore: [10], head: [6] },
+    { thigh: [45], shin: [-70], foot: [22], chest: [-18], arm: [40, 0, 15], fore: [20] },
+  ] },
+  talk: { n: "Talk with the hands", t: 2.6, keys: [
+    { arm: [18, 0, 10], fore: [75], head: [3, 8, 0] },
+    { "arm.l": [35, 0, 25], "fore.l": [60], "arm.r": [12, 0, -8], "fore.r": [80], head: [-4, -6, 3] },
+    { arm: [30, 0, 22], fore: [70], head: [2, 0, -3] },
+    { "arm.r": [35, 0, -25], "fore.r": [60], "arm.l": [12, 0, 8], "fore.l": [80], head: [-4, 8, 0] },
+  ] },
+};
+// The shapes n at second s, where everyone with `act` is in the middle of that movement. `act.t` is the
+// second they are at in the scene and `act.h` how high their feet are there, so it can start anywhere
+function actedAt(n, s) {
+  const to = new Map();
+  for (const hips of n) {
+    const act = hips.act && hasBody() && hips.who && ACTS[hips.act.k];
+    if (!act) continue;
+    const a = n.filter((o) => o.limb && o.g == hips.g),
+      by = new Map(a.map((o) => [o.limb.k, o])),
+      B = bodyOf(hips.who);
+    if (!B.every((q) => by.has(q.k))) continue;
+    const f = hips.s[1] / B[0].s[1],
+      { fast, t: from, h: was, go } = hips.act,
+      len = act.keys.length,
+      x = ((((s * fast) / act.t) % 1) + 1) % 1 * len,
+      i = Math.floor(x) % len,
+      // walking and running never stop, and the others are soft at each pose
+      t = act.go ? x - Math.floor(x) : along([[0, 0], [0.25, 0.156], [0.5, 0.5], [0.75, 0.844], [1, 1]], x - Math.floor(x)),
+      [P, Q] = [i, (i + 1) % len].map((k) => relOf(act.keys[k])),
+      rel = Object.fromEntries(
+        [...new Set([...Object.keys(P), ...Object.keys(Q)])].map((k) => {
+          const p = P[k] || ONE;
+          return [k, mul3(p, partTurn(mul3(flip3(p), Q[k] || ONE), t))];
+        }),
+      ),
+      R = rotOf(hips),
+      tall = hipsHigh(B) * f,
+      h = act.h ? (act.h[i] + (act.h[(i + 1) % len] - act.h[i]) * (act.k ? t : Si((t * PI) / 2) ** 2)) * tall : 0,
+      // someone with places on the timeline is moved by those
+      far = act.go && go && !moves(hips) ? act.go * tall * fast * (s - from) : 0,
+      l = Math.hypot(R[2], R[8]) || 1,
+      now = piecesOf(B, { p: hips.p.map((v, k) => v - (R[k * 3 + 2] / l) * far * (k != 1)), R, f, rel }),
+      up = lowest(a) - (moves(hips) ? 0 : was) + h - lowest(now);
+    for (const q of now) to.set(by.get(q.limb.k), { p: [q.p[0], q.p[1] + up, q.p[2]], rx: q.rx, ry: q.ry, rz: q.rz });
+    to.get(hips).act = { ...hips.act, t: s, h };
+  }
+  return to.size ? n.map((o) => (to.has(o) ? { ...o, ...to.get(o) } : o)) : n;
+}
+const hipsHigh = (B) => B[0].J[1] / 0.93; // compared to a grown-up
+function cleanAct(q) {
+  return Object.hasOwn(ACTS, q?.k) ? { act: { k: q.k, fast: num(q.fast, 0.2, 3, 1), t: num(q.t, 0, 1e5, 0), h: num(q.h, 0, 50, 0), go: q.go !== false } } : {};
+}
+// Starts movement k for a person, and makes a video of 4 seconds if there is none
+function startAct(hips, k) {
+  if (!k) {
+    delete hips.act;
+    return;
+  }
+  const first = when;
+  hips.act = { k, fast: hips.act?.fast || 1, go: hips.act?.go ?? true, t: S.cams.length ? first : 0, h: 0 };
+  if (S.cams.length < 2) {
+    if (!S.cams.length) {
+      when = 0;
+      addMoment(0, S.cam);
+    }
+    S.cams[0].gap = 4;
+    const end = S.cams.length,
+      c = copy(S.cam),
+      B = bodyOf(hips.who),
+      R = rotOf(hips),
+      far = ACTS[k].go && !moves(hips) ? ACTS[k].go * hipsHigh(B) * (hips.s[1] / B[0].s[1]) * 4 : 0;
+    // the camera goes along
+    c.t = c.t.map((v, i) => (i == 1 ? v : v - R[i * 3 + 2] * far));
+    addMoment(4, c);
+    when = 0;
+    S.cams[end].n = "Camera 2";
+  }
+  S.o = shapesAt(S.o, when, filmTimes());
+}
 // What can be moved: [setting, name, from, to, which way], where the side is for the left one
 const JOINTS = {
   head: ["Head", ["rx", "Nod down", -50, 60, -1], ["ry", "Turn", -80, 80, 1], ["rz", "Lean", -40, 40, 1]],
@@ -578,7 +742,14 @@ function personIn(n) {
   return a.length == 1 ? a[0] : undefined;
 }
 const limbsOf = (hips) => S.o.filter((o) => o.limb && o.g == hips.g),
-  lowest = (a) => bnds(a)[0][1];
+  // the height of the lowest point of the pieces a
+  lowest = (a) =>
+    Math.min(
+      ...a.map((o) => {
+        const q = [3, 4, 5].map((k) => rotOf(o)[k] * o.s[k - 3]);
+        return o.p[1] - (o.type == "box" ? q.reduce((s, v) => s + Math.abs(v), 0) : Math.hypot(...q));
+      }),
+    );
 // Changes how a person looks. The pose, the places in videos and surfaces of its own stay
 function changePerson(hips, change) {
   const old = limbsOf(hips),
@@ -600,7 +771,7 @@ function changePerson(hips, change) {
     now = again((k) => by.get(k)),
     times = [...new Set(old.flatMap((o) => Object.keys(o.at || {})))],
     later = times.map((i) => again((k) => by.has(k) && { ...stance(by.get(k)), ...by.get(k).at?.[i] })),
-    { g, gn, l, off } = hips;
+    { g, gn, l, off, act } = hips;
   now.forEach((o, n) => {
     const q = by.get(o.limb.k);
     if (q && matA.get(o.limb.k) == JSON.stringify(o.mat)) o.mat = q.mat;
@@ -609,6 +780,7 @@ function changePerson(hips, change) {
     if (times.length) o.at = Object.fromEntries(times.map((i, t) => [i, stance(later[t][n])]));
   });
   now[0].who = w;
+  if (act) now[0].act = act;
   // the panel holds on to the shapes that are there, so they change in place
   const done = now.map((o) => {
     const q = by.get(o.limb.k);
@@ -635,11 +807,110 @@ function posePerson(hips, rel, floor) {
   }
   if (floor) move(a, 0, y - lowest(a), 0);
 }
+// ---------- the rig: pulling hands, feet and joints in the picture ----------
+let rigOn = true;
+const RIG = ["hips", "chest", "head", "arm.l", "arm.r", "fore.l", "fore.r", "hand.l", "hand.r", "thigh.l", "thigh.r", "shin.l", "shin.r", "foot.l", "foot.r"].filter((k) => !/^(arm|thigh)/.test(k)),
+  RIG_N = { hips: "Hips", chest: "Upper body", head: "Head", fore: "Elbow", hand: "Hand", shin: "Knee", foot: "Foot" },
+  jointAt = (o) => turn3(rotOf(o), o.limb.j.map((v, i) => v * o.s[i])).map((v, i) => o.p[i] + v),
+  // where the dot for piece o is: on its joint, but the upper body and the head are pulled at the top
+  dotAt = (o) => (/^(chest|head)$/.test(o.limb.k) ? turn3(rotOf(o), [0, o.s[1] * (o.limb.k == "head" ? 1.1 : 0.75), 0]).map((v, i) => o.p[i] + v) : jointAt(o));
+// the person whose dots are shown, if any
+function rigged() {
+  if (!APP || !rigOn || !hasBody() || brush || turning || placing || busy || shown || multi) return;
+  const g = cur()?.limb && cur().g,
+    hips = g && S.o.find((o) => o.g == g && o.who);
+  return hips && !pinned(hips) && BODY.pieces.every((k) => S.o.some((o) => o.g == g && o.limb?.k == k)) ? hips : undefined;
+}
+// Moves the dot of piece k to `to`, from where the pieces `was` were when the pulling began
+function pull(hips, was, k, to) {
+  const by = new Map(was.map((o) => [o.limb.k, o])),
+    B = bodyOf(hips.who),
+    bend = Object.fromEntries(B.map((q) => [q.k, q.bend || ONE])),
+    pose = poseOf(B, by.get("hips").s[1] / B[0].s[1], (n) => by.get(n)),
+    J = (n) => jointAt(by.get(n)),
+    turnOf = (n) => rotOf(by.get(n)),
+    unit = (a) => a.map((v) => v / (Math.hypot(...a) || 1)),
+    plus = (a, d, x) => a.map((v, i) => v + d[i] * x),
+    rel = (n, up, T) => (pose.rel[n] = mul3(flip3(mul3(up, bend[n])), T)),
+    // an arm or a leg that reaches for p: the two long pieces turn, and the elbow or knee bends the way it did
+    reach = (d, arm, p, start, up) => {
+      const [a, b, c] = (arm ? ["arm.", "fore.", "hand."] : ["thigh.", "shin.", "foot."]).map((n) => n + d),
+        [X, Y, Z] = [J(a), J(b), J(c)],
+        [l1, l2] = [Math.hypot(...sub3(Y, X)), Math.hypot(...sub3(Z, Y))],
+        v = sub3(p, start),
+        far = cl(Math.hypot(...v), Math.abs(l1 - l2) + 0.05 * l1, (l1 + l2) * 0.999),
+        dir = unit(v),
+        old = unit(sub3(Z, X)),
+        body = turnOf("hips"),
+        front = turn3(body, [0, 0, arm ? 1 : -1]),
+        side = sub3(sub3(Y, X), old.map((q) => q * dot3(sub3(Y, X), old))),
+        // almost straight: elbows bend back and knees ahead
+        mix = Math.hypot(...side) > 0.08 * l1 ? turn3(turnTo(old, dir), side) : front,
+        pole = unit(sub3(mix, dir.map((q) => q * dot3(mix, dir)))),
+        x = (l1 * l1 - l2 * l2 + far * far) / (2 * far),
+        y = Math.sqrt(Math.max(l1 * l1 - x * x, 0)),
+        E = plus(plus(start, dir, x), pole, y),
+        W = plus(start, dir, far),
+        Ta = mul3(turnTo(sub3(Y, X), sub3(E, start)), turnOf(a)),
+        Tb = mul3(turnTo(sub3(Z, Y), sub3(W, E)), turnOf(b));
+      rel(a, up, Ta);
+      rel(b, Ta, Tb);
+      // a foot stays flat
+      if (!arm) rel(c, Tb, turnOf(c));
+    },
+    [n, d] = k.split(".");
+  if (n == "hips") {
+    // the feet stay where they are
+    const move = sub3(to, dotAt(by.get("hips")));
+    pose.p = pose.p.map((v, i) => v + move[i]);
+    for (const d of ["l", "r"]) reach(d, false, J("foot." + d), plus(J("thigh." + d), move, 1), turnOf("hips"));
+  } else if (n == "hand" || n == "foot") reach(d, n == "hand", to, J((n == "hand" ? "arm." : "thigh.") + d), turnOf(n == "hand" ? "chest" : "hips"));
+  else {
+    // the piece above an elbow or knee points there; the upper body and the head turn around their own joint
+    const q = { fore: "arm." + d, shin: "thigh." + d }[n] || k,
+      up = by.get(q).limb.up;
+    rel(q, turnOf(up), mul3(turnTo(sub3(dotAt(by.get(k)), J(q)), sub3(to, J(q))), turnOf(q)));
+  }
+  const now = new Map(limbsOf(hips).map((o) => [o.limb.k, o]));
+  for (const o of piecesOf(B, pose)) Object.assign(now.get(o.limb.k) || {}, { p: o.p, rx: o.rx, ry: o.ry, rz: o.rz });
+}
+// the dots in pixels: { k, p, at }
+function rigDots() {
+  const hips = persp() && rigged();
+  if (!hips) return [];
+  const g = handles(hips.p);
+  if (!g) return [];
+  return limbsOf(hips)
+    .filter((o) => RIG.includes(o.limb.k))
+    .map((o) => ({ k: o.limb.k, p: dotAt(o) }))
+    .map((q) => ({ ...q, at: g.px(q.p) }))
+    .filter((q) => q.at);
+}
+function dotUnder(e) {
+  const r = ov.getBoundingClientRect(),
+    far = (q) => Math.hypot(q.at[0] - e.clientX + r.left, q.at[1] - e.clientY + r.top);
+  return rigDots()
+    .filter((q) => far(q) < (e.pointerType == "touch" ? 22 : 11))
+    .sort((a, b) => far(a) - far(b))[0];
+}
+// shortcut: the dots are only in the 3D view, add them to the side views if people miss them there
+function drawRig() {
+  const k = ov.width / (ov.clientWidth || ov.width);
+  for (const { at, k: name } of rigDots()) {
+    ox.beginPath();
+    ox.arc(at[0] * k, at[1] * k, (/^(hand|foot|hips)/.test(name) ? 7 : 5) * k, 0, 7);
+    ox.fillStyle = /^(hand|foot|hips)/.test(name) ? "#ff7ad9" : "#ffffff";
+    ox.fill();
+    ox.lineWidth = 2 * k;
+    ox.strokeStyle = "#1b0f2e";
+    ox.stroke();
+  }
+}
 // ---------- the editor, only in the program ----------
 let jointNow = "arm.l";
 function personUI(F, n) {
   const hips = personIn(n);
-  if (!hips) return;
+  if (!hips || !hasBody()) return;
   const w = () => hips.who,
     set = (k) => (v) => changePerson(hips, { [k]: v }),
     menu = (h, l, k, opt) => pick(h, l, opt, () => w()[k], set(k));
@@ -648,6 +919,16 @@ function personUI(F, n) {
   menu(F, "Body", "sex", { m: "Boy or man", f: "Girl or woman" });
   slider(F, "Height, in %", 80, 120, 1, () => w().tall * 100, (v) => set("tall")(cl(v / 100, 0.8, 1.2)));
   slider(F, "Width, in %", 70, 160, 1, () => w().wide * 100, (v) => set("wide")(cl(v / 100, 0.7, 1.6)));
+  const A = sec(F, "Act", "Movement");
+  pick(A, "Movement", { "": "None", ...Object.fromEntries(Object.entries(ACTS).map(([k, q]) => [k, q.n])) }, () => hips.act?.k || "", (k) => {
+    startAct(hips, k);
+    showTime(true);
+  });
+  if (hips.act) {
+    slider(A, "Speed, in %", 20, 300, 5, () => Math.round((hips.act?.fast || 1) * 100), (v) => hips.act && (hips.act.fast = cl(v / 100, 0.2, 3)));
+    if (ACTS[hips.act.k].go) check(A, "Move ahead", () => hips.act?.go, (v) => hips.act && (hips.act.go = v));
+    A.append(el("button", { textContent: "Play", onclick: () => playFlight(0) }));
+  }
   const L = sec(F, "Face", "Face and hair");
   color(L, "Skin", () => w().skin, set("skin"));
   color(L, "Eyes", () => w().eyeC, set("eyeC"));
@@ -655,7 +936,7 @@ function personUI(F, n) {
   color(L, "Hair color", () => hairOf(w()), set("hairC"));
   menu(L, "Beard and glasses", "face", FACES);
   const D = sec(F, "Clothes");
-  D.append(el("p", { textContent: "People start in a plain suit, without clothes. Choose what they wear here." }));
+  D.append(el("p", { textContent: "Everybody wears a plain suit under their clothes. Choose the clothes here." }));
   menu(D, "Top", "top", TOPS);
   color(D, "Top color", () => w().topC, set("topC"));
   menu(D, "Below", "low", LOWS);
@@ -664,6 +945,11 @@ function personUI(F, n) {
   color(D, "Shoe color", () => w().shoeC, set("shoeC"));
   const P = sec(F, "Pose", "Pose, arms and legs");
   pick(P, "Ready pose", { "": "Choose …", ...Object.fromEntries(Object.keys(POSES).map((k) => [k, k])) }, () => "", (k) => k && posePerson(hips, relOf(POSES[k]), true));
+  check(P, "Dots for pulling arms and legs", () => rigOn, (v) => {
+    rigOn = v;
+    overlay();
+  });
+  slider(P, "Close the hands, in %", 0, 100, 1, () => Math.round(w().grip * 100), (v) => set("grip")(cl(v / 100, 0, 1)));
   const opt = {};
   for (const [k, [name]] of Object.entries(JOINTS))
     if (/^(head|chest)$/.test(k)) opt[k] = name;
@@ -672,7 +958,7 @@ function personUI(F, n) {
   const hit = cur()?.limb?.k;
   if (hit != personUI.hit && opt[hit]) jointNow = hit;
   personUI.hit = hit;
-  pick(P, "Move", opt, () => jointNow, (v) => (jointNow = v), true);
+  pick(P, "Joint", opt, () => jointNow, (v) => (jointNow = v), true);
   const angles = () => {
     const by = new Map(limbsOf(hips).map((o) => [o.limb.k, o])),
       B = bodyOf(w());
@@ -686,13 +972,15 @@ function personUI(F, n) {
 const personB = (n) =>
   ib(n, '<circle cx="14" cy="6" r="4"/><path d="M8 26l2-9-3 1 2-7h10l2 7-3-1 2 9M14 18v8"/>', () => {
     if (busy) return;
+    if (!hasBody()) return say("The people are still loading. Try again in a moment.");
     // another skin for each one, which can be changed
     const a = person({ ...PEOPLE[n], skin: SKINS[S.o.filter((o) => o.who).length % SKINS.length] }, newG(), n),
       [X, Z] = spot(bnds(a));
     move(a, X, -lowest(a), Z);
     if (!insert(a)) return;
+    openS.add("Act");
     openS.add("Clothes");
     openS.add("Pose");
     panel();
-    say(n + " added. Give them clothes, hair and a pose under Shape.");
+    say(n + " added. Pull the dots to pose them, and choose clothes and a movement under Shape.");
   });

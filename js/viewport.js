@@ -702,4 +702,5 @@ function overlay() {
   }
   drawArrows();
   drawRings();
+  drawRig();
 }
