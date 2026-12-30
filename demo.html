@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Silisium 3D</title>
+    <meta
+      name="description"
+      content="A small 3D program in the browser for retro computer graphics from the 80s and 90s. Add spheres, boxes, pyramids and other shapes, ready-made columns and stairs, or your own OBJ and STL models, in four views. Give them chrome, marble, wood or your own images as textures, choose a sky and floor, and render line by line to a 256-color PNG."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Michroma&display=swap"
+    />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Silisium 3D</h1>
+      <div class="row">
+        <button id="undo">Undo</button><button id="redo">Redo</button
+        ><button id="helpb">Help</button
+        ><button id="paint" aria-pressed="false" hidden>Paint</button
+        ><button id="animate" aria-pressed="false" hidden>Animate</button
+        ><button id="render" class="hot">Render</button>
+      </div>
+    </header>
+    <main>
+      <section id="stage" aria-label="Scene">
+        <div id="view">
+          <canvas id="cv" aria-label="3D scene"></canvas
+          ><canvas id="gl"></canvas><canvas id="ov"></canvas
+          ><canvas class="ot" data-v="t" aria-label="Top"></canvas
+          ><canvas class="of" data-v="f" aria-label="Front"></canvas
+          ><canvas class="os" data-v="s" aria-label="Side"></canvas
+          ><span class="tag tt">Top</span><span class="tag tf">Front</span
+          ><span class="tag ts">Side</span>
+          <div id="fly" role="group" aria-label="Move the camera">
+            <button data-k="q" title="Camera down (Q)">Down</button
+            ><button data-k="w" title="Forward (W)" aria-label="Forward">
+              ↑</button
+            ><button data-k="e" title="Camera up (E)">Up</button
+            ><button data-k="a" title="Left (A)" aria-label="Left">←</button
+            ><button data-k="s" title="Back (S)" aria-label="Back">↓</button
+            ><button data-k="d" title="Right (D)" aria-label="Right">→</button>
+          </div>
+        </div>
+        <div id="under"><div id="stat" role="status">Select a shape to begin.</div></div>
+        <div id="time" role="group" aria-label="Timeline" hidden>
+          <div id="marks"></div>
+          <input type="range" id="timeat" min="0" step="0.1" aria-label="Time in seconds" />
+          <div class="row">
+            <button id="timeplay">Play</button><button id="timeadd">Add moment</button
+            ><button id="timeview">Use this view</button><button id="timedel">Delete moment</button>
+            <label class="ck"><input type="checkbox" id="timerec" />Record changes</label>
+            <label id="timegapl">Seconds to the next <input type="number" id="timegap" min="0.1" max="60" step="0.1" /></label>
+            <output id="timenow" for="timeat"></output>
+          </div>
+        </div>
+        <p id="nogl" role="alert" hidden></p>
+        <div id="done" class="row" hidden>
+          <button id="savepng" class="hot">Save image</button>
+          <button id="back">Back to scene</button>
+          <div id="fs"></div>
+        </div>
+        <div id="vb" role="group" aria-label="View"></div>
+        <div id="bar">
+          <strong>Add</strong>
+          <div id="sets" role="group" aria-label="Kind of shapes to add"></div>
+          <div id="find">
+            <select id="kind" aria-label="Kind of effects"></select>
+            <input type="search" id="look" placeholder="Search" aria-label="Search for a shape or an effect" />
+          </div>
+        </div>
+        <div id="add" aria-label="Add shape"></div>
+      </section>
+      <section id="panel">
+        <div id="new" role="status" hidden>
+          <p><b>Version <span id="newv"></span> is here.</b> <span id="newhow"></span></p>
+          <div class="two">
+            <button id="newup" class="hot">Update now</button
+            ><a id="newget" class="hot get" href="https://github.com/GGV7373/Silisium_3D/releases/latest">Download</a
+            ><button id="newno">Not now</button>
+          </div>
+        </div>
+        <div id="tabs" role="tablist">
+          <button role="tab" data-t="form">Shape</button
+          ><button role="tab" data-t="layers">Layers</button
+          ><button role="tab" data-t="tex">Texture</button
+          ><button role="tab" data-t="world">World</button
+          ><button role="tab" data-t="file">File</button
+          ><button role="tab" data-t="app" id="appb" hidden>Get the app</button>
+        </div>
+        <div data-p="form">
+          <h2 id="selh">Nothing selected</h2>
+          <div id="acts">
+            <button id="multi" aria-pressed="false">Select multiple</button
+            ><button id="group">Group</button
+            ><button id="dup">Duplicate</button
+            ><button id="hide">Hide</button
+            ><button id="drop">Place on floor</button
+            ><button id="del">Delete</button>
+          </div>
+          <div id="ff"></div>
+        </div>
+        <div data-p="layers" hidden>
+          <h2>Shapes in the scene</h2>
+          <p>
+            New shapes and effects go in the marked layer. Hidden things come back
+            when you render.
+          </p>
+          <div id="list"></div>
+          <div class="f w">
+            <label for="layn">Layer name</label
+            ><input type="text" id="layn" maxlength="30" />
+          </div>
+          <div class="two" id="lays">
+            <button id="laynew">New layer</button
+            ><button id="laydel">Delete layer</button
+            ><button id="layonly">Only this layer</button
+            ><button id="layall">Show everything</button
+            ><button id="layup">Move layer up</button
+            ><button id="laydown">Move layer down</button
+            ><button id="laylock">Lock the others</button>
+          </div>
+          <div id="flay"></div>
+        </div>
+        <div data-p="tex" hidden>
+          <div id="fp"></div>
+          <h2>Surface</h2>
+          <div id="mats"></div>
+          <h2>Fine-tune</h2>
+          <div id="ft"></div>
+          <details>
+            <summary>My materials</summary>
+            <p>Save the surface of the selected shape, and use it in every scene.</p>
+            <div id="mymats"></div>
+            <div class="f w">
+              <label for="matn">Name</label
+              ><input type="text" id="matn" maxlength="30" />
+            </div>
+            <button id="matsave">Save to My materials</button>
+          </details>
+          <h2>Logo or mark</h2>
+          <p>Goes on top of the surface. Clear parts of a PNG, WebP or SVG stay clear.</p>
+          <label class="file"
+            >Choose logo<input type="file" id="logo" accept="image/*"
+          /></label>
+          <h2>Custom image as texture</h2>
+          <p>Choose an image, or drag it straight onto a shape in the scene.</p>
+          <label class="file"
+            >Choose image<input type="file" id="img" accept="image/*"
+          /></label>
+        </div>
+        <div data-p="world" hidden>
+          <h2>Choose a world</h2>
+          <div id="worlds"></div>
+          <h2>Adjust it</h2>
+          <div id="fw"></div>
+        </div>
+        <div data-p="file" hidden>
+          <div id="projf"></div>
+          <h2>Your scene</h2>
+          <div id="fo"></div>
+          <p>Save the scene to continue on another computer.</p>
+          <div class="two">
+            <button id="savejson">Save scene</button
+            ><label class="file"
+              >Open scene<input
+                type="file"
+                id="open"
+                accept=".json,application/json"
+            /></label>
+          </div>
+          <button id="saveas" hidden>Save scene as a new file</button>
+          <button id="saveweb" hidden>Save a copy for the website</button>
+          <button id="newask" hidden>Look for a new version</button>
+          <h2 id="recenth" hidden>Recent files</h2>
+          <div id="recent"></div>
+          <label class="ck"
+            ><input type="checkbox" id="addto" />Add to my scene instead of
+            replacing it</label
+          >
+          <label class="ck"
+            ><input type="checkbox" id="stay" disabled />Keep the original place
+            when adding</label
+          >
+          <h2>Start over</h2>
+          <p>
+            Empties the world and resets all settings, also for rendering. Undo
+            brings back the scene, but not the render settings.
+          </p>
+          <button id="blank">Factory reset</button>
+          <h2>Ready-made scenes</h2>
+          <div id="demos"></div>
+        </div>
+        <div data-p="app" hidden>
+          <h2>Silisium 3D as an app</h2>
+          <p>This website is the small version. The app is free, and has everything:</p>
+          <ul>
+            <li><b>Bigger scenes.</b> Up to 1,000 shapes, and <span id="webmax"></span> here</li>
+            <li><b>Videos.</b> Animate shapes and the camera on a timeline, with motion blur, and save a video</li>
+            <li><b>Paint.</b> Paint on your shapes and models with a brush, and let the colors change in a video</li>
+            <li><b>All the worlds, scenes, objects, effects and materials</b>, such as Mars, a neon street, fireworks and northern lights</li>
+            <li><b>Looks for the picture.</b> Bloom, lens flare, star glints, film grain, VHS tape and transparent backgrounds</li>
+            <li><b>Bigger pictures.</b> Up to 13,504 pixels, enough for a poster</li>
+            <li><b>More tools.</b> Cut, melt, simplify and scatter shapes, paint terrain, and make your own effects</li>
+            <li><b>Bigger models.</b> Up to 5,000,000 triangles, and 1,000,000 here</li>
+            <li><b>Your own library.</b> Upload models or make them, and use them again in every scene</li>
+            <li><b>Your files.</b> Save over the same file, and open recent files</li>
+          </ul>
+          <a class="hot get" href="https://github.com/GGV7373/Silisium_3D/releases/latest" target="_blank" rel="noopener">Download for Windows or Linux</a>
+          <p>On Windows, choose <b>silisium-3d-setup.exe</b>. On Linux, choose <b>silisium-3d.flatpak</b>. There is no version for macOS.</p>
+          <p>Take your scene with you: press Save scene under File, and open the file in the app.</p>
+        </div>
+      </section>
+    </main>
+    <dialog id="rend" aria-labelledby="rendh">
+      <h2 id="rendh">Make the picture</h2>
+      <p id="rendp">Choose how it should look, or just press Start render.</p>
+      <div id="fr"></div>
+      <div class="foot">
+        <button id="cancel">Cancel</button
+        ><button id="partb">Only a part</button
+        ><button id="go" class="hot" autofocus>Start render</button>
+      </div>
+    </dialog>
+    <dialog id="pose" aria-labelledby="poseh">
+      <h2 id="poseh">Choose a pose</h2>
+      <p>This model can move. Choose how it should stand in your scene.</p>
+      <canvas id="posec" width="480" height="320" role="img" aria-label="The model in this pose"></canvas>
+      <div id="posef"></div>
+      <div class="foot">
+        <button id="poseno">Cancel</button
+        ><button id="poseok" class="hot">Add model</button>
+      </div>
+    </dialog>
+    <dialog id="projects" aria-labelledby="projh">
+      <h2 id="projh">Choose a project</h2>
+      <p id="projnone">A project is a folder with your scenes and models. Make your first one here.</p>
+      <div id="projlist"></div>
+      <form id="projform">
+        <h2>New project</h2>
+        <div class="f w">
+          <label for="projname">Name</label
+          ><input type="text" id="projname" maxlength="60" required autofocus autocomplete="off" />
+        </div>
+        <p id="projin"></p>
+        <div class="two">
+          <button type="button" id="projother">Another place</button
+          ><button class="hot">Make project</button>
+        </div>
+      </form>
+      <p id="projsay" role="alert"></p>
+      <div class="foot">
+        <button id="projscene">Open a scene file</button
+        ><button id="projopen">Open a folder</button
+        ><button id="projno">No project</button>
+      </div>
+    </dialog>
+    <dialog id="ask" aria-labelledby="askh">
+      <h2 id="askh">Save the scene?</h2>
+      <p>It has changes that are not saved. They are gone if you do not save them.</p>
+      <form method="dialog" class="foot">
+        <button>Cancel</button
+        ><button value="drop">Do not save</button
+        ><button value="save" class="hot" autofocus>Save</button>
+      </form>
+    </dialog>
+    <dialog id="word" aria-labelledby="wordh">
+      <h2 id="wordh">3D text</h2>
+      <form id="wordf">
+        <div class="f w">
+          <label for="wordt">Text</label
+          ><input type="text" id="wordt" maxlength="40" required autofocus />
+        </div>
+        <div class="f w">
+          <label for="wordk">Letters</label><select id="wordk"></select>
+        </div>
+        <label class="ck"
+          ><input type="checkbox" id="worde" checked />Cut edges, which catch the
+          light</label
+        >
+        <div class="foot">
+          <button type="button" id="wordno">Cancel</button
+          ><button class="hot">Add text</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="help" aria-labelledby="helph">
+      <h2 id="helph">How to use Silisium 3D</h2>
+      <button id="tourb" class="hot">Start the tutorial</button>
+      <ol>
+        <li>Press a shape or object under the picture to add it.</li>
+        <li>Drag it to move it. Drag the yellow squares to resize it.</li>
+        <li>Pick a surface under Texture and a world under World.</li>
+        <li>Press Render, choose how it should look, and press Start render.</li>
+        <li>Press Save image to keep the picture.</li>
+      </ol>
+      <h2>In the 3D view</h2>
+      <p>
+        Drag the background to look around. Scroll or pinch to zoom. Walk with W
+        A S D or the arrow buttons. Drag with the right mouse button to
+        turn on the spot. Drag with the middle button, Shift or two fingers to
+        slide.
+      </p>
+      <p>
+        Drag a shape to move it along the floor. Drag one of its three arrows to
+        move it in just that direction; the green one lifts it. Double-click a
+        shape to center on it. Press Turn, or T, to get three rings instead, and drag
+        one to turn the shape around X, Y or Z.
+      </p>
+      <h2>Your own files</h2>
+      <p>
+        Drag a file onto the picture, or press Own file. GLB models keep their
+        textures and colors. Choose OBJ models together
+        with their MTL and image files. STL models start as marble. Images become textures.
+      </p>
+      <h2>Keyboard</h2>
+      <dl>
+        <dt>R</dt>
+        <dd>Render. Press Enter to start right away</dd>
+        <dt>Esc</dt>
+        <dd>Stop, or go back to the scene</dd>
+        <dt>F</dt>
+        <dd>Center the views on the selection</dd>
+        <dt>T</dt>
+        <dd>Rings for turning, or arrows for moving</dd>
+        <dt>H</dt>
+        <dd>Hide the selection until you render</dd>
+        <dt>W A S D</dt>
+        <dd>Move the camera. Shift is faster</dd>
+        <dt>E, Q</dt>
+        <dd>Camera up, down</dd>
+        <dt>1 to 5</dt>
+        <dd>Four views, 3D, top, front, side</dd>
+        <dt>Arrows</dt>
+        <dd>Move. Shift lifts, Alt moves in small steps</dd>
+        <dt>Ctrl+click</dt>
+        <dd>Select several</dd>
+        <dt>Ctrl+D</dt>
+        <dd>Duplicate</dd>
+        <dt>Ctrl+S</dt>
+        <dd>Save the scene, in the app</dd>
+        <dt>Ctrl+Z, Ctrl+Y</dt>
+        <dd>Undo, redo</dd>
+        <dt>Delete</dt>
+        <dd>Delete</dd>
+      </dl>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <!-- Order matters: classic scripts sharing one scope, so the page also works from file:// -->
+    <script src="js/utils.js"></script>
+    <script src="js/library.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/scenes.js"></script>
+    <script src="js/web.js"></script>
+    <script src="js/mesh.js"></script>
+    <script src="js/glb.js"></script>
+    <script src="js/pose.js"></script>
+    <script src="js/paint.js"></script>
+    <script src="js/comp.js"></script>
+    <script src="js/land.js"></script>
+    <script src="js/melt.js"></script>
+    <script src="js/build.js"></script>
+    <script src="js/scatter.js"></script>
+    <script src="js/text.js"></script>
+    <script src="js/cut.js"></script>
+    <script src="js/detail.js"></script>
+    <script src="js/webgl.js"></script>
+    <script src="js/viewport.js"></script>
+    <script src="js/wasm.js"></script>
+    <script src="js/rust.js"></script>
+    <script src="js/workers.js"></script>
+    <script src="js/timeline.js"></script>
+    <script src="js/program.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/film.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/panel.js"></script>
+    <script src="js/brush.js"></script>
+    <script src="js/layers.js"></script>
+    <script src="js/people.js"></script>
+    <script src="js/clothes.js"></script>
+    <script src="js/toolbar.js"></script>
+    <script src="js/project.js"></script>
+    <script src="js/files.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/tutorial.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
