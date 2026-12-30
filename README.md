@@ -117,7 +117,7 @@ played. Export GLB files without Draco or Meshopt compression.
 
 ## How the code is organized
 
-There is no framework and no build step. `index.html` loads the files in `js/` in
+There is no framework, and nothing to build unless you change the Rust code in `rust/`. `index.html` loads the files in `js/` in
 order, and they share one scope, so the page also works when opened as a file.
 Each file name says what it does.
 

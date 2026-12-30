@@ -40,6 +40,21 @@ The best scene for particles in WebAssembly was Wizard Ruins, with 1.67. The res
 still JavaScript, and each ray had to go back and forth. The whole ray tracer in Rust has not been
 measured.
 
+## In the program
+
+`meshHit()` and `haze()` are now in Rust in the workers, with the better particle method. The same 12
+scenes at 160 × 120 in Node, on one core, the best of 3 runs. No pixel changed.
+
+| Scene           | Times faster |
+| --------------- | ------------ |
+| Wizard Ruins    | 1.72         |
+| Northern Lights | 1.65         |
+| Volcano Storm   | 1.60         |
+| Neon Rain       | 1.31         |
+| Mars Launch     | 1.24         |
+| The other 7     | 0.95–1.12    |
+| **All together** | **1.34**    |
+
 ## How it was done
 
 - One core, one version at a time. The functions: the middle of 7 runs after 2 to warm up. Whole
@@ -47,4 +62,5 @@ measured.
 - Windows 11, Node 24.22, Rust 1.99, GCC 16.2. Compiled with `-O3`, and `-ffp-contract=off` for C and
   C++. The table shows builds for any 64-bit Intel or AMD processor
 - Node has the same engine as Chrome. Firefox and the Linux program have others, so they will differ
+- The table under "In the program" is from the finished code. The other tables are from tests before it
 - Differences below about 15% in whole scenes can be chance

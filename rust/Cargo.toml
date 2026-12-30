@@ -1,0 +1,16 @@
+[package]
+name = "silisium"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# rlib is for a program of its own later, cdylib is the WebAssembly file
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+panic = "abort"
+strip = true

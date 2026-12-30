@@ -1,6 +1,6 @@
 # Developer guide
 
-Plain JavaScript, with no framework, build step or dependencies. For how to use the
+Plain JavaScript, with no framework or dependencies, and nothing to build unless you change the Rust code. For how to use the
 program, see the [user guide](guide.md).
 
 - [Get started](#get-started)
@@ -196,6 +196,7 @@ pages opened from a folder.
 | `detail.js`     | Simpler models far away, and normal maps                             |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
+| `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 | `workers.js`    | Spreads the final render over the processor cores                    |
 | `render.js`     | The Render button, bloom, lens flare, star glints, retro filters, colors |
 | `film.js`       | The camera flight, and making the video file                         |
@@ -323,6 +324,23 @@ Every worker has its own copy of the models and pictures. `copyBytes()` adds up 
 `crewSize()` starts fewer workers if all the copies together would be larger than `COPY_ROOM`, but
 at least two. The browser uses about twice as much memory as that while it copies. Workers get the
 corners (`I`) and the way they face (`N`) as 16-bit whole numbers, and `meshHit()` reads those.
+
+### Rust
+
+The workers use Rust for the two slowest functions, `meshHit()` and `haze()`. The rest will follow, see
+[the plan](rust.md). The code is in `rust/src/lib.rs`, and `wasm.rs` is what connects it to
+`workers.js`. The JavaScript versions are for the page itself and for browsers without WebAssembly, so
+**change both**. They must give exactly the same pixels, and `workers.test.js` compares them.
+
+After a change, install [Rust](https://rustup.rs) if you do not have it, and run:
+
+```
+rustup target add wasm32-unknown-unknown
+node rust/build.js
+```
+
+That makes `js/wasm.js`, which belongs in the commit. Then nobody else needs Rust, and the page still
+opens from a folder. The test fails if you forget it.
 
 ## Change the engine
 
