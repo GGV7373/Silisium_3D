@@ -36,6 +36,9 @@ If Flatpak is missing, see [how to set it up](https://flatpak.org/setup/).
 one. From version 1.2 the program tells you when there is a new version: it asks GitHub for the newest number when it starts.
 From version 1.3.1 you only press **Update now** there, or **Look for a new version** under **File**.
 
+**From version 1.3.3 on Linux**, your software center, such as Discover, finds new versions by itself. If you have an older
+version, remove it once and install the new file, and keep the data when you are asked. Your scenes stay.
+
 **Without Flatpak** you can build it from the project folder. Download the project, open a terminal in its
 folder and run:
 

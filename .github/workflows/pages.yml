@@ -35,6 +35,14 @@ jobs:
           cp -r index.html demo.html docs.html icon.svg css docs js landing models _site/
           # New addresses for every version, so a browser never mixes old and new files
           sed -i -E "s/(src|href)=\"((js|css)\/[^\"]+)\"/\1=\"\2?v=$GITHUB_SHA\"/" _site/demo.html
+      - name: Add the newest release for Flatpak and Discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLATPAK_KEY: ${{ secrets.FLATPAK_KEY }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y flatpak ostree
+          gh release download --pattern silisium-3d.flatpak
+          sh flatpak/repo.sh silisium-3d.flatpak _site/flatpak
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -26,7 +26,17 @@ jobs:
           manifest-path: flatpak/io.github.ggv7373.silisium3d.yml
           bundle: silisium-3d.flatpak
           branch: stable
-          artifact-name: silisium-3d
+          upload-artifact: false
+      # so Discover finds new versions. Pull requests from others do not get the key
+      - name: Sign it
+        if: github.event_name != 'pull_request'
+        env:
+          FLATPAK_KEY: ${{ secrets.FLATPAK_KEY }}
+        run: sh flatpak/repo.sh silisium-3d.flatpak signed
+      - uses: actions/upload-artifact@v6
+        with:
+          name: silisium-3d
+          path: silisium-3d.flatpak
 
   # On a clean computer, the way someone who downloads it would do it
   test:
@@ -88,6 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -107,3 +118,7 @@ jobs:
 
             Press **Save scene** in the old version first. Version 1.0 kept its scenes in another place, so they only come
             along as saved files.
+      # the website also has the address where Flatpak looks for new versions
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
