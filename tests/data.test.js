@@ -9,12 +9,17 @@ assert.equal(
   require("../data/build.js")(),
   "js/library.js is old. Run: node data/build.js",
 );
-const src = ["utils", "library", "effects", "scenes"]
+const src = ["utils", "wasm", "rust", "library", "effects", "scenes"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
 const D = new Function(
-  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, KINDS, fxObj, particles, bundles, PN };",
+  src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, KINDS, fxObj, askDust, bundles, PN };",
 )();
+// all the particles, with all their decimals
+const particles = (o, R, light, lamps = []) => {
+  const a = D.askDust([Float64Array, Float32Array, Float64Array], o, R, light, lamps)[2];
+  return Array.from({ length: a.length / D.PN }, (_, i) => Array.from(a.subarray(i * D.PN, (i + 1) * D.PN)));
+};
 const has = (o, k, msg) =>
   assert(Object.hasOwn(o, k), `${msg}: unknown "${k}"`);
 const color = (v, msg) =>
@@ -63,9 +68,7 @@ const shape = (o, n) => {
 };
 for (const [n, P] of Object.entries(D.PARTS)) {
   assert(P.icon, `object ${n}: needs an icon`);
-  for (const p of P.pieces)
-    if (typeof (p.mat || P.mat) == "string")
-      has(D.MATS, p.mat || P.mat, `object ${n}: material`);
+  if (P.saved) continue;
   for (const o of D.build(n, 1)) {
     shape(o, `object ${n}`);
     assert(o.type != "turn" || o.turn.p.every(([r, y]) => r >= 0 && r <= 1 && Math.abs(y) <= 1), `object ${n}: outline`);
@@ -78,7 +81,7 @@ const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 for (const [k, f] of Object.entries(D.FX)) {
   const n = `effect ${k}`,
     o = D.fxObj(k),
-    all = () => D.particles(o, I, [1, 1, 1]);
+    all = () => particles(o, I, [1, 1, 1]);
   assert(f.n && f.icon, `${n}: needs a name and an icon`);
   assert(k == "own" || D.KINDS.includes(f.kind), `${n}: needs a kind`);
   color(f.a, n);
@@ -95,7 +98,8 @@ for (const [k, f] of Object.entries(D.FX)) {
   o.fx.v = 2;
   if (k != "flash") assert.notDeepEqual(all(), a, `${n}: variation`);
   // no particle gets lost, and each is inside its bundle
-  const B = D.bundles(a, 1);
+  o.fx.v = 1;
+  const B = D.bundles(o, I, [1, 1, 1], []);
   assert.equal(B.reduce((s, b) => s + b.d.length, 0), a.length * D.PN, n);
   for (const b of B)
     for (let i = 0; i < b.d.length; i += D.PN)
@@ -108,7 +112,7 @@ for (const [k, f] of Object.entries(D.FX)) {
 }
 // the flash is as large from every side
 {
-  const a = D.particles(D.fxObj("flash"), I, [1, 1, 1]).filter((p) => p[3] < 0.5),
+  const a = particles(D.fxObj("flash"), I, [1, 1, 1]).filter((p) => p[3] < 0.5),
     wide = [0, 1, 2].map((k) => Math.max(...a.map((p) => p[k])) - Math.min(...a.map((p) => p[k])));
   assert(wide.every((v) => Math.abs(v - wide[0]) < 1e-6), `flash is flat: ${wide}`);
 }
@@ -117,7 +121,7 @@ for (const m in D.MOVES)
   for (const d in D.DOTS) {
     const o = D.fxObj("own");
     Object.assign(o.fx, { m, d, t: 1, g: 1, w: 1, n: 0.5 });
-    const a = D.particles(o, I, [1, 1, 1]);
+    const a = particles(o, I, [1, 1, 1]);
     assert(a.length > 40 && a.every((p) => p.every(Number.isFinite) && p[3] > 0), `own ${m} ${d}`);
     assert(a.every((p) => [0, 1, 2].every((i) => Math.abs(p[i] - o.p[i]) <= o.s[i] + 1e-9)), `own ${m} leaves its box`);
   }
@@ -127,8 +131,8 @@ for (const m in D.MOVES)
     dim = [0.2, 0.2, 0.2],
     lit = (k) => {
       const o = D.fxObj(k),
-        a = D.particles(o, I, dim);
-      return D.particles(o, I, dim, lamp).map((p, i) => [p[0], p[4] - a[i][4], p[5] - a[i][5]]);
+        a = particles(o, I, dim);
+      return particles(o, I, dim, lamp).map((p, i) => [p[0], p[4] - a[i][4], p[5] - a[i][5]]);
     },
     smoke = lit("smoke").sort((a, b) => a[0] - b[0]);
   assert(smoke[0][1] > smoke.at(-1)[1] && smoke.at(-1)[1] > 0, "lamp on smoke");

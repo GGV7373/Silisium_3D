@@ -4,9 +4,9 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "clothes", "cut", "detail", "wasm", "rust", "workers", "program", "render", "film", "history"];
+const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "history"];
 const src = files
-  .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
+  .map((f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"))
   .join("\n");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
@@ -17,7 +17,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { ACTS, BODY, bodyData, bodyShape, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, contours, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, meltDist, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -314,23 +314,31 @@ const seen = (K, c) => {
           assert(!i || names.indexOf(o.limb.up) < i && names.includes(o.limb.up), o.limb.k + " hangs on nothing");
           assert([...o.p, ...o.s, o.rx, o.ry, o.rz].every(Number.isFinite) && Math.min(...o.s) > 0, o.limb.k + " is broken");
         });
-        for (const o of D.smoothPeople(a)) assert([...o.p, ...o.s, ...(o.flesh?.tris || [])].every(Number.isFinite), `${k} ${v} at ${age} is drawn wrong`);
+        for (const o of D.smoothPeople(a)) assert([...o.p, ...o.s, ...(o.flesh ? [...o.flesh.P, ...o.flesh.far.flat(2)] : [])].every(Number.isFinite), `${k} ${v} at ${age} is drawn wrong`);
       }
-  // only grown-ups have the shape of a man or a woman, and everybody has the suit or clothes on
+  // only grown-ups have the shape of a man or a woman, and everybody has the suit, underwear or clothes on
   {
-    const { shapes, parts, arm, leg, up } = D.bodyData(),
-      was = shapes.fyoung,
-      ages = () => [3, 12, 17].map((age) => D.bodyShape({ age, sex: "f", wide: 1.5, grip: 0 }).join()),
-      before = ages();
-    shapes.fyoung = was.map((v) => v + 1);
-    assert.deepEqual(ages(), before, "a child has the body of a grown-up");
-    shapes.fyoung = was;
-    assert(parts.skin.every((i) => arm[i] > -0.7 || leg[i] > 0.1 || up[i] > 0.7), "there is a body under the suit");
-    for (const age of [3, 17, 40])
+    // rust/src/people.rs also tests the shape of the body
+    for (const age of [3, 17, 18, 40])
       for (const sex of ["m", "f"]) {
-        const a = D.smoothPeople(D.person({ age, sex }, 1, "x"));
-        for (const k of ["chest", "hips"]) assert(a.some((o) => o.limb.k == k && o.type == "flesh" && o.mat.a == "#a9a69e"), "the suit is gone");
+        const a = D.smoothPeople(D.person({ age, sex }, 1, "x")),
+          has = (k, c) => a.some((o) => o.limb.k == k && o.type == "flesh" && o.mat.a == c);
+        if (age < 18) for (const k of ["chest", "hips"]) assert(has(k, "#a9a69e"), "the suit is gone");
+        else {
+          assert(has("hips", "#dedbd4"), "the underwear is gone");
+          assert.equal(has("chest", "#dedbd4"), sex == "f", "wrong underwear on top");
+        }
       }
+  }
+  // underwear finds its place by its name, and is never shown on somebody younger than 18
+  for (const [n, on] of [["bh-sport-y-rygg", "bust"], ["boxer-herre", "hips"], ["truse-lav", "hips"], ["red-shirt", "top"], ["shorts", "low"], ["short-dress", "all"], ["short-sleeve-shirt", "top"]]) assert.equal(D.guessPlace([{ n }]), on, n);
+  for (const age of [3, 17, 18, 40]) {
+    const a = D.person({ age }, 1, "x"),
+      { M, f } = D.standOf(a[0], D.byPiece(a)),
+      cloth = (on) => ({ ...a[0], limb: undefined, who: undefined, id: 999, type: "box", p: [...a[0].p], s: [0.2, 0.1, 0.2], worn: { n: "x", set: 1, who: a[0].who, f, M, p: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], s: [0.2, 0.1, 0.2], fit: { on } } }),
+      shown = (on) => D.smoothPeople([...a, cloth(on)]).some((o) => o.id == 999);
+    assert(shown("low"), "clothes are gone at " + age);
+    for (const on of ["bust", "hips"]) assert.equal(shown(on), age >= 18, "underwear at " + age);
   }
   // movements: walking gets somewhere, the feet stay on the floor, and it does not matter how one gets to a second
   for (const k in D.ACTS) {
@@ -1239,7 +1247,6 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       return Math.min(Math.max(Math.max(ring, dot) + 0.5, 0), 1);
     }),
     flat = Math.PI * (400 - 100) + 144;
-  assert.equal(D.contours(f, w, h).length, 3);
   for (const cut of [0, 2]) {
     const p = D.letterTris(f, w, h, 16, cut);
     let vol = 0;
@@ -1440,7 +1447,7 @@ for (const sharp of [true, false]) {
 // undo, opening files and dragging; these parts of the page are cut out, since the rest
 // of their files needs a browser
 {
-  const read = (f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"),
+  const read = (f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"),
     cut = (f, a, b) => {
       const t = read(f);
       assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);

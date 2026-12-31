@@ -1,0 +1,11 @@
+{ "silisium": 1, "order": 2,
+"button": {"icon":"<path d=\"M3 4h22v4H3zM6 8v16M10 8v16M18 8v16M22 8v16M4 24h8M16 24h8\"/>","stretch":true,"wide":true},
+"S": { "name": "Portal", "o": [
+  {"type":"box","g":1,"gn":"Portal","p":[-1.5,0.13,0],"s":[0.5,0.13,0.5],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
+  {"type":"cyl","g":1,"gn":"Portal","p":[-1.5,2.06,0],"s":[0.32,1.8,0.32],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
+  {"type":"box","g":1,"gn":"Portal","p":[-1.5,3.99,0],"s":[0.5,0.13,0.5],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
+  {"type":"box","g":1,"gn":"Portal","p":[1.5,0.13,0],"s":[0.5,0.13,0.5],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
+  {"type":"cyl","g":1,"gn":"Portal","p":[1.5,2.06,0],"s":[0.32,1.8,0.32],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
+  {"type":"box","g":1,"gn":"Portal","p":[1.5,3.99,0],"s":[0.5,0.13,0.5],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
+  {"type":"box","g":1,"gn":"Portal","p":[0,4.42,0],"s":[2.1,0.3,0.55],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}}
+] } }

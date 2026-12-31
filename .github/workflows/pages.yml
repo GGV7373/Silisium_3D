@@ -26,13 +26,13 @@ jobs:
       - name: Test
         run: |
           for f in js/*.js; do node --check "$f"; done
-          for f in tests/{data,glb,workers,browser}.test.js; do node "$f"; done
+          for f in tests/{data,glb,workers,docs,browser}.test.js; do node "$f"; done
           cargo test --manifest-path rust/Cargo.toml
       - name: Collect the website
         run: |
           mkdir _site
-          # index.html is the home page, and demo.html the editor
-          cp -r index.html demo.html icon.svg css js landing _site/
+          # index.html is the home page, demo.html the editor, and docs.html shows the files in docs/
+          cp -r index.html demo.html docs.html icon.svg css docs js landing models _site/
           # New addresses for every version, so a browser never mixes old and new files
           sed -i -E "s/(src|href)=\"((js|css)\/[^\"]+)\"/\1=\"\2?v=$GITHUB_SHA\"/" _site/demo.html
       - uses: actions/configure-pages@v6

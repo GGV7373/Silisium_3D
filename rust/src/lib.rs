@@ -1,17 +1,50 @@
 //! The ray tracer, for the website and for the program in app/. js/comp.js prepares the scene, and js/webgl.js draws the quick preview, which must
 //! look the same. tests/workers.test.js checks the pictures.
+// the tests do not use all that the WebAssembly file does
+#![cfg_attr(test, allow(dead_code))]
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
+#[cfg(any(test, target_arch = "wasm32"))]
+mod build;
 mod camera;
+pub mod clothes;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod cut;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod detail;
 mod dust;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod effects;
+pub mod figure;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod glb;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod land;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod library;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod melt;
 mod mesh;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod paint;
+pub mod people;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod post;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod prepare;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod scatter;
 mod scene;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod shapes;
 mod sky;
 mod store;
 mod surface;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod text;
 mod trace;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod tris;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
@@ -21,6 +54,29 @@ pub use mesh::{Mesh, NormalMap, bake};
 pub use scene::{Floor, Pic, Scene};
 pub use store::{Model, Store};
 pub use trace::Tracer;
+
+use std::{
+    collections::HashMap,
+    hash::{BuildHasherDefault, Hasher},
+};
+
+/// A quick way to spread whole numbers. The usual one is made to stand up to attacks, and is slower
+#[derive(Default)]
+struct Spread(u64);
+impl Hasher for Spread {
+    fn write(&mut self, _: &[u8]) {
+        unreachable!("only for u64")
+    }
+    fn write_u64(&mut self, v: u64) {
+        let x = (v ^ (v >> 32)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        self.0 = x ^ (x >> 29);
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+type Numbers<T> = HashMap<u64, T, BuildHasherDefault<Spread>>;
+
 
 /// Everything there is to draw
 pub struct World<'a> {
@@ -75,12 +131,53 @@ fn turn(r: &[f64; 9], v: V3) -> V3 {
 fn unturn(r: &[f64; 9], v: V3) -> V3 {
     [dot([r[0], r[3], r[6]], v), dot([r[1], r[4], r[7]], v), dot([r[2], r[5], r[8]], v)]
 }
+/// turn * tilt * roll, in degrees, as rotOf() in comp.js
+fn rot_of(ry: f64, rx: f64, rz: f64) -> [f64; 9] {
+    let [(sa, ca), (sb, cb), (sc, cc)] = [ry, rx, rz].map(|v| (v * PI / 180.0).sin_cos());
+    [
+        ca * cc + sa * sb * sc,
+        sa * sb * cc - ca * sc,
+        sa * cb,
+        cb * sc,
+        cb * cc,
+        -sb,
+        ca * sb * sc - sa * cc,
+        sa * sc + ca * sb * cc,
+        ca * cb,
+    ]
+}
+/// Rotation a times rotation b
+fn times(a: &[f64; 9], b: &[f64; 9]) -> [f64; 9] {
+    std::array::from_fn(|i| {
+        let (r, k) = (i / 3 * 3, i % 3);
+        a[r] * b[k] + a[r + 1] * b[3 + k] + a[r + 2] * b[6 + k]
+    })
+}
+/// The box around some corners
+fn bounds<'a>(p: impl Iterator<Item = &'a V3>) -> [V3; 2] {
+    p.fold([[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]], |[lo, hi], q| {
+        [[0, 1, 2].map(|k| lo[k].min(q[k])), [0, 1, 2].map(|k| hi[k].max(q[k]))]
+    })
+}
 fn floor(v: f64) -> i64 {
     v.floor() as i64
 }
 // what is left after the whole number
 fn part(v: f64) -> f64 {
     v - v.floor()
+}
+/// A number from 0 to 1 for each seed, where one seed is 0x6d2b79f5 more than the last. Old scenes need these
+#[cfg(any(test, target_arch = "wasm32"))]
+fn random(s: u32) -> f64 {
+    let t = (s ^ (s >> 15)).wrapping_mul(s | 1);
+    let t = t ^ t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
+    (t ^ (t >> 14)) as f64 / 4294967296.0
+}
+/// The axis along which a box is longest
+#[cfg(any(test, target_arch = "wasm32"))]
+fn widest(lo: V3, hi: V3) -> usize {
+    let e = sub(hi, lo);
+    (1..3).fold(0, |a, k| if e[k] > e[a] { k } else { a })
 }
 
 // Does a ray go through box b before `far`? `inv` is 1 / its direction. ODD is for rays that can

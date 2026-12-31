@@ -8,51 +8,13 @@ const PAINT = {}, // { n: cells each way, c: the middle, h: half the size, z: th
   CELLS = new Map(), // unpacked, the ones used last
   MAX_CELLS = 1.2e6;
 let paintNo = 0;
-// Whole cells in rows of the same color, or as they are: a count, and then the color or the cells
-function packCells(px) {
-  const w = new Uint32Array(px.buffer, px.byteOffset, px.byteLength >> 2),
-    out = new Uint32Array(w.length * 2 + 2);
-  let n = 0,
-    from = 0;
-  const plain = (to) => {
-    if (to == from) return;
-    out[n++] = to - from;
-    out.set(w.subarray(from, to), n);
-    n += to - from;
-  };
-  for (let i = 0; i < w.length; ) {
-    let j = i + 1;
-    while (j < w.length && w[j] == w[i]) j++;
-    if (j - i > 2) {
-      plain(i);
-      out[n++] = 0x80000000 + j - i;
-      out[n++] = w[i];
-      from = j;
-    }
-    i = j;
-  }
-  plain(w.length);
-  return new Uint8Array(out.slice(0, n).buffer);
-}
+// Whole cells in rows of the same color, or as they are. rust/src/paint.rs does the work here
+const packCells = (px) => new Uint8Array(askRust("pack_cells", [Uint32Array], [new Uint32Array(px.buffer, px.byteOffset, px.byteLength >> 2)])[0].buffer);
 // null if it does not have exactly `cells` cells
 function unpackCells(z, cells) {
   if (z.length & 3) return null;
-  const a = new Uint32Array(z.slice().buffer),
-    w = new Uint32Array(cells);
-  let at = 0;
-  for (let i = 0; i < a.length; ) {
-    const v = a[i++],
-      same = v >= 0x80000000,
-      n = same ? v - 0x80000000 : v;
-    if (!n || at + n > cells || i + (same ? 1 : n) > a.length) return null;
-    if (same) w.fill(a[i++], at, at + n);
-    else {
-      w.set(a.subarray(i, i + n), at);
-      i += n;
-    }
-    at += n;
-  }
-  return at == cells ? new Uint8Array(w.buffer) : null;
+  const [w] = askRust("unpack_cells", [Uint32Array], [new Uint32Array(z.slice().buffer)], cells);
+  return w.length ? new Uint8Array(w.buffer) : null;
 }
 const cellsIn = (n) => n[0] * n[1] * n[2];
 function keepCells(key, q) {
@@ -78,10 +40,8 @@ function paintAt(q) {
   if (!P) return null;
   // two that do not have the same cells cannot be mixed
   if (A && B && String([A.n, A.c, A.h]) != String([B.n, B.c, B.h])) return q.t < 0.5 ? A : B;
-  const px = new Uint8Array(P.px.length),
-    t = Math.round(q.t * 256),
-    [a, b] = [A?.px, B?.px];
-  for (let i = 0; i < px.length; i++) px[i] = ((a ? a[i] : 0) * (256 - t) + (b ? b[i] : 0) * t + 128) >> 8;
+  const none = () => new Uint8Array(P.px.length),
+    [px] = askRust("mix_cells", [Uint8Array], [A?.px || none(), B?.px || none()], Math.round(q.t * 256));
   return keepCells(key, { ...P, key, px });
 }
 // which paints o uses, also in videos

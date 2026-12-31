@@ -926,3 +926,6 @@ dialog > h2:first-child {
 #view.brush :is(#ov, .ot) {
   cursor: crosshair;
 }
+#rooms {
+  display: flex;
+}

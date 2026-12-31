@@ -1,5 +1,5 @@
 "use strict";
-// Makes js/body.js, the bodies of people, from MakeHuman (https://github.com/makehumancommunity/makehuman).
+// Makes models/people/body.js, the bodies of people, from MakeHuman (https://github.com/makehumancommunity/makehuman).
 // Its models are free for everybody to use (CC0). Run with: node data/people.js <folder of makehuman>
 const fs = require("fs"),
   path = require("path"),
@@ -147,7 +147,7 @@ const out = {
   shapes: Object.fromEntries(Object.entries(shapes).map(([k, P]) => [k, pack(P)])),
 };
 fs.writeFileSync(
-  path.join(__dirname, "../js/body.js"),
+  path.join(__dirname, "../models/people/body.js"),
   '"use strict";\n// Made by data/people.js from MakeHuman, which is free to use (CC0). Do not change it by hand\nconst BODY = ' + JSON.stringify(out) + ";\n",
 );
 console.log(ids.length, "points", Object.entries(parts).map(([k, f]) => k + " " + f.length).join(", "));

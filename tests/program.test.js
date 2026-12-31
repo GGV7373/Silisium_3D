@@ -11,8 +11,8 @@ const root = path.join(__dirname, ".."),
   [cmd, ...first] = process.argv.length > 2 ? process.argv.slice(2) : [path.join(root, "app/target/release/silisium-3d")],
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "silisium-"));
 const D = new Function(
-  ["utils", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "body", "people", "clothes", "cut", "detail", "wasm", "rust", "workers", "film"]
-    .map((f) => fs.readFileSync(path.join(root, "js", f + ".js"), "utf8"))
+  ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", , "workers", "film"]
+    .map((f) => fs.readFileSync(path.join(root, f == "body" ? "models/people" : "js", f + ".js"), "utf8"))
     .join("\n") + "\nreturn { DEMO, CAM, OUT0, comp, cam, drawHere };",
 )();
 // the pixels of a PNG file with 8 bits for each color

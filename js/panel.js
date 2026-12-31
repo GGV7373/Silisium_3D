@@ -757,7 +757,7 @@ function groupUI(F, n) {
       return b[1][i] - b[0][i];
     },
     largest = () => Math.max(...[0, 1, 2].map(size));
-  if (APP) personUI(F, n);
+  if (APP) whoUI(F, n);
   F.append(h2("Position"));
   slider(F, "Sideways", -12, 12, 0.05, () => mid(0), (v) => move(n, v - mid(0), 0, 0));
   slider(F, "Bottom", -2, 10, 0.05, () => B()[0][1], (v) => move(n, 0, v - B()[0][1], 0));
@@ -1202,6 +1202,7 @@ function panel() {
     brush = brushAt = null;
     view.classList.remove("brush");
   }
+  if (studio) studioUI();
   list();
   const o = cur(),
     [F, T, Q, X, Y, Z] = ["ff", "ft", "fw", "fo", "fr", "fs"].map($);
@@ -1320,7 +1321,11 @@ function ui() {
     .forEach((b) => b.setAttribute("aria-selected", b.dataset.t == tab));
   document
     .querySelectorAll("[data-p]")
-    .forEach((p) => (p.hidden = p.dataset.p != tab));
+    .forEach((p) => (p.hidden = p.dataset.p != (studio ? "people" : tab)));
+  $("tabs").hidden = !!studio;
+  $("toscene").setAttribute("aria-pressed", !studio);
+  $("topeople").setAttribute("aria-pressed", !!studio);
+  $("toscene").disabled = $("topeople").disabled = busy;
   $("undo").disabled = !un.length || busy;
   $("redo").disabled = !re.length || busy;
   $("render").textContent = busy ? "Stop" : "Render";
@@ -1328,7 +1333,7 @@ function ui() {
   $("savepng").textContent = pic instanceof Blob ? "Save video" : "Save image";
   $("fs").hidden = pic instanceof Blob || !!pic?.bare;
   // the finished picture gets its own buttons instead of the editing ones
-  for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown || !!part;
+  for (const i of ["vb", "bar", "add"]) $(i).hidden = busy || shown || !!part || (!!studio && i != "add");
   timeUI();
   for (const i of ["dup", "del", "drop"]) $(i).disabled = !sel;
   const n = selO(),

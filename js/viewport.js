@@ -58,6 +58,7 @@ function fit() {
 }
 const say = (t) => ($("stat").textContent = t);
 const say0 = () => {
+  if (studio) return say("Drag to look around, and scroll to come closer. Pull the dots to pose the person.");
   const n = selO();
   say(
     n.length
@@ -87,13 +88,13 @@ function touch() {
     if (GLS?.ok) {
       K = quick(inView());
       const [W, H] = wh();
-      GLS.draw(K, cam(S.cam, W / H));
+      GLS.draw(K, cam(eye(), W / H));
       glc.className = "now";
     } else {
-      K = comp({ w: S.w, o: inView(), all: S.o });
+      K = comp({ w: sight(), o: inView(), all: S.o });
       const [W, H] = wh(),
         [w, h] = [W, H].map((v) => Math.max(24, Math.round(v / 3))),
-        c = { ...cam(S.cam, W / H), lens: 0 }; // too slow while moving
+        c = { ...cam(eye(), W / H), lens: 0 }; // too slow while moving
       cv.width = w;
       cv.height = h;
       cx.putImageData(new ImageData(drawHere({ K, W: w, H: h, cs: [c], MD: 1, aa: 1 }, 0, h).data, w, h), 0, 0);
@@ -110,15 +111,15 @@ function refine() {
     [W, H] = wh();
   // ponytail: a slow graphics card gets fewer pixels until the page is loaded again
   // The first draw after a pause is slow on any card, so it must be slow three times.
-  if (GLS?.ok && dense && tried != S && [1, 2, 3].every(() => GLS.time(quick(inView()), cam(S.cam, W / H)) > 40)) {
+  if (GLS?.ok && dense && tried != S && [1, 2, 3].every(() => GLS.time(quick(inView()), cam(eye(), W / H)) > 40)) {
     dense = false;
     fit();
-    GLS.draw(quick(inView()), cam(S.cam, W / H));
+    GLS.draw(quick(inView()), cam(eye(), W / H));
   }
   tried = S;
-  K = comp({ w: S.w, o: inView(), all: S.o });
+  K = comp({ w: sight(), o: inView(), all: S.o });
   if (GLS?.ok) GLS.finest(K);
-  const c = { ...cam(S.cam, W / H), n: 8 }, // fewer lens rays than the final picture
+  const c = { ...cam(eye(), W / H), n: 8 }, // fewer lens rays than the final picture
     k = K,
     // copying large models to every core would make the page stop for a moment
     here = noCrew || cores() < 2 || (!APP && copyBytes([], shapesIn(k)) > 2e7),
@@ -146,9 +147,9 @@ const ring = (y, r, n = 24) =>
   ]);
 const quick = (all) => {
   // the scene for the quick preview: what is seen, with simpler models far away
-  const K = comp({ w: S.w, o: all, all: S.o }),
+  const K = comp({ w: sight(), o: all, all: S.o }),
     [W, H] = wh();
-  return { ...lighter(K, [cam(S.cam, W / H)], ov.height || H, 0.7, false), fx: K.fx };
+  return { ...lighter(K, [cam(eye(), W / H)], ov.height || H, 0.7, false), fx: K.fx };
 };
 const LN = (() => {
   const q = (y, r) => [
@@ -264,21 +265,7 @@ function lines(o) {
   const D = made(o);
   if (!D) return o.type == "mesh" ? MESH[o.mesh]?.L || [] : LN[o.type];
   if (o.type == "mesh") return D.L;
-  const B = BUILT[o.type],
-    rx = o.s[0] / o.s[1],
-    rz = o.s[2] / o.s[1];
-  if (B && !isBent(o)) return (D.W ||= B.lines(B.set(o), rx, rz));
-  // the lines are bent too, in short pieces
-  const f = warp(o, rx, rz);
-  return (D.W ||= (LN[o.type] || B.lines(B.set(o), rx, rz)).map((l) =>
-    l.flatMap((p, i) =>
-      i
-        ? Array.from({ length: 8 }, (_, k) =>
-            f(p.map((v, j) => l[i - 1][j] + ((v - l[i - 1][j]) * (k + 1)) / 8)),
-          )
-        : [f(p)],
-    ),
-  ));
+  return (D.W ||= shapeLines(o, o.type == "melt" ? meltLines(o.melt) : LN[o.type] || []));
 }
 function wpts(o, ls) {
   const R = rotOf(o);
@@ -470,7 +457,7 @@ const ARROWS = ["#ff5a4a", "#7be05a", "#5ab4ff"];
 // and the length L of an arrow, which is `len` pixels
 function handles(m) {
   const [W, H] = wh(),
-    c = cam(S.cam, W / H),
+    c = cam(eye(), W / H),
     D = m.reduce((s, v, i) => s + (v - c.e[i]) * c.f[i], 0),
     w = ov.clientWidth,
     h = ov.clientHeight,
@@ -487,7 +474,7 @@ const midB = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2),
 // the arrows of the selection, in pixels on the page: start, tip and pixels per unit
 function arrows() {
   const n = selO();
-  if (brush || turning || !n.length || n.every((o) => pinned(o)) || !persp()) return [];
+  if (studio || brush || turning || !n.length || n.every((o) => pinned(o)) || !persp()) return [];
   const m = midB(bnds(n)),
     g = handles(m);
   if (!g) return [];
@@ -629,10 +616,10 @@ function overlay() {
   const w = ov.width,
     h = ov.height,
     [W, H] = wh(),
-    c = cam(S.cam, W / H);
+    c = cam(eye(), W / H);
   ox.clearRect(0, 0, w, h);
   if (shown || busy) return;
-  const n = new Set(selO()),
+  const n = new Set(studio ? [] : selO()),
     all = inView().filter((o) => !o.worn);
   if (layout != "p") {
     const some = onlySel && n.size ? all.filter((o) => n.has(o)) : all,

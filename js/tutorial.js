@@ -108,6 +108,7 @@ function tourStep(i) {
     end = i == TOUR.length - 1,
     target = document.querySelector(s.at);
   if (!end && !busy && shown) $("back").click();
+  showPeople(false);
   s.prep?.();
   target.classList.add("tour-at");
   tourCard(

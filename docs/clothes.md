@@ -5,7 +5,7 @@ This works in the app for Windows and Linux. The website shows clothes, but cann
 
 ## Put on clothes you already have
 
-1. Select a person, and open **Clothes** under **Shape**.
+1. Press **People** at the top, choose a **Person**, and open **Clothes**.
 2. Press **Upload clothes** and choose a **GLB**, **OBJ** or **STL** file. It is put on at once.
 3. If something is wrong, open the garment in the list:
 
@@ -17,7 +17,7 @@ This works in the app for Windows and Linux. The website shows clothes, but cann
 | It is too small, or sits too low | Change **Size** and **Up** |
 | Skin shows through | Pull **Looser** up a little |
 
-4. Press **Save to My clothes** to use it on others, in every scene. It fits children and grown-ups.
+4. Press **Save to My clothes** to use it on others, in every scene.
 
 You can also select any shape in the scene, open **Wear as clothes**, and press **Put on**. A cone makes a fine party hat.
 **Put on as it stands** keeps the shape just where you placed it, such as a badge or a backpack.
@@ -26,7 +26,7 @@ You can also select any shape in the scene, open **Wear as clothes**, and press 
 
 Any 3D program works. In [Blender](https://www.blender.org), which is free:
 
-1. In Silisium 3D, select a person. Open **Clothes > Make your own clothes** and press **Save this body as a model**.
+1. In Silisium 3D, press **People** at the top and choose a **Person**. Open **Clothes > Make your own clothes** and press **Save this body as a model**.
 2. In Blender, choose **File > Import > Wavefront (.obj)** and open `body.obj`. The arms point halfway down.
 3. Make the garment around the body. A quick way to a shirt:
    - Select the body, press Tab, and select the faces that the shirt should cover.
@@ -40,6 +40,7 @@ Any 3D program works. In [Blender](https://www.blender.org), which is free:
 
 - **A good name.** The name tells where it belongs: *hat, cap, crown* go on top of the head. *Helmet, mask, glasses, scarf*
   go around it. *Shirt, jacket, sweater, hoodie* go on the upper body, *trousers, jeans, shorts, skirt* on the lower,
+  *boxer, brief, truse* on the hips, *bra, bh* on the chest,
   *dress, coat, suit, costume* on all of it, and *shoes, boots, socks* on the feet. Without such a word, the shape decides.
 - **Standing up, and facing the same way as the body you saved.**
 - **Sleeves on both sides, at the same angle.** They can point down, out or anything between. The app sees where they are.
@@ -56,5 +57,8 @@ a video the colors can change too, see **Change colors** in the [guide](guide.md
 ## Good to know
 
 - Clothes follow the body. They do not swing or fall like real cloth, and a skirt does not fold when somebody sits.
+- Shorts, crop tops and short dresses keep their length. Anything else is made as long as its part of the body.
+- What is put on last lies on top. Put on the trousers last to tuck in the shirt.
 - Put shoes, trousers and shirts on as separate garments, so each finds its own place.
+- Bras, briefs and boxers are only for grown-ups. Everybody younger keeps the suit.
 - Only use models that you have made, or that you are allowed to use.

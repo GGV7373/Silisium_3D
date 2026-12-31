@@ -829,9 +829,9 @@
         check(cleanAct(JSON.parse(JSON.stringify(a[0].act))).act.own.keys.length == 2 && !cleanAct({ k: "own", own: { keys: [{}] } }).act, "a movement is not cleaned");
         // a shirt of one's own: put on a grown-up, it bends with the arm and also fits a child
         {
-          const part = bodyParts({ ...WHO(), top: "tee" }, standOf(a[0], new Map(person({ ...WHO() }, 1, "x").map((o) => [o.limb.k, o]))).M, 1, false).find((q) => q.name != "skin");
-          check(part?.p.length > 900, "no cloth to try");
-          const id = addMesh(part.p),
+          const part = smoothPeople(person({ ...WHO(), top: "tee" }, 1, "x")).find((o) => o.type == "flesh" && o.limb.k == "chest");
+          check(part?.flesh.P.length > 900, "no cloth to try");
+          const id = addMesh(Array.from(part.flesh.P, (v, i) => v * part.s[i % 3])),
             shirt = O("mesh", [0, 1, 0], MESH[id].dim.map((v) => v * 0.4), "Marble"),
             size = (l) => {
               const o = l.find((o) => o.id == shirt.id);
@@ -872,7 +872,7 @@
             check(hips.paint == had, "someone who gets older loses the paint");
           }
           const before = smoothPeople(S.o).find((o) => o.id == shirt.id && o.type == "flesh");
-          check(before && before.flesh.tris.every(Number.isFinite), "the shirt is not drawn");
+          check(before && before.flesh.far.flat(2).every(Number.isFinite), "the shirt is not drawn");
           const back = clean(JSON.parse(JSON.stringify(S))).o.find((o) => o.worn);
           check(JSON.stringify(back?.worn) == JSON.stringify(shirt.worn), "the shirt is not saved");
           const tall = size(smoothPeople(S.o));
@@ -940,6 +940,50 @@
       check(kept[0].who?.age == 70 && kept[0].act?.k == "walk" && kept.every((o, i) => JSON.stringify(o.limb) == JSON.stringify(S.o[i].limb)), "a saved person is not a person any more");
       showTime(false);
       F.remove();
+      // the People tab: the person alone, and the scene as it was
+      {
+        const [was, lay, view] = [S.o, layout, JSON.stringify(S.cam)],
+          kid = person(PEOPLE.Boy, newG(), "Boy"),
+          box = O("box", [4, 1, 0], [1, 1, 1], "Gold");
+        S.o = [box, ...person(PEOPLE.Woman, newG(), "Woman")];
+        const [, she] = S.o;
+        for (const o of kid) o.g = she.g + 1;
+        S.o.push(...kid);
+        toLayer(S.o);
+        sel = box.id;
+        settle();
+        showPeople(true);
+        check(inView().length && inView().every((o) => o.g == she.g) && sel == she.id, "the People tab does not show one person alone");
+        check(!document.querySelector('[data-p="people"]').hidden && $("tabs").hidden && $("bar").hidden, "the People tab does not open");
+        const field = (name) => [...$("fpeople").querySelectorAll(".f")].find((q) => q.textContent.startsWith(name)).querySelector("select"),
+          choose = (name, v) => {
+            const i = field(name);
+            i.value = v;
+            i.onchange();
+          };
+        choose("Top", "tee");
+        commit();
+        check(she.who.top == "tee", "the clothes do not change in the People tab");
+        step(un, re);
+        check(S.o.find((o) => o.id == she.id).who.top != "tee" && studio.g == she.g, "undo does not work in the People tab");
+        eye().yaw += 40;
+        choose("Person", kid[0].id);
+        check(inView().every((o) => o.g == kid[0].g) && cur().g == kid[0].g, "the other person is not shown");
+        select(null);
+        check(cur()?.g == kid[0].g, "a click beside the person lets go of them");
+        dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+        check(S.o.some((o) => o.id == kid[0].id), "Delete takes away a person who is edited");
+        check(JSON.parse(sceneText()).S.o.length == S.o.length && JSON.stringify(JSON.parse(sceneText()).S.cam) == view, "the camera of the People tab is saved");
+        showPeople(false);
+        check(!studio && layout == lay && JSON.stringify(S.cam) == view && inView().length == S.o.length && !$("tabs").hidden, "the scene is not as it was");
+        S.o = [box];
+        showPeople(true);
+        check(/nobody/.test($("fpeople").textContent) && !inView().length, "an empty People tab is wrong");
+        showPeople(false);
+        S.o = was;
+        sel = was[0].id;
+        settle();
+      }
     }
     // a video where a shape moves with the camera
     two();
@@ -999,6 +1043,27 @@
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     log.push("Buttons, mouse, keyboard, panel and render checked.");
     check(newer("v1.10", "1.9.3") && newer("v2.0", "1.2.0") && !newer("v1.2", "1.2.0") && !newer("v1.1", "1.2.0") && $("new").hidden, "wrong about which version is new");
+    // ---------- the folder models/ ----------
+    {
+      const see = (a) => JSON.stringify(a.map((o) => [o.type, o.p, o.s, o.rx, o.ry, o.rz, ...["tex", "a", "b", "refl", "glass", "gloss", "k", "glow", "bump"].map((k) => o.mat[k])]));
+      for (const [n, q] of Object.entries(MODELS.objects)) check(q.saved || see(clean({ o: q.o }).o) == see(build(n, 1)), n + " looks different when it is opened as a file");
+      for (const [n, q] of Object.entries(MODELS.scenes)) check(q.saved || see(clean(copy(q)).o) == see(DEMO[n]().o), n + " looks different when it is opened as a file");
+      // what was saved in the program can be put there: a person, and a 3D model
+      const kid = person(PEOPLE.Boy, newG(), "Boy"),
+        rock = O("mesh", [0, 1, 0], [1, 1, 1], "Gold");
+      Object.assign(rock, { mesh: addMesh([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1]), n: "Rock" });
+      for (const [n, a] of [["Saved boy", kid], ["Saved rock", [rock]]]) {
+        const was = S.o.length;
+        PARTS[n] = { icon: "", saved: JSON.parse(modelText(n, a)) };
+        partB(n).click();
+        partB(n).click();
+        check(S.o.length == was + a.length * 2 && S.o.slice(was).every((o) => o.type != "mesh" || MESH[o.mesh]) && new Set(S.o.map((o) => o.id)).size == S.o.length, n + " cannot be added twice");
+        delete PARTS[n];
+      }
+      load(readSaved(JSON.parse(sceneText())));
+      check(S.o.filter((o) => o.type == "mesh" && MESH[o.mesh]).length >= 2, "a saved scene loses its 3D models");
+      load(DEMO["Empty Scene"]());
+    }
     // ---------- the website, which has less ----------
     {
       const f = el("iframe", { src: "/web", width: 1100, height: 900 });

@@ -2,7 +2,7 @@
 //!
 //! JavaScript fills some rooms with numbers, and then mesh(), pic() and scene() take them over as they
 //! are, without another copy.
-use crate::{Cam, Dust, Job, Mesh, NormalMap, Pic, Scene, World, bake};
+use crate::{Cam, Dust, Job, Mesh, NormalMap, Pic, Scene, World};
 use std::{slice::from_raw_parts, sync::Arc};
 
 // whole 8 bytes, so every kind of number fits, and how many bytes are used
@@ -15,6 +15,8 @@ pub struct Model(Mesh<'static>, #[allow(dead_code)] Arc<Vec<Room>>);
 pub struct Store {
     // what has been filled, until something takes it over
     rooms: Vec<Room>,
+    // the picture that was changed last
+    painted: Room,
     // `G` in utils.js
     noise: Arc<Room>,
     meshes: Vec<Mesh<'static>>,
@@ -26,10 +28,11 @@ pub struct Store {
     // how many models stay from one frame of a video to the next
     kept: usize,
 }
-trait Number {}
+pub trait Number: 'static {}
 impl Number for f64 {}
 impl Number for f32 {}
 impl Number for i32 {}
+impl Number for u32 {}
 impl Number for i16 {}
 impl Number for i8 {}
 impl Number for u8 {}
@@ -45,6 +48,7 @@ impl Store {
     }
     /// Makes room for so many bytes
     pub fn room(&mut self, bytes: usize) -> &mut [u64] {
+        self.painted = Room::default(); // it has been read, and the next can use its place
         self.rooms.push((vec![0; bytes.div_ceil(8)], bytes));
         &mut self.rooms.last_mut().unwrap().0
     }
@@ -78,6 +82,29 @@ impl Store {
             nm: (!px.is_empty()).then_some(NormalMap { px, cols: cols as usize, q: q as usize, w: nw as usize, r }),
         };
         self.add(Model(mesh, Arc::new(a)))
+    }
+    /// Takes over the last room, which has numbers for something on the side
+    #[cfg(target_arch = "wasm32")]
+    pub fn list<T: Number + Copy>(&mut self) -> Vec<T> {
+        numbers(&self.take(1)[0]).to_vec()
+    }
+    /// Takes over the picture in the last room, to change it where it is, since it can be very large
+    #[cfg(target_arch = "wasm32")]
+    pub fn paint(&mut self) -> &mut [[u8; 4]] {
+        self.painted = self.take(1).remove(0);
+        let (v, bytes) = &mut self.painted;
+        // SAFETY: the bytes are in v, which nothing else uses
+        unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast(), *bytes / 4) }
+    }
+    /// The text in the last room
+    #[cfg(target_arch = "wasm32")]
+    pub fn text(&mut self) -> String {
+        String::from_utf8_lossy(numbers(&self.take(1)[0])).into_owned()
+    }
+    /// The random numbers from noise()
+    #[cfg(target_arch = "wasm32")]
+    pub fn dice(&self) -> &[f32] {
+        numbers(&self.noise)
     }
     /// Adds a model that is somewhere else already. Gives its number.
     pub fn add(&mut self, m: Model) -> usize {
@@ -132,11 +159,11 @@ impl Store {
     pub fn job(&mut self) -> Job {
         Job::read(numbers(&self.rooms.pop().expect("there is no room")))
     }
-    /// The pixels of a normal map for the triangles in the last 2 rooms, the corners and the way they
-    /// face, from model `i`. `size` is its size, and the map is `h` high: see nmBake() in detail.js
-    pub fn normals(&mut self, i: usize, size: [f64; 3], map: &NormalMap, h: usize) -> Vec<i8> {
-        let a = self.take(2);
-        bake(numbers(&a[0]), numbers(&a[1]), &self.meshes[i], size, map, h)
+    /// The pixels of a normal map for the triangles `v`, whose corners face `faces`, from model `i`. `size` is its size,
+    /// and the map is `h` high: see bake()
+    #[cfg(target_arch = "wasm32")]
+    pub fn normals(&self, i: usize, v: &[f64], faces: &[i16], size: [f64; 3], map: &NormalMap, h: usize) -> Vec<i8> {
+        crate::bake(v, faces, &self.meshes[i], size, map, h)
     }
 }
 impl Job {

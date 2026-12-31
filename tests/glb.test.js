@@ -4,11 +4,11 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const src = ["utils", "library", "scenes", "mesh", "comp", "glb", "pose"]
+const src = ["utils", "wasm", "rust", "library", "scenes", "mesh", "comp", "glb", "pose"]
   .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
   .join("\n");
-const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures } = new Function(
-  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures: (f) => (pixelsOf = f) };",
+const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, glbCorners, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures } = new Function(
+  src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, glbCorners, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures: (f) => (pixelsOf = f) };",
 )();
 // a stand-in for the browser's own; the pictures are never read here
 global.Image = class {};
@@ -192,7 +192,7 @@ const mesh = (material) => ({
       anims = glbAnims(G),
       // point 1 of the triangle at time t; it starts at 1, 0, 0. z is flipped
       spot = (i, t) => {
-        const { pos } = glbTriangles(i == null ? G : glbPose(G, anims[i], t), {});
+        const [pos] = glbCorners(glbTriangles(i == null ? G : glbPose(G, anims[i], t), {}).R);
         return pos.slice(6, 9);
       },
       same = (a, b) => a.forEach((v, k) => near(Math.fround(v), Math.fround(b[k])));
@@ -216,12 +216,9 @@ const mesh = (material) => ({
   }
   // another pose: a big red piece that stays, and a small blue one that has moved
   {
-    const T = (y) => ({
-        pos: [0, 0, 0, 4, 0, 0, 0, 4, 1, 0, y, 0, 1, y, 0, 0, y + 1, 1],
-        uv: [],
-        surf: [[1, 0, 0, 0, 0, 0.5, 0], [0, 0, 1, 0, 0, 0.5, 0]].map((s) => ({ s, skin: null })),
-        pose: { a: 0, at: y / 8 },
-      }),
+    const mats = new Map(Object.entries({ red: [1, 0, 0, 0, 0, 0.5, 0], blue: [0, 0, 1, 0, 0, 0.5, 0] }).map(([k, s]) => [k, { s, skin: null }])),
+      points = (y) => [[0, 0, 0], [4, 0, 0], [0, 4, 1], [0, y, 0], [1, y, 0], [0, y + 1, 1]].map((p) => `v ${p.join(" ")}\n`).join(""),
+      T = (y) => ({ ...readOBJ(points(y) + "usemtl red\nf 1 2 3\nusemtl blue\nf 4 5 6", mats), pose: { a: 0, at: y / 8 } }),
       old = partsOf(T(0), "x"),
       { k, from } = old[0].glb,
       blue = (a) => a.find((o) => o.glb.c[2] == 1),
@@ -273,14 +270,15 @@ const mesh = (material) => ({
     // the picture is counted from the top, and the corners stay together
     const im = { width: 1, height: 1, data: new Uint8ClampedArray(4) },
       P = readOBJ(box + "usemtl p\nf 1/1 2/2 3/3\nf 1 2 3\n", new Map([["p", { s: [1, 1, 1, 0, 0, 0, 0], skin: { key: "p", im } }]]));
+    const [pos, uv] = glbCorners(P.R);
     for (let i = 0; i < 3; i++) {
-      assert.equal(P.uv[i * 2], P.pos[i * 3]);
-      assert.equal(P.uv[i * 2 + 1], 1 - P.pos[i * 3 + 1]);
+      assert.equal(uv[i * 2], pos[i * 3]);
+      assert.equal(uv[i * 2 + 1], 1 - pos[i * 3 + 1]);
     }
-    assert.equal(P.surf[1].skin, null, "a face without texture points");
+    assert.deepEqual(glbGroups(P).map((g) => [g.skin?.key, g.v.length]), [["p", 9], [undefined, 9]], "a face without texture points");
     for (const k of [1, 255]) {
       const c = readOBJ([1, 2, 3].map((x) => `v ${x} ${x % 2} 0 0 ${k} 0\n`).join("") + "f 1 2 3");
-      assert.deepEqual(c.surf[0].s.slice(0, 3), [0, 1, 0]);
+      assert.deepEqual(glbGroups(c)[0].m.slice(0, 3), [0, 1, 0]);
       assert.equal(c.plain, false);
     }
     assert.throws(() => readOBJ("v 0 0 0\nf 1 2 3"), /do not exist/);

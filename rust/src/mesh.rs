@@ -199,7 +199,7 @@ pub fn bake(v: &[f64], faces: &[i16], fine: &Mesh, size: V3, g: &NormalMap, h: u
 }
 impl NormalMap<'_> {
     // where pixel i, j of triangle t is. The second triangle in each square is turned halfway around
-    fn pixel(&self, t: usize, i: usize, j: usize) -> usize {
+    pub fn pixel(&self, t: usize, i: usize, j: usize) -> usize {
         let &NormalMap { cols, q, w, .. } = self;
         let (s, turned) = (t >> 1, t & 1 == 1);
         let row = (s / cols) * q + if turned { q - 1 - j } else { j };

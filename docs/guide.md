@@ -168,6 +168,17 @@ effects are only shown in the first 100 copies.
 houses are already groups. To change one piece, press it under **Parts**. The button
 **Back to the whole …** selects the group again.
 
+## People
+
+This is only in the app. Press **People** at the top to see one person alone, without the rest of the scene.
+
+- Choose who to edit under **Person**, or press somebody under the picture to add them.
+- Change age, body, height, face, hair and **Clothes**. You can also put on [clothes of your own](clothes.md).
+- Pull the dots to pose arms, legs and head, or choose a **Ready pose**.
+- Drag to look around, and scroll to come closer.
+
+Press **Scene** to go back. The person is already changed there. **Movement** for videos is in the scene, under **Shape**.
+
 ## Layers and hiding
 
 Layers keep a crowded scene in order. They are in the list under **Layers**, and every scene
@@ -416,7 +427,7 @@ Colors can change on the way, in the app. Something can get greener and greener,
 Press **Play** to see it.
 
 **Saved movements, in the app.** Record someone on the timeline, open **Movement** under **Shape**, give the movement a name
-and press **Save to My movements**. It is then in the list for everybody, in every scene, and fits both children and grown-ups.
+and press **Save to My movements**. It is then in the list for everybody, in every scene.
 Select several with **Select multiple** to give them all the same movement at once. **Between each** makes them start
 one after another, and **Again and again** repeats it.
 

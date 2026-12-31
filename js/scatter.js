@@ -65,38 +65,13 @@ function areaOf(o, on) {
     top: hi[1],
   };
 }
-// from -1 to 1 across the area to x and z in the world, and back
-const areaAt = ({ c, h, ry }, a, b) => {
-    const t = (ry * PI) / 180;
-    return [c[0] + a * h[0] * C(t) + b * h[2] * Si(t), c[2] + b * h[2] * C(t) - a * h[0] * Si(t)];
-  },
-  areaOn = ({ c, h, ry }, x, z) => {
-    const t = (ry * PI) / 180;
-    x -= c[0];
-    z -= c[2];
-    return [(x * C(t) - z * Si(t)) / h[0], (x * Si(t) + z * C(t)) / h[2]];
-  };
-// how much of the mask is painted at a, b: 0 to 1
-function maskAt(M, a, b) {
-  const x = cl(((a + 1) / 2) * MASK_N - 0.5, 0, MASK_N - 1.001),
-    y = cl(((b + 1) / 2) * MASK_N - 0.5, 0, MASK_N - 1.001),
-    i = x | 0,
-    j = y | 0,
-    u = x - i,
-    v = y - j,
-    k = j * MASK_N + i;
-  return ((M[k] * (1 - u) + M[k + 1] * u) * (1 - v) + (M[k + MASK_N] * (1 - u) + M[k + MASK_N + 1] * u) * v) / 255;
-}
-// four random numbers for try i of pattern v, the same every time
-function lots(v, i) {
-  let s = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(v + 1, 0x85ebca6b);
-  return [0, 1, 2, 3, 4].map(() => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), s | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  });
-}
+// x and z in the world to -1 to 1 across the area
+const areaOn = ({ c, h, ry }, x, z) => {
+  const t = (ry * PI) / 180;
+  x -= c[0];
+  z -= c[2];
+  return [(x * C(t) - z * Si(t)) / h[0], (x * Si(t) + z * C(t)) / h[2]];
+};
 const SPREAD = new Map(); // the layouts used last, by everything they depend on
 let spreadN = 0,
   EMPTY; // a scene with nothing in it
@@ -134,105 +109,31 @@ function spread(o, all = S.o) {
   if (SPREAD.size > 24) SPREAD.delete(SPREAD.keys().next().value);
   return L;
 }
+// rust/src/scatter.rs finds the places
 function placeAll(q, A, on, others, before) {
   const solid = q.of.filter((t) => t.type != "fx"),
     kit = roomsOf(solid.length ? solid : q.of),
-    wide = Math.max((kit[1][0] - kit[0][0] + kit[1][2] - kit[0][2]) / 4, 0.01) * q.size,
-    tall = (kit[1][1] - kit[0][1]) * q.size,
     num = Math.min(Math.round(q.num), MAX_COPIES),
-    mask = q.mask && un64(q.mask),
-    old = K,
     // a scene with only the shapes a
     only = (a) => (a.length ? { ...(EMPTY ||= comp({ w: W0({ floor: "none" }), o: [] })), ...solids(a) } : null),
     ground = only(on),
     rest = only(others),
-    out = [],
-    spots = [],
-    // the places taken, in squares as wide as the largest copy
-    cell = Math.max(wide, ...before.flatMap((b) => b.spots.map((s) => s[2]))) * 2,
-    taken = new Map(),
-    take = (s) => {
-      const k = Math.floor(s[0] / cell) + "," + Math.floor(s[1] / cell);
-      taken.has(k) ? taken.get(k).push(s) : taken.set(k, [s]);
-    },
-    free = (x, z, r) => {
-      const X = Math.floor(x / cell),
-        Z = Math.floor(z / cell);
-      for (let i = -1; i < 2; i++)
-        for (let j = -1; j < 2; j++)
-          for (const s of taken.get(X + i + "," + (Z + j)) || []) if (Math.hypot(s[0] - x, s[1] - z) < (s[2] + r) * 0.9) return false;
-      return true;
-    },
-    // the way out of a closed shape goes through its back
-    inside = (x, y, z) => findHit(x, y, z, 0, 1, 0) && hy > 0;
-  for (const b of before) b.spots.forEach(take);
-  let n = 0,
-    miss = 0;
-  try {
-    for (let i = 0; i < num * 40 && n < num && miss < 1500; i++) {
-      miss++;
-      const [a, b, c, turn, luck] = lots(q.v, i),
-        [x, z] = areaAt(A, a * 2 - 1, b * 2 - 1),
-        f = (1 - q.vary * 0.8 * c) * q.size,
-        r = (wide / q.size) * f;
-      if (!free(x, z, r)) continue;
-      let y = A.top,
-        up = [0, 1, 0];
-      if (ground) {
-        K = ground;
-        if (!findHit(x, y + 1, z, 0, -1, 0)) continue;
-        y += 1 - hT;
-        up = hy < 0 ? [-hx, -hy, -hz] : [hx, hy, hz];
-        if (up[1] < 0.4) continue; // too steep to stand on
-      }
-      if (rest) {
-        K = rest;
-        const h = (tall / q.size) * f;
-        if ([[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].some(([u, v]) => [0.1, 0.5].some((k) => inside(x + u * r, y + k * h, z + v * r)))) continue;
-      }
-      miss = 0;
-      n++;
-      take([x, z, r]);
-      // a copy outside the mask still takes its place, so painting never moves the others
-      if (mask && maskAt(mask, a * 2 - 1, b * 2 - 1) <= luck * 0.98 + 0.01) continue;
-      spots.push([x, z, r]);
-      const spin = rotOf({ ry: turn * 360, rx: 0, rz: 0 }),
-        // standing straight on a slope: sink a bit, so no side hangs in the air
-        sink = q.lean ? 0 : (r * 0.5 * Math.hypot(up[0], up[2])) / up[1];
-      out.push(x, y - sink, z, f, ...(q.lean ? mulR(leanTo(up), spin) : spin));
-    }
-  } finally {
-    K = old;
-  }
-  const at = Float64Array.from(out),
-    box = kit[0].map((v, k) => (v + kit[1][k]) / 2),
-    half = kit[1].map((v, k) => v - box[k]),
-    tree = spots.length
-      ? treeOf(
-          spots.map((_, i) => {
-            const j = i * CN,
-              f = at[j + 3],
-              R = at.slice(j + 4, j + CN);
-            return {
-              type: "box",
-              R,
-              s: half.map((v) => v * f),
-              p: [0, 1, 2].map((k) => at[j + k] + f * (R[k * 3] * box[0] + R[k * 3 + 1] * box[1] + R[k * 3 + 2] * box[2])),
-            };
-          }),
-        )
-      : null,
+    slot = (k) => (k ? sceneOf(k) : -1),
+    v = [q.v, num, q.size, q.vary, q.lean ? 1 : 0, ...A.c, ...A.h, A.ry, A.top, ...kit.flat()],
+    lists = [v, before.flatMap((b) => b.spots.flat()), q.mask ? un64(q.mask) : new Uint8Array(0)],
+    [at, s, [n], id, bb, nd] = onPage(() => {
+      slot(ground);
+      const out = slot(rest);
+      // the first one may have been forgotten to make room for the second
+      return askIn(RS, "scatter", [F64, F64, F64, Int32Array, F64, Int32Array], lists, [slot(ground), out]);
+    }),
+    spots = Array.from({ length: s.length / 3 }, (_, i) => Array.from(s.subarray(i * 3, i * 3 + 3))),
     // nothing stands there: a flat box, so it can still be selected in the list
-    bb = tree ? [...tree.bb.slice(0, 6)] : [...A.c.map((v, k) => v - A.h[k]), ...A.c.map((v, k) => v + A.h[k])];
-  return { id: ++spreadN, n: spots.length, at, tree, lo: bb.slice(0, 3), hi: bb.slice(3), kit, area: A, spots, full: n < num };
+    [lo, hi] = spots.length ? [[...bb.slice(0, 3)], [...bb.slice(3, 6)]] : [A.c.map((v, k) => v - A.h[k]), A.c.map((v, k) => v + A.h[k])];
+  return { id: ++spreadN, n: spots.length, at, tree: spots.length ? { id, bb, nd } : null, lo, hi, kit, area: A, spots, full: n < num };
 }
 // rotation A times rotation B
 const mulR = (A, B) => [0, 3, 6].flatMap((r) => [0, 1, 2].map((k) => A[r] * B[k] + A[r + 1] * B[3 + k] + A[r + 2] * B[6 + k]));
-// the shortest turn from straight up to direction u
-function leanTo(u) {
-  const a = aimAngles(u, "top");
-  return mulR(rotOf(a), rotOf({ ry: -a.ry, rx: 0, rz: 0 }));
-}
 // shape q of what is copied, as copy i of layout L has it in the world
 function copyAt(L, i, q) {
   const j = i * CN,

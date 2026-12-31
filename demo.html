@@ -18,6 +18,10 @@
   <body>
     <header>
       <h1><a id="home">Silisium 3D</a></h1>
+      <div id="rooms" role="group" aria-label="What to edit" hidden>
+        <button id="toscene" aria-pressed="true">Scene</button
+        ><button id="topeople" aria-pressed="false">People</button>
+      </div>
       <div class="row">
         <button id="undo">Undo</button><button id="redo">Redo</button
         ><button id="helpb">Help</button
@@ -103,6 +107,10 @@
             ><button id="del">Delete</button>
           </div>
           <div id="ff"></div>
+        </div>
+        <div data-p="people" hidden>
+          <h2>Edit a person</h2>
+          <div id="fpeople"></div>
         </div>
         <div data-p="layers" hidden>
           <h2>Shapes in the scene</h2>
@@ -352,6 +360,8 @@
     </dialog>
     <!-- Order matters: classic scripts sharing one scope, so the page also works from file:// -->
     <script src="js/utils.js"></script>
+    <script src="js/wasm.js"></script>
+    <script src="js/rust.js"></script>
     <script src="js/library.js"></script>
     <script src="js/effects.js"></script>
     <script src="js/scenes.js"></script>
@@ -370,8 +380,6 @@
     <script src="js/detail.js"></script>
     <script src="js/webgl.js"></script>
     <script src="js/viewport.js"></script>
-    <script src="js/wasm.js"></script>
-    <script src="js/rust.js"></script>
     <script src="js/workers.js"></script>
     <script src="js/timeline.js"></script>
     <script src="js/program.js"></script>
@@ -382,8 +390,12 @@
     <script src="js/brush.js"></script>
     <script src="js/layers.js"></script>
     <script src="js/people.js"></script>
+    <script src="js/figure.js"></script>
+    <script src="js/moves.js"></script>
+    <script src="js/rig.js"></script>
     <script src="js/clothes.js"></script>
     <script src="js/toolbar.js"></script>
+    <script src="js/studio.js"></script>
     <script src="js/project.js"></script>
     <script src="js/files.js"></script>
     <script src="js/input.js"></script>

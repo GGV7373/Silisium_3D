@@ -135,7 +135,8 @@ function step(a, b) {
   touch();
 }
 const cur = () => S.o.find((o) => o.id == sel);
-let solo = false,
+let studio = null, // the person in the People tab: { g: their group, key, cam, w: the world, was: the layout of the scene }
+  solo = false,
   multi = false,
   placing = null; // the effects that follow the pointer; see startPlace() in input.js
 const ms = new Set(),
@@ -156,7 +157,8 @@ const ms = new Set(),
 const layerOf = (o) => S.layers.find((l) => l.id == o.l) || S.layers[0],
   // the layer that new shapes go in
   layNow = () => S.layers.find((l) => l.id == S.lay) || S.layers.at(-1),
-  seen = (o) => !o.off && !layerOf(o).off,
+  // the People tab shows one person, also one that is hidden in the scene
+  seen = (o) => (studio ? o.g == studio.g : !o.off && !layerOf(o).off),
   inView = () => S.o.filter(seen),
   locked = (o) => !!layerOf(o).lock,
   // only what is seen and not locked can be selected

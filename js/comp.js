@@ -216,41 +216,15 @@ function solids(a) {
   const o = smoothPeople(a).filter((o) => o.type != "fx" && !isScat(o) && (o.type != "mesh" || MESH[o.mesh])).map(objC);
   return { sets: [], o, tree: treeOf(o) };
 }
-// Boxes inside boxes, so a ray can skip most shapes, like the tree of a model in meshOf().
-// Each node has 6 numbers in `bb`, its box, and 3 in `nd`: the second child, the first place
-// in `id` and the number of shapes. A node with children has -1, -2 or -3 there, for a split
-// along x, y or z, and its first child comes right after it.
+// Boxes inside boxes, so a ray can skip most shapes. See Tree in rust/src/prepare.rs
 function treeOf(o) {
-  const id = o.map((_, i) => i),
-    bb = [],
-    nd = [],
-    // half the size of the box around each shape. Bent shapes can reach outside `s`
-    half = o.map(({ type, R, s, br }) =>
-      [0, 3, 6].map((k) =>
-        type == "mesh"
-          ? Math.sqrt(br)
-          : Math.abs(R[k]) * s[0] + Math.abs(R[k + 1]) * s[1] + Math.abs(R[k + 2]) * s[2],
-      ),
-    );
-  (function go(a, b) {
-    const me = nd.length,
-      n = id.slice(a, b),
-      lo = [0, 1, 2].map((k) => Math.min(...n.map((i) => o[i].p[k] - half[i][k]))),
-      hi = [0, 1, 2].map((k) => Math.max(...n.map((i) => o[i].p[k] + half[i][k])));
-    nd.push(0, a, b - a);
-    // a little larger, so rounding never hides an edge
-    bb.push(...lo.map((v) => v - 1e-3), ...hi.map((v) => v + 1e-3));
-    if (b - a <= 4) return;
-    const e = hi.map((v, k) => v - lo[k]),
-      ax = e.indexOf(Math.max(...e)),
-      m = (a + b) >> 1;
-    id.splice(a, b - a, ...n.sort((p, q) => o[p].p[ax] - o[q].p[ax]));
-    nd[me + 2] = -1 - ax;
-    go(a, m);
-    nd[me] = nd.length / 3;
-    go(m, b);
-  })(0, o.length);
-  return { id: Int32Array.from(id), bb: Float64Array.from(bb), nd: Int32Array.from(nd) };
+  const v = o.flatMap(({ type, p, R, s, br }) => {
+    // bent shapes can reach outside `s`
+    const r = Math.sqrt(br);
+    return type == "mesh" ? [...p, r, r, r, 1, 0, 0, 0, 1, 0, 0, 0, 1] : [...p, ...s, ...R];
+  });
+  const [id, bb, nd] = askRust("tree", [Int32Array, F64, Int32Array], [v]);
+  return { id, bb, nd };
 }
 // The particles of an effect, ready for K. They are kept until something they depend on
 // changes, so looking around costs nothing.
@@ -259,7 +233,7 @@ function fxOf(o, light, lamps) {
   const key = JSON.stringify([o.id, o.fx, o.p, o.s, o.rx, o.ry, o.rz, light, lamps]);
   let a = DUST.get(key);
   DUST.delete(key); // the last used goes last
-  a ||= bundles(particles(o, rotOf(o), light, lamps), o.id);
+  a ||= bundles(o, rotOf(o), light, lamps);
   DUST.set(key, a);
   if (DUST.size > 400) DUST.delete(DUST.keys().next().value);
   return a;
@@ -283,30 +257,20 @@ function skyOf(w) {
     m2: toHex(mid.map((v) => v * 0.6)),
   };
 }
+// The colors of the sky from low to high, and how high the mountains are all the way around. They are kept, since
+// everything that moves asks for them again
+let skyMade = { key: "" };
+function skyLists({ r }, mount) {
+  const key = JSON.stringify([r, mount]);
+  if (skyMade.key != key)
+    skyMade = { key, lists: askRust("sky_lists", [Float32Array, Float32Array], [r.flatMap(([y, c]) => [y, ...hex(c)])], mount) };
+  return skyMade.lists;
+}
 // `final` is for finished pictures: lamps can be invisible there, but still shine
 function comp(S, final) {
   const w = S.w,
     k = skyOf(w),
-    lut = new Float32Array(257 * 3),
-    rs = k.r.map((r) => [r[0], hex(r[1])]);
-  for (let i = 0; i <= 256; i++) {
-    const y = (i / 256) * 1.05 - 0.05;
-    let j = 0;
-    while (j < rs.length - 2 && y > rs[j + 1][0]) j++;
-    const t = cl((y - rs[j][0]) / (rs[j + 1][0] - rs[j][0]), 0, 1);
-    for (let c = 0; c < 3; c++)
-      lut[i * 3 + c] = rs[j][1][c] * (1 - t) + rs[j + 1][1][c] * t;
-  }
-  const mt = new Float32Array(2049);
-  for (let i = 0; i <= 2048; i++) {
-    const a = (i / 2048) * 2 * PI,
-      e = Math.min(1, Math.min(i, 2048 - i) / 60);
-    mt[i] =
-      w.mount > 0
-        ? 0.012 +
-          w.mount * 0.24 * Math.max(fbm(a * 4 + 30, 3.3, 6) - 0.33, 0) * e
-        : -1;
-  }
+    [lut, mt] = skyLists(k, w.mount);
   const P = dirOf(w.paz, w.palt),
     l = Math.hypot(P[0], P[2]) || 1,
     R = [P[2] / l, 0, -P[0] / l],
