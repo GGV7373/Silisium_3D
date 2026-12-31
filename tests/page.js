@@ -700,6 +700,42 @@
     sel = S.o[0].id;
     click(where([2, -0.9, 0]));
     check(cur() == S.o[1], "a click does not select a shape under water");
+    // what an AI is told in docs/ai.md is true, and a scene it writes opens
+    {
+      const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
+        told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES },
+        // those that only the panel can make
+        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "plain"];
+      for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
+      const blocks = [...AI_GUIDE.matchAll(/```json\n(.*?)```/gs)].map((m) => m[1]);
+      check(blocks.length > 2, "no scenes in docs/ai.md");
+      for (const b of blocks) {
+        $("stat").textContent = "";
+        await take(new File([b], "ai.silisium.json"));
+        check($("stat").textContent == "Opened ai.silisium.json.", "a scene in docs/ai.md is wrong: " + $("stat").textContent);
+        check(S.name == JSON.parse(b).S.name && S.o.length > 1 && S.o.every((o) => o.p.every(Number.isFinite)), "wrong scene from docs/ai.md");
+      }
+      const open = (o, more) => openScene({ S: { o, ...more } }, "test"),
+        side = (g) => bnds(S.o.filter((o) => o.gn == g));
+      check(!(await open([{ add: "man", p: [2, 1, 3], ry: 90, size: 2 }, { add: "Pine", p: [-4, 0, 0], size: 3 }, { type: "FX", fx: "Smoke" }], { w: "mars" })).length, "small letters are not understood");
+      const hips = S.o.find((o) => o.who),
+        nose = turn3(rotOf(hips), [0, 0, -1]);
+      check(nose[0] < -0.9, "ry 90 does not look to the left: " + nose);
+      check(Math.abs(lowest(limbsOf(hips)) - 1) < 0.01 && Math.abs(hips.p[0] - 2) < 0.1, "the person is in the wrong place");
+      check(Math.abs(side("Pine")[0][1]) < 0.01 && Math.abs(side("Pine")[1][1] - 6.4) < 0.3, "the tree has the wrong size " + side("Pine"));
+      check(S.w.sky == "mars" && S.cam.dist > 5 && S.o.at(-1).s[1] == FX.smoke.size[1] / 2, "the world, camera or effect is wrong");
+      const wrong = await open([{ type: "cube" }, { add: "Horse" }, { type: "box", mat: "Cheese" }, { type: "box", mat: { a: "red" } }, null], { w: "Moon" });
+      for (const t of ["cube", "Horse", "Cheese", "red", "Moon"]) check(wrong.some((w) => w.includes(`"${t}"`)), "nothing is said about " + t);
+      check(S.o.length == 2, "the good shapes are not there");
+      await take(new File(['{ "S": { "o": [{ "add": "Horse" }] } }'], "horse.json"));
+      check(/missing.*"Horse"/.test($("stat").textContent), "the user is not told what is missing");
+      // a file that was saved opens just as before
+      load(DEMO["Neon Rain"]());
+      const was = JSON.parse(sceneText());
+      check(!(await openScene(JSON.parse(sceneText()), "test")).length && JSON.stringify([S.o.length, S.w, S.cam]) == JSON.stringify([was.S.o.length, was.S.w, was.S.cam]), "a saved scene is changed");
+    }
+    fresh([]);
     // a model with an animation, which gets another pose afterwards
     fresh([]);
     {

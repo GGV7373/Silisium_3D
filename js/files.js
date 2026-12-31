@@ -447,6 +447,29 @@ function putLogo(f, o) {
   };
   i.src = u;
 }
+// Opens the scene in j, or adds it to the one that is there. Gives what was wrong in it, see ai.js
+async function openScene(j, name) {
+  if (!Array.isArray(j?.S?.o)) throw Error("That file is not a Silisium scene.");
+  if (j.S.o.some((o) => o?.add != null)) await loadBody();
+  const wrong = easy(j.S),
+    aimed = !!j.S.cam;
+  meshes(j.mesh, j.S, j.paint);
+  if ($("addto").checked) {
+    addScene(clean(j.S), name);
+    return wrong;
+  }
+  load(clean(j.S));
+  // files from older versions have no render settings, so yours stay
+  if (j.OUT) OUT = cleanOut(j.OUT);
+  fit();
+  if (!aimed) {
+    sel = null;
+    center();
+  }
+  settle();
+  say("Opened " + name + (j.OUT ? " with its render settings." : "."));
+  return wrong;
+}
 // an OBJ model comes with other files, so it goes first
 const mainFile = (a) => a.find((f) => /\.obj$/i.test(f.name)) || a[0];
 // `all` has every file that came with f, such as the colors of an OBJ model
@@ -457,17 +480,9 @@ async function take(f, on, all = [f]) {
   const x = f.name.split(".").pop().toLowerCase();
   try {
     if (x == "json") {
-      const j = JSON.parse(await f.text());
-      if (!Array.isArray(j?.S?.o))
-        throw Error("That file is not a Silisium scene.");
-      meshes(j.mesh, j.S, j.paint);
-      if ($("addto").checked) return addScene(clean(j.S), f.name);
-      load(clean(j.S));
-      // files from older versions have no render settings, so yours stay
-      if (j.OUT) OUT = cleanOut(j.OUT);
-      fit();
-      settle();
-      return say("Opened " + f.name + (j.OUT ? " with its render settings." : "."));
+      const wrong = await openScene(JSON.parse(await f.text()), f.name);
+      if (wrong.length) say($("stat").textContent + " But some of it is missing. Tell the AI: " + wrong.slice(0, 3).join(" "));
+      return;
     }
     if (x == "obj" || x == "stl" || x == "glb") {
       if (f.size > MAX_FILE)

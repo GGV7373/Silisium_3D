@@ -284,6 +284,7 @@ pages opened from a folder.
 | `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
+| `ai.js`         | `easy()`, which understands the short names an AI writes in a scene file |
 | `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
 | `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change between moments, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
 | `people.js`     | Who a person is, `who`. `people.rs` gives the body from `body.js` for that age and size, `bodyOf()` makes the pieces, and `limb` joins them |
@@ -510,7 +511,9 @@ Ideas for what to build are in [TODO.md](../TODO.md).
 ## Scene files
 
 A saved scene is a JSON file, so you can write or generate one yourself. `clean()` fills
-in everything you leave out. This is a complete file:
+in everything you leave out. The short names that an AI can use, such as `"w": "Meadow"`, are in [the instructions for it](ai.md), and
+`easy()` in `js/ai.js` makes ordinary shapes of them. If you add a material, object, effect or anything else with a name, add it
+there too. `browser.test.js` finds what is missing. This is a complete file:
 
 ```json
 {
