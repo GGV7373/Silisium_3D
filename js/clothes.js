@@ -175,7 +175,7 @@ function putOn(n, hips, on = guessPlace(n)) {
   openS.add("Clothes");
   openS.add("cloth" + set);
   settle();
-  say(name + (on ? " is on: " + PLACES[on].toLowerCase() + ". Change where and how large under Clothes." : " is on, just as it stood."));
+  say(name + (on ? " is on: " + PLACES[on].toLowerCase() + ". Change where and how large under Clothes in the People tab." : " is on, just as it stood."));
   return true;
 }
 function takeOff(a, hips) {

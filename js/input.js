@@ -3,7 +3,7 @@
 // ---------- camera ----------
 // move the camera and what it looks at, but never below the floor
 function shift(d) {
-  const c = S.cam,
+  const c = eye(),
     low = Math.min(c.t[1], 0.1 - Si((c.pitch * PI) / 180) * c.dist);
   c.t = c.t.map((v, i) => cl(v + d[i], i == 1 ? low : -90, 90));
 }
@@ -11,14 +11,14 @@ function shift(d) {
 function slide(dx, dy) {
   const c = cc(),
     r = ov.getBoundingClientRect(),
-    X = (-dx / r.width) * 2 * c.h * S.cam.dist,
-    Y = (dy / r.height) * 2 * c.v * S.cam.dist;
+    X = (-dx / r.width) * 2 * c.h * eye().dist,
+    Y = (dy / r.height) * 2 * c.v * eye().dist;
   shift([0, 1, 2].map((i) => X * c.R[i] + Y * c.U[i]));
 }
 // turn on the spot, instead of around the scene
 function look(dx, dy) {
   const e = cc().e,
-    c = S.cam;
+    c = eye();
   c.yaw = ((c.yaw + dx * 0.25 + 540) % 360) - 180;
   c.pitch = cl(c.pitch + dy * 0.25, -60, 85);
   const f = cc().f;
@@ -37,8 +37,8 @@ const FLY = {
 let flyT = 0,
   flyFast = false;
 function walk(sec) {
-  const y = (S.cam.yaw * PI) / 180,
-    q = cl(S.cam.dist * 0.45, 1.5, 9) * (flyFast ? 3 : 1) * sec,
+  const y = (eye().yaw * PI) / 180,
+    q = cl(eye().dist * 0.45, 1.5, 9) * (flyFast ? 3 : 1) * sec,
     m = [0, 0, 0];
   for (const k of held) FLY[k].forEach((v, i) => (m[i] += v * q));
   shift([m[0] * C(y) + m[2] * Si(y), m[1], m[2] * C(y) - m[0] * Si(y)]);
@@ -127,7 +127,7 @@ const midOf = ([a, b]) => [
 ];
 const cc = () => {
   const [W, H] = wh();
-  return cam(S.cam, W / H);
+  return cam(eye(), W / H);
 };
 const w2 = (e, v) => {
   const [x, y] = uv(e, v),
@@ -137,7 +137,7 @@ const w2 = (e, v) => {
 };
 // makes K ready and returns the ray under the pointer
 function aimRay(e, v, on = canPick()) {
-  K = comp({ w: S.w, o: on, all: S.o });
+  K = comp({ w: sight(), o: on, all: S.o });
   // only what is hit matters here
   for (const o of K.o) o.m.paint = null;
   if (v == "p") {
@@ -210,7 +210,7 @@ function placeAt(e, v) {
   if (v == "p" && S.w.floor == "clear") K.fl = "clear"; // on the water, not under it
   const on = findHit(...r);
   // above the horizon there is nothing to stand on: as far away as what the camera looks at
-  const t = v == "t" ? (on ? hT : r[1]) : on && hT < 60 ? hT : S.cam.dist;
+  const t = v == "t" ? (on ? hT : r[1]) : on && hT < 60 ? hT : eye().dist;
   placeTo([0, 1, 2].map((i) => r[i] + r[i + 3] * t));
 }
 function endPlace(ok) {
@@ -395,11 +395,11 @@ view.addEventListener("pointerdown", (e) => {
         (h == null || n.some((o) => o.id == h))
       )
         mode = "move";
-    } else if (n.some((o) => o.id == h)) mode = "move";
+    } else if (!studio && n.some((o) => o.id == h)) mode = "move";
   }
   if (mode == "orbit") {
     if (e.shiftKey) mode = "slide";
-    else if (!multi && !e.ctrlKey) grab = h;
+    else if (!studio && !multi && !e.ctrlKey) grab = h;
   }
 });
 view.addEventListener("pointermove", (e) => {
@@ -423,7 +423,7 @@ view.addEventListener("pointermove", (e) => {
     if (pt.size < 2) return;
     const [a, b] = [...pt.values()],
       d = Math.max(Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), 1);
-    if (pane == "p") S.cam.dist = cl((S.cam.dist * pd) / d, 2, 40);
+    if (pane == "p") eye().dist = cl((eye().dist * pd) / d, 2, 40);
     else OV.s = cl((OV.s * pd) / d, 0.5, 30);
     pd = d;
     // two fingers also slide the view
@@ -462,10 +462,10 @@ view.addEventListener("pointermove", (e) => {
     }
   }
   if (mode == "orbit") {
-    S.cam.yaw = ((S.cam.yaw + dx * 0.35 + 540) % 360) - 180;
-    S.cam.pitch = cl(
-      S.cam.pitch + dy * 0.3,
-      Math.min(-8, S.cam.pitch),
+    eye().yaw = ((eye().yaw + dx * 0.35 + 540) % 360) - 180;
+    eye().pitch = cl(
+      eye().pitch + dy * 0.3,
+      Math.min(-8, eye().pitch),
       85,
     );
     touch();
@@ -637,7 +637,7 @@ view.addEventListener(
     e.preventDefault();
     const v = paneOf(e);
     if (v == "p") {
-      S.cam.dist = cl(S.cam.dist * Math.exp(e.deltaY * 0.001), 2, 40);
+      eye().dist = cl(eye().dist * Math.exp(e.deltaY * 0.001), 2, 40);
       change();
     } else if (v) {
       OV.s = cl(OV.s * Math.exp(e.deltaY * 0.001), 0.5, 30);
@@ -669,6 +669,8 @@ addEventListener("keydown", (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
   flyFast = e.shiftKey;
   if (plain && Object.hasOwn(FLY, k)) return hold(k);
+  // the other keys change the scene, which is not shown
+  if (studio && !/^[fyzsr?]$/.test(k)) return;
   if (plain && k == "r") {
     // or the same key press could reach the window that opens
     e.preventDefault();
@@ -705,7 +707,7 @@ addEventListener("keydown", (e) => {
       n = selO(),
       s = k == "arrowup" || k == "arrowright" ? q : -q,
       // in the 3D view, arrows follow the way the camera looks
-      a = layout == "p" ? (Math.round(S.cam.yaw / 90) * PI) / 2 : 0,
+      a = layout == "p" ? (Math.round(eye().yaw / 90) * PI) / 2 : 0,
       c = Math.round(C(a)) * s,
       f = Math.round(Si(a)) * s;
     k == "arrowleft" || k == "arrowright"

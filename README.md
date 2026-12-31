@@ -117,6 +117,7 @@ This is the whole program. The website has less.
 - Shapes, ready-made objects such as columns and temples, and your own 3D
   models
 - Top, side, front and 3D views, with snapping, aiming, grouping and undo
+- **People** you can edit in a tab of their own: age, body, face, hair, clothes and pose
 - **Layers** to sort a crowded scene, with hiding and locking while you work. Hidden things come back in the render
 - **Terrain**: hills, mountains, dunes, islands and canyons, with automatic grass, rock and snow. Raise and lower it with the mouse
 - **Scatter** thousands of trees or rocks as one object. They follow the terrain, and you can paint where they grow

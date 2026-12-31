@@ -865,7 +865,7 @@ void main() {
       }
     },
     draw(K, cm) {
-      const w = S.w,
+      const w = sight(),
         k = JSON.stringify([
           w.sky,
           w.top,

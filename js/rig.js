@@ -143,7 +143,7 @@ function rigDots() {
   if (!g) return [];
   return limbsOf(hips)
     .filter((o) => /^(hips|chest|head|fore|hand|shin|foot)/.test(o.limb.k))
-    .map((o) => ({ k: o.limb.k, at: g.px(dotAt(o)) }))
+    .map((o) => ({ k: o.limb.k, p: dotAt(o), at: g.px(dotAt(o)) }))
     .filter((q) => q.at);
 }
 function dotUnder(e) {
@@ -237,10 +237,16 @@ function actUI(F, who) {
     });
   }
 }
+// in the Shape tab: the movement, and the way to the People tab
+function whoUI(F, n) {
+  const all = n.filter((o) => o.who && !o.limb?.up);
+  if (!hasBody() || !all.length) return;
+  if (all.length == 1) F.append(el("button", { textContent: "Edit this person", className: "hot", style: "margin-top:12px", onclick: () => showPeople(true) }));
+  actUI(F, all);
+}
+// in the People tab
 function personUI(F, n) {
   if (!hasBody()) return;
-  const all = n.filter((o) => o.who && !o.limb?.up);
-  if (all.length > 1) return actUI(F, all);
   const hips = personIn(n);
   if (!hips) return;
   const w = () => hips.who,
@@ -249,12 +255,10 @@ function personUI(F, n) {
     paint = (h, l, k) => color(h, l, () => w()[k], set(k)),
     // `x` is 100 for what is shown in %
     size = (h, l, k, lo, hi, x, min, max) => slider(h, l, lo, hi, 1, () => Math.round(w()[k] * x), (v) => set(k)(cl(v / x, min, max)));
-  F.append(h2("Person"));
   size(F, "Age", "age", 3, 95, 1, 3, 100);
   menu(F, "Body", "sex", { m: "Boy or man", f: "Girl or woman" });
   size(F, "Height, in %", "tall", 80, 120, 100, 0.8, 1.2);
   size(F, "Width, in %", "wide", 70, 160, 100, 0.7, 1.6);
-  actUI(F, [hips]);
   const L = sec(F, "Face", "Face and hair");
   paint(L, "Skin", "skin");
   paint(L, "Eyes", "eyeC");
@@ -307,5 +311,5 @@ const personB = (n) =>
     if (!insert(a)) return;
     for (const k of ["Act", "Clothes", "Pose"]) openS.add(k);
     panel();
-    say(n + " added. Pull the dots to pose them, and choose clothes and a movement under Shape.");
+    say(n + " added. Pull the dots to pose them. " + (studio ? "Choose their clothes in the panel." : "Press Edit this person under Shape for clothes and more."));
   });

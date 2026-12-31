@@ -18,6 +18,10 @@
   <body>
     <header>
       <h1><a id="home">Silisium 3D</a></h1>
+      <div id="rooms" role="group" aria-label="What to edit" hidden>
+        <button id="toscene" aria-pressed="true">Scene</button
+        ><button id="topeople" aria-pressed="false">People</button>
+      </div>
       <div class="row">
         <button id="undo">Undo</button><button id="redo">Redo</button
         ><button id="helpb">Help</button
@@ -103,6 +107,10 @@
             ><button id="del">Delete</button>
           </div>
           <div id="ff"></div>
+        </div>
+        <div data-p="people" hidden>
+          <h2>Edit a person</h2>
+          <div id="fpeople"></div>
         </div>
         <div data-p="layers" hidden>
           <h2>Shapes in the scene</h2>
@@ -387,6 +395,7 @@
     <script src="js/rig.js"></script>
     <script src="js/clothes.js"></script>
     <script src="js/toolbar.js"></script>
+    <script src="js/studio.js"></script>
     <script src="js/project.js"></script>
     <script src="js/files.js"></script>
     <script src="js/input.js"></script>

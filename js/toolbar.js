@@ -479,8 +479,8 @@ function center() {
     h = Math.max(...[0, 1, 2].map((i) => B[1][i] - B[0][i]));
   OV.c = midB(B);
   OV.s = cl(h * 0.75, 0.5, 30);
-  S.cam.t = OV.c.slice();
-  S.cam.dist = cl((h * 1.1) / S.cam.fov + h / 2, 2, 40);
+  eye().t = OV.c.slice();
+  eye().dist = cl((h * 1.1) / eye().fov + h / 2, 2, 40);
   panel();
   change();
 }
@@ -577,6 +577,7 @@ $("redo").onclick = () => step(re, un);
 let film = false;
 const askRender = (video) => {
   if (busy) return render();
+  showPeople(false);
   endPart();
   film = !!video;
   $("partb").hidden = film || !FULL;
@@ -681,11 +682,15 @@ $("paint").hidden = !FULL;
 $("paint").onclick = () => {
   if (busy) return;
   if (shown) leave();
+  showPeople(false);
   tab = "tex";
   openS.add("Paint");
   setBrush(painting() ? brush.tool : "paint");
   ui();
 };
 $("animate").hidden = !APP;
-$("animate").onclick = () => showTime(!timeOn);
+$("animate").onclick = () => {
+  showPeople(false);
+  showTime(!timeOn);
+};
 $("helpb").onclick = () => $("help").showModal();

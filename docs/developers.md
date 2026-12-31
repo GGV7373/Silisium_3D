@@ -286,6 +286,7 @@ pages opened from a folder.
 | `figure.js`     | Draws people, through `figure.rs`. Start at `smoothPeople()` |
 | `moves.js`      | Poses, and movements such as walking. `ACTS` has the ready ones, and `shapesAt()` in `film.js` uses them |
 | `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
+| `studio.js`     | The People tab: one person of the scene alone. The views use `eye()` and `sight()` for the camera and world, so the scene keeps its own |
 | `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |
 | `render.js`     | The Render button, and what is done to the finished picture through `post.rs`: bloom, lens flare, star glints, looks, retro filters, colors |
@@ -435,6 +436,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `clothes.rs` | Fits clothes to a body and ties them to it                                 |
 | `tris.rs`    | Triangles from a file, sorted into parts, and reading OBJ and STL          |
 | `glb.rs`     | Reads GLB files, with poses, bones and shape keys                          |
+| `paint.rs`   | Packs the cells of paint, and mixes two paintings in a video, for `paint.js` |
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |

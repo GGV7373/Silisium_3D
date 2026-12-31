@@ -940,6 +940,50 @@
       check(kept[0].who?.age == 70 && kept[0].act?.k == "walk" && kept.every((o, i) => JSON.stringify(o.limb) == JSON.stringify(S.o[i].limb)), "a saved person is not a person any more");
       showTime(false);
       F.remove();
+      // the People tab: the person alone, and the scene as it was
+      {
+        const [was, lay, view] = [S.o, layout, JSON.stringify(S.cam)],
+          kid = person(PEOPLE.Boy, newG(), "Boy"),
+          box = O("box", [4, 1, 0], [1, 1, 1], "Gold");
+        S.o = [box, ...person(PEOPLE.Woman, newG(), "Woman")];
+        const [, she] = S.o;
+        for (const o of kid) o.g = she.g + 1;
+        S.o.push(...kid);
+        toLayer(S.o);
+        sel = box.id;
+        settle();
+        showPeople(true);
+        check(inView().length && inView().every((o) => o.g == she.g) && sel == she.id, "the People tab does not show one person alone");
+        check(!document.querySelector('[data-p="people"]').hidden && $("tabs").hidden && $("bar").hidden, "the People tab does not open");
+        const field = (name) => [...$("fpeople").querySelectorAll(".f")].find((q) => q.textContent.startsWith(name)).querySelector("select"),
+          choose = (name, v) => {
+            const i = field(name);
+            i.value = v;
+            i.onchange();
+          };
+        choose("Top", "tee");
+        commit();
+        check(she.who.top == "tee", "the clothes do not change in the People tab");
+        step(un, re);
+        check(S.o.find((o) => o.id == she.id).who.top != "tee" && studio.g == she.g, "undo does not work in the People tab");
+        eye().yaw += 40;
+        choose("Person", kid[0].id);
+        check(inView().every((o) => o.g == kid[0].g) && cur().g == kid[0].g, "the other person is not shown");
+        select(null);
+        check(cur()?.g == kid[0].g, "a click beside the person lets go of them");
+        dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+        check(S.o.some((o) => o.id == kid[0].id), "Delete takes away a person who is edited");
+        check(JSON.parse(sceneText()).S.o.length == S.o.length && JSON.stringify(JSON.parse(sceneText()).S.cam) == view, "the camera of the People tab is saved");
+        showPeople(false);
+        check(!studio && layout == lay && JSON.stringify(S.cam) == view && inView().length == S.o.length && !$("tabs").hidden, "the scene is not as it was");
+        S.o = [box];
+        showPeople(true);
+        check(/nobody/.test($("fpeople").textContent) && !inView().length, "an empty People tab is wrong");
+        showPeople(false);
+        S.o = was;
+        sel = was[0].id;
+        settle();
+      }
     }
     // a video where a shape moves with the camera
     two();
