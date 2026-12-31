@@ -246,7 +246,7 @@ async function encoder(width, height, fail) {
     async end() {
       await enc.flush();
       enc.close();
-      return new Blob(webm(frames, width, height, conf.codec), { type: "video/webm" });
+      return new Blob(webm(frames, width, height, conf.codec), { type: `video/webm; codecs="${conf.codec}"` });
     },
     stop() {
       if (enc.state != "closed") enc.close();

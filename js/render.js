@@ -2,6 +2,31 @@
 // ---------- render ----------
 let pic = null, // canvas with the finished image, or a finished video
   movie = null; // the video being made
+// The address of a finished video. WebKitGTK, which the program uses on Linux, stops in the middle of a video that comes
+// from a blob, so there it gets the video piece by piece
+function videoURL(b) {
+  if (!APP || !/Linux/.test(navigator.userAgent) || !window.MediaSource?.isTypeSupported(b.type)) return URL.createObjectURL(b);
+  const m = new MediaSource();
+  const fill = async () => {
+    try {
+      const to = m.addSourceBuffer(b.type);
+      for (let i = 0; i < b.size; i += 4e6) {
+        const d = await b.slice(i, i + 4e6).arrayBuffer();
+        await new Promise((ok, no) => {
+          to.onupdateend = ok;
+          to.onerror = no;
+          to.appendBuffer(d);
+        });
+      }
+    } catch {
+      // closed if somebody went back to the scene
+      if (m.readyState == "open") say("The video is too large to play all of it here. Save video keeps everything.");
+    }
+    if (m.readyState == "open") m.endOfStream();
+  };
+  m.addEventListener("sourceopen", fill, { once: true });
+  return URL.createObjectURL(m);
+}
 function stopRender(why) {
   job++;
   stopCrew();
@@ -190,7 +215,7 @@ async function render(film, area) {
             pic = b;
             done(
               el("video", { controls: true, loop: true, muted: true, autoplay: true }),
-              URL.createObjectURL(b),
+              videoURL(b),
             );
           },
           (e) => {
