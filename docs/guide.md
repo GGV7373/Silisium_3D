@@ -496,6 +496,11 @@ imported before textures were supported must be imported again.
 
 If a shape is selected, **Own file** puts an image on that shape.
 
+### Let an AI make a scene
+
+Ask Claude to read a page about Silisium 3D and make a scene file. Then you open the file, change what you like and render it. See
+[Scenes with an AI](ai.md).
+
 ### Projects
 
 The app starts with a window where you choose a project. A project is a folder with your scenes in `scenes` and your models in

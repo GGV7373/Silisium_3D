@@ -109,6 +109,7 @@ You can read it all [on the website](https://ggv7373.github.io/Silisium_3D/docs.
 - [User guide](docs/guide.md): everything you can do, from your first picture to shortcuts, exact control and
   fixes for common problems
 - [Make clothes](docs/clothes.md) for the people in the app
+- [Scenes with an AI](docs/ai.md)
 - [Speed test](docs/speed-test.md): JavaScript against Rust
 - [Developer guide](docs/developers.md): add your own materials, objects and effects,
   how the code works, and the scene file format
@@ -117,6 +118,7 @@ You can read it all [on the website](https://ggv7373.github.io/Silisium_3D/docs.
 
 This is the whole program. The website has less.
 
+- **Make a scene with an AI**: [ask Claude for a scene file](docs/ai.md), open it, and render it
 - Shapes, ready-made objects such as columns and temples, and your own 3D
   models
 - Top, side, front and 3D views, with snapping, aiming, grouping and undo

@@ -43,10 +43,10 @@ function piecesOf(B, pose) {
   });
 }
 // a new person on the middle of the floor
-function person(who, g, name) {
+function person(who, g, name, pose = "Stand") {
   const w = { ...WHO(), ...who },
     B = bodyOf(w),
-    a = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf(POSES.Stand) });
+    a = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf(POSES[pose]) });
   for (const o of a) Object.assign(o, { g, gn: name });
   a[0].who = w;
   return a;
