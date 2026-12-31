@@ -300,7 +300,9 @@ async function update() {
   $("newhow").textContent = "Downloading the new version …";
   try {
     const file = await APP.invoke("update");
-    $("newhow").textContent = "Press Install in the window that opened, and then start Silisium 3D again. If no window opened, run this in a terminal: flatpak install " + file;
+    $("newhow").textContent = "Press Install in the window that opened, and then start Silisium 3D again. If no window opened, run this in a terminal: flatpak install " + file +
+      // an installation from before the releases were signed never checks them, and then Flatpak refuses to look for new ones
+      ". Did you first install version 1.3.2 or older? Then remove Silisium 3D once before you press Install, and keep its data. After that, your software center finds new versions by itself.";
   } catch (e) {
     $("newhow").textContent = "It was not updated. " + e;
     $("newget").hidden = false;
