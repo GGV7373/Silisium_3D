@@ -511,7 +511,7 @@ Ideas for what to build are in [TODO.md](../TODO.md).
 ## Scene files
 
 A saved scene is a JSON file, so you can write or generate one yourself. `clean()` fills
-in everything you leave out. The short names that an AI can use, such as `"w": "Meadow"`, are in [Scenes with an AI](ai.md), and
+in everything you leave out. The short names that an AI can use, such as `"w": "Meadow"`, are in [the instructions for it](ai.md), and
 `easy()` in `js/ai.js` makes ordinary shapes of them. If you add a material, object, effect or anything else with a name, add it
 there too. `browser.test.js` finds what is missing. This is a complete file:
 

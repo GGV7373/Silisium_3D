@@ -26,5 +26,5 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [ ] **Make a better renderer that is faster and has more settings** (large) 
 
 ## Mabye later, if there is time
-- [ ] **Let an AI help with more**: models, textures and animations. It can make scenes already, see [the guide](docs/ai.md) (large)
+- [ ] **Simple way for an AI to help you** with making models, textures, animations and scenes (large)
 - [ ] **Make use of folders and projects** in the app, for organizing models, textures, animations and scenes that you make you self (medium)

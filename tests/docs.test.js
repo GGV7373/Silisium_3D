@@ -11,7 +11,8 @@ const files = fs.readdirSync(path.join(root, "docs")).filter((f) => f.endsWith("
   shown = read("docs.html").match(/PAGES = \{(.*?)\}/s)[1],
   heads = {};
 for (const f of files) {
-  assert(new RegExp(`\\b${f.slice(0, -3)}"?:`).test(shown), `${f} is not in PAGES in docs.html`);
+  // ai.md is only for an AI, which reads the file itself
+  assert(f == "ai.md" || new RegExp(`\\b${f.slice(0, -3)}"?:`).test(shown), `${f} is not in PAGES in docs.html`);
   heads[f] = markdown(read("docs/" + f)).heads.map((h) => h.id);
 }
 for (const f of files) {
