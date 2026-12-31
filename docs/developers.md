@@ -65,6 +65,10 @@ The Flatpak is made from the `flatpak` folder by `.github/workflows/flatpak.yml`
 installs it and runs that test. Push a tag such
 as `v1.1` to publish it as a release. The download link in the README always gives the newest one.
 
+Flatpak and Discover look for new versions at `https://ggv7373.github.io/Silisium_3D/flatpak`. `pages.yml` puts the
+newest release there with `flatpak/repo.sh`, which signs it with the secret `FLATPAK_KEY`, a GPG key without a password.
+**Keep a copy of that key.** With another key, everybody must remove the program and install it again.
+
 ## Add your own content
 
 Each of these is one entry in a list, and gets its own button. Run
