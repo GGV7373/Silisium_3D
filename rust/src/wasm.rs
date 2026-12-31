@@ -9,7 +9,7 @@ use crate::{
     figure::{Boxed, NAMES},
     glb::Glb,
     land::{Land, Lands},
-    melt,
+    melt, paint,
     people::{Body, People, Stand, Who},
     post, prepare::{self, Around, Tree},
     scatter,
@@ -25,6 +25,7 @@ enum List {
     F64(Vec<f64>),
     F32(Vec<f32>),
     I32(Vec<i32>),
+    U32(Vec<u32>),
     I16(Vec<i16>),
     I8(Vec<i8>),
     U8(Vec<u8>),
@@ -46,7 +47,7 @@ macro_rules! lists {
         }
     };
 }
-lists!(F64 f64, F32 f32, I32 i32, I16 i16, I8 i8, U8 u8);
+lists!(F64 f64, F32 f32, I32 i32, U32 u32, I16 i16, I8 i8, U8 u8);
 
 #[derive(Default)]
 struct State {
@@ -134,6 +135,16 @@ extern "C" fn cut(most: f64) -> *const [usize; 2] {
     let s = state();
     let [b, a] = [0, 1].map(|_| s.store.list());
     s.give(cut::cut(&a, &b, most).map(List::from))
+}
+/// The corners of a shape for cut(), see cornersOf() in cut.js
+#[unsafe(no_mangle)]
+extern "C" fn corners() -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    let uv = s.store.list::<f32>();
+    let p = s.store.list::<f64>();
+    let c = cut::corners(&p, &uv, &std::array::from_fn(|i| v[i]), [v[9], v[10], v[11]], [v[12], v[13], v[14]]);
+    s.give([c.into_flattened().into()])
 }
 #[unsafe(no_mangle)]
 extern "C" fn fewer(goal: usize) -> *const [usize; 2] {
@@ -316,6 +327,27 @@ extern "C" fn nm_unpack() -> *const [usize; 2] {
     let s = state();
     let px = s.store.list();
     s.give([detail::unpack(&px).into()])
+}
+// ---------- paint, see js/paint.js ----------
+#[unsafe(no_mangle)]
+extern "C" fn pack_cells() -> *const [usize; 2] {
+    let s = state();
+    let w = s.store.list();
+    s.give([paint::pack(&w).into()])
+}
+/// The list is empty if something is wrong
+#[unsafe(no_mangle)]
+extern "C" fn unpack_cells(cells: usize) -> *const [usize; 2] {
+    let s = state();
+    let a = s.store.list();
+    s.give([paint::unpack(&a, cells).unwrap_or_default().into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn mix_cells(t: u32) -> *const [usize; 2] {
+    let s = state();
+    let [b, mut a] = [0, 1].map(|_| s.store.list());
+    paint::mix(&mut a, &b, t);
+    s.give([a.into()])
 }
 fn tree_lists(t: Tree) -> [List; 3] {
     [t.id.into(), t.bb.into(), t.nd.into()]

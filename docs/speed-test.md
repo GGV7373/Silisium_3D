@@ -127,6 +127,7 @@ computer. Higher is better in the last column.
 | ------------------------------------------- | ---------- | ------- | ------------ |
 | Another pose of a GLB model, 240,000 triangles | 311 ms  | 54 ms   | 5.7          |
 | Scatter 400 copies on a hill                | 6.2 ms     | 1.3 ms  | 4.9          |
+| Corners for cutting, 15,000 triangles       | 3.0 ms     | 0.6 ms  | 5.2          |
 | 3D text                                     | 5.3 ms     | 1.4 ms  | 3.7          |
 | All effects                                 | 86.8 ms    | 23.9 ms | 3.6          |
 | Import OBJ, 80,000 triangles                | 116 ms     | 39 ms   | 3.0          |
@@ -134,10 +135,13 @@ computer. Higher is better in the last column.
 | A new person                                | 159.5 ms   | 64.5 ms | 2.5          |
 | Put on a shirt                              | 106.8 ms   | 45.4 ms | 2.4          |
 | Shapes, bent and twisted                    | 100.5 ms   | 52.9 ms | 1.9          |
+| Paint that changes in a video, each frame   | 9.8 ms     | 4.4 ms  | 2.2          |
+| Pack the paint after a stroke               | 2.1 ms     | 1.3 ms  | 1.7          |
 | A simpler model                             | 4.0 ms     | 2.2 ms  | 1.8          |
 | A new pose for a person                     | 12.7 ms    | 8.1 ms  | 1.6          |
 | All kinds of terrain                        | 25.9 ms    | 21.6 ms | 1.2          |
 | Import STL, 100,000 triangles               | 3.9 ms     | 3.4 ms  | 1.1          |
+| Unpack paint                                | 1.1 ms     | 1.2 ms  | 0.9          |
 | A model of 19,800 triangles made ready      | 19.1 ms    | 18.5 ms | 1.0          |
 | A normal map                                | 457 ms     | 455 ms  | 1.0          |
 

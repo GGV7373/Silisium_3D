@@ -25,6 +25,8 @@ pub mod library;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod melt;
 mod mesh;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod paint;
 pub mod people;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod post;

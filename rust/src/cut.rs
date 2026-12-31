@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 const NEAR: f64 = 1e-6;
 /// x, y, z and the place in the picture
-type Corner = [f64; 5];
+pub type Corner = [f64; 5];
 /// A direction and a distance
 type Plane = [f64; 4];
 #[derive(Clone)]
@@ -24,6 +24,15 @@ fn cross(a: V3, b: V3) -> V3 {
 }
 fn len(a: V3) -> f64 {
     dot(&a, &a).sqrt()
+}
+/// Corners as they are seen from another shape: how they are turned, where they are and how large
+pub fn corners(p: &[f64], uv: &[f32], turned: &[f64; 9], at: V3, size: V3) -> Vec<Corner> {
+    let on = |i: usize| uv.get(i).map_or(0.0, |v| *v as f64);
+    let one = |(i, q): (usize, &[f64; 3])| {
+        let v = crate::turn(turned, [0, 1, 2].map(|k| q[k] * size[k]));
+        [at[0] + v[0], at[1] + v[1], at[2] + v[2], on(i * 2), on(i * 2 + 1)]
+    };
+    p.as_chunks().0.iter().enumerate().map(one).collect()
 }
 /// The plane of a triangle, or nothing if it has no size
 fn plane(a: &[f64], b: &[f64], c: &[f64]) -> Option<Plane> {

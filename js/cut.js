@@ -25,21 +25,17 @@ function cornersOf(o, eye) {
     uv = o.type == "mesh" && D.uv,
     E = flip3(rotOf(eye)),
     M = mul3(E, rotOf(o)),
-    at = turn3(E, o.p.map((v, i) => v - eye.p[i])),
-    out = [];
-  for (let i = 0; i < P.length; i += 3) {
-    const [x, y, z] = [0, 1, 2].map((k) => P[i + k] * o.s[k]);
-    for (let k = 0; k < 3; k++) out.push(at[k] + M[k * 3] * x + M[k * 3 + 1] * y + M[k * 3 + 2] * z);
-    out.push(uv ? uv[(i / 3) * 2] : 0, uv ? uv[(i / 3) * 2 + 1] : 0);
-  }
-  return out;
+    at = turn3(E, o.p.map((v, i) => v - eye.p[i]));
+  return askRust("corners", [F64], [F64.from(P), Float32Array.from(uv || []), [...M, ...at, ...o.s]])[0];
 }
 // Shape o with holes where the shapes in `by` are. Gives a new shape, null if nothing is
 // left, or o itself if they do not meet.
 function cutShape(o, by) {
   const all = [o, ...by].map((q) => cornersOf(q, o)),
     uv = o.type == "mesh" && MESH[o.mesh].uv,
-    lists = [all.flat(), all.map((a) => a.length / 15)].map((a) => Float64Array.from(a)),
+    sum = new F64(all.reduce((n, a) => n + a.length, 0));
+  all.reduce((n, a) => (sum.set(a, n), n + a.length), 0);
+  const lists = [sum, all.map((a) => a.length / 15)],
     [v, at, [done, many]] = askRust("cut", [Float64Array, Float64Array, Float64Array], lists, MAX_CUT);
   if (many) throw Error("There are too many triangles to cut, " + many.toLocaleString("en") + ". The limit is " + MAX_CUT.toLocaleString("en") + ", so simplify the model first.");
   if (!done) return o;

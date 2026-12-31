@@ -52,7 +52,7 @@ cannot send, and it does not work when `demo.html` is opened from a folder.
    models up to 5,000,000 triangles with a smaller copy for the website, a timeline, pictures up to 13,504 pixels, and rendering from the terminal with a hidden
    window. Left: the queue, MP4 and single pictures
 6. **Done: the calculations on the page.** Effects, terrain, shapes, people and clothes, scatter, 3D text, simpler models,
-   import, the slow parts of `comp()`, and the filters on the finished picture. They are [up to 5.7 times faster](speed-test.md#the-calculations-on-the-page)
+   import, paint, the slow parts of `comp()`, and the filters on the finished picture. They are [up to 5.7 times faster](speed-test.md#the-calculations-on-the-page)
 7. **Rendering from the terminal without a desktop.** `comp()` itself is still JavaScript, and calls Rust for the slow
    parts. The materials, objects and worlds are ready: `library.rs` reads them from `data/library.json`
 
