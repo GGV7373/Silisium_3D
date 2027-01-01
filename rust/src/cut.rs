@@ -6,7 +6,7 @@ const NEAR: f64 = 1e-6;
 /// x, y, z and the place in the picture
 pub type Corner = [f64; 5];
 /// A direction and a distance
-type Plane = [f64; 4];
+pub type Plane = [f64; 4];
 #[derive(Clone)]
 struct Face {
     p: Vec<Corner>,
@@ -19,7 +19,7 @@ fn sub(a: &[f64], b: &[f64]) -> V3 {
 fn dot(a: &[f64], b: &[f64]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
-fn cross(a: V3, b: V3) -> V3 {
+pub fn cross(a: V3, b: V3) -> V3 {
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 }
 fn len(a: V3) -> f64 {
@@ -35,7 +35,7 @@ pub fn corners(p: &[f64], uv: &[f32], turned: &[f64; 9], at: V3, size: V3) -> Ve
     p.as_chunks().0.iter().enumerate().map(one).collect()
 }
 /// The plane of a triangle, or nothing if it has no size
-fn plane(a: &[f64], b: &[f64], c: &[f64]) -> Option<Plane> {
+pub fn plane(a: &[f64], b: &[f64], c: &[f64]) -> Option<Plane> {
     let n = cross(sub(b, a), sub(c, a));
     let l = len(n);
     (l > 1e-14).then(|| [n[0] / l, n[1] / l, n[2] / l, dot(&n, a) / l])

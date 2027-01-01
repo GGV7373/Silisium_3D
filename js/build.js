@@ -25,6 +25,7 @@ const BUILT = {
   dome: { set: () => 0, numbers: () => [] },
   rbox: { set: (o) => o.edge ?? EDGE_W, numbers: (e) => [e] },
   turn: { set: (o) => o.turn || TURN(), numbers: (t) => [t.smooth ? 1 : 0, ...t.p.flat()] },
+  rope: { set: (o) => ropeSet(o), numbers: (t) => [t.r, t.lay ? 1 : 0, ...t.l] },
 };
 // Makes an outline fill its box again after a change, and gives the shape o the size and
 // place that keep it looking the same.
@@ -73,7 +74,7 @@ function shapeLines(o, own) {
 }
 const MAX_BEND = 10000; // triangles in a model that can be bent, so the sliders stay quick
 const canBend = (o) =>
-  o.type != "fx" && o.type != "scat" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
+  o.type != "fx" && o.type != "scat" && o.type != "rope" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
 const isBent = (o) => !!(o.twist || o.curve) && canBend(o);
 // ponytail: only the 200 models used last are kept. A scene with more different bent
 // shapes than that makes them all again at every change, so raise it if that is slow.
@@ -102,12 +103,52 @@ function made(o) {
     const M = o.type == "mesh" ? MESH[o.mesh] : null,
       skin = M ? M.skin : null,
       [tris, out] = M ? [F64.from(M.P)] : B?.tris?.(set) || [];
-    D = shapeFrom(askShape("shape", SHAPE_LISTS, o, rx, rz, tris, out, bent && skin ? F64.from(skin.uv) : null), [rx, 1, rz], skin);
+    const lists = askShape("shape", [...SHAPE_LISTS, Int32Array], o, rx, rz, tris, out, bent && skin ? F64.from(skin.uv) : null);
+    D = shapeFrom(lists, [rx, 1, rz], skin);
+    D.from = lists.at(-1);
     if (M) D.L = edgeLines(D.P, D.edges);
   }
   MADE.set(key, D);
   if (MADE.size > 200) MADE.delete(MADE.keys().next().value);
   return D;
+}
+// ---------- surfaces ----------
+// A model can have faces with surfaces of their own. The faces know their number: 0 is `mat`, and 1 is the first in `mats`
+const SURFACES = new WeakMap(); // the numbers of each face, by the list of faces
+function surfacesIn(faces) {
+  let a = SURFACES.get(faces);
+  if (!a) SURFACES.set(faces, (a = askRust("face_surfaces", [Int32Array], [faces])[0]));
+  return a;
+}
+const matAt = (o, m) => (m && o.mats?.[m - 1]) || o.mat;
+// the numbers that shape o uses, or null if all of it is the same
+function surfacesOn(o) {
+  const q = o.type == "mesh" && o.mats && MESH[o.mesh]?.faces,
+    a = q && new Set(surfacesIn(q));
+  return a && (a.size > 1 || !a.has(0)) ? [...a].sort((a, b) => a - b) : null;
+}
+// the parts of a model, by number. They go away with the model
+const SPLIT = new WeakMap();
+// Shape o as the shapes that draw it, one for each surface
+function surfacesOf(o) {
+  const all = surfacesOn(o),
+    M = all && MESH[o.mesh],
+    D = all && (made(o) || M);
+  if (!all) return [o];
+  if (!SPLIT.has(D)) SPLIT.set(D, new Map());
+  const parts = SPLIT.get(D);
+  return all.map((m) => {
+    let flesh = parts.get(m);
+    if (!flesh) {
+      const lists = askRust("face_part", [...MESH_LISTS, Int16Array, Float32Array], [D.I, D.N, D.uv || new Float32Array(0), M.faces, D.from || new Int32Array(0)], m, D.k, ...D.dim),
+        [P, N, id2, bb, nd, edges, I, uv] = lists;
+      flesh = { dim: D.dim, n: I.length / 9, k: D.k, I, P, N, L: [], id2, bb, nd, edges, skin: null, uv: D.uv && uv, pic: D.pic, r: D.r };
+      parts.set(m, flesh);
+    }
+    // how far it reaches, as comp.rs counts it
+    const r = flesh.r || Math.hypot(...o.s) / o.s[1];
+    return { ...o, type: "flesh", flesh: r == flesh.r ? flesh : Object.assign(flesh, { r }), mat: matAt(o, m) };
+  });
 }
 // ---------- copies ----------
 // the shapes n as a list of groups and single shapes
@@ -123,6 +164,8 @@ function flipMesh(k) {
     [I, u] = lists.slice(6);
   keepMesh(id, lists, I, M.dim, s && { ...s, t: null, ...uvOf(new Uint8Array(u.buffer), s.k) });
   if (M.nm) MESH[id].nm = nmFlip(M.nm, M.n);
+  if (M.faces) [MESH[id].faces] = askRust("face_flip", [Uint32Array], [M.faces]);
+  lightFaces(MESH[id]);
   MESH[id].flip = k;
   return (M.flip = id);
 }
@@ -147,6 +190,10 @@ function mirrored(n, k, at) {
       o.limb.j[0] *= -1;
     }
     if (o.melt) o.melt.of = mirrored(o.melt.of, 0, 0);
+    if (o.rope) {
+      if (o.rope.line) o.rope.line = o.rope.line.map((v, i) => (i % 3 ? v : -v));
+      for (const e of [o.rope.a, o.rope.b]) if (e.on && !n.some((q) => q.id == e.on && q.type == "rope")) e.at[0] *= -1;
+    }
     delete o.glb; // the file has it the other way around
     return o;
   });

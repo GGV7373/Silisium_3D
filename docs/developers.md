@@ -19,6 +19,7 @@ Most tests only need [Node.js](https://nodejs.org). GitHub uses version 24.
 node tests/data.test.js
 node tests/glb.test.js
 node tests/workers.test.js
+node tests/rope.test.js
 node tests/browser.test.js
 node tests/docs.test.js
 cargo test --manifest-path rust/Cargo.toml
@@ -31,6 +32,7 @@ The last one needs [Rust](https://rustup.rs).
 | `data.test.js`    | Every sky, world, material, object, effect and scene is filled in correctly |
 | `glb.test.js`     | GLB and OBJ import: colors, textures, glow, poses, placement and error messages           |
 | `workers.test.js` | Workers draw the same pixels as the page. Also copies, terrain kinds, melted shapes, normal maps, lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, lens flare, star glints, bullet holes, neon flicker, retro filters the camera flight and motion blur |
+| `rope.test.js`    | Tying ropes, what hangs from them, dragging, undo, files and videos |
 | `browser.test.js` | The preview looks like the ray tracer: every pattern, bump, floor and shape type. Also the buttons, mouse, keyboard, sliders and a render |
 | `docs.test.js`    | The website can show every page in `docs/`, and the links in them lead somewhere |
 | `cargo test`      | The Rust code by itself. Also that everybody under 18 wears the suit and has the body of a child |
@@ -266,15 +268,16 @@ pages opened from a folder.
 | `effects.js`    | The names, icons and colors of the particle effects. `effects.rs` makes the particles |
 | `scenes.js`     | Gives the lists in the library their names, builds the objects and scenes from `models/`, and has the scene `S` and the image settings `OUT` |
 | `mesh.js`       | Models, and reading OBJ and STL files with `tris.rs` |
-| `glb.js`        | Reading GLB files with `glb.rs`, and their pictures |
+| `glb.js`        | Reading GLB files with `glb.rs`, and their pictures. Saving GLB and OBJ files with `save.rs` |
 | `pose.js`       | The window that asks which pose to import                            |
-| `comp.js`       | Prepares the scene for drawing with `comp()`, aiming and the camera. `prepare.rs` does the slow parts |
+| `comp.js`       | `comp()` prepares the scene for drawing: it gathers the pictures and models, and `comp.rs` does the rest. Also aiming and the camera |
 | `land.js`       | Terrain: the names and colors of the kinds, and painting on top of them. `land.rs` makes the shape |
 | `melt.js`       | Shapes that flow over in each other                                  |
 | `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
 | `scatter.js`    | Many copies as one object. `scatter.rs` finds where they stand |
 | `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
-| `cut.js`        | Cutting shapes with each other, and models with fewer triangles      |
+| `edit.js`       | Selecting and moving points, edges and faces of one shape            |
+| `cut.js`        | Cutting shapes with each other, faces with shared points, and models with fewer triangles |
 | `detail.js`     | Simpler models far away, and normal maps, through `detail.rs` |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
@@ -284,18 +287,19 @@ pages opened from a folder.
 | `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
-| `ai.js`         | `easy()`, which understands the short names an AI writes in a scene file |
+| `ai.js`         | `easy()`, which understands the short names, models, drawings, movements, poses and clothes an AI writes in a scene file. Poses in words are `WORDED` in `moves.js`. `written.rs` makes the models |
 | `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
-| `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change between moments, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
+| `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change on the way, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
 | `people.js`     | Who a person is, `who`. `people.rs` gives the body from `body.js` for that age and size, `bodyOf()` makes the pieces, and `limb` joins them |
 | `figure.js`     | Draws people, through `figure.rs`. Start at `smoothPeople()` |
 | `moves.js`      | Poses, and movements such as walking. `ACTS` has the ready ones, and `shapesAt()` in `film.js` uses them |
 | `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
 | `studio.js`     | The People tab: one person of the scene alone. The views use `eye()` and `sight()` for the camera and world, so the scene keeps its own |
-| `timeline.js`   | The timeline. A moment is a saved camera, and only the program has the button for it |
+| `timeline.js`   | The timeline: a row of keys for the camera and for each thing that moves. Only the program has the button for it |
 | `program.js`    | What only the program does: drawing on all cores, files and `--render` |
 | `render.js`     | The Render button, and what is done to the finished picture through `post.rs`: bloom, lens flare, star glints, looks, retro filters, colors |
-| `film.js`       | The camera flight, and making the video file                         |
+| `film.js`       | Animations: asking `film.rs` where everything is at a second, playing it, making the video file, and `newFilm()` for older scenes |
+| `rope.js`       | Ropes and strings: the buttons and the panel, and gathering the shapes for `tied.rs`. They are made in the program only, and shown on the website too |
 | `history.js`    | Undo, saving in the browser and the selection                        |
 | `panel.js`      | The tabs and the image settings                                      |
 | `brush.js`      | Painting terrain, and where copies stand                             |
@@ -342,7 +346,7 @@ used right away.
 `render()` hands out strips of the picture to the workers, then adds bloom, star glints, lens flare,
 the look and the retro filter, then limits the colors. If workers fail, `crewRender()` draws the rest on the page itself.
 
-For a video, `render(true)` does the same with one camera for each frame, from `flight()`. The
+For a video, `render([from, to])` does the same with one camera for each frame between those seconds, from `flight()`. The
 workers see the frames as one tall picture, so no core has to wait between them. Finished frames
 go to the browser's `VideoEncoder` in order, and `webm()` puts the result in a file. With motion blur, `filmShots()` gives each camera a `to`,
 and `look()` in `camera.rs` spreads its rays between the two.
@@ -359,6 +363,24 @@ special. Only the settings are saved, and the last 200 models are kept in `MADE`
 Terrain with a kind has a model of its own from `land.rs`. All terrain has the same triangles, so
 the tree is made once and only the boxes in it change. That takes a few milliseconds, which is
 quick enough to paint on.
+
+### Animations
+
+`S.film` has the length in seconds and the keys of the camera, and a shape has keys in `at` and `hue`, all by their second. Nothing has to do with the saved
+cameras. `shapesAt(n, s)` gives the shapes at second `s`: `film.rs` works out the places, `huesAt()` the colors, `actedAt()` movements such as walking, and
+`ropesAt()` what hangs. In the timeline, `record()` is called by `commit()` and gives a key to what was changed.
+
+Scenes from before had a saved camera for each step, with `at` by the number of the camera. `newFilm()` changes them when they are opened, so they
+play as before.
+
+### Ropes
+
+`tidyRopes()` lets ropes and what hangs from them come to rest after a change. `commit()` and `touch()` call it. `rope.ok` is a stamp of
+everything that decides how they hang, so nothing is worked out again, and undo and opening a file change nothing. What is being
+dragged is held still. In a video, `ropesAt()` works out the whole film once, from the pose at rest in `hung`, and keeps it in `HUNG_FILMS`.
+
+`tied.rs` finds the ends of the ropes and puts everything where it should be, and `rope.rs` has the physics. There a rope is a chain of points and what hangs is a stiff body. Each step is an implicit one, solved with Newton's method for
+everything at once. Simpler ways shake when a thin string holds a heavy thing. Ropes do not hit other shapes, only the floor.
 
 ### Scatter
 
@@ -380,6 +402,32 @@ copies would move when something is hidden.
 more than a third of a pixel. `simplify()` makes a normal map with `nmBake()` before it drops the old
 model. Each triangle has its own part of the picture, found from its number, so it needs no texture
 coordinates.
+
+### Faces with shared points
+
+Models are loose triangles. To change one by hand, `facesOf()` in `cut.js` gives its faces, where a point is one thing that
+all the faces around it share. For other shapes `faces.rs` finds them: flat parts become one face, and the other triangles
+become squares two and two where that looks right. `wearFaces()` makes the shape a model with the faces you give it.
+Such a model keeps them in `faces`, one list that only Rust reads, see `Faces::pack()`. A model never changes, so make a new
+one for each change, and undo works as usual. The limit is 50,000 triangles.
+
+`edit.js` has the mouse, the drawing and the buttons for changing them, and `edit.rs` finds what is under the pointer and
+moves the points. While something is dragged, each step starts from how the shape was when the button was pressed.
+
+`Faces::e` has the edges that are chosen to be sharp or soft. `facing()` tells how the corners there face, and `lightFaces()` gives that
+to a model. A tool that gives points other numbers, or divides edges, must take `e` along.
+
+With a mirror, `Move` in `edit.rs` moves both sides. Tools get both sides of the selection from `withTwins()`, or go through `both()` in
+`tools.rs` if they make one thing of all they get, such as Bridge.
+
+Each face has a number for its surface: 0 is `mat` of the shape, and the others are in its list `mats`. The tools keep the number
+of a face and give it to the new faces beside it. To draw such a shape, `surfacesOf()` in `build.js` makes one shape of each surface, with
+the light of the whole model, and `comp()` gets those.
+
+The knife and the brushes are in `HANDS` in `edit.js`. While one is on, the mouse uses it instead of selecting.
+
+A new tool is a function in `tools.rs`, one in `wasm.rs` that `askRust()` can call, and an entry beside `EXTRUDE` and `LOOP` in
+`edit.js`. `useTool()` does the rest: the undo step, the selection, and doing it again when a setting changes.
 
 ### Textures on models
 
@@ -426,13 +474,17 @@ keep a copy of their own, since the body and the file stay in it.
 | File         | What it does                                                               |
 | ------------ | -------------------------------------------------------------------------- |
 | `lib.rs`     | Short math names and what the other files share                            |
-| `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
+| `scene.rs`   | The scene as the ray tracer has it. Writes it for `sceneFromRust()` and reads it from `sceneToRust()`, both in `rust.js`, and finds shapes in its tree |
 | `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
 | `post.rs`    | Bloom, lens flare, star glints, looks, retro filters and fewer colors, on the finished picture |
-| `prepare.rs` | The slow parts of `comp()`: the tree over the shapes, the colors of the sky and the mountains |
+| `comp.rs`    | `comp()`: makes shapes, materials, logos, lamps, effects and the world ready, from the numbers that `tell()` in `comp.js` writes |
+| `prepare.rs` | The slow parts of that: the tree over the shapes, the colors of the sky and the mountains |
 | `effects.rs` | The particles of each effect                                               |
 | `land.rs`    | The kinds of terrain                                                       |
 | `shapes.rs`  | Shapes as triangles, bend and twist                                        |
+| `film.rs`    | Where the camera and shapes are between their keys                         |
+| `tied.rs`    | The ends of ropes, the stamp, and where all is after the physics           |
+| `rope.rs`    | The physics of ropes and what hangs from them, and how a rope looks        |
 | `scatter.rs` | Where the copies of a scatter stand                                        |
 | `text.rs`    | Finds the edges of drawn letters and makes a model of them                 |
 | `detail.rs`  | Simpler models, and baking and packing normal maps                         |
@@ -441,9 +493,17 @@ keep a copy of their own, since the body and the file stay in it.
 | `clothes.rs` | Fits clothes to a body and ties them to it                                 |
 | `tris.rs`    | Triangles from a file, sorted into parts, and reading OBJ and STL          |
 | `glb.rs`     | Reads GLB files, with poses, bones and shape keys                          |
+| `save.rs`    | Writes GLB and OBJ files for other programs                                |
 | `paint.rs`   | Packs the cells of paint, and mixes two paintings in a video, for `paint.js` |
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
+| `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
+| `edit.rs`    | Selecting points, edges and faces in a view or beside others, and moving them, for `edit.js` |
+| `bevel.rs`   | Cutting off edges, straight or round, for `edit.js` |
+| `written.rs` | Models that an AI wrote as points and faces. Turns faces that look the wrong way |
+| `knife.rs`   | Cutting faces along a line in the picture, for `edit.js` |
+| `sculpt.rs`  | Raising, lowering and evening out a model with a brush, for `edit.js` |
+| `tools.rs`   | Tools that give a model more faces, such as Extrude, Inset, Loop cut, Bridge, Divide and Smooth, filling holes and joining points, for `edit.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |
@@ -489,8 +549,8 @@ change in `rust/src/` must usually also be changed in `webgl.js`.** New names al
 | A floor               | `FL`, `FLOOR0`, `floor()` in `trace.rs`, and in `webgl.js` both `flo()` and `FI`                 |
 | A shape type          | `TY`, `loc()` in `trace.rs`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
 | A particle kind       | The constants in `effects.js`, `haze()` in `dust.rs`, and `FP` in `webgl.js` |
-| A world setting       | `W0`, `comp()`, `sceneToRust()`, `scene.rs`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
-| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, `sceneToRust()`, `scene.rs`, and `shapeUI()` or `materialUI()` in `panel.js` |
+| A world setting       | `W0`, `comp.rs`, `scene.rs`, `sceneFromRust()` and `sceneToRust()` in `rust.js`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
+| A shape or material setting | `clean()` in `files.js`, `tell()` in `comp.js` for a shape, `comp.rs`, `scene.rs`, `sceneFromRust()` and `sceneToRust()` in `rust.js`, and `shapeUI()` or `materialUI()` in `panel.js` |
 | An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, `render()`, and `post.rs` if it changes the picture |
 
 Watch out for these:
@@ -537,7 +597,7 @@ there too. `browser.test.js` finds what is missing. This is a complete file:
 
 Only the list `S.o` is required, and it may hold up to 1,000 shapes. In `cam`, `lens` (0 to 1) is
 the background blur and `focus` the distance to what is sharp, where 0 means `dist`. Saved cameras go in
-`S.cams`: up to 20, each like `cam` with a name in `n`. Layers go in `S.layers`: up to 50, each with
+`S.cams`: up to 100, each like `cam` with a name in `n`. An animation is `S.film`: `{ "long": 5, "cam": { "0": …, "5": … } }`, where `cam` can be empty. Layers go in `S.layers`: up to 50, each with
 `id` (1 or more), `n` (name), `off` (`true` if hidden while editing) and `lock` (`true` if its
 shapes cannot be selected). `S.lay` is the id of the
 layer that new shapes go in.
@@ -551,6 +611,8 @@ layer that new shapes go in.
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation), `n` (hills, 0.5 to 12), `k` (a key in `LANDS`), `r` (roughness, 0 to 1) and `h` (what is painted, in base64) |
 | `scat`           | For scatter: `num`, `size`, `vary` (0 to 1), `v` (pattern), `lean`, `on` (the `id` of each shape they stand on, or empty for the floor), `of` (the shapes to copy, with 0, 0, 0 in the middle of their underside) and `mask` (painted, in base64). On the floor, `p` and `s` are the area |
+| `rope`           | For ropes: see the top of `rope.js`. `a` and `b` are the ends, such as `{ "on": 3, "at": [0, 1, 0] }` for the top of the shape with `id` 3. Without `line` it finds out how to hang |
+| `hung`           | What hangs from a rope: `b` is a number that is the same for all its shapes, and `w` its weight in kg |
 | `melt`           | For melted shapes: `of` (the shapes, around the middle), `b` (half the size of the box they fill), `soft` (0 to 1), `fine` (16 to 96) and `own` (small shapes get narrower joints, off in older scenes) |
 | `edge`           | How thick a tube is, or how round the edges of a round box are, 0.02 to 1 |
 | `turn`           | For a turned shape: `p`, up to 24 points `[out, up]` that fill 0 to 1 and -1 to 1, and `smooth` |
@@ -559,15 +621,16 @@ layer that new shapes go in.
 | `lc`, `reach`    | Lamp color, if not that of the shape, and how far it shines, 1 to 200 |
 | `glb`            | The file and pose a model came from. See Poses |
 | `limb`, `who`    | For the pieces of a person, see the top of `people.js` |
-| `at`             | Where it stands at each saved camera, for videos: `{ "0": { p, rx, ry, rz, twist, curve } }` by the number of the camera. A camera can have `gap`, the seconds to the next one |
+| `at`             | Where it is at some seconds of the animation: `{ "0": { p, rx, ry, rz, twist, curve }, "2.5": … }`. `hue` has its colors in the same way |
 | `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`) and `rise` (its height, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address. `logo` is a picture on top: `src`, `on` (`front`, `back`, `right`, `left`, `top` or `bottom`), `size` (0.05 to 3, where 1 fills the shortest way across), `x` and `y` (-1 to 1) and `turn` |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |
 | `clear`          | `true` if haze does not touch it                                     |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation). `own` also has `m` (a key in `MOVES`), `d` (a key in `DOTS`), `t` (tail, 0 to 1), `g` (fall, -1 to 1) and `w` (spread, 0 to 1) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
+| `mats`           | For models: up to 255 more surfaces like `mat`, for faces with a surface of their own. The faces tell which one they use, see `f` below |
 
-Give shapes an `id` if a scatter stands on them.
+Give shapes an `id` if a scatter stands on them or a rope is tied to them.
 
 Beside `S` there can be `OUT`, the render settings, such as `"OUT": { "size": "640x360", "bloom": 1 }`.
 The keys and values are in `OUT` and `OPT` in `scenes.js`. What you leave out gets the standard
@@ -584,6 +647,12 @@ A model with a texture also has `u`, `k` and `t`. `u` is the place in the pictur
 corner, in base64: six 16-bit whole numbers per triangle, where 32767 is `k` times the width or
 height, counted from the top left. `t` is a `data:image/` address, or the id of another model
 in the same file that has the same picture. The shape shows it when `mat.tex` is `"own"`.
+
+A model made from faces with shared points has `f`, in base64. All numbers are 32 bits. First how many points, how many faces, and
+a sum: 1 if there is a picture, 2 if some edges are chosen to be sharp or soft, and 4 if some faces have a surface of their own.
+Then the points, how many corners each face has, the point at each corner, and the places in the picture. With 2 in the sum comes how many
+edges there are, and two numbers for each: its points, where the lowest comes first and is doubled, with 1 more if the edge
+is sharp. With 4 comes the surface of each face: 0 is `mat`, and 1 is the first in `mats`. If `f` does not fit the triangles in `q`, it is left out.
 
 A model with a normal map has `n`: two bytes per pixel in base64, see `nmPack()`.
 

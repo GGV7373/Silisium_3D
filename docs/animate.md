@@ -16,8 +16,8 @@ seven short steps, and about ten minutes.
 The yellow numbers in the pictures match the numbers in the steps. If something goes wrong,
 press **Undo**.
 
-**How it works.** You choose how things look at a few points in time, called *moments*. The app fills in
-everything between them.
+**How it works.** You go to a second, and put things where they should be then. The app fills in
+everything between. Each thing that moves has its own row on the timeline, and so does the camera.
 
 ## 1. Make the scene
 
@@ -31,62 +31,58 @@ First open the **World** tab and press **Sunset**.
 
 The ball now waits on the floor beside the podium. This is how the video starts.
 
-## 2. Add two moments
+## 2. Open the timeline
 
-1. Press **Animate** at the top. The timeline opens under the picture.
-2. Press **Add moment** two times.
+Press **Animate** at the top. The timeline opens under the picture:
 
-![The timeline with two moments](animate/2-moments.png)
+1. The slider chooses which second you see.
+2. **Record changes** is on. What you move now becomes a part of the animation.
 
-The small buttons **1** and **2** over the timeline are your moments: the start and the end. There are 3 seconds
-between them. They look the same for now, so nothing moves yet.
+![The timeline under the picture](animate/2-timeline.png)
+
+Type **3** beside **Length**, so the animation is 3 seconds long.
 
 ## 3. Move the ball
 
-1. Turn on **Record changes**.
-2. Press **2** on the timeline to go to the end.
-3. Select the ball if it is not yellow. Under **Place on**, choose **Podium 1**.
-4. Press **Play**.
+1. Drag the slider all the way to the right, to the end.
+2. Select the ball if it is not yellow. Under **Place on**, choose **Podium 1**.
+3. Press **Play**.
 
-![The ball on the podium at moment 2](animate/3-move.png)
+![The ball on the podium at the end](animate/3-move.png)
 
-The ball glides to the podium. **1** and **2** are red now, because the selected shape has a place at both.
+The ball glides to the podium. It has got a row of its own with two small squares, called *keys*: where it
+starts, and where it is at the end.
 
 ## 4. Move the camera
 
-1. Press **2** again, so you are at the end.
-2. Drag the sky or the floor to look from another side. Scroll to come closer.
-3. Press **Use this view**.
+1. Stay at the end. Drag the sky or the floor to look from another side, and scroll to come closer. Then press **Use this view**.
+2. The camera has two keys in its own row now.
 
-![The podium from a new side, with Use this view marked](animate/4-camera.png)
+![The podium from a new side, with the keys of the camera](animate/4-camera.png)
 
 Press **Play**. The camera now moves from the first view to the new one. If you forget
-**Use this view**, the camera jumps back the next time you move on the timeline.
+**Use this view**, the camera jumps back the next time you move the slider.
 
 ## 5. Make it jump
 
 1. Drag the slider to the middle, near **1.5**.
 2. Type **3** beside **Bottom** in the **Shape** tab.
+3. The ball gets a key in the middle.
 
 ![The ball high in the air, in the middle of the timeline](animate/5-jump.png)
 
-You changed something between two moments, so the app made a new one there. The old
-**2** is now **3**. Press **Play** to see the jump.
-
-Is it too slow? Press **1**, and type a smaller number in **Seconds to the next**. Do the same at **2**.
+Press **Play** to see the jump. Should it jump sooner? Drag the key to the left. Only the ball changes, and the
+camera moves as before.
 
 ## 6. Turn it to gold
 
-1. Press **3** to go to the end.
+1. Go to the end again. You can press the last key in the row of the ball.
 2. Open the **Texture** tab.
 3. Press **Gold**.
 
-![The ball is gold at the last moment](animate/6-gold.png)
+![The ball is gold at the end](animate/6-gold.png)
 
-Press **Play**. The ball changes little by little on its way down.
-
-You are done recording, so turn off **Record changes**. Otherwise the next thing you move
-becomes a part of the video too.
+Press **Play**. The ball turns to gold little by little.
 
 ## 7. Save the video
 
@@ -94,7 +90,8 @@ Press **Make video**, next to the other buttons of the timeline.
 
 ![The timeline with Make video marked](animate/7-video.png)
 
-1. Set **Size** to **Tiny**. Try this first, because the app has to draw 24 pictures for each second.
+1. Set **Size** to **Tiny**. Try this first, because the app has to draw 24 pictures for each second. With **From second** and
+   **To second** you can also try only a part.
 2. Press **Start render** and wait.
 
 ![The render window with Tiny and Start render marked](animate/8-render.png)
@@ -108,17 +105,19 @@ Press **Back to scene** to go on, and **Save scene** in the **File** tab to keep
 
 | Problem | Try this |
 | --- | --- |
-| Nothing moves | Was **Record changes** on when you moved the shape? Turn it on, go to the last moment and move it again |
-| The whole scene changed, not only the end | You were at moment **1**. Press **Undo**, go to the last moment and try again |
-| The camera does not move | Go to the last moment, look from another side and press **Use this view** |
-| There is a moment you do not want | Press its number and then **Delete moment** |
+| Nothing moves | Was the slider at another second than 0 when you moved the shape, and **Record changes** on? |
+| The start changed, not the end | You were at second 0. Press **Undo**, drag the slider to the end and try again |
+| The camera does not move | Go to the end, look from another side and press **Use this view** |
+| There is a key you do not want | Press it and then **Delete key** |
+| It moves too early | Go to the second where it should start, select it and press **Add key**. It waits until then |
 | The video takes too long | Use **Tiny** size, and keep **Motion blur** off |
 
 ## What to try next
 
 - **Softer movement.** Press **Make video** and set **Motion blur** to **Standard**. It only blurs the camera's
   movement, shows only in the finished video, and takes longer to render.
-- **More moments.** Go to the end, press **Add moment** and let the ball jump down again.
-- **Paint that appears.** Turn on **Record changes**, press **Paint** and paint on the ball at a later moment.
+- **Go on.** Make **Length** larger, drag the slider further and let the ball jump down again.
+- **Paint that appears.** Drag the slider to a later second, press **Paint** and paint on the ball.
+- **Something that swings.** Hang a lamp in a rope and move what it hangs from. See **Ropes and strings** in the [guide](guide.md).
 - **[People](people.md).** Add a person, open **Movement** under **Shape** and choose **Walk**, **Wave** or **Dance**. Somebody who walks
   also moves forward. Turn off **Move ahead** to keep them in the same place.

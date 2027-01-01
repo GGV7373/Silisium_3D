@@ -246,7 +246,7 @@ flat in mat3 cR;
 uniform highp sampler2D uN;
 uniform vec3 ca, cb, cc, siz, es, nd;
 uniform bool nm;
-// the logo, see logoC() in comp.js
+// the logo, see logo() in comp.rs
 uniform sampler2D uL;
 uniform bool lgo;
 uniform vec4 lgu, lgv;
@@ -819,7 +819,7 @@ void main() {
   };
   c.addEventListener("webglcontextlost", lost, { once: true });
   // K with nothing but its sky, since the models in the preview are not made for rays
-  const bareSky = (K) => ({ ...K, ...solids([]), lamps: [], fx: [] });
+  const bareSky = (K) => ({ ...K, sets: [], o: [], lamps: [], fx: [] });
   // The whole sky as a picture, see sky_rows() in sky.rs
   function skyT(W, K, d = skyHere(bareSky(K), W, 0, W / 2)) {
     const H = W / 2;

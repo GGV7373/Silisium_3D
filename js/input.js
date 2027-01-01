@@ -86,6 +86,8 @@ addEventListener("blur", () => held.clear());
 for (const e of ["pointerdown", "keydown", "wheel"])
   addEventListener(e, () => stopFlight(), { capture: true, passive: true });
 // ---------- pointers ----------
+let inPicture = false; // the last press was in the picture, and not on a button
+addEventListener("pointerdown", (e) => (inPicture = view.contains(e.target) && !e.target.closest("button")), true);
 const pt = new Map();
 let sx = 0,
   sy = 0,
@@ -164,7 +166,9 @@ function at(e, v) {
   const n = selO(),
     // what the side views do not show cannot be pressed either
     r = aimRay(e, v, v != "p" && onlySel && n.length ? canPick().filter((o) => n.includes(o)) : canPick());
-  findHit(...r);
+  const near = findHit(...r) ? hT : Infinity,
+    rope = ropeNear(e, v, near);
+  if (rope != null) return rope;
   if (hI < 0) return hitFx(...r, hT);
   return limbAt(S.o.find((o) => o.id == hO.id), [0, 1, 2].map((i) => r[i] + r[i + 3] * hT))?.id ?? hO.id;
 }
@@ -268,6 +272,9 @@ function snapMove(ax, d, thr, free) {
   return Math.round((f + d) * 4) / 4 - f;
 }
 function begin() {
+  const ed = edited();
+  // or the model it starts from could go away
+  if (ed) commit();
   const n = selO(),
     k = new Set(n),
     T = [[], [[0, false]], []],
@@ -283,6 +290,12 @@ function begin() {
           [b[1][i], false],
         );
     }
+  // points snap to the other points too
+  if (ed && edit.look.N < 1000) {
+    const on = new Set([...edit.pts, ...edit.twins]);
+    editPlaces(Int32Array.from(Array(edit.look.N).keys()).filter((i) => !on.has(i)))[0].forEach((v, i) => T[i % 3].push([v, false]));
+  }
+  if (ed) return (dr = { n: [], ed: editStart(), b: editBox(), tg: T, d: [0, 0, 0] });
   dr = {
     n,
     b: bnds(n),
@@ -295,6 +308,7 @@ function begin() {
 }
 // all shapes move the same way, so a group keeps its form at the edge of the world
 const put = (d) => {
+  if (dr.ed) return editShift(dr.ed, d, dr.b);
   d = d.map((v, j) => {
     const a = dr.p.map((p) => p[j]);
     return cl(v, -200 - Math.min(...a), 200 - Math.max(...a));
@@ -304,13 +318,16 @@ const put = (d) => {
 view.addEventListener("pointerdown", (e) => {
   if (busy || shown) return;
   const v = paneOf(e);
+  if (v && tying && !e.button && !pt.size) return tieAt(e, v);
   if (!v || (shoot && !placing && !e.button && !pt.size && shootAt(e, v))) return;
   view.setPointerCapture(e.pointerId);
   pt.set(e.pointerId, e);
   sx = e.clientX;
   sy = e.clientY;
   mv = false;
+  const ed = edited();
   if (pt.size == 2) {
+    if (ed) edit.rect = null;
     if (dr && mode != "orbit" && mode != "pan") {
       put([0, 0, 0]);
       dr.n.forEach((o, i) => Object.assign(o, dr.r[i], { s: dr.s[i].slice() }));
@@ -331,14 +348,28 @@ view.addEventListener("pointerdown", (e) => {
     return;
   }
   const n = selO(),
-    h = at(e, v);
+    h = ed ? null : at(e, v);
   mode = v == "p" ? "orbit" : "pan";
   grab = null;
   if (e.button) {
     if (v == "p") mode = e.button == 2 ? "look" : "slide";
     return;
   }
+  if (ed && edit.hand) {
+    const m = handStart(ed, e, v);
+    if (m) {
+      mode = m;
+      mv = m == "sculpt"; // so letting go makes an undo step
+      return;
+    }
+  }
   if (placing) return; // a click places, and a drag moves the view
+  if (ed && (edit.boxing || e.ctrlKey || e.metaKey)) {
+    mode = "box";
+    const p = pixelOf(e, v);
+    edit.rect = [...p, ...p];
+    return;
+  }
   const dot = v == "p" && !e.ctrlKey && dotUnder(e);
   if (dot) {
     const hips = rigged();
@@ -363,7 +394,8 @@ view.addEventListener("pointerdown", (e) => {
     mode = "spin";
     return;
   }
-  if (n.length && !multi && !e.ctrlKey && !n.every((o) => pinned(o))) {
+  const mine = ed && onChosen(ed, e, v);
+  if (ed ? edit.on.size : n.length && !multi && !e.ctrlKey && !n.every((o) => pinned(o))) {
     begin();
     if (v != "p") {
       const [a, b] = AX[v],
@@ -372,7 +404,7 @@ view.addEventListener("pointerdown", (e) => {
         k = ppu(v),
         tol = (e.pointerType == "touch" ? 16 : 8) / k;
       dr.w = p;
-      if (canSize(n)) {
+      if (ed ? edit.pts.length > 1 : canSize(n)) {
         let bd = tol;
         for (const q of HN) {
           const d = Math.hypot(
@@ -392,14 +424,14 @@ view.addEventListener("pointerdown", (e) => {
         p[0] < B[1][a] + tol / 2 &&
         p[1] > B[0][b] - tol / 2 &&
         p[1] < B[1][b] + tol / 2 &&
-        (h == null || n.some((o) => o.id == h))
+        (ed ? mine : h == null || n.some((o) => o.id == h))
       )
         mode = "move";
-    } else if (!studio && n.some((o) => o.id == h)) mode = "move";
+    } else if (ed ? mine : !studio && n.some((o) => o.id == h)) mode = "move";
   }
   if (mode == "orbit") {
     if (e.shiftKey) mode = "slide";
-    else if (!studio && !multi && !e.ctrlKey) grab = h;
+    else if (!ed && !studio && !multi && !e.ctrlKey) grab = h;
   }
 });
 view.addEventListener("pointermove", (e) => {
@@ -413,8 +445,21 @@ view.addEventListener("pointermove", (e) => {
     brushAt = v && brushHit(e, v);
     return overlay();
   }
+  if (sculpting() && (!pt.size || mode == "sculpt")) {
+    const ed = edited(),
+      v = pt.size ? pane : paneOf(e);
+    if (ed) {
+      const was = edit.tip;
+      if (v) handAt(ed, e, v);
+      else edit.tip = null;
+      // beside the shape a stroke waits where it was
+      if (pt.size && !edit.tip) edit.tip = was;
+    }
+    if (!pt.size) return overlay();
+  }
   if (!pt.has(e.pointerId)) return;
   pt.set(e.pointerId, e);
+  if (mode == "sculpt") return;
   if (mode == "brush") {
     brushAt = brushHit(e, pane) || brushAt;
     return;
@@ -448,6 +493,14 @@ view.addEventListener("pointermove", (e) => {
   sy = e.clientY;
   guide = [];
   const free = e.altKey;
+  if (mode == "knife") {
+    edit?.line?.splice(2, 2, ...pixelOf(e, pane));
+    return overlay();
+  }
+  if (mode == "box") {
+    edit?.rect?.splice(2, 2, ...pixelOf(e, pane));
+    return overlay();
+  }
   if (grab != null) {
     // dragging a shape that is not selected selects and moves it
     select(grab);
@@ -509,9 +562,12 @@ view.addEventListener("pointermove", (e) => {
     q.a += t;
     q.deg += (t * 180) / PI;
     const deg = snap && !free ? Math.round(q.deg / 15) * 15 : Math.round(q.deg);
-    put([0, 0, 0]);
-    dr.n.forEach((o, i) => Object.assign(o, dr.r[i]));
-    spinBy(dr.n, q.m, q.i, deg);
+    if (dr.ed) editBy(dr.ed, deg % 360 && rotOf({ rx: 0, ry: 0, rz: 0, [["rx", "ry", "rz"][q.i]]: deg }), q.m);
+    else {
+      put([0, 0, 0]);
+      dr.n.forEach((o, i) => Object.assign(o, dr.r[i]));
+      spinBy(dr.n, q.m, q.i, deg);
+    }
     say("Turned " + deg + "° around " + "XYZ"[q.i] + "." + (snap ? " Hold Alt for single degrees." : ""));
     touch();
     $("ff").sync?.();
@@ -567,7 +623,10 @@ view.addEventListener("pointermove", (e) => {
   } else if (mode == "size") {
     const p = w2(e, pane),
       t = 10 / ppu(pane),
-      o = dr.n[0];
+      o = dr.n[0],
+      // for points: how much wider, and the place that stays
+      f = [1, 1, 1],
+      stay = [0, 0, 0];
     [0, 1].forEach((i) => {
       const h = i ? dr.h[1] : dr.h[0];
       if (!h) return;
@@ -582,6 +641,13 @@ view.addEventListener("pointermove", (e) => {
           guide.push([ax, q[1]]);
         } else v = Math.round((ed + v) * 20) / 20 - ed;
       }
+      if (dr.ed) {
+        // flat along this way, so there is nothing to make wider
+        if (Math.abs(ed - op) < 1e-4) return;
+        f[ax] = Math.max((ed + v - op) / (ed - op), 0);
+        stay[ax] = op;
+        return;
+      }
       let z = Math.max((ed + v - op) * h, 0.05);
       const l = ax != 1 && o.ry % 180 ? 2 - ax : ax;
       o.s[l] = z / 2;
@@ -591,6 +657,7 @@ view.addEventListener("pointermove", (e) => {
       o.p[ax] = op + (h * z) / 2;
       if (o.type == "sphere" && round && ax != 1) o.p[1] = dr.b[0][1] + z / 2;
     });
+    if (dr.ed) editBy(dr.ed, wider(f), stay);
     touch();
     $("ff").sync?.();
   }
@@ -598,24 +665,37 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!busy && !mv && !e.button && !["zoom", "axis", "brush", "rig"].includes(mode) && e.type == "pointerup") {
+  if (!busy && !mv && !e.button && !["zoom", "axis", "brush", "rig", "knife", "sculpt"].includes(mode) && e.type == "pointerup") {
     if (placing) {
       placeAt(e, pane);
       endPlace(true);
-    } else select(at(e, pane), e.ctrlKey || e.metaKey);
+    } else if (edited()) ["size", "spin"].includes(mode) || editClick(edited(), e, pane, mode == "box" ? e.ctrlKey || e.metaKey || multi : multi);
+    else select(at(e, pane), e.ctrlKey || e.metaKey);
   }
   const m = mode;
+  if (m == "knife" && edited() && edit.line) {
+    if (mv && e.type == "pointerup") knifeCut(pane);
+    edit.line = null;
+    overlay();
+  }
+  if (m == "box" && edited() && edit.rect) {
+    if (mv && e.type == "pointerup") editRect(edited(), pane, e.ctrlKey || e.metaKey || multi);
+    edit.rect = null;
+    overlay();
+  }
   paintEnd();
   stroke = null;
+  const dropped = mv && ["move", "axis", "spin"].includes(m) && pt.size == 0 ? droppedNow(dr?.n) : null;
   if (!pt.size) {
     mode = "";
     dr = null;
   } else mode = "zoom";
   if (mv) {
     commit();
-    if (["move", "size", "axis", "spin", "brush", "rig"].includes(m)) panel();
+    if (["move", "size", "axis", "spin", "brush", "rig", "sculpt"].includes(m)) panel();
     else $("secCamera")?.sync?.();
     touch();
+    if (dropped) showSwing(dropped, [0, 0]);
   }
 };
 view.addEventListener("pointerup", up);
@@ -628,7 +708,7 @@ view.addEventListener("mousedown", (e) => {
   if (e.button == 1) e.preventDefault();
 });
 view.addEventListener("dblclick", (e) => {
-  if (!shoot && !brush && !busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
+  if (!shoot && !brush && !edited() && !busy && !shown && paneOf(e) == "p" && at(e, "p") != null) center();
 });
 view.addEventListener(
   "wheel",
@@ -664,9 +744,19 @@ addEventListener("keydown", (e) => {
   }
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
+  if (k == "escape" && tying) return (tying = null), say("The rope is as before.");
   if (k == "escape" && shoot) return holeB.click();
   if (k == "escape" && brush) return setBrush();
+  const ed = edited();
+  if (k == "escape" && ed && edit.hand) return setHand();
+  if (k == "escape" && ed) return setEdit(false);
+  // elsewhere Tab goes to the next button, as on every page
+  if (k == "tab" && plain && !e.shiftKey && FULL && inPicture && !busy && !studio && sel != null) {
+    e.preventDefault();
+    return setEdit();
+  }
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || busy) return;
+  if (ed && editKeys(e, k)) return;
   flyFast = e.shiftKey;
   if (plain && Object.hasOwn(FLY, k)) return hold(k);
   // the other keys change the scene, which is not shown
@@ -709,12 +799,13 @@ addEventListener("keydown", (e) => {
       // in the 3D view, arrows follow the way the camera looks
       a = layout == "p" ? (Math.round(eye().yaw / 90) * PI) / 2 : 0,
       c = Math.round(C(a)) * s,
-      f = Math.round(Si(a)) * s;
+      f = Math.round(Si(a)) * s,
+      go = (x, y, z) => (ed ? editNudge(ed, [x, y, z]) : move(n, x, y, z));
     k == "arrowleft" || k == "arrowright"
-      ? move(n, c, 0, -f)
+      ? go(c, 0, -f)
       : e.shiftKey
-        ? move(n, 0, s, 0)
-        : move(n, f, 0, c);
+        ? go(0, s, 0)
+        : go(f, 0, c);
     change();
     $("ff").sync?.();
   }

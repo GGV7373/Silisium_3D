@@ -50,7 +50,8 @@ const LIBRARY = {
     "rbox": "Round box",
     "turn": "Turned shape",
     "melt": "Melted shape",
-    "scat": "Scatter"
+    "scat": "Scatter",
+    "rope": "Rope"
   },
   "material": {
     "tex": "plain",

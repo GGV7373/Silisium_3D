@@ -95,7 +95,7 @@ You get a video of 4 seconds, and the camera goes along. The walk takes over fro
 | The dots are gone | Turn on **Dots for pulling arms and legs** under **Pose, arms and legs** |
 | The pose is gone | A movement takes over from it. Set **Movement** to **None**, press **People** at the top and choose the **Ready pose** again |
 | They walk the wrong way | Select the person and change **Turn** under **Angle** |
-| They walk out of the picture | Go to the last moment on the timeline, move the camera and press **Use this view** |
+| They walk out of the picture | Go to the last second on the timeline, move the camera and press **Use this view** |
 
 ## What to try next
 

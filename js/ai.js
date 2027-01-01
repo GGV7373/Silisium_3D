@@ -5,9 +5,15 @@
 //   "mat": "Gold"                      a material, or { "use": "Gold", … }
 //   { "type": "fx", "fx": "smoke" }    an effect with its usual size and colors
 //   { "add": "Pine", "p": … }          a ready object or person, with p in the middle of its underside
+//   { "type": "model", "points": …, "faces": … }   a model of its own, see written.rs
+//   { "group": "Car", "of": [ … ] }    shapes that belong together
+//   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
+//   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
+//   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
 // Changes scene S, and gives a list of what was wrong, in words that the AI can use to correct it
-function easy(S) {
+async function easy(S) {
+  newFilm(S);
   const wrong = [],
     names = (list) => Object.keys(list).join(", "),
     // the name as it is written in the list, whether it has large or small letters
@@ -27,8 +33,162 @@ function easy(S) {
       const { use, ...more } = typeof q == "string" ? { use: q } : q || {};
       return use == null ? more : { ...list[find(list, use, what)], ...more };
     },
-    people = { Person: {}, ...PEOPLE };
+    people = { Person: {}, ...PEOPLE },
+    // where shapes are at each second: { secs, at(second) } gives { p, R }. And the colors of some: [{ sec, mat }]
+    ways = new Map(),
+    hues = new Map(),
+    dyed = [], // pieces of people, and the materials their clothes get
+    drawn = []; // pictures that are not ready yet
   let g = Math.max(0, ...S.o.map((o) => (o?.g > 0 ? o.g : 0)));
+  // the steps in o.move, each with all that the one before had. Those that are far apart get more between them
+  function wayOf(o, most = 45) {
+    if (!Array.isArray(o.move)) return;
+    const turns = ["rx", "ry", "rz"],
+      step = (sec, q, was) => ({
+        sec,
+        p: [0, 1, 2].map((i) => num(q.p?.[i], -200, 200, was.p[i])),
+        ...Object.fromEntries(turns.map((k) => [k, num(q[k], -1e5, 1e5, was[k])])),
+      }),
+      keys = [step(0, o, { p: [0, 0, 0], rx: 0, ry: 0, rz: 0 })];
+    for (const q of inTime(o.move, "move")) {
+      const k = step(q.sec, q, keys.at(-1));
+      if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
+      keys.push(k);
+    }
+    return {
+      // a turn takes the shortest way from one moment to the next, so a whole one needs several
+      secs: between(keys, (a, b) => Math.max(...turns.map((k) => Math.abs(b[k] - a[k]))) / most),
+      at(s) {
+        const i = Math.max(0, keys.findLastIndex((k) => k.sec <= s)),
+          a = keys[i],
+          b = keys[i + 1] || a,
+          t = b == a ? 0 : (s - a.sec) / (b.sec - a.sec),
+          mid = (p, q) => p + (q - p) * t;
+        return { p: a.p.map((v, k) => mid(v, b.p[k])), R: rotOf(Object.fromEntries(turns.map((k) => [k, mid(a[k], b[k])]))) };
+      },
+    };
+  }
+  // the steps that have a second, in order
+  function inTime(a, name) {
+    const good = a.filter((q) => q?.sec >= 0 && q.sec <= 3600);
+    if (good.length < a.length) wrong.push(`Each step in "${name}" needs "sec", the second it happens, 0 to 3600.`);
+    return good.sort((p, q) => p.sec - q.sec);
+  }
+  const still = (q) => {
+    // an angle that is left out is 0, or all of them would be lost
+    const at = { p: q.p, R: rotOf({ rx: num(q.rx, -360, 360, 0), ry: num(q.ry, -360, 360, 0), rz: num(q.rz, -360, 360, 0) }) };
+    return { secs: [], at: () => at };
+  };
+  // Puts the shapes a, made around 0, 0, 0, where o says, and lets them move as o does
+  function place(a, o) {
+    const k = num(o.size, 0.01, 50, 1),
+      here = { p: v3(o.p, -200, 200, 0), R: rotOf({ rx: num(o.rx, -360, 360, 0), ry: num(o.ry, -360, 360, 0), rz: num(o.rz, -360, 360, 0) }) },
+      // what is left out gets the same as in clean()
+      middle = a.reduce((m, q) => (Object.assign(q, { p: v3(q.p, -200, 200, 0), s: v3(q.s, 1e-5, 50, 1) }), m.map((v, i) => v + q.p[i] / a.length)), [0, 0, 0]),
+      // the middle goes straight from one moment to the next, so what goes around something needs more of them
+      way = wayOf(o, Math.hypot(...middle) * k > 0.05 ? 15 : 45);
+    for (const q of a) {
+      const own = ways.get(q) || still({ ...q, p: [...q.p] }),
+        on = (O, I) => ({ p: turn3(O.R, I.p).map((v, i) => v * k + O.p[i]), R: mul3(O.R, I.R) });
+      if (way || ways.has(q)) ways.set(q, { secs: [...own.secs, ...(way?.secs || [])], at: (s) => on(way ? way.at(s) : here, own.at(s)) });
+      const now = on(here, own.at(0));
+      Object.assign(q, { p: now.p, s: q.s.map((v) => v * k) }, anglesOf(now.R));
+    }
+    return a;
+  }
+  // a model from points and faces. Its place is where the point 0, 0, 0 is
+  function model(o) {
+    const { points, faces, round, size, move, ...more } = o,
+      n = o.n || "Model",
+      P = (Array.isArray(points) ? points : []).flatMap((p) => [0, 1, 2].map((i) => (Number.isFinite(p?.[i]) ? p[i] : NaN))),
+      F = (Array.isArray(faces) ? faces : []).filter(Array.isArray);
+    if (!P.length || !F.length) return wrong.push(`The model "${n}" needs "points" and "faces".`), [];
+    const [frame, q, bad] = askRust(
+      "face_written",
+      [F64, Uint32Array, Int32Array],
+      [P, Int32Array.from(F.flatMap((f) => [f.length, ...f.map((i) => (Number.isInteger(i) ? i : -1))]))],
+      Math.round(num(round, 0, 4, 0)),
+      MAX_FACED,
+    );
+    if (bad.length)
+      wrong.push(`In the model "${n}", these faces do not have 3 or more different points that are in the list, counted from 0 to ${P.length / 3 - 1}: ${[...bad.slice(0, 20)].join(", ")}${bad.length > 20 ? " and more" : ""}. The first face is number 0.`);
+    if (!frame.length) return wrong.push(`The model "${n}" has no faces that can be used, or more than ${MAX_FACED} triangles.`), [];
+    const mid = [...frame.subarray(0, 3)],
+      half = [...frame.subarray(3)],
+      [v, , own] = askRust("face_tris", [F64, F64, Uint32Array], [q], ...half),
+      id = addMesh(v);
+    MESH[id].faces = own;
+    lightFaces(MESH[id]);
+    return place([{ ...more, type: "mesh", mesh: id, n, p: mid, s: half, rx: 0, ry: 0, rz: 0 }], o);
+  }
+  // the names and drawings in material m
+  function material(m) {
+    known(m, "tex", TX, "pattern");
+    known(m, "bump", BUMPS, "bump");
+    colors(m, ["a", "b", "c"]);
+    if (m.svg != null) {
+      m.tex = "image";
+      draw(m, TS, hx6(m.a, "#ffffff"));
+    }
+    if (m.logo?.svg != null) draw((m.logo = { ...m.logo }), LS);
+    return m;
+  }
+  // draws q.svg, and puts the address of the picture in q.src
+  function draw(q, size, back) {
+    const text = q.svg;
+    delete q.svg;
+    drawn.push(
+      drawSVG(text, size, back).then(
+        (src) => (q.src = src),
+        (e) => wrong.push(e.message),
+      ),
+    );
+  }
+  // a pose by its name, or in words, for person()
+  function poseIn(q) {
+    const own = Object(q) === q,
+      name = own ? q.use : q,
+      use = name == null ? "Stand" : (find(POSES, name, "pose") ?? "Stand");
+    return own ? wordedPose({ ...q, use }, (t) => wrong.push(t)) : use;
+  }
+  const changes = (o) => Array.isArray(o.move) && o.move.some((q) => q?.pose != null);
+  // Lets the person with the pieces a change between the poses in o.move. A step without one has that of the step before
+  function pose(a, o, standing) {
+    // copies, since a is moved to its place later, and gets clothes
+    const body = copy(a),
+      keys = [{ sec: 0, b: body }];
+    for (const q of inTime(o.move, "move")) {
+      const k = { sec: q.sec, b: q.pose == null ? keys.at(-1).b : standing(q.pose) };
+      if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
+      keys.push(k);
+    }
+    const secs = keys.map((k) => k.sec),
+      made = new Map(),
+      extra = [],
+      low = new Set(), // the steps where the feet would leave the floor on the way
+      // As on the timeline, where arms and legs turn around their joints. The same pose before and after makes it even
+      then = (s) => {
+        if (made.has(s)) return made.get(s);
+        const n = Math.max(0, secs.findLastIndex((v) => v <= s)),
+          [A, B] = [keys[n].b, (keys[n + 1] || keys[n]).b],
+          t = A == B ? 0 : (s - secs[n]) / (secs[n + 1] - secs[n]),
+          b = placesAt(body.map((q, i) => ({ ...q, at: { 0: stance(A[i]), 1: stance(A[i]), 2: stance(B[i]), 3: stance(B[i]) } })), t + 1).map((q) => ({ ...q, p: [...q.p] }));
+        if (low.has(n)) move(b, 0, -lowest(b), 0);
+        made.set(s, b);
+        return b;
+      };
+    // the feet stay on the floor on the way too, such as when somebody gets up
+    for (let n = keys.length - 1; n > 0; n--) {
+      const [from, to] = [secs[n - 1], secs[n]],
+        many = Math.min(5, Math.floor((to - from) / SAME_TIME / 1.01)),
+        mid = Array.from({ length: Math.max(0, many - 1) }, (_, i) => from + ((to - from) * (i + 1)) / many);
+      if (!mid.some((s) => Math.abs(lowest(then(s))) > 0.01)) continue;
+      low.add(n - 1);
+      extra.push(...mid);
+    }
+    made.clear();
+    a.forEach((q, i) => ways.set(q, { secs: [...secs, ...extra], at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
+  }
   function ready(o) {
     const n = find({ ...PARTS, ...people }, o.add, "object or person");
     if (!n) return [];
@@ -41,24 +201,107 @@ function easy(S) {
       const who = { ...people[n], ...o.who };
       for (const [k, list] of Object.entries({ hair: HAIR, top: TOPS, low: LOWS, shoe: SHOES, face: FACES })) known(who, k, list, k);
       colors(who, ["skin", "hairC", "topC", "lowC", "shoeC", "eyeC"]);
-      a = person(cleanWho(who), g, n, o.pose == null ? "Stand" : (find(POSES, o.pose, "pose") ?? "Stand"));
-      move(a, 0, -lowest(a), 0);
+      const standing = (pose) => {
+        const b = person(cleanWho(who), g, n, poseIn(pose));
+        move(b, 0, -lowest(b), 0);
+        return b;
+      };
+      a = standing(o.pose);
+      if (changes(o) && o.act != null) wrong.push('Somebody with "act" cannot have "pose" in "move" too. Use one of them.');
+      else if (changes(o)) pose(a, o, standing);
+      // what the clothes are made of
+      if (o.cloth != null) {
+        const c = Object(o.cloth);
+        for (const k in c) {
+          if (!["top", "low", "shoe"].includes(k)) wrong.push(`"cloth" has "top", "low" and "shoe", and not "${k}".`);
+          else if (a[0].who[k] == "none") wrong.push(`There is nothing that "cloth" can color, since "${k}" in "who" is "none".`);
+          else {
+            const mat = material({ gloss: 0.05, ...using(c[k], MATS, "material") });
+            for (const q of a) if (q.limb.k.split(".")[0] == { top: "chest", low: "hips", shoe: "foot" }[k]) dyed.push([q, mat]);
+          }
+        }
+      }
+      if (o.wear != null) a.push(...dress(a, o.wear));
     }
-    const p = v3(o.p, -200, 200, 0),
-      k = num(o.size, 0.01, 50, 1),
-      R = rotOf({ rx: num(o.rx, -360, 360, 0), ry: num(o.ry, -360, 360, 0), rz: num(o.rz, -360, 360, 0) });
+    if (changes(o) && !a.some((q) => q.who)) wrong.push(`Only people can have "pose" in "move", and not "${n}".`);
+    if (o.act != null) {
+      const k = find(ACTS, o.act, "movement"),
+        hips = a.find((q) => q.who);
+      if (!hips) wrong.push(`Only people can have "act", and not "${n}".`);
+      else if (k) hips.act = { k, fast: num(o.fast, 0.2, 3, 1), go: true };
+    }
     for (const q of a) {
-      q.p = turn3(R, q.p).map((v, i) => v * k + p[i]);
-      q.s = q.s.map((v) => v * k);
-      Object.assign(q, anglesOf(mul3(R, rotOf(q))), { g, gn: n });
+      Object.assign(q, { g, gn: n });
       delete q.id; // clean() gives it a new one
     }
-    return a;
+    return place(a, o);
+  }
+  // Clothes that are shapes of their own, on the person with the pieces a
+  function dress(a, list) {
+    const hips = a[0],
+      B = bodyOf(hips.who),
+      k = hipsHigh(B),
+      // they are made around somebody who stands straight, whatever the pose is
+      body = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf({ arm: [0, 0, 8] }) }),
+      on = Object.fromEntries(Object.entries(PLACES).filter(([p]) => !/^(bust|hips)$/.test(p))),
+      out = [];
+    body[0].who = hips.who;
+    move(body, 0, -lowest(body), 0);
+    let layers = 0;
+    (Array.isArray(list) ? list : [list]).forEach((q, i) => {
+      if (!q || typeof q != "object") return;
+      const { on: where, size, up, ahead, side, looser, n: name, ...more } = q,
+        n = shapes([more.of ? { ...more, group: name || "Clothes" } : { ...more, n: name }]).filter((o) => o.type != "fx" && !isScat(o) && !o.limb && !o.land && usable(o)),
+        place = where == null ? null : find(on, where, "place for clothes");
+      if (!n.length) return wrong.push(`"wear" number ${i + 1} has no shapes that can be worn.`);
+      if (place === undefined) return;
+      for (const o of n) {
+        ways.delete(o);
+        Object.assign(o, { p: v3(o.p, -200, 200, 0), s: v3(o.s, 1e-5, 50, 1) });
+        for (const r of ["rx", "ry", "rz"]) o[r] = num(o[r], -360, 360, 0);
+        delete o.g;
+      }
+      if (n.reduce((s, o) => s + trisIn(o), 0) > MAX_WORN) return wrong.push(`"wear" number ${i + 1} has more than ${MAX_WORN} triangles.`);
+      // without a place it stays where it is, as on a grown-up
+      if (!place)
+        for (const o of n) {
+          o.p = o.p.map((v) => v * k);
+          o.s = o.s.map((v) => v * k);
+        }
+      const wide = /^(top|low|all)$/.test(place);
+      const label = tieOn(n, hips, body, place, i + 1, wide ? Math.min(3, layers) : 0, {
+        size: num(size, 0.2, 5, 1),
+        up: num(up, -5, 5, 0),
+        ahead: num(ahead, -5, 5, 0),
+        side: num(side, -5, 5, 0),
+      });
+      layers += wide;
+      for (const o of n) {
+        o.worn.n = name || label;
+        if (looser) o.worn.out = num(looser, 0, 2, 0);
+        o.p = [...hips.p];
+      }
+      out.push(...n);
+    });
+    return out;
+  }
+  function group(o) {
+    const mine = ++g,
+      a = shapes(Array.isArray(o.of) ? o.of : []),
+      // the joints of a person belong to the group of that person
+      bodies = new Set(a.filter((q) => q.limb).map((q) => q.g));
+    for (const q of a) if (!bodies.has(q.g)) Object.assign(q, { g: mine, gn: String(o.group) });
+    return place(a, o);
   }
   const shapes = (a) =>
     a.flatMap((o) => {
       if (!o || typeof o != "object") return [];
+      if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
+        wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
       if (o.add != null) return ready(o);
+      if (o.group != null) return group(o);
+      const written = o.type == "model";
+      if (written) o.type = "mesh";
       known(o, "type", TY, "type");
       if (o.type == null) wrong.push('A shape needs "type" or "add".');
       if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
@@ -68,13 +311,28 @@ function easy(S) {
         o = { ...fxObj(k), id: o.id, ...o, fx: fx0(k) };
       }
       if (o.mat != null) {
-        o.mat = using(o.mat, MATS, "material");
-        known(o.mat, "tex", TX, "pattern");
-        known(o.mat, "bump", BUMPS, "bump");
-        colors(o.mat, ["a", "b", "c"]);
+        o.mat = material(using(o.mat, MATS, "material"));
       }
       colors(o, ["lc"]);
       for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
+      let way;
+      if (written) {
+        const [q] = model(o);
+        if (!q) return [];
+        [o, way] = [q, o];
+      } else if ((way = wayOf(o))) {
+        ways.set(o, way);
+        way = { ...o };
+        delete o.move;
+      }
+      if (way?.move && o.type != "fx") {
+        let m = cleanMat(o.mat || {});
+        const steps = inTime(way.move, "move").map((q) => {
+          colors(q, ["a", "b"]);
+          return { sec: q.sec, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
+        });
+        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, [{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps]);
+      }
       return [o];
     });
   S.w = using(S.w, WORLDS, "world");
@@ -83,5 +341,95 @@ function easy(S) {
   colors(S.w, ["fa", "fb", "pcol", "top", "mid", "low", "sunc"]);
   S.o = shapes(S.o);
   if (S.o.length > MAX_SHAPES) wrong.push(`The scene has ${S.o.length} shapes, and there is room for ${MAX_SHAPES}. Ready objects are many shapes each. Use "scat" for many copies.`);
+  moments(S);
+  await Promise.all(drawn);
+  for (const [q, mat] of dyed) q.mat = cleanMat(mat);
   return [...new Set(wrong)];
+
+  // Makes an animation of all that moves, see film.js. S.way is the camera as it was written, see newFilm()
+  function moments(S) {
+    const had = S.film,
+      moving = S.o.filter((o) => ways.has(o) || hues.has(o));
+    if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is copied with "scat" or melted together cannot move.');
+    if (!had && !S.way && !moving.length && !(S.long > 0) && !S.o.some((o) => o.act)) return;
+    const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
+    if (S.way?.length) {
+      let was = { ...S.cam };
+      let film = inTime(S.way, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec }));
+      film = film.filter((c, i) => !i || c.sec - film[i - 1].sec >= SAME_TIME);
+      if (film.length) S.cam ||= cleanCam(film[0]);
+      for (const k in keys) delete keys[k];
+      // the camera also takes the shortest way around
+      for (const s of between(film, (a, b) => Math.abs(b.yaw - a.yaw) / 90)) {
+        const i = film.findLastIndex((c) => c.sec <= s),
+          [a, b] = [film[i], film[i + 1]],
+          t = b ? (s - a.sec) / (b.sec - a.sec) : 0,
+          mid = (p, q) => p + (q - p) * t,
+          c = !t ? a : { ...a, ...Object.fromEntries(["yaw", "pitch", "dist", "fov", "lens"].map((k) => [k, mid(a[k], b[k])])), focus: a.focus || b.focus ? mid(a.focus || a.dist, b.focus || b.dist) : 0, t: a.t.map((v, k) => mid(v, b.t[k])) };
+        keys[secOf(s)] = cleanCam(c);
+      }
+    }
+    // those that are almost at the same second are one
+    const apart = (a) => [...new Set(a)].sort((p, q) => p - q).reduce((a, s) => (a.length && s - a.at(-1) < SAME_TIME ? a : [...a, s]), []),
+      enough = (a) => {
+        if (a.length > MAX_KEYS) wrong.push(`Something moves in ${a.length} steps, and there is room for ${MAX_KEYS}. Use fewer steps, and turn things fewer times around.`);
+        return a.slice(0, MAX_KEYS).map(secOf);
+      },
+      ends = [...secsOf(keys), ...moving.flatMap((o) => [...(ways.get(o)?.secs || []), ...(hues.get(o) || []).map((q) => q.sec)])];
+    S.film = { long: Math.max(num(S.long, 0, MAX_LONG, 0), had?.long || 0, ...ends) || 4, cam: keys };
+    delete S.way;
+    delete S.long;
+    // pieces of a group move as one, so they need their places at the same seconds
+    const together = Object.groupBy(moving.filter((o) => ways.has(o)), (o) => (o.g ? "g" + o.g : "o" + S.o.indexOf(o)));
+    for (const a of Object.values(together)) {
+      const stops = enough(apart([0, ...a.flatMap((o) => ways.get(o).secs)]));
+      for (const o of a[0].g ? S.o.filter((o) => o.g == a[0].g && !o.worn) : a) {
+        const way = ways.get(o) || still({ ...o, p: [...o.p] }),
+          at = (s) => {
+            const { p, R } = way.at(s);
+            return { p, ...anglesOf(R) };
+          };
+        o.at = Object.fromEntries(stops.map((s) => [s, { ...at(s), twist: o.twist || 0, curve: o.curve || 0 }]));
+        Object.assign(o, at(0));
+      }
+    }
+    for (const [o, a] of hues) if (S.o.includes(o)) o.hue = Object.fromEntries(a.map((q) => [secOf(q.sec), hueOf(q)]));
+  }
+}
+// steps that are closer than this, in seconds, are the same one
+const SAME_TIME = 0.1;
+// the seconds of the steps a, with more between two where parts(one, next) is more than 1
+const between = (a, parts) =>
+  a.flatMap((q, i) => {
+    const b = a[i + 1],
+      // no closer than two steps can be
+      n = b ? Math.max(1, Math.min(Math.ceil(parts(q, b)), Math.floor((b.sec - q.sec) / SAME_TIME / 1.01))) : 1;
+    return Array.from({ length: n }, (_, j) => (j ? q.sec + ((b.sec - q.sec) * j) / n : q.sec));
+  });
+// A picture of an SVG drawing, size pixels wide and high, as a data: address. It is shown as a picture, so nothing in it
+// can run or fetch anything. Without the color `back` it stays clear where nothing is drawn
+async function drawSVG(text, size, back) {
+  const D = new DOMParser().parseFromString(String(text).replace(/<svg(?![^>]*\sxmlns=)/, '<svg xmlns="http://www.w3.org/2000/svg"'), "image/svg+xml"),
+    q = D.documentElement,
+    bad = D.querySelector("parsererror");
+  if (bad || q.localName != "svg") throw Error("An SVG picture cannot be read: " + (bad ? bad.textContent.replace(/\s+/g, " ").slice(0, 160) : "it does not start with <svg>."));
+  const [w, h] = ["width", "height"].map((k) => parseFloat(q.getAttribute(k)) || size);
+  if (!q.hasAttribute("viewBox")) q.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  q.setAttribute("width", size);
+  q.setAttribute("height", size);
+  const i = new Image(),
+    c = el("canvas", { width: size, height: size }),
+    x = c.getContext("2d");
+  try {
+    i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(q));
+    await i.decode();
+    if (back) {
+      x.fillStyle = back;
+      x.fillRect(0, 0, size, size);
+    }
+    x.drawImage(i, 0, 0, size, size);
+    return back ? c.toDataURL("image/jpeg", 0.9) : c.toDataURL("image/webp", 0.9);
+  } catch {
+    throw Error("An SVG picture cannot be drawn. Use only shapes, paths, gradients and text in it.");
+  }
 }

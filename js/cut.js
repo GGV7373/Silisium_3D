@@ -1,10 +1,13 @@
 "use strict";
 // ---------- cutting shapes with each other, and models with fewer triangles ----------
-const MAX_CUT = 30000; // triangles in both shapes together
+const MAX_CUT = 30000, // triangles in both shapes together
+  // the settings a shape loses when it becomes a model of its own
+  MADE_BY = ["twist", "curve", "edge", "turn", "melt", "land", "at", "glb"];
 // The triangles v (x, y, z of each corner) replace those of shape o. They are sized, but
 // not turned or moved yet. The model is placed so everything stays where it is.
 function wearTris(o, v, uv, src) {
   const id = addMesh(v, uv, src),
+    was = o.s,
     lo = [1e9, 1e9, 1e9],
     hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < v.length; i++) {
@@ -17,6 +20,8 @@ function wearTris(o, v, uv, src) {
   o.p = o.p.map((p, i) => p + R[i * 3] * c[0] + R[i * 3 + 1] * c[1] + R[i * 3 + 2] * c[2]);
   o.s = MESH[id].dim.map((d) => d * m);
   o.mesh = id;
+  delete o.mats; // other triangles do not know whose face they are
+  fitPaint(o, was, c);
 }
 // The corners of shape o as 5 numbers each, seen from the place and turn of shape `eye`: x, y, z and the place in its picture
 function cornersOf(o, eye) {
@@ -41,7 +46,7 @@ function cutShape(o, by) {
   if (!done) return o;
   if (!v.length) return null;
   const k = copy(o);
-  for (const s of ["twist", "curve", "edge", "turn", "melt", "land", "at", "glb"]) delete k[s];
+  for (const s of MADE_BY) delete k[s];
   if (k.type != "mesh") k.n = TY[k.type];
   k.type = "mesh";
   wearTris(k, v, uv ? at : null, uv ? MESH[o.mesh].pic.src : null);
@@ -71,6 +76,51 @@ function cutSelected() {
   plainPick();
   settle();
   say("Cut. Undo brings the other shape back.");
+}
+// ---------- faces with shared points ----------
+// rust/src/faces.rs does the work, and only it knows what is in a list of faces
+const MAX_FACED = 50000; // triangles in a model that can be changed by hand
+// the faces of shape o. Times o.s, they have its size
+function facesOf(o) {
+  const M = o.type == "mesh" && MESH[o.mesh],
+    many = trisIn(o);
+  if (M?.faces && !made(o)) return M.faces;
+  if (many > MAX_FACED) throw Error("The model has " + many.toLocaleString("en") + " triangles. The limit here is " + MAX_FACED.toLocaleString("en") + ", so simplify it first.");
+  return askRust("faces", [Uint32Array], [cornersOf(o, o)], !!M?.uv, ...o.s)[0];
+}
+// Shape o becomes a model with the faces q, and stays where it is
+function wearFaces(o, q) {
+  const [v, uv, faces] = askRust("face_tris", [F64, F64, Uint32Array], [q], ...o.s),
+    src = uv.length ? MESH[o.mesh].pic.src : null;
+  // it still moves in a video, unless it bends there
+  const at = Object.values(o.at || {}).some((a) => a.twist || a.curve) ? null : o.at,
+    { p } = o,
+    back = flip3(rotOf(o));
+  for (const s of MADE_BY) delete o[s];
+  if (o.type != "mesh") o.n = TY[o.type];
+  o.type = "mesh";
+  const { mats } = o;
+  wearTris(o, v, src && uv, src);
+  // 4 is for faces with surfaces of their own, see Faces::pack()
+  if (mats && faces[2] & 4) o.mats = mats;
+  MESH[o.mesh].faces = faces;
+  lightFaces(MESH[o.mesh]);
+  if (!at) return;
+  const d = turn3(back, sub3(o.p, p));
+  o.at = Object.fromEntries(Object.entries(at).map(([i, a]) => [i, { ...a, p: turn3(rotOf({ ...o, ...a }), d).map((v, k) => v + a.p[k]) }]));
+}
+// Edges that are chosen to be sharp or soft are only in the faces, so the corners of a new model M must hear about them
+function lightFaces(M) {
+  if (M.faces) [M.N] = askRust("face_light", [Int16Array], [M.N, M.faces], ...M.dim);
+}
+// the faces of model M in a file, or nothing if they do not fit it
+function readFaces(text, M) {
+  try {
+    const q = new Uint32Array(un64(text).buffer),
+      R = newRust();
+    putIn(R, q);
+    return R.face_good(M.n, !!M.uv) ? q : undefined;
+  } catch {}
 }
 // ---------- fewer triangles ----------
 // The triangles P, and uv if there is a picture, as about `goal` triangles. rust/src/cut.rs tells how

@@ -231,7 +231,7 @@ function actUI(F, who) {
       if (!name) return say("Give the movement a name first.");
       commit();
       const m = moveOf(hips, name);
-      if (!m) return say("Record this person at two moments or more first.");
+      if (!m) return say("Give this person keys at two places or more in the animation first.");
       save(m);
     });
   }

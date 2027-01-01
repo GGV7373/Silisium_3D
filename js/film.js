@@ -1,53 +1,27 @@
 "use strict";
-// ---------- camera flight: a video through the saved cameras ----------
-const FPS = 24;
-// When the video reaches each camera, in seconds. A camera with `gap` has its own time to the next
-const timesOf = (cams, leg) => cams.reduce((T, c, i) => (T.push(i ? T[i - 1] + (cams[i - 1].gap || leg) : 0), T), []);
-// Gives the camera at any second. The way is a smooth curve that never goes past a saved camera, and
-// starts and stops gently.
-function pathOf(cams, leg) {
-  const keys = ["yaw", "pitch", "dist", "fov", "lens", "focus"],
-    T = timesOf(cams, leg),
-    a = cams.map((c) => [
-      ...keys.map((k) => (k == "focus" ? c.focus || c.dist : c[k] || 0)),
-      ...c.t,
-    ]);
-  // turn the short way around
-  for (let i = 1; i < a.length; i++)
-    a[i][0] = a[i - 1][0] + ((((a[i][0] - a[i - 1][0] + 180) % 360) + 360) % 360) - 180;
-  // speed at camera i, for each second
-  const speed = (i, k) => {
-    if (!i || i == a.length - 1) return 0;
-    const p = (a[i][k] - a[i - 1][k]) / (T[i] - T[i - 1]),
-      q = (a[i + 1][k] - a[i][k]) / (T[i + 1] - T[i]);
-    return p * q > 0 ? (2 * p * q) / (p + q) : 0;
-  };
-  return (s) => {
-    const i = cl(T.findLastIndex((v) => v <= s), 0, a.length - 2),
-      far = T[i + 1] - T[i],
-      t = cl((s - T[i]) / far, 0, 1),
-      v = a[i].map((p, k) => {
-        const q = a[i + 1][k];
-        return (
-          p +
-          (q - p) * t * t * (3 - 2 * t) +
-          speed(i, k) * far * t * (1 - t) * (1 - t) -
-          speed(i + 1, k) * far * t * t * (1 - t)
-        );
-      });
-    return { ...Object.fromEntries(keys.map((k, j) => [k, v[j]])), t: v.slice(6) };
-  };
+// ---------- an animation: a length in seconds, and what moves in it ----------
+// S.film is { long, cam }, and it is not there in a scene without an animation. Everything that moves has keys of its own,
+// by their second: `cam` has the camera at some of them, { "0": camera, "2.5": camera }, and a shape has `at` with its
+// places and `hue` with its colors. rust/src/film.rs works out what is between them.
+const FPS = 24, // pictures for each second where nothing else is chosen
+  LONG = 5, // seconds in a new animation
+  CAM_KEYS = ["yaw", "pitch", "dist", "fov", "lens", "focus"];
+const secsOf = (keys) => Object.keys(keys || {}).map(Number).sort((a, b) => a - b),
+  secOf = (s) => +s.toFixed(3),
+  filmLong = () => S.film?.long || 0;
+// The cameras at the seconds in `at`. Without keys the camera stands still
+function eyesAt(keys, at, still) {
+  const T = secsOf(keys);
+  if (!T.length) return at.map(() => still);
+  const v = T.flatMap((s) => CAM_KEYS.map((k) => (k == "focus" ? keys[s].focus || keys[s].dist : keys[s][k] || 0)).concat(keys[s].t)),
+    [d] = askRust("film_eyes", [F64], [T, v, at]);
+  return at.map((_, i) => ({ ...Object.fromEntries(CAM_KEYS.map((k, j) => [k, d[i * 9 + j]])), t: Array.from(d.subarray(i * 9 + 6, i * 9 + 9)) }));
 }
-// the cameras of every frame, with n frames for each second
-function flight(cams, n, leg = 1) {
-  const at = pathOf(cams, leg);
-  return Array.from({ length: Math.floor(timesOf(cams, leg).at(-1) * n + 1e-6) + 1 }, (_, f) => at(f / n));
-}
-const filmCams = () => flight(S.cams, FPS, OUT.leg),
-  filmTimes = () => timesOf(S.cams, OUT.leg);
+// the camera of every picture from one second to another, with n for each second
+const flight = (f, n, from = 0, to = f.long, still) => eyesAt(f.cam, Array.from({ length: Math.floor((to - from) * n + 1e-6) + 1 }, (_, i) => from + i / n), still);
 // The same for a render: each camera has the one it moves to while the shutter is open.
-function filmShots(cams, leg, move, a) {
-  const half = flight(cams, FPS * 2, leg), // two steps for each frame
+function filmShots(f, n, move, a, from, to, still) {
+  const half = flight(f, n * 2, from, to, still), // two steps for each picture
     out = [];
   for (let i = 0; i < half.length; i += 2) {
     const c = cam(half[i], a),
@@ -57,9 +31,34 @@ function filmShots(cams, leg, move, a) {
   }
   return out;
 }
+// A flight through some saved cameras, with `leg` seconds from one to the next
+const flyOver = (cams, leg = 3) => ({ long: (cams.length - 1) * leg, cam: Object.fromEntries(cams.map(({ n, ...c }, i) => [i * leg, copy(c)])) });
+// Older scenes had a saved camera for every moment, and `at` and `hue` had the numbers of the cameras. This gives scene q
+// an animation instead. `leg` is the time to the next camera where it has no `gap` of its own.
+// The cameras that somebody gave a name stay, and so do all of them if nothing else moved
+function newFilm(q, leg) {
+  const way = Array.isArray(q?.film) && q.film; // the camera as an AI writes it, see moments() in ai.js
+  if (!q || typeof q != "object" || (q.film && !way)) return q;
+  const cams = Array.isArray(q.cams) ? q.cams.slice(0, MAX_CAMS) : [],
+    shapes = Array.isArray(q.o) ? q.o.filter((o) => o && typeof o == "object") : [],
+    T = cams.reduce((T, c, i) => (T.push(i ? secOf(T[i - 1] + num(cams[i - 1]?.gap, 0.1, 60, num(leg, 1, 10, 3))) : 0), T), []),
+    made = cams.some((c) => c?.gap) || shapes.some((o) => o.at || o.hue || o.act);
+  for (const o of shapes)
+    for (const k of ["at", "hue"]) {
+      if (!o[k]) continue;
+      o[k] = Object.fromEntries(Object.entries(Object(o[k])).flatMap(([i, v]) => (T.length > 1 && T[i] != null ? [[T[i], v]] : [])));
+      if (!Object.keys(o[k]).length) delete o[k];
+    }
+  delete q.film;
+  if (way) q.way = way;
+  if (T.length > 1) {
+    q.film = { long: T.at(-1), cam: Object.fromEntries(cams.map((c, i) => [T[i], c])) };
+    if (made) q.cams = cams.filter((c) => !/^(Camera|Cam|Moment)? ?\d*$/.test(String(c?.n ?? "")));
+  } else if (way) q.film = { long: 0, cam: {} };
+  return q;
+}
 // ---------- shapes that move ----------
-// A shape that moves has `at`: where it stands at each saved camera, by the number of the
-// camera. Those without a place use the ones before and after.
+// A shape that moves has `at`: where it is at some seconds.
 const STANCE = ["p", "rx", "ry", "rz", "twist", "curve"],
   stance = (o) => copy(Object.fromEntries(STANCE.map((k) => [k, o[k] || 0]))),
   moves = (o) => !!o.at && Object.keys(o.at).length > 1;
@@ -99,86 +98,48 @@ function partTurn(R, t) {
     k = s < 1e-9 ? 0 : (Si(a) / s) * (w < 0 ? -1 : 1);
   return matOf([x * k, y * k, z * k, C(a)]);
 }
-// The shapes n after s seconds, where camera i is reached at T[i]. Groups turn as one.
-function shapesAt(n, s, T) {
-  const a = huesAt(placesAt(n, s, T), s, T);
+// The shapes n after s seconds, in an animation that is `long`
+function shapesAt(n, s, long = filmLong()) {
+  return ropesAt(n, huesAt(movedAt(n, s), s), s, long);
+}
+// only where they are, and without what hangs from ropes
+function movedAt(n, s) {
+  const a = placesAt(n, s);
   return n.some((o) => o.act) ? actedAt(a, s) : a;
 }
-function placesAt(n, s, T) {
+// Groups turn as one, and the pieces of people stay together at their joints
+function placesAt(n, s) {
   if (!n.some(moves)) return n;
-  const sets = Object.groupBy(n, (o) => (moves(o) ? (o.g ? "g" + o.g : "o" + o.id) : "still")),
-    to = new Map();
-  for (const k in sets) {
-    if (k == "still") continue;
-    const a = sets[k],
-      // the cameras where one of them has a place
-      stops = [...new Set(a.flatMap((o) => Object.keys(o.at).map(Number)))].filter((i) => i < T.length).sort((p, q) => p - q);
-    if (!stops.length) continue;
-    const j = Math.max(0, stops.findLastIndex((i) => T[i] <= s)),
-      i0 = stops[j],
-      i1 = stops[Math.min(j + 1, stops.length - 1)],
-      x = i1 > i0 ? cl((s - T[i0]) / (T[i1] - T[i0]), 0, 1) : 0,
-      // starts and stops gently, and keeps its speed at the stops between
-      m0 = j ? 1 : 0,
-      m1 = j + 1 < stops.length - 1 ? 1 : 0,
-      t = x * x * (3 - 2 * x) + m0 * x * (1 - x) * (1 - x) - m1 * x * x * (1 - x),
-      // a piece without a place at that camera stands where it did at the one before
-      place = (o, i) => o.at[Object.keys(o.at).map(Number).filter((q) => q <= i).sort((p, q) => q - p)[0] ?? Object.keys(o.at)[0]],
-      A = a.map((o) => place(o, i0)),
-      B = a.map((o) => place(o, i1)),
-      mid = (l) => [0, 1, 2].map((k) => l.reduce((n, q) => n + q.p[k], 0) / l.length),
-      ca = mid(A),
-      cb = mid(B),
-      RA = A.map(rotOf),
-      RB = B.map(rotOf),
-      // people have joints, see people.js; the hips lead. With two in one group nobody knows whose arm it is
-      lead = a.filter((o) => o.limb && !o.limb.up),
-      body = lead.length == 1 && new Map(),
-      h = body ? a.indexOf(lead[0]) : 0,
-      // the turn of the first piece is the turn of them all
-      all = mul3(RB[h], flip3(RA[h])),
-      now = partTurn(all, t);
+  const sets = Object.values(Object.groupBy(n.filter(moves), (o) => (o.g ? "g" + o.g : "o" + o.id))),
+    v = [sets.length];
+  for (const a of sets) {
+    const lead = a.filter((o) => o.limb && !o.limb.up),
+      // with two people in one group nobody knows whose arm it is
+      body = lead.length == 1,
+      there = new Map();
+    v.push(a.length, body ? a.indexOf(lead[0]) : -1);
     a.forEach((o, i) => {
-      const off = A[i].p.map((v, k) => v - ca[k]),
-        far = turn3(all, off),
-        here = turn3(now, off),
-        own = partTurn(mul3(flip3(mul3(all, RA[i])), RB[i]), t),
-        lean = (k) => A[i][k] + (B[i][k] - A[i][k]) * t;
-      const q = {
-        ...o,
-        // the way of the middle, the turn around it, and what this piece does by itself
-        p: here.map((v, k) => ca[k] + (cb[k] - ca[k]) * t + v + (B[i].p[k] - cb[k] - far[k]) * t),
-        ...anglesOf(mul3(mul3(now, RA[i]), own)),
-        twist: lean("twist"),
-        curve: lean("curve"),
-      };
-      to.set(o, q);
-      if (!body || !o.limb) return;
-      const u = body.get(o.limb.up);
-      if (u) {
-        // it turns around its joint, so arms and legs keep their length
-        const j = o.limb.j.map((v, k) => v * o.s[k]),
-          [RP, RQ] = [RA[u.i], RB[u.i]],
-          r0 = mul3(flip3(RP), RA[i]),
-          R = mul3(u.R, mul3(r0, partTurn(mul3(flip3(r0), mul3(flip3(RQ), RB[i])), t))),
-          // where the joint is on the piece it hangs on
-          on = (P, R, U, V) => turn3(flip3(U), turn3(R, j).map((v, k) => P[i].p[k] + v - V[u.i].p[k])),
-          j0 = on(A, RA[i], RP, A),
-          j1 = on(B, RB[i], RQ, B),
-          w = turn3(u.R, j0.map((v, k) => v + (j1[k] - v) * t)),
-          e = turn3(R, j);
-        q.p = u.p.map((v, k) => v + w[k] - e[k]);
-        Object.assign(q, anglesOf(R));
-        body.set(o.limb.k, { i, p: q.p, R });
-      } else body.set(o.limb.k, { i, p: q.p, R: rotOf(q) });
+      const T = secsOf(o.at);
+      v.push(o.limb ? 1 : 0, (body && o.limb && there.get(o.limb.up)) ?? -1, ...(o.limb ? o.limb.j.map((j, k) => j * o.s[k]) : [0, 0, 0]), T.length);
+      for (const t of T) {
+        const q = o.at[t];
+        v.push(t, ...q.p, q.ry || 0, q.rx || 0, q.rz || 0, q.twist || 0, q.curve || 0);
+      }
+      if (o.limb) there.set(o.limb.k, i);
     });
   }
+  const [d] = askRust("film_places", [F64], [v], s),
+    to = new Map();
+  sets.flat().forEach((o, i) => {
+    const [x, y, z, ry, rx, rz, twist, curve] = d.subarray(i * 8, i * 8 + 8);
+    to.set(o, { ...o, p: [x, y, z], ry, rx, rz, twist, curve });
+  });
   return n.map((o) => to.get(o) || o);
 }
 // Shows the flight in the 3D view. Any click or key stops it, see input.js.
 let stopFlight = () => {};
-function playFlight(from = 0) {
-  if (busy) return;
+function playFlight(from = 0, f = S.film) {
+  if (busy || !f) return;
   stopFlight();
   commit(); // nothing may be saved while the camera is on its way
   if (shown) leave();
@@ -187,39 +148,41 @@ function playFlight(from = 0) {
     fit();
     ui();
   }
-  const a = filmCams(),
-    T = filmTimes(),
+  const n = OUT.fps,
     old = S.cam,
+    a = flight(f, n, 0, f.long, old),
     shapes = S.o,
     t0 = performance.now() - from * 1000;
   let id = 0;
+  flying = true;
   stopFlight = () => {
     cancelAnimationFrame(id);
     stopFlight = () => {};
+    flying = false;
     S.cam = old;
     S.o = shapes;
     showWhen(when);
     touch();
     say0();
   };
-  say("Showing the flight. Click or press a key to stop.");
+  say("Playing. Click or press a key to stop.");
   (function go() {
-    const i = Math.floor(((performance.now() - t0) / 1000) * FPS);
+    const i = Math.floor(((performance.now() - t0) / 1000) * n);
     if (i >= a.length) return stopFlight();
     S.cam = a[i];
-    S.o = shapesAt(shapes, i / FPS, T);
-    showWhen(i / FPS);
+    S.o = shapesAt(shapes, i / n, f.long);
+    showWhen(i / n);
     touch();
     id = requestAnimationFrame(go);
   })();
 }
 // Turns pictures into a video. add(canvas) must get the frames in order.
-async function encoder(width, height, fail) {
+async function encoder(width, height, fps, fail) {
   const wrong = "This browser cannot make videos. Try a new version of Chrome, Edge or Firefox. On Linux, the program needs the package gst-plugins-good.";
   if (!window.VideoEncoder) throw Error(wrong);
   let conf = null;
   for (const codec of ["vp09.00.61.08", "vp09.00.10.08", "vp8"]) {
-    const c = { codec, width, height, framerate: FPS, bitrate: width * height * FPS * 0.25 };
+    const c = { codec, width, height, framerate: fps, bitrate: width * height * fps * 0.25 };
     if (await VideoEncoder.isConfigSupported(c).then((r) => r.supported, () => false)) {
       conf = c;
       break;
@@ -239,14 +202,14 @@ async function encoder(width, height, fail) {
   let n = 0;
   return {
     add(canvas) {
-      const f = new VideoFrame(canvas, { timestamp: (n * 1e6) / FPS, duration: 1e6 / FPS });
-      enc.encode(f, { keyFrame: n++ % (FPS * 2) == 0 });
+      const f = new VideoFrame(canvas, { timestamp: (n * 1e6) / fps, duration: 1e6 / fps });
+      enc.encode(f, { keyFrame: n++ % (fps * 2) == 0 });
       f.close();
     },
     async end() {
       await enc.flush();
       enc.close();
-      return new Blob(webm(frames, width, height, conf.codec), { type: `video/webm; codecs="${conf.codec}"` });
+      return new Blob(webm(frames, width, height, conf.codec, fps), { type: `video/webm; codecs="${conf.codec}"` });
     },
     stop() {
       if (enc.state != "closed") enc.close();
@@ -255,7 +218,7 @@ async function encoder(width, height, fail) {
 }
 // Puts encoded frames in a WebM file, as a list of byte arrays. Frame: { d: bytes, key }.
 // The first one must be a key frame.
-function webm(frames, width, height, codec) {
+function webm(frames, width, height, codec, fps = FPS) {
   const text = new TextEncoder(),
     size = (a) => a.reduce((s, v) => s + v.length, 0),
     big = (v, float) => {
@@ -272,7 +235,7 @@ function webm(frames, width, height, codec) {
       n[0] = 1; // "the length has 8 bytes"
       return [Uint8Array.from(id.match(/../g), (h) => parseInt(h, 16)), n, ...a];
     },
-    ms = (i) => Math.round((i * 1000) / FPS),
+    ms = (i) => Math.round((i * 1000) / fps),
     groups = []; // a key frame and the ones that build on it
   frames.forEach((f, i) => {
     if (f.key) groups.push([]);
@@ -294,7 +257,7 @@ function webm(frames, width, height, codec) {
         node("83", 1), // video
         node("9c", 0),
         node("86", codec == "vp8" ? "V_VP8" : "V_VP9"),
-        node("23e383", Math.round(1e9 / FPS)),
+        node("23e383", Math.round(1e9 / fps)),
         node("e0", node("b0", width), node("ba", height)),
       ),
     ),

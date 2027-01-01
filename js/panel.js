@@ -433,12 +433,15 @@ function poseUI(F, n) {
   );
 }
 function moveUI(F, n) {
-  if (!FULL || !n.some((o) => o.at)) return;
+  if (!FULL || !n.some((o) => o.at || o.hue)) return;
   F.append(
     el("button", {
-      textContent: "Stand still in the video",
+      textContent: "Stand still in the animation",
       onclick() {
-        for (const o of n) delete o.at;
+        for (const o of n) {
+          delete o.at;
+          delete o.hue;
+        }
         commit();
         panel();
         say("It does not move any more.");
@@ -717,6 +720,10 @@ function toolsUI(F, n) {
   moveUI(F, n);
   if (!FULL || n.every((o) => o.type == "fx")) return;
   wearUI(F, n);
+  const E = sec(F, "Export", "Save for other programs"),
+    file = el("input", { type: "text", id: "filen", maxLength: 60, value: (n.length > 1 && n[0].gn) || n[0].n || nameOf(n[0]) });
+  field(E, "File name", file);
+  for (const k of ["glb", "obj"]) E.append(el("button", { textContent: "Save as " + k.toUpperCase(), onclick: () => busy || saveModel(file.value, n, k) }));
   const D = sec(F, "Keep", "Save to My models"),
     name = el("input", { type: "text", id: "modeln", maxLength: 30, value: (n.length > 1 && n[0].gn) || nameOf(n[0]) });
   field(D, "Name", name);
@@ -892,7 +899,7 @@ const outUI = (h, l, k, opt = OPT[k], keep = true) =>
     OUT[k] = typeof OUT[k] == "number" ? +v : v;
     fit();
     store();
-    if (timeOn) goTo(when);
+    filmText();
   }, keep);
 // saved cameras: a name, a button to go there and one to delete
 function viewsUI(D) {
@@ -901,8 +908,8 @@ function viewsUI(D) {
     panel();
   };
   D.append(h2("Saved cameras"));
-  // they are the same as the moments, which have their own buttons
-  if (timeOn) return D.append(el("p", { textContent: "Every moment on the timeline is a saved camera. Press Animate to close the timeline and see them here." }));
+  // the camera of the animation has a button of its own there
+  if (timeOn) return D.append(el("p", { textContent: "They are views to come back to. Press Animate to close the timeline and see them." }));
   S.cams.forEach((v, i) => {
     const n = el("input", { type: "text", value: v.n, maxLength: 30 });
     n.setAttribute("aria-label", "Name of camera " + (i + 1));
@@ -914,12 +921,8 @@ function viewsUI(D) {
         textContent: "Show",
         onclick() {
           if (busy) return;
-          if (timeOn) return goTo(filmTimes()[i]);
-          const { n, gap, ...c } = copy(v),
-            T = filmTimes();
+          const { n, ...c } = copy(v);
           S.cam = c;
-          // shapes that move go to their place at this camera
-          S.o = shapesAt(S.o, T[i], T);
           done();
           touch();
           say(n + " is the camera now.");
@@ -928,7 +931,7 @@ function viewsUI(D) {
       del = el("button", {
         textContent: "Delete",
         onclick() {
-          dropCam(i);
+          S.cams.splice(i, 1);
           done();
           say(v.n + " deleted. Undo brings it back.");
         },
@@ -949,11 +952,30 @@ function viewsUI(D) {
       },
     }),
   );
-  if (IN_APP) return D.append(el("p", { textContent: "To make a video, press Animate at the top." }));
+  const many = S.cams.length > 1;
+  if (IN_APP) {
+    D.append(el("p", { textContent: "These are views to come back to. To make a video, press Animate at the top." }));
+    if (many)
+      D.append(
+        el("button", {
+          textContent: "Fly through these cameras",
+          onclick() {
+            if (busy) return;
+            const { long, cam } = flyOver(S.cams);
+            S.film = { long: Math.max(long, filmLong()), cam };
+            commit();
+            when = 0;
+            showTime(true);
+            say("The camera flies from one to the next. Drag the keys in its row to change when it gets there.");
+          },
+        }),
+      );
+    return;
+  }
   // the website has no timeline
-  D.append(h2("Camera flight"));
-  if (S.cams.length < 2) return D.append(el("p", { textContent: "Save two cameras or more to fly from one to the next." }));
-  D.append(el("button", { textContent: "Preview flight", onclick: () => playFlight() }), el("p", { className: "more", textContent: "Videos are in the app" }));
+  D.append(h2("Animation"));
+  if (!S.film && !many) return D.append(el("p", { textContent: "Save two cameras or more to fly from one to the next." }));
+  D.append(el("button", { textContent: S.film ? "Play animation" : "Preview flight", onclick: () => playFlight(0, S.film || flyOver(S.cams)) }), el("p", { className: "more", textContent: "Videos are in the app" }));
 }
 // `a` has the materials to change, and shows the first one. `own` is true if a selected
 // model has a texture of its own
@@ -999,7 +1021,7 @@ function logoUI(T, a) {
     q = n.map((M) => M.logo);
   if (!n.length) return;
   const D = sec(T, "Logo", "Logo or mark");
-  pick(D, "Side", Object.fromEntries(Object.keys(LOGO_SIDES).map((k) => [k, SIDES[k]])), () => q[0].on, (v) => {
+  pick(D, "Side", Object.fromEntries(LOGO_SIDES.map((k) => [k, SIDES[k]])), () => q[0].on, (v) => {
     for (const l of q) l.on = v;
   });
   prop(D, "Logo size", q, "size", [0.05, 2, 0.01], [0.05, 3]);
@@ -1018,9 +1040,11 @@ function logoUI(T, a) {
   );
 }
 // the materials of shape o, which are those of what is copied for a scatter
+// those of its own faces are not among them, so they stay when the rest of the shape changes
 const matsOf = (o) => (isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
 // one shape
 function shapeUI(F, o, N) {
+  if (edited()) return editUI(F, o);
   const lo = () => bnd(o)[0][1],
     canRound = ["sphere", "cyl", "cone", "torus"].includes(o.type);
   if (o.g && solo)
@@ -1036,12 +1060,15 @@ function shapeUI(F, o, N) {
         },
       }),
     );
+  if (canEdit(o)) F.append(el("button", { textContent: "Edit points, edges and faces", style: "margin-top:12px", onclick: () => setEdit(true) }));
   if (o.type == "fx") {
     effectUI(F, o.fx);
     lightUI(F, N);
     keepUI(F, N);
   }
   if (o.type == "scat") return scatUI(F, o);
+  if (o.type == "rope") return ropeUI(F, o);
+  hungUI(F, N);
   if (o.type == "land") landUI(F, o);
   if (o.type == "melt") meltUI(F, o);
   if (o.type == "turn") turnUI(F, o);
@@ -1178,7 +1205,10 @@ function panel() {
         : nameOf(N[0]);
   $("flay").replaceChildren();
   layerUI($("flay"), N);
-  if (N.length > 1) groupUI(F, N);
+  if (N.length > 1) {
+    hungUI(F, N);
+    groupUI(F, N);
+  }
   if (N.length && N.every((q) => q.type == "fx"))
     F.append(
       el("button", {
@@ -1204,7 +1234,7 @@ function panel() {
   if (o) {
     if (N.length == 1) shapeUI(F, o, N);
     if (!solid) T.append(el("p", { textContent: "Effects have their own colors in the Shape tab." }));
-    else materialUI(T, [...matsOf(solid), ...N.flatMap(matsOf)], N.some((q) => q.mesh && MESH[q.mesh].pic));
+    else if (!faceSurfaceUI(T, o)) materialUI(T, [...matsOf(solid), ...N.flatMap(matsOf)], N.some((q) => q.mesh && MESH[q.mesh].pic));
     if ((solid || N.length > 1) && !N.some(isScat)) {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
@@ -1250,7 +1280,14 @@ function panel() {
   outUI(Y, "Shape", "size", OPT.size, false);
   const px = Object.fromEntries(Object.entries(OPT.scale).map(([k, t]) => [k, t + ", " + wh().map((v) => v * k).join(" × ")]));
   outUI(Y, "Size", "scale", px);
-  if (film) outUI(Y, "Motion blur", "move");
+  if (film) {
+    // which part of the animation it is
+    const long = filmLong();
+    slider(Y, "From second", 0, long, 0.1, () => film[0], (v) => ((film[0] = cl(v, 0, film[1])), filmText()));
+    slider(Y, "To second", 0, long, 0.1, () => film[1], (v) => ((film[1] = cl(v, film[0], long)), filmText()));
+    outUI(Y, "Pictures each second", "fps");
+    outUI(Y, "Motion blur", "move");
+  }
   Y.append(h2("Style"));
   const some = (h, l, k) => hasChoice(k) && outUI(h, l, k);
   some(Y, "Background", "back");
@@ -1306,6 +1343,7 @@ function ui() {
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.l == layout));
 }
 function select(i, add) {
+  if (edit && i != edit.id) edit = null;
   if ((multi || add) && i != null && sel != null && !solo) {
     const o = S.o.find((q) => q.id == i),
       was = selO().includes(o),
@@ -1325,6 +1363,8 @@ function select(i, add) {
   overlay();
   if (!shown && !busy) say0();
 }
+// all of them
+const allMats = (o) => (isScat(o) ? o.scat.of : [o]).filter((q) => q.type != "fx").flatMap((q) => [q.mat, ...(q.mats || [])]);
 const ball = (mat) => [O("sphere", [0, 1, 0], [1, 1, 1], mat)];
 // small ray-traced picture for the material, world and scene buttons
 function thumb(W, H, w, o, c) {
@@ -1337,6 +1377,7 @@ function wear(M) {
   if (!cur()) return say("Select a shape first.");
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
+  if (chosenFaces()) return ownSurface(M);
   // a logo stays when the cloth under it changes
   for (const q of selO())
     for (const t of isScat(q) ? q.scat.of : [q]) t.mat = { ...(t.mat.logo && { logo: t.mat.logo }), ...copy(M) };
@@ -1387,7 +1428,7 @@ $("matsave").onclick = () => {
   const a = myMats(),
     old = a.findIndex((q) => q.n == n);
   if (old >= 0 && !confirm("Replace " + n + " in My materials?")) return;
-  a.splice(old < 0 ? a.length : old, 1, { n, m: copy(o.mat) });
+  a.splice(old < 0 ? a.length : old, 1, { n, m: copy(chosenFaces() ? matAt(o, chosenSurfaces()[0]) : o.mat) });
   if (!storeMats(a)) return;
   $("matn").value = "";
   say(n + " is saved. Find it under My materials in every scene.");

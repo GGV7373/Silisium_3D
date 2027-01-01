@@ -1,6 +1,7 @@
 "use strict";
 // ---------- history ----------
-let un = [],
+let temp = null, // the last model, if it is from the middle of a drag in edit.js
+  un = [],
   re = [],
   last = "",
   lastKey = "",
@@ -93,14 +94,17 @@ async function stowed() {
 }
 function commit() {
   clearTimeout(ht);
+  tidyRopes();
   if (editKey() != lastKey) {
-    if (recording || S.o.some(hasHue)) record();
+    if (timeOn || S.o.some(hasHue)) record();
     un.push(last);
     if (un.length > 60) un.shift();
     re.length = 0; // step() may be holding this list
   }
   mark();
+  temp = null;
   dropPaint();
+  dropMeshes();
   store();
   ui();
 }
@@ -125,7 +129,7 @@ function step(a, b) {
     for (const k of ORBIT) S.cam[k] = cam[k];
     S.lay = lay;
   }
-  if (timeOn) S.o = shapesAt(S.o, when, filmTimes());
+  if (timeOn) S.o = shapesAt(S.o, when);
   mark();
   if (!cur() || !pickable(cur())) sel = null;
   if (sel == null) solo = false;

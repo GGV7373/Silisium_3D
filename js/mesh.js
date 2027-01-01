@@ -88,10 +88,19 @@ function addMesh(v, uv, src) {
   return id;
 }
 // an id that no model has yet
+// and that none has had, since bent shapes are kept by the id of their model
 function freeId() {
-  let i = 1;
-  while (MESH["m" + i]) i++;
-  return "m" + i;
+  do meshNo++;
+  while (MESH["m" + meshNo]);
+  return "m" + meshNo;
+}
+let meshNo = 0;
+// Every change by hand makes a new model, so those that are not in the scene or in an undo step can go
+function dropMeshes() {
+  const own = Object.keys(MESH).filter((k) => MESH[k].faces);
+  if (own.length < 150 && own.reduce((n, k) => n + MESH[k].n, 0) < 1e6) return;
+  const text = [...un, ...re, last, JSON.stringify(S), JSON.stringify([...ready.values()])].join();
+  for (const k of own) if (!text.includes('"' + k + '"')) delete MESH[k];
 }
 // The materials in the .mtl files among `files`, by name, as { s, skin }: the 7 numbers of a surface
 // and the texture, as in glb.js. Their pictures must be among `files` too; the names of the missing go in `lost`.
@@ -155,6 +164,7 @@ function usedMesh() {
     // the text is kept, since the scene is saved after every change
     out[k] = { d: M.dim, q: (M.t ||= b64(M.q)) };
     if (M.nm) out[k].n = M.nm.t ||= b64(nmPack(M.nm));
+    if (M.faces) out[k].f = M.ft ||= b64(new Uint8Array(M.faces.buffer));
     if (!s) continue;
     Object.assign(out[k], { u: (s.t ||= b64(s.u)), k: s.k, t: first.get(s.pic) || s.pic.src });
     if (!first.has(s.pic)) first.set(s.pic, k);

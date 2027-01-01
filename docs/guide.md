@@ -2,7 +2,7 @@
 
 > **The website is the small version.** The app has everything in this guide. On the website some things are missing:
 > videos, most worlds, scenes, objects, effects and materials, looks and filters for the picture, and the tools for
-> cutting, melting, simplifying, scattering, rows and painting. It has room for 60 shapes, and the app for 1,000. It still opens
+> modeling, cutting, melting, simplifying, scattering, rows and painting. It has room for 60 shapes, and the app for 1,000. It still opens
 > and renders every scene, and **Get the app** there tells you more.
 
 - **New to 3D?** Follow the [tutorial with pictures](tutorial.md), then try the
@@ -125,6 +125,86 @@ one disappears and leaves its shape behind. The first one can be a group, such a
 work best if they are closed. After a cut the shape is a model, so its own settings, such as the
 rounding of a box, cannot be changed any more.
 
+**Points, edges and faces, in the app.** The [modeling tutorial](modeling.md) shows it step by step, with pictures. Click a shape and press Tab, or **Edit points, edges and faces** under
+**Shape**. In a group, press a piece under **Parts** first.
+
+1. Choose **Points**, **Edges** or **Faces**, and click one in the picture. Hold Ctrl and click for more.
+2. Drag one of the arrows, or drag what you selected. Press **Turn** for the rings.
+3. Press Esc or **Done** when you are finished.
+
+- **A box around many.** Hold Ctrl and drag, or press **Drag a box** first. In the 3D view you get only what you can see,
+  unless **Select through the shape** is on. The side views always select through the shape
+- **All**, **None** and **Opposite** change the whole selection. Ctrl+A and Ctrl+I do the same as **All** and **Opposite**
+- **Loop** or L selects the whole row that the selection is a part of. Start with one edge, or with two points or two faces
+  beside each other. It follows edges straight on and faces with four corners, and goes around a lid
+- **Connected** selects everything that hangs together with the selection. **More** and **Less** make it grow and shrink
+- **Size.** Drag the yellow squares in the side views, or use the sliders under **Shape**
+
+**Extrude.** Select one or more faces and press **Extrude**, or X. They are pulled out, and get new sides around
+them. **How far** sets the distance, and less than 0 makes a dent. You can change it until you
+do something else, and then drag the arrows or press **Extrude again**. With several faces, **Each face by itself** pulls them
+apart instead of together.
+
+**Inset.** Select one or more faces and press **Inset**, or I. They get smaller, with a rim around them that is equally wide on
+all sides. **How wide** sets the rim. For a window, inset a wall and extrude the face in, with **How far** less than 0. For a
+chimney, inset the top and extrude it out.
+
+**Delete and fill.** **Delete faces** or the Delete key takes away what you selected. If you delete points or edges, the
+faces around them go too. **Fill holes** closes the shape again, with one new face for each hole. If you select something beside a
+hole first, only that one is filled.
+
+**Join points.** Select two or more points and press **Join in one point**, or J. They meet in the middle: the four points on top
+of a box become the tip of a pyramid. **Join close points** joins only those that are closer to each other than **How close**.
+Press **All** first to clean up a whole model, such as one where you have moved points on top of each other.
+
+**Loop cut.** Select one edge and press **Loop cut**, or C. The cut goes across that edge and all the way around the shape, and
+the new edges are selected. Set **How many**, and **Slide** them toward one of the ends. Then move them, make the loop smaller
+with **Size**, or press **Faces** and extrude the new parts. The cut follows faces with four corners and stops at others, such as the
+triangles of a pyramid or the lid of a cylinder.
+
+**Bridge.** Select two faces that do not touch and press **Bridge**. They are taken away, and new faces go from one to the other.
+Inset the front and the back of a wall first, and you get a tunnel through it. You can also press **Edges** and select the edges
+around two holes, or one edge beside each of them.
+
+**Divide and Smooth.** Select one or more faces and press **Divide** to make smaller ones of them. **Smooth** does the same with the
+whole model and rounds it, so a box becomes nearly a ball. **How many times** makes more faces, and stops before there are too many.
+
+**Soft move.** Turn on **Points nearby come along**, and what you drag, turn or resize pulls the points around it along, less the
+farther away they are. **How far away** sets how many come along. Divide the faces first, so there is something to pull.
+
+**Mirror.** Choose **Left and right**, **Up and down** or **Front and back** under **Mirror**, and work on one half only. What you
+move, and every tool you use, is done on the other side too, which is shown in orange. The directions are those of the shape, also
+when it is turned. What is in the middle stays there, and the two sides never go through each other. Parts that are not the same on both
+sides change only where you work. To make the other half of something that is not there yet, use **Half the work** under
+[Recipes](#recipes) instead.
+
+**Sharp and soft edges.** Select one or more edges and press **Sharp** or **Soft** under **Light on the edges**. The light breaks at a
+sharp edge and goes evenly over a soft one, and the shape itself stays the same. **Automatic** goes back to how it was: sharp where
+the faces meet at a clear angle. **Smooth** does not round edges that you have made sharp, so a box with a sharp top gets a flat lid. Your
+choices go away if you bend, cut or simplify the model.
+
+**Bevel.** Real things have no perfectly sharp edges, and a small cut along them catches the light. Select one or more edges and press
+**Bevel**, or V. With faces selected it takes all the edges of them. **How wide** sets the cut, and **How round** gives it more
+faces, so the edge becomes round. It stops before the cuts meet. Edges around a hole stay as they are.
+
+**Knife.** Press **Knife**, or K, and drag a line in the picture. Every face you can see that the line goes all the way across is cut in two,
+and the new edges are selected. A line that passes close to a corner goes through it. Turn on **Select through the shape** to
+cut what is behind too. The knife stays on until you press Esc, and the right mouse button turns the view.
+
+**A surface for each face.** Press **Faces**, select some, and press a ready-made surface under **Texture**. Only those faces get it. Or press
+**Give them their own surface** there and set the color, reflection and the rest yourself. **Same as the rest** takes it away again. New
+faces look like the ones they come from. Outside **Edit**, the surface settings change all of the shape except
+those faces. Their surfaces go away if you cut, melt or simplify the model, but not if you bend it.
+
+**Sculpt.** Press **Raise**, **Lower** or **Even out** under **Sculpt**, and hold the mouse button down on the shape. **Brush size** and
+**Brush strength** work as on the terrain. The brush moves points that are there already, so press **Divide** or **Smooth** a few
+times first. It works with **Mirror** too, for faces and animals. Press Esc to stop.
+
+**Turn around** makes the selected faces look the other way, for models where some of them are inside out.
+
+When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
+more. **Undo** brings them back. Models can have up to 50,000 triangles here.
+
 **Fewer triangles.** Select a model and open **Simplify** at the bottom of **Shape**. Choose how much
 to keep and press **Simplify**. With **Keep the details in the light** on, the model also gets a
 normal map: light and reflections behave as if the small details were still there. The outline is
@@ -144,6 +224,23 @@ the outside and down again on the inside. Turn off **Soft curves** for straight 
 
 **Tube, half ball and round box.** **Wall** sets how thick a tube is, and **Rounding** how round
 the edges of a box are.
+
+**Ropes and strings, in the app.** They hang, bend and swing by themselves. Select something and press under **Basic**:
+
+- **One thing**, then **Rope** or **String**: it hangs from what is above it, such as a ceiling or a branch, or from the air
+- **Two things**: if one is right above the other, the lower one hangs from the upper one. Otherwise the rope hangs between them
+- **A rope and one thing**: the thing hangs from the rope, like clothes on a line
+- **The same thing again**: it gets one more rope. Two ropes and a board make a swing
+- **Nothing**: a loose rope
+
+Drag what hangs and let go to see it swing, or press **Show it swing** under **Shape**. Select the rope to change **Length**,
+**Thickness** and **Stretch**. Under each end, **Tie it in the picture** lets you click the exact place, and **Let it loose** and
+**Hold it here** do what they say. Select what hangs to set its **Weight**: a heavy thing pulls a line further down. Use
+**Hold it still** to stop it from hanging.
+
+In a video, things swing when what they are tied to moves, and **Wind in videos** makes them blow. What a rope holds does not need
+keys on the timeline. To move the end of a rope in a video, tie it to a shape and move that. Ropes stop at the floor, but go
+straight through other shapes.
 
 **Scatter.** Select a rock, a tree or anything else, open **Scatter** at the bottom of
 **Shape**, and choose what to cover under **Scatter over**. All the copies are one object that is
@@ -405,30 +502,34 @@ settings**, set **Smooth edges** to **Extra smooth**.
 nothing in front of it. Choose **only from the sun** if many lamps make too many circles. The sun is often behind you, so change its **Direction** under
 **World > Sun** until it is in the picture.
 
-**The timeline, in the app.** The [animation tutorial](animate.md) shows it step by step, with pictures. Press **Animate** at the top, next to **Render**. A video is made of moments, and
-between them everything moves by itself:
+**The timeline, in the app.** The [animation tutorial](animate.md) shows it step by step, with pictures. Press **Animate** at the top, next to
+**Render**. The camera and each thing that moves have a row of their own. The small squares in a row are keys: how it is at that second.
 
-1. Place everything as it should be at the start and press **Add moment**.
-2. Press **Add moment** again. It comes at the end, and you can change **Seconds to the next** on the one before.
-3. Turn on **Record changes**, and move or turn shapes. They go there from where they were at the moment before.
-4. Drag the slider to any time, and press **Play** to see it. Move something between two moments, and a new
-   moment is made there.
-5. Move the camera and press **Use this view** to change where it is at a moment.
+1. Place everything as it should be at the start, and type how many seconds it should take beside **Length**.
+2. Drag the slider to another second, and move or turn a shape. It gets a key there, and goes there from where it was before.
+3. Drag a key to another second to make that thing quicker or slower. Nothing else changes. The arrow keys do the same.
+4. Look from another side and press **Use this view** to give the camera a key. Without any, it stands still.
+5. Press **Play** to see it.
 
-A red number means that the selected shape has a place at that moment. Turn **Record changes** off
-before you change the scene without making it a part of the video. Press **Make video** when you are happy
-with it. Every moment is also a saved camera, so they are in the list under **World > Camera** when the timeline is closed.
-**Stand still in the video**, under **Shape**, takes the movement away from what you selected.
-A shape cannot change size on the way, and motion blur only follows the camera. The website shows and renders these scenes too, but does not have the timeline.
+Press a key to go there, and **Delete key** to take it away. **Add key** keeps what is selected as it is, so it waits until that second. Turn
+**Record changes** off before you change the scene without making it a part of the animation. What moves already still gets keys.
+**Stand still in the animation**, under **Shape**, takes the movement away from what you selected.
+A shape cannot change size on the way. The website plays these scenes too, but does not have the timeline.
+
+**Make video** opens a window where you choose which seconds to draw, how many pictures there are in each second, and **Motion blur**, which only
+follows the camera. Try a short part in **Tiny** size first.
+
+Saved cameras, under **World > Camera**, are only views to come back to. Older scenes had one for every step of an animation. When you open such a scene, the steps
+become keys, and only the cameras you gave a name stay in the list.
 
 ### Change colors in a video
 
 Colors can change on the way, in the app. Something can get greener and greener, or go from red to blue:
 
-1. Press **Animate**, and **Add moment** twice.
-2. Turn on **Record changes** and go to the last moment.
+1. Press **Animate**.
+2. Drag the slider to a later second.
 3. Select the shape, open **Texture** and choose another color. Shine, glass and glow can change too.
-4. Or press **Paint** and paint on it there. The paint comes little by little from the moment before.
+4. Or press **Paint** and paint on it there. The paint comes little by little from the key before.
 
 Press **Play** to see it.
 
@@ -450,20 +551,19 @@ press **Group** to keep them together.
 
 **A camera flight, in the app.**
 
-1. Look around until you like the view. Press **Animate** at the top, and then **Add moment**.
-2. Move the camera and press **Add moment** again. Two are enough, but you can have up to 100.
-3. Press **Play** to see it. **Seconds to the next** sets how long it takes from one moment to the next.
+1. Look around until you like the view, and press **Animate** at the top.
+2. Drag the slider to another second, move the camera and press **Use this view**. Do it again for as many views as you like.
+3. Press **Play** to see it. Drag the keys of the camera to change when it gets there.
 4. Press **Make video**, choose **Tiny** size for a first try and press **Start render**.
 5. Press **Save video**. You get a `.webm` file, which plays in browsers and most video players.
 
-On the website, save the cameras under **World > Camera** and press **Preview flight** to see it there.
+Do you have saved cameras already? Press **Fly through these cameras** under **World > Camera**. On the website, save the cameras under **World > Camera** and press **Preview flight** to see it there.
 
 Set **Motion blur** in the window that **Make video** opens to **Standard** for the soft movement of a real film camera. **Strong**
 smears twice as far. It only shows in the finished video, not in the preview, and a fast
 flight can take about six times as long to render. Fast movement blurs the most, and pictures are never affected.
 
-The flight goes through the cameras in the order they are listed. There are 24 frames for each
-second, and each one takes about as long as a picture. The status line shows how much time is left. You can use
+There are 24 pictures for each second unless you choose something else, and each one takes about as long as a render. The status line shows how much time is left. You can use
 other tabs meanwhile, but keep the page open.
 
 **An old game look.** Press **Render** and set **Detail** to **Chunky pixels** and **Colors** to
@@ -528,6 +628,18 @@ In the app, **My models** under the picture is your own library, for every scene
 Press a model to add it, and **×** to delete it. Its places in a video are not saved. The library is kept on this computer only, so to move
 something to another one, use **Save scene**.
 
+### Use a model in other programs
+
+In the app, select anything you made, open **Save for other programs** at the bottom of **Shape**, and give the file a name.
+
+- **Save as GLB** is for Blender, game engines and most 3D viewers. It keeps colors, shine, glass, glow, images and the textures that came with a model
+- **Save as OBJ** keeps the faces with four or more corners, which is best for going on with the modelling somewhere else. It has one color for
+  each part, and no textures
+
+Faces with a surface of their own become a part each. Patterns such as wood and marble, bumps, paint and logos are not in the files, only the color of the shape. Effects, lamps and movement are not
+there either. A scatter becomes ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
+triangles.
+
 ## Saving your work
 
 The browser remembers the scene by itself, on this computer and in this browser only.
@@ -562,6 +674,14 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Esc                     | Stop rendering, or go back to the scene                 |
 | F                       | Center on the selection, or on the whole scene          |
 | T                       | Rings for turning, or arrows for moving                 |
+| Tab                     | Edit points, edges and faces, after a click in the picture. In the app |
+| Ctrl+A, Ctrl+I          | While you edit: select everything, or the opposite      |
+| B                       | While you edit: drag a box around what to select        |
+| C                       | While you edit: cut all the way around, across the selected edge |
+| I                       | While you edit: a rim inside the selected faces         |
+| K                       | While you edit: the knife, to draw a cut                |
+| V                       | While you edit: cut the selected edges off (bevel)      |
+| X                       | While you edit: extrude the selected faces              |
 | H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
 | W A S D                 | Move the camera. Hold Shift to go faster                |
@@ -574,7 +694,7 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Ctrl+S                  | Save the scene, in the app. Ctrl+Shift+S saves a new file |
 | Ctrl+Z                  | Undo                                                    |
 | Ctrl+Y, Ctrl+Shift+Z    | Redo                                                    |
-| Delete, Backspace       | Delete                                                  |
+| Delete, Backspace       | Delete. While you edit, only what is selected there     |
 | ?                       | Help                                                    |
 
 On a Mac, Cmd works like Ctrl for undo, redo and duplicate.

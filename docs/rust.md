@@ -30,7 +30,7 @@ nearly as fast as Rust in a program: 3.2–3.5 against 3.3–3.7 times JavaScrip
 | **Open a scene or model by double-clicking it** | No | Yes | Needs to be installed |
 | **A queue of renders** that goes on when the window is closed | No | Yes | A page stops when it is closed |
 | **MP4 video, and a video as single pictures** | No | Yes | Needs another encoder, and many files in a folder |
-| **Render from the terminal** | No | Yes | Needs a desktop until all of `comp()` is in Rust |
+| **Render from the terminal** | No | Yes | Needs a desktop until the rest of step 7 is done |
 
 A scene with a model that is too large for the website breaks the rule. When the program saves one,
 it should offer to save a simplified copy for the website too. `simplify()` does that already.
@@ -52,9 +52,12 @@ cannot send, and it does not work when `demo.html` is opened from a folder.
    models up to 5,000,000 triangles with a smaller copy for the website, a timeline, pictures up to 13,504 pixels, and rendering from the terminal with a hidden
    window. Left: the queue, MP4 and single pictures
 6. **Done: the calculations on the page.** Effects, terrain, shapes, people and clothes, scatter, 3D text, simpler models,
-   import, paint, the slow parts of `comp()`, and the filters on the finished picture. They are [up to 5.7 times faster](speed-test.md#the-calculations-on-the-page)
-7. **Rendering from the terminal without a desktop.** `comp()` itself is still JavaScript, and calls Rust for the slow
-   parts. The materials, objects and worlds are ready: `library.rs` reads them from `data/library.json`
+   import, paint, `comp()`, and the filters on the finished picture. They are [up to 5.7 times faster](speed-test.md#the-calculations-on-the-page)
+7. **Started: rendering from the terminal without a desktop.** Done: `comp()` is in `comp.rs`, and makes a scene ready from
+   numbers and the world as JSON. The materials, objects and worlds are ready too: `library.rs` reads them from `data/library.json`. Left is what
+   JavaScript still gathers for it: opening the scene file (`files.js`), loading pictures, asking for the models of bent
+   shapes, terrain and the like (`made()`), putting people together (`smoothPeople()`), and the area a scatter covers
+   (`spread()`). The calculations behind them are in Rust already
 
 The website gets steps 1 to 3 and 6, and nothing in it waits for the program.
 

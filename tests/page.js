@@ -61,7 +61,7 @@
     for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)
-      if (!["mesh", "fx", "land", "scat", "melt"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+      if (!["mesh", "fx", "land", "scat", "melt", "rope"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
     cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
     // the preview has no shapes in its reflections, so the floor must not mirror the ball
@@ -631,6 +631,583 @@
       $("undo").click();
       check(S.o.length == 2 && S.o[0].type == "box", "undo does not bring the shapes back");
     }
+    // points, edges and faces
+    {
+      const near = (a, b, far = 0.02) => a.every((v, i) => Math.abs(v - b[i]) < far),
+        box = () => fresh([O("box", [0, 1, 0], [1, 1, 1], "Marble"), O("sphere", [4, 1, 0], [0.5, 0.5, 0.5], "Gold")]),
+        pull = (a, b, more) => {
+          point("pointerdown", a, more);
+          point("pointermove", mix3([...a, 0], [...b, 0], 0.5).slice(0, 2), more);
+          point("pointermove", b, more);
+          point("pointerup", b, more);
+        },
+        // the world places of what is selected
+        on = () => {
+          const a = editPlaces()[0];
+          return Array.from({ length: a.length / 3 }, (_, i) => Array.from(a.subarray(i * 3, i * 3 + 3)));
+        },
+        start = () => {
+          box();
+          sel = S.o[0].id;
+          panel();
+          press("Edit points, edges and faces", $("ff"));
+        };
+      if (turning) key("t");
+      start();
+      check(edited() == S.o[0] && S.o[0].type == "box" && !un.length, "editing changes the shape before anything is moved");
+      click(where([1, 2, -1]));
+      check(edit.on.size == 1 && near(on()[0], [1, 2, -1]), "a click does not select the corner");
+      click(where([-1, 2, -1]));
+      check(edit.on.size == 1 && near(on()[0], [-1, 2, -1]), "a click does not select another corner");
+      point("pointerdown", where([1, 2, -1]), { ctrlKey: true });
+      point("pointerup", where([1, 2, -1]), { ctrlKey: true });
+      check(edit.on.size == 2, "Ctrl and click does not select more");
+      // the green arrow lifts them
+      {
+        const { a, b } = arrows().find((q) => q.i == 1),
+          r = ov.getBoundingClientRect(),
+          at = [0, 1].map((i) => [r.left, r.top][i] + a[i] + (b[i] - a[i]) * 0.8);
+        pull(at, [at[0], at[1] - 40]);
+      }
+      const high = on().map((p) => p[1]);
+      check(S.o[0].type == "mesh" && high.length == 2 && high[0] > 2.1 && Math.abs(high[0] - high[1]) < 1e-3, "the arrow does not lift the points: " + high);
+      check(un.length == 1 && Object.keys(MESH).filter((k) => MESH[k].faces).length < 40, "a drag is not one step, or leaves models behind");
+      check(Math.abs(bnd(S.o[0])[0][1]) < 1e-3 && near(S.o[1].p, [4, 1, 0]), "something else moved");
+      $("undo").click();
+      check(S.o[0].type == "box" && edited() && edit.on.size == 2 && [-1, 1].every((x) => on().some((p) => near(p, [x, 2, -1]))), "undo does not bring the box back, or forgets the selection");
+      $("redo").click();
+      check(S.o[0].type == "mesh" && on()[0][1] > 2.1, "redo does not lift them again");
+      const kept = clean(copy(S)).o[0];
+      check(kept.mesh == S.o[0].mesh && usedMesh()[kept.mesh].f, "the faces are not saved");
+      key("Delete");
+      check(S.o.length == 2 && edit.q[1] < 6 && S.o[0].type == "mesh", "Delete does not take away just the points that are selected");
+      // the other kinds
+      start();
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      check(edit.on.size == 1 && on().length == 4 && on().every((p) => Math.abs(p[2] + 1) < 0.01), "a click does not select the front");
+      pull(where([0, 1, -1]), where([0.8, 1, -1]));
+      check(on().every((p) => p[0] > -0.9) && un.length == 1, "a face cannot be dragged");
+      $("undo").click();
+      slide($("ff"), "Width", 1);
+      check(Math.abs(editBox()[1][0] - 0.5) < 1e-3 && Math.abs(bnd(S.o[0])[1][0] - 1) < 1e-3, "the face does not get smaller");
+      commit();
+      key("t");
+      {
+        const r = ov.getBoundingClientRect(),
+          q = rings()[2].filter((q) => q.near && q.p),
+          [a, b] = [q[2], q[14]].map(({ p }) => [r.left + p[0], r.top + p[1]]);
+        pull(a, b);
+        check(on().some((p) => Math.abs(Math.abs(p[0]) - 0.5) > 0.05) && on().every((p) => Math.abs(p[2] + 1) < 1e-3), "a ring does not turn the face");
+      }
+      key("t");
+      press("Edges", $("ff"));
+      check(edit.on.size == 4, "the edges of the face are not selected");
+      press("None", $("ff"));
+      click(where([0, 2, -1]));
+      check(edit.on.size == 1 || edit.on.size == 0, "too many edges are selected");
+      press("All", $("ff"));
+      check(edit.on.size == 12, "All does not select the edges");
+      press("Opposite", $("ff"));
+      check(edit.on.size == 0, "Opposite does nothing");
+      // extrude: the front comes out, further with the slider, and Undo knows what was selected
+      start();
+      key("x");
+      check(S.o[0].type == "box" && !un.length, "nothing is extruded without a face");
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      const face = [...edit.on];
+      press("Extrude", $("ff"));
+      const out = (z) => on().length == 4 && on().every((p) => Math.abs(p[2] - z) < 1e-3),
+        counts = () => [...edit.q.subarray(0, 2)].join();
+      check(out(-1.5) && counts() == "12,10" && un.length == 1, "Extrude does not pull the face out: " + counts());
+      slide($("ff"), "How far", 1);
+      check(out(-2) && counts() == "12,10" && Math.abs(bnd(S.o[0])[1][2] - 1) < 1e-3, "How far starts from the wrong place");
+      slide($("ff"), "How far", 0);
+      check(S.o[0].type == "box" && counts() == "8,6", "extruding by 0 leaves faces behind");
+      slide($("ff"), "How far", -0.5);
+      check(out(-0.5) && Math.abs(bnd(S.o[0])[0][2] + 1) < 1e-3, "Extrude does not go in");
+      commit();
+      press("Extrude again", $("ff"));
+      check(out(-0.01) || out(0), "it does not go further in: " + JSON.stringify(on()));
+      check(counts() == "16,14", "Extrude again gives " + counts());
+      $("undo").click();
+      check(counts() == "12,10" && out(-0.5) && edit.on.size == 1, "undo forgets the selected face");
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box" && edit.kind == 2 && [...edit.on].join() == face.join(), "undo does not go back to the box");
+      click(where([0, 1, -1]));
+      key("x");
+      editNudge(edited(), [0.25, 0, 0]);
+      panel();
+      check(![...$("ff").querySelectorAll("label")].some((l) => l.textContent == "How far"), "How far is there after something else");
+      // two faces together and apart
+      start();
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      edit.through = true;
+      const two6 = [...edit.on, [...Array(6).keys()].find((i) => !edit.on.has(i) && (chosen([i]), on().every((p) => p[1] > 1.9)))];
+      chosen(two6);
+      PUSH.far = 0.5;
+      key("x");
+      check(counts() == "14,12", "two faces do not stay together: " + counts());
+      const apart = [...$("ff").querySelectorAll("label")].find((l) => l.textContent == "Each face by itself");
+      apart.click();
+      check(counts() == "16,14", "two faces do not come apart: " + counts());
+      PUSH.each = false;
+      // a window: inset, and then in
+      start();
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      press("Inset", $("ff"));
+      const wide = () => {
+        const [a, b] = editBox();
+        return [b[0] - a[0], b[1] - a[1], a[2], b[2]];
+      };
+      check(near(wide(), [1.5, 1.5, -1, -1], 1e-3) && counts() == "12,10" && un.length == 1, "Inset gives " + wide());
+      slide($("ff"), "How wide", 0.5);
+      check(near(wide(), [1, 1, -1, -1], 1e-3) && counts() == "12,10", "How wide gives " + wide());
+      commit();
+      PUSH.far = -0.5;
+      key("x");
+      check(near(wide(), [1, 1, -0.5, -0.5], 1e-3) && counts() == "16,14", "the window does not go in: " + wide());
+      PUSH.far = 0.5;
+      press("All", $("ff"));
+      const steps = un.length;
+      key("i");
+      check(un.length == steps && counts() == "16,14", "a shape without a border is changed");
+      // take a face away, and close the hole again
+      start();
+      check(![...$("ff").querySelectorAll("button")].some((b) => b.textContent == "Fill holes"), "a box has holes");
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      press("Delete faces", $("ff"));
+      check(counts() == "8,5" && !edit.on.size && S.o.length == 2, "the face is not deleted: " + counts());
+      press("Fill holes", $("ff"));
+      check(counts() == "8,6" && out(-1) && edit.on.size == 1, "the hole is not filled: " + counts());
+      $("undo").click();
+      $("undo").click();
+      check(S.o[0].type == "box" && un.length == 0, "deleting and filling are not one step each");
+      press("All", $("ff"));
+      $("del").click();
+      check(S.o.length == 2 && S.o[0].type == "box", "everything in the shape is deleted");
+      // loop cut: across an upright edge, all the way around
+      start();
+      key("c");
+      check(S.o[0].type == "box" && !un.length, "something is cut without an edge");
+      press("Edges", $("ff"));
+      click(where([1, 1, -1]));
+      check(edit.on.size == 1 && on().length == 2 && on().every((p) => near([p[0], p[2]], [1, -1])), "a click does not select the upright edge");
+      press("Loop cut", $("ff"));
+      const level = (...h) => on().length == h.length * 4 && on().every((p) => h.some((v) => Math.abs(p[1] - v) < 1e-3));
+      check(level(1) && counts() == "12,10" && edit.on.size == 4 && un.length == 1, "the cut does not go around the middle: " + counts());
+      slide($("ff"), "Slide", 0.5);
+      check((level(1.5) || level(0.5)) && counts() == "12,10", "the cut does not slide: " + JSON.stringify(on()));
+      slide($("ff"), "Slide", 0);
+      slide($("ff"), "How many", 3);
+      check(level(0.5, 1, 1.5) && counts() == "20,18", "three cuts are not even: " + JSON.stringify(on()));
+      commit();
+      const B = bnd(S.o[0]);
+      check(near(B[0], [-1, 0, -1], 1e-3) && near(B[1], [1, 2, 1], 1e-3), "a cut changes the size of the shape");
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box" && edit.kind == 1 && edit.on.size == 1, "undo after a cut forgets the edge");
+      // the cut again: one of its edges gives the loop, and two faces beside each other the row they are in
+      start();
+      setKind(1);
+      click(where([1, 1, -1]));
+      key("l");
+      check(edit.on.size == 1, "a loop goes around the corners of a box");
+      CUT.many = 1;
+      key("c");
+      const ring = [...edit.on];
+      chosen([ring[0]]);
+      key("l");
+      check(edit.on.size == 4 && ring.every((i) => edit.on.has(i)), "L selects " + [...edit.on]);
+      press("More", $("ff"));
+      check(edit.on.size == 12, "More selects " + edit.on.size);
+      press("Less", $("ff"));
+      check(edit.on.size == 4, "Less leaves " + edit.on.size);
+      press("Connected", $("ff"));
+      check(edit.on.size == 20, "Connected selects " + edit.on.size);
+      check(un.length == 1, "selecting more is an undo step");
+      // the top of a box in one point, and then only close points
+      start();
+      const top4 = () => chosen([...Array(edit.look.N).keys()].filter((i) => editPlaces(Int32Array.from([i]))[0][1] > 1.9));
+      top4();
+      key("j");
+      check(counts() == "5,5" && edit.on.size == 1 && near(on()[0], [0, 2, 0], 1e-3) && un.length == 1, "joining the top gives " + counts() + " " + JSON.stringify(on()));
+      $("undo").click();
+      check(S.o[0].type == "box" && edit.on.size == 4, "undo after joining forgets the points");
+      MEET.near = 0.1;
+      press("Join close points", $("ff"));
+      check(S.o[0].type == "box" && !un.length, "points far apart are joined");
+      slide($("ff"), "How close", 1.9);
+      check(S.o[0].type == "box", "the slider joins before the button is pressed");
+      MEET.near = 2.01;
+      press("Join close points", $("ff"));
+      check(edit.look.N == 6 && edit.on.size == 2, "the top does not become a ridge: " + counts());
+      slide($("ff"), "How close", 0.5);
+      check(edit.look.N == 8 && edit.on.size == 4, "fewer are not let go again: " + counts());
+      MEET.near = 0.1;
+      press("All", $("ff"));
+      key("j");
+      check(edit.look.N == 8, "the whole shape is one point");
+      // turned around, and back
+      start();
+      setKind(2);
+      click(where([0, 1, -1]));
+      const before = edit.q.join();
+      press("Turn around", $("ff"));
+      check(counts() == "8,6" && edit.q.join() != before && !edit.look.open.length && un.length == 1, "the face is not turned around");
+      press("Turn around", $("ff"));
+      check(edit.q.join() == before, "the face is not turned back");
+      // smaller faces, and a smooth model
+      start();
+      setKind(2);
+      click(where([0, 1, -1]));
+      press("Divide", $("ff"));
+      check(counts() == "13,9" && edit.on.size == 4 && un.length == 1, "Divide gives " + counts());
+      slide($("ff"), "How many times", 3);
+      check(edit.on.size == 64 && edit.q[1] == 69, "three times gives " + counts());
+      commit();
+      // a soft move: the middle comes out, the points beside it less, and the sliders find the way back
+      setKind(0);
+      const mid0 = [...Array(edit.look.N).keys()].find((i) => near(Array.from(editPlaces(Int32Array.from([i]))[0]), [0, 1, -1], 1e-3)),
+        depth = () => Array.from(editPlaces(Int32Array.from(Array(edit.look.N).keys()))[0]).filter((v, i) => i % 3 == 2),
+        still = depth();
+      chosen([mid0]);
+      [...$("ff").querySelectorAll("label")].find((l) => l.textContent == "Points nearby come along").click();
+      check(SOFT.on, "Soft move cannot be turned on");
+      slide($("ff"), "How far away", 0.8);
+      for (const v of [-1.2, -1.6, -2]) slide($("ff"), "Depth", v);
+      const moved = depth().map((v, i) => still[i] - v);
+      check(Math.abs(Math.max(...moved) - 1) < 1e-3 && moved.filter((v) => v > 0.999).length == 1 && moved.filter((v) => v > 0.01 && v < 0.99).length > 20, "the points nearby do not come along: " + Math.max(...moved));
+      commit();
+      slide($("ff"), "Depth", -1);
+      check(depth().every((v, i) => Math.abs(v - still[i]) < 1e-3), "the points nearby do not go back");
+      commit();
+      SOFT.on = false;
+      start();
+      press("Smooth", $("ff"));
+      check(counts() == "26,24" && un.length == 1 && !edit.on.size, "Smooth gives " + counts());
+      slide($("ff"), "How many times", 2);
+      check(counts() == "98,96", "twice as smooth gives " + counts());
+      slide($("ff"), "How many times", 4);
+      check(counts() == "1538,1536" && bnd(S.o[0])[1][0] < 0.9, "four times as smooth gives " + counts());
+      commit();
+      check(un.length == 2, "the slider is not one step");
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box", "undo does not bring the box back after Smooth");
+      // sharp and soft edges: the light changes, but not the shape, and it is saved
+      start();
+      press("Edges", $("ff"));
+      click(where([1, 1, -1]));
+      const light = () => MESH[S.o[0].mesh].N.join();
+      press("Sharp", $("ff"));
+      const hard = light(),
+        pressed = (t) => [...$("ff").querySelectorAll("button")].find((b) => b.textContent == t).getAttribute("aria-pressed");
+      check(counts() == "8,6" && edit.on.size == 1 && un.length == 1 && pressed("Sharp") == "true" && pressed("Soft") == "false", "the edge is not sharp");
+      press("Soft", $("ff"));
+      const soft = light();
+      check(soft != hard && counts() == "8,6" && pressed("Soft") == "true", "the edge is not soft");
+      // 23170 is straight between the front and the side
+      check(soft.split(",").filter((v) => Math.abs(Math.abs(v) - 23170) < 9).length >= 8, "the light does not go over the soft edge");
+      {
+        const text = JSON.parse(sceneText()),
+          old = MESH[S.o[0].mesh];
+        meshes(text.mesh, text.S, text.paint);
+        const again = MESH[text.S.o[0].mesh];
+        check(again != old && again.N.join() == soft && again.faces.join() == old.faces.join(), "a soft edge is not saved");
+        check(MESH[flipMesh(S.o[0].mesh)].N.join() != soft && MESH[flipMesh(S.o[0].mesh)].N.filter((v) => Math.abs(Math.abs(v) - 23170) < 9).length >= 8, "a soft edge is lost in a mirror");
+      }
+      editNudge(edited(), [0.2, 0, 0]);
+      check(pressed("Soft") == "true" && light() != hard, "a soft edge is lost when it is moved");
+      $("undo").click();
+      press("Automatic", $("ff"));
+      check(pressed("Automatic") == "true" && light() == hard, "the edge is not as it was");
+      // a mirror: one corner is dragged, and the one on the other side does the same the other way around
+      start();
+      choose($("ff"), "Mirror", "x");
+      click(where([1, 2, -1]));
+      check(edit.on.size == 1 && edit.twins.size == 1, "the corner on the other side is not shown");
+      const places = () => {
+          const a = editPlaces(Int32Array.from(Array(edit.look.N).keys()))[0];
+          return Array.from({ length: a.length / 3 }, (_, i) => Array.from(a.subarray(i * 3, i * 3 + 3)));
+        },
+        has = (...p) => places().some((q) => near(q, p, 1e-3)),
+        even = () => places().every(([x, y, z]) => has(-x, y, z));
+      slide($("ff"), "Sideways", 0.5);
+      slide($("ff"), "Height", 2.5);
+      check(has(0.5, 2.5, -1) && has(-0.5, 2.5, -1) && even(), "the other side does not follow: " + JSON.stringify(places()));
+      slide($("ff"), "Sideways", -3);
+      check(even() && places().filter((p) => Math.abs(p[0]) < 0.01).length == 2, "the corners go through each other");
+      commit();
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box" && edit.on.size == 1, "undo does not bring the box back after a mirror");
+      // both selected: they go apart, and another slider does not bring them back
+      chosen([...edit.on, ...edit.twins]);
+      slide($("ff"), "Sideways", 0.4);
+      slide($("ff"), "Height", 2.2);
+      check(has(1.4, 2.2, -1) && has(-1.4, 2.2, -1), "two corners do not go apart: " + JSON.stringify(places()));
+      commit();
+      // the tools: extrude one side, and the other comes too
+      start();
+      setKind(2);
+      const side6 = [...Array(6).keys()].find((i) => (chosen([i]), on().every((p) => Math.abs(p[0] - 1) < 1e-3)));
+      chosen([side6]);
+      check(edit.twinFaces.size == 1, "the face on the other side is not shown");
+      PUSH.far = 0.5;
+      key("x");
+      check(counts() == "16,14" && even() && edit.on.size == 1 && Math.abs(bnd(S.o[0])[0][0] + 1.5) < 1e-3, "Extrude works on one side: " + counts());
+      press("Delete faces", $("ff"));
+      check(counts() == "16,12" && even(), "Delete works on one side: " + counts());
+      press("Fill holes", $("ff"));
+      check(counts() == "16,14" && !edit.look.open.length, "the holes are not filled: " + counts());
+      choose($("ff"), "Mirror", "off");
+      check(!edit.twins.size && !edit.twinFaces.size, "the mirror is still on");
+      {
+        // bevel: the edges around the top, and then round
+        start();
+        setKind(2);
+        const top6 = [...Array(6).keys()].find((i) => (chosen([i]), on().every((p) => p[1] > 1.9)));
+        chosen([top6]);
+        key("v");
+        check(counts() == "12,10" && edit.on.size == 4 && !edit.look.open.length && un.length == 1, "Bevel gives " + counts());
+        slide($("ff"), "How round", 3);
+        check(counts() == "20,18" && edit.on.size == 12 && !edit.look.open.length, "a round bevel gives " + counts());
+        slide($("ff"), "How wide", 50);
+        check(!edit.look.open.length && editBox()[1][1] < 2.01, "a wide bevel goes wrong");
+        commit();
+        while (un.length) $("undo").click();
+        check(S.o[0].type == "box", "undo does not bring the box back after Bevel");
+        // the knife: across the front only, not far enough, and through the shape
+        const cutAt = (x, y0, y1) => pull(where([x, y0, -1]), where([x, y1, -1]));
+        start();
+        S.cam.pitch = 0;
+        key("k");
+        check(edit.hand == "knife", "K does not take the knife");
+        cutAt(0.3, 2.4, 1);
+        check(S.o[0].type == "box" && !un.length, "half a cut changes the box");
+        cutAt(0.3, 2.4, -0.3);
+        check(counts() == "10,7" && edit.kind == 1 && edit.on.size == 1 && un.length == 1 && on().every((p) => Math.abs(p[0] - 0.3) < 0.02), "the knife gives " + counts());
+        cutAt(-0.3, 2.4, -0.3);
+        check(counts() == "12,8" && un.length == 2, "a second cut gives " + counts());
+        key("Escape");
+        check(edited() && !edit.hand, "Esc does not put the knife away first");
+        start();
+        S.cam.pitch = 0;
+        MIRROR.way = "x";
+        key("k");
+        cutAt(0.3, 2.4, -0.3);
+        check(counts() == "12,8" && edit.on.size == 2, "the knife in a mirror gives " + counts());
+        MIRROR.way = "off";
+        setHand();
+        // a surface for the top, which is saved, follows the tools and goes into the files
+        start();
+        chosen([]);
+        setKind(2);
+        chosen([top6]);
+        const red = { ...copy(S.o[0].mat), tex: "plain", a: "#ff0000" },
+          looks = () => comp(S).o.filter((o) => o.id == S.o[0].id).map((o) => o.mesh.n + ":" + o.m.a.map((v) => +v.toFixed(2)).join()),
+          plain = S.o[0].mat.a;
+        wear(red);
+        check(S.o[0].mat.a == plain && S.o[0].mats.length == 1 && S.o[0].mats[0].a == "#ff0000" && un.length == 1, "the face has no surface of its own");
+        check(looks().length == 2 && looks()[0].startsWith("10:") && looks()[1].startsWith("2:") && looks()[0].slice(3) != looks()[1].slice(2), "the surfaces are not drawn: " + looks().join(" "));
+        key("x");
+        check(looks()[1].startsWith("10:") && edit.look.own.filter(Boolean).length == 5, "the sides of an extruded face look different: " + looks().join(" "));
+        tab = "tex";
+        panel();
+        check([...$("ft").querySelectorAll("button")].some((b) => b.textContent == "Same as the rest"), "the Texture tab does not show the face");
+        slide($("ft"), "Reflection", 0.77);
+        check(S.o[0].mats[0].refl == 0.77 && S.o[0].mat.refl != 0.77, "the Texture tab changes the whole shape");
+        commit();
+        {
+          const text = JSON.parse(sceneText()),
+            old = MESH[S.o[0].mesh];
+          meshes(text.mesh, text.S, text.paint);
+          const q = cleanShape(text.S.o[0]);
+          check(q.mats[0].refl == 0.77 && MESH[q.mesh] != old && MESH[q.mesh].faces.join() == old.faces.join(), "a surface is not saved");
+          const obj = new TextDecoder().decode(await modelFile("x", [S.o[0]], "obj")),
+            glb = new TextDecoder("latin1").decode(await modelFile("x", [S.o[0]], "glb"));
+          check(obj.match(/^o /gm).length == 2 && /^v \S+ \S+ \S+ 1 0 0$/m.test(obj) && (glb.match(/baseColorFactor/g) || []).length == 2, "the files have only one surface");
+          S.o[0].twist = 40;
+          check(looks().length == 2, "a twisted shape loses its surfaces: " + looks().join(" "));
+          S.o[0].twist = 0;
+        }
+        press("Same as the rest", $("ft"));
+        check(looks().length == 2 && edit.look.own.filter(Boolean).length == 4, "one face does not go back");
+        pickAll();
+        press("Same as the rest", $("ft"));
+        check(looks().length == 1 && !S.o[0].mats, "the surfaces are still there");
+        tab = "form";
+        panel();
+        // sculpting: a hill on a box with many faces, and one step back
+        start();
+        press("Raise", $("ff"));
+        click(where([0.3, 1.3, -1]));
+        check(!un.length && /no points/i.test($("stat").textContent), "a brush without points says nothing");
+        setHand();
+        setKind(2);
+        pickAll();
+        press("Divide", $("ff"));
+        slide($("ff"), "How many times", 4);
+        commit();
+        const flat6 = un.length,
+          nose = () => bnd(S.o[0])[0][2];
+        press("Raise", $("ff"));
+        CLAY.size = 0.5;
+        click(where([0.1, 1.2, -1]));
+        const high = nose();
+        check(high < -1.01 && un.length == flat6 + 1, "the brush does not raise anything: " + high);
+        press("Even out", $("ff"));
+        click(where([0.1, 1.2, high]));
+        check(nose() > high, "the brush does not make it softer");
+        press("Lower", $("ff"));
+        check(edit.hand == "lower" && Object.keys(MESH).length < 400, "too many models are kept");
+        setHand();
+        while (un.length) $("undo").click();
+      }
+      // a tunnel: a smaller face in the front and the back, and a bridge between them
+      start();
+      setKind(2);
+      const ends = [...Array(6).keys()].filter((i) => (chosen([i]), on().every((p) => Math.abs(Math.abs(p[2]) - 1) < 1e-3) && Math.abs(editBox()[1][2] - editBox()[0][2]) < 1e-3));
+      chosen(ends);
+      RIM.each = true;
+      RIM.wide = 0.5;
+      key("i");
+      RIM.each = false;
+      press("Bridge", $("ff"));
+      check(ends.length == 2 && counts() == "16,16" && edit.on.size == 4 && !edit.look.open.length && un.length == 2, "the tunnel gives " + counts());
+      $("undo").click();
+      chosen([ends[0], [...Array(edit.q[1]).keys()].find((i) => i > 5)]);
+      press("Bridge", $("ff"));
+      check(counts() == "16,14", "a bridge between faces that touch gives " + counts());
+      RIM.wide = 0.25;
+      // a pyramid has triangles on the sides
+      fresh([O("octa", [0, 1, 0], [1, 1, 1], "Marble")]);
+      setEdit(true);
+      setKind(1);
+      chosen([0]);
+      key("c");
+      check(S.o[0].type == "octa" && !un.length, "a shape without faces to follow is changed");
+      // a box, where the back is hidden, and through the shape
+      start();
+      const [a, b] = [where([-1.6, 2.7, -1]), where([1.6, -0.4, -1])];
+      S.cam.pitch = 0;
+      pull(a, b, { ctrlKey: true });
+      const front = edit.on.size;
+      edit.through = true;
+      pull(a, b, { ctrlKey: true });
+      check(front == 4 && edit.on.size == 8 && !edit.rect, `a box selects ${front} and ${edit.on.size} points`);
+      check(!un.length, "selecting is an undo step");
+      // the side views: a click takes the nearest, and a drag moves it
+      press("Four views", $("vb"));
+      start();
+      OV.c = [0, 1, 0];
+      OV.s = 2.5;
+      touch();
+      await wait(60);
+      const flat = (x, y) => {
+        const r = OC.f.getBoundingClientRect(),
+          k = r.height / 2 / OV.s;
+        return [r.left + r.width / 2 + x * k, r.top + r.height / 2 - (y - 1) * k];
+      };
+      click(flat(1, 2));
+      check(edit.on.size == 1 && near(on()[0], [1, 2, -1]), "a click in the front view selects " + JSON.stringify(on()));
+      pull(flat(1, 2), flat(1.5, 2.5), { altKey: true });
+      check(near(on()[0], [1.5, 2.5, -1], 0.05), "a drag in the front view goes to " + JSON.stringify(on()) + [flat(1, 2), flat(1.5, 2.5)].join(" to "));
+      press("3D", $("vb"));
+      // paint and movement stay where they were
+      start();
+      const o = S.o[0];
+      Object.assign(o, { at: { 0: { p: [0, 1, 0], rx: 0, ry: 0, rz: 0 }, 1: { p: [3, 1, 0], rx: 0, ry: 90, rz: 0 } }, paint: newPaint({ ...blankPaint(o), z: packCells(blankPaint(o).px) }) });
+      const was = PAINT[o.paint];
+      click(where([1, 2, -1]));
+      editNudge(edited(), [1, 0, 0]);
+      const now = PAINT[S.o[0].paint],
+        side = (P, q) => q.p[0] + (P.c[0] - P.h[0]) * q.s[0];
+      check(S.o[0].p[0] == 0.5 && Math.abs(side(now, S.o[0]) - side(was, { p: [0], s: [1] })) < 1e-3, "the paint moves");
+      // turned 90 degrees, x points the other way along z
+      check(near(S.o[0].at[0].p, [0.5, 1, 0]) && near(S.o[0].at[1].p, [3, 1, -0.5]), "the movement is lost: " + JSON.stringify(S.o[0].at));
+      // the keyboard: Tab after a press in the picture, and Esc
+      box();
+      click(where([0, 1, -1]));
+      key("Tab");
+      check(edited() == S.o[0], "Tab does not start editing");
+      key("a", { ctrlKey: true });
+      check(edit.on.size == 8, "Ctrl+A does not select all points");
+      key("ArrowUp", { shiftKey: true });
+      check(Math.abs(bnd(S.o[0])[0][1] - 0.25) < 1e-3, "the arrow keys do not move the points");
+      key("Escape");
+      check(!edit && S.o.length == 2, "Esc does not stop editing");
+      key("Tab");
+      check(edited(), "Tab does not start it again");
+      select(S.o[1].id);
+      check(!edited(), "editing goes on with another shape");
+      $("undo").focus();
+      point("pointerdown", where([0, 1, -1]));
+      point("pointerup", where([0, 1, -1]));
+      if (edit) setEdit(false);
+    }
+    // files for other programs, and back again
+    {
+      const c = el("canvas", { width: 4, height: 4 }),
+        x = c.getContext("2d"),
+        keep = save,
+        files = [];
+      x.fillStyle = "#00ff00";
+      x.fillRect(0, 0, 4, 2);
+      fresh([O("box", [3, 1, 2], [1, 1, 1], "Plastic"), O("sphere", [6, 1, 2], [1, 1, 1], "Plastic")]);
+      // see-through at the bottom, in a format that not all programs read
+      const webp = c.toDataURL("image/webp"),
+        id = addMesh([0, 0, 0, 0, 1, 0, 1, 0, 0], [0, 1, 0, 0, 1, 1], webp),
+        leaf = O("mesh", [0, 1, 0], MESH[id].dim.slice(), "Plastic");
+      Object.assign(leaf, { mesh: id, n: "Leaf" });
+      Object.assign(leaf.mat, { tex: "own", a: "#ffffff" });
+      S.o.push(leaf);
+      Object.assign(S.o[0].mat, { tex: "image", src: c.toDataURL("image/png") });
+      Object.assign(S.o[1].mat, { tex: "plain", a: "#ff0000", glass: 0.5, refl: 0.3, gloss: 0.8, glow: 0 });
+      check(await until(() => MESH[id].pic.px), "the texture is not read");
+      sel = S.o[0].id;
+      ms.clear();
+      for (const o of S.o) ms.add(o.id);
+      panel();
+      save = (name, b) => files.push([name, b]);
+      const click = (t) => [...$("ff").querySelectorAll("button")].find((b) => b.textContent == t).click();
+      $("filen").value = "my: model";
+      click("Save as GLB");
+      check(await until(() => files.length == 1), "no GLB: " + $("stat").textContent);
+      check(files[0][0] == "my model.glb", "the file is called " + files[0][0]);
+      const back = await readGLB(await files[0][1].arrayBuffer(), "x");
+      check(back.length == 3 && back.filter((o) => o.mat.tex == "own").length == 2, "the GLB has " + back.length + " parts");
+      const ball = back.find((o) => o.mat.tex == "plain").mat;
+      check(ball.a == "#ff0000" && ball.glass == 0.5 && ball.refl == 0.3 && ball.gloss == 0.8, "the surface is now " + JSON.stringify(ball));
+      const tri = back.find((o) => MESH[o.mesh].n == 1);
+      check(tri && /webp/.test(MESH[tri.mesh].pic.src) && Math.abs(tri.s[0] / tri.s[1] - 1) < 1e-3, "the holes in the leaf are gone");
+      // a scatter has all its copies, and a shape changed by hand its faces
+      fresh([O("box", [0, 1, 0], [1, 1, 1], "Plastic")]);
+      setEdit(true);
+      setKind(2);
+      chosen([0]);
+      divideFaces();
+      setEdit(false);
+      const scat = newScat([S.o[0]], null);
+      scat.scat.num = 5;
+      const n = spread(scat).n,
+        text = async (a) => new TextDecoder().decode(await modelFile("x", a, "obj")),
+        lines = (t, k) => t.split("\n").filter((l) => l.startsWith(k)).length,
+        one = await text([S.o[0]]);
+      check(lines(one, "f ") == 9 && lines(one, "v ") == 13, "the OBJ has " + lines(one, "f ") + " faces");
+      check(readOBJ(one).n == 22, "the OBJ cannot be read: " + readOBJ(one).n);
+      check(n > 1 && lines(await text([scat]), "f ") == 9 * n, "not all the copies are in the file");
+      check(openGLB((await modelFile("x", [scat], "glb")).buffer) && !S.o[0].off, "a scatter cannot be saved as GLB");
+      // a person is the body that is drawn, not the pieces. Triangles without a size do not come back
+      await loadBody();
+      fresh(person(PEOPLE.Woman, 1, "Woman"));
+      const drawn = smoothPeople(S.o),
+        body = openGLB((await modelFile("x", S.o, "glb")).buffer);
+      check(drawn.length && drawn[0] != S.o[0] && glbTriangles(body, {}).n / drawn.reduce((s, o) => s + trisIn(o), 0) > 0.999, `a person is not saved as drawn: ${drawn.length} of ${S.o.length} shapes, ${glbTriangles(body, {}).n} of ${drawn.reduce((s, o) => s + trisIn(o), 0)} triangles`);
+      save = keep;
+    }
     // a scene that is too large for localStorage goes to IndexedDB, and back again
     two();
     S.junk = "x".repeat(12e6);
@@ -704,9 +1281,9 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES },
         // those that only the panel can make
-        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "plain"];
+        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
       const blocks = [...AI_GUIDE.matchAll(/```json\n(.*?)```/gs)].map((m) => m[1]);
       check(blocks.length > 2, "no scenes in docs/ai.md");
@@ -714,6 +1291,22 @@
         $("stat").textContent = "";
         await take(new File([b], "ai.silisium.json"));
         check($("stat").textContent == "Opened ai.silisium.json.", "a scene in docs/ai.md is wrong: " + $("stat").textContent);
+        // where a wheel touches the ground, it stands still
+        if (S.name == "Cart on the road") {
+          const at = (s) => shapesAt(S.o, s).find((o) => o.type == "cyl"),
+            [A, B] = [at(3.5), at(3.502)],
+            low = turn3(flip3(rotOf(A)), [0, -0.45, 0]),
+            ground = (o) => turn3(rotOf(o), low).map((v, i) => v + o.p[i]),
+            slip = Math.hypot(...sub3(ground(B), ground(A))) / Math.hypot(...sub3(B.p, A.p));
+          check(slip < 0.1 && Math.abs(rotOf(A)[1]) + Math.abs(rotOf(A)[4]) < 0.01, "the wheels in docs/ai.md do not roll: " + slip);
+        }
+        if (S.name == "Door, ball and planet") {
+          // at the worst places, halfway between two keys
+          const T = secsOf(S.o.find((o) => o.gn == "Planet").at),
+            far = T.slice(1).map((s, i) => Math.hypot(...sub3(shapesAt(S.o, (s + T[i]) / 2).find((o) => o.gn == "Planet").p, [2.6, 1.6, 0])));
+          check(T.length > 5, "the planet has no keys: " + T);
+          check(far.every((d) => Math.abs(d - 1.1) < 0.02), "the planet does not go in a circle: " + far);
+        }
         check(S.name == JSON.parse(b).S.name && S.o.length > 1 && S.o.every((o) => o.p.every(Number.isFinite)), "wrong scene from docs/ai.md");
       }
       const open = (o, more) => openScene({ S: { o, ...more } }, "test"),
@@ -730,6 +1323,131 @@
       check(S.o.length == 2, "the good shapes are not there");
       await take(new File(['{ "S": { "o": [{ "add": "Horse" }] } }'], "horse.json"));
       check(/missing.*"Horse"/.test($("stat").textContent), "the user is not told what is missing");
+      // a model of its own: the place is where 0, 0, 0 is, and faces with points that are not there are told
+      const P = [[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1], [0, 2, 0]],
+        F = [[0, 1, 2, 3], [0, 4, 1], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
+        about = (a, b, d = 0.02) => a.every((v, i) => Math.abs(v - b[i]) < d);
+      check(!(await open([{ type: "model", n: "Roof", p: [3, 1, 0], size: 2, points: P, faces: F, mat: "Brick" }])).length, "a model is not understood");
+      check(S.o[0].type == "mesh" && S.o[0].mat.tex == "brick" && about(S.o[0].p, [3, 3, 0]) && about(S.o[0].s, [2, 2, 2]) && MESH[S.o[0].mesh].n == 6 && MESH[S.o[0].mesh].faces, "the model is wrong");
+      check((await open([{ type: "model", n: "Roof", points: P, faces: [...F, [0, 1, 9]] }])).some((w) => /"Roof".*: 5\./.test(w)) && S.o.length == 1, "a wrong face is not told");
+      check((await open([{ type: "model" }, { type: "model", points: [null], faces: [[0, 1, 2], null, ["a"]] }])).length == 3 && !S.o.length, "a broken model is not told");
+      // the model is still there after saving, also beside one in the file
+      await open([{ type: "model", points: P, faces: F }]);
+      const kept = JSON.parse(sceneText());
+      kept.S.o.push({ group: "Two", p: [5, 0, 0], of: [{ ...kept.S.o[0] }, { type: "model", points: P, faces: F.slice(1), round: 1 }] });
+      check(!(await openScene(kept, "test")).length && S.o.length == 3 && S.o.every((o) => MESH[o.mesh]) && new Set(S.o.map((o) => o.mesh)).size == 2, "models in a file and new ones are mixed up");
+      // a shape in a group may leave out the angles it does not need
+      check(!(await open([{ group: "Cup", of: [{ type: "torus", p: [0, 1, 0], rx: 90 }, { type: "box", p: [1, 1, 0], rz: 30 }] }])).length, "a group is not understood");
+      check(Math.abs(S.o[0].rx - 90) < 0.01 && Math.abs(S.o[1].rz - 30) < 0.01, "shapes in a group lose their angles " + S.o.map((o) => [o.rx, o.ry, o.rz]));
+      // the button for ropes hangs up what is selected
+      await open([{ type: "box", p: [0, 4, 0], s: [1, 0.1, 1] }, { type: "sphere", p: [0, 1, 0], s: [0.3, 0.3, 0.3] }]);
+      select(S.o[1].id);
+      addRope(ROPE);
+      check(S.o.length == 3 && S.o[1].hung && cur() == S.o[2] && /Second end/.test($("ff").textContent), "the rope is not tied: " + $("stat").textContent);
+      select(S.o[1].id);
+      check(/Hangs from a rope/.test($("ff").textContent), "what hangs has no settings for it");
+      showSwing(null, [2, 0]);
+      check(await until(() => Math.abs(S.o[1].p[0]) > 0.1, 4000), "it does not swing");
+      stopFlight();
+      check(about(S.o[1].p, [0, 1, 0]), "it is not back after the swing " + S.o[1].p);
+      // poses and clothes of its own
+      {
+        const w = { top: "long", low: "long", shoe: "shoes" },
+          piece = (k) => S.o.find((o) => o.limb?.k == k),
+          hangsDown = (k) => turn3(rotOf(piece(k)), [0, -1, 0]);
+        check(!(await open([{ add: "Man", who: w, pose: { arm: { out: 90 }, "arm.r": { forward: 90 }, "knee.l": 90, head: { turn: 80 } } }])).length, "a pose of its own is not understood");
+        // people look towards less z, so their right is at less x
+        check(about(hangsDown("arm.r"), [0, 0, -1], 0.1) && about(hangsDown("arm.l"), [1, 0, 0], 0.1) && hangsDown("shin.l")[2] > 0.9 && hangsDown("shin.r")[1] < -0.9, "the pose is wrong " + hangsDown("arm.r") + " " + hangsDown("arm.l") + " " + hangsDown("shin.l"));
+        check(turn3(rotOf(piece("head")), [0, 0, -1])[0] < -0.9 && Math.abs(lowest(limbsOf(piece("hips")))) < 0.01, "the head turns the wrong way, or the feet are not on the floor");
+        await open([{ add: "Man", pose: { arm: { out: 90 }, elbow: { out: 90 } } }]);
+        check(hangsDown("fore.r")[1] > 0.95 && hangsDown("fore.l")[1] > 0.95, "the hands do not go up");
+        await open([{ add: "Man", pose: { use: "Sit", "elbow.r": 90 } }]);
+        check(hangsDown("thigh.l")[2] < -0.9, "a pose does not start from the one in use");
+        const bad = await open([{ add: "Man", who: { ...w, low: "none" }, pose: { tail: 9, arm: { sideways: 9 }, "head.l": 3 }, cloth: { low: "Denim", sock: "Gold" }, wear: [{ on: "tail", type: "box" }, { on: "bust", type: "box" }, { type: "cube" }, null] }]);
+        for (const t of ["tail", "sideways", "head.l", "sock", "low", "bust", "cube"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
+        check(!S.o.some((o) => o.worn), "wrong clothes are put on");
+        check(
+          !(await open([{ add: "Boy", p: [3, 0, 2], ry: 90, size: 2, pose: "Run", who: w, cloth: { top: { svg: "<svg viewBox='0 0 2 2'><rect width='2' height='2' fill='red'/></svg>" } }, wear: [{ n: "Bag", type: "box", p: [0, 1.25, 0.25], s: [0.15, 0.2, 0.08] }, { on: "hat", type: "cone", s: [0.1, 0.1, 0.1] }], move: [{ sec: 2, p: [6, 0, 2] }] }])).length,
+          "clothes of its own are not understood",
+        );
+        check(piece("chest").mat.tex == "image" && piece("hips").mat.tex != "image", "the cloth is not on the top");
+        const worn = () => S.o.filter((o) => o.worn),
+          drawnAt = () => smoothPeople(S.o).filter((o) => o.type == "flesh" && worn().some((q) => q.id == o.id)).map((o) => o.p),
+          [bag, cone] = drawnAt();
+        check(worn().length == 2 && worn().every((o) => !o.at && canWear(o)) && worn()[0].worn.n == "Bag" && worn()[1].worn.fit.on == "hat", "the clothes are wrong");
+        // it looks to less x, so the back is at more
+        check(bag && bag[0] > piece("chest").p[0] + 0.1 && Math.hypot(...sub3(bag, piece("chest").p)) < 0.9 && cone[1] > piece("head").p[1], "the bag is not on the back, or the hat not on the head " + bag + " " + cone);
+        const there = drawnAt();
+        await openScene(JSON.parse(sceneText()), "test");
+        check(JSON.stringify(there.map((p) => p.map((v) => v.toFixed(3)))) == JSON.stringify(drawnAt().map((p) => p.map((v) => v.toFixed(3)))), "the clothes are somewhere else after saving");
+        S.o = shapesAt(S.o, 2);
+        check(Math.abs(drawnAt()[0][0] - there[0][0] - 3) < 0.05, "the clothes do not follow");
+      }
+      // somebody who changes pose on the way
+      {
+        const w = { top: "long", low: "long", shoe: "shoes" },
+          at = (s, k) => shapesAt(S.o, s).find((o) => o.limb?.k == k),
+          down = (s, k) => turn3(rotOf(at(s, k)), [0, -1, 0]),
+          // how far apart two pieces are where they meet
+          gap = (s, k) => {
+            const q = at(s, k),
+              u = at(s, q.limb.up),
+              first = S.o.find((o) => o.limb?.k == k),
+              up = S.o.find((o) => o.limb?.k == q.limb.up),
+              joint = (o) => turn3(rotOf(o), o.limb.j.map((v, i) => v * o.s[i])).map((v, i) => v + o.p[i]),
+              seen = (o, b) => turn3(flip3(rotOf(b)), sub3(joint(o), b.p));
+            return Math.hypot(...sub3(seen(q, u), seen(first, up)));
+          };
+        check(!(await open([{ add: "Man", p: [1, 0, 0], pose: "Sit", who: w, wear: [{ on: "hat", type: "cone" }], move: [{ sec: 1 }, { sec: 2, p: [3, 0, 0], ry: 90, pose: "Stand" }, { sec: 3, pose: { "arm.r": { forward: 90 } } }] }, { type: "box" }])).length, "poses in a video are not understood");
+        check(Math.abs(down(1, "thigh.l")[1]) < 0.2 && down(2, "thigh.l")[1] < -0.9 && down(3, "arm.r")[0] < -0.95, "the poses are wrong: " + [down(1, "thigh.l"), down(2, "thigh.l"), down(3, "arm.r")].join(" / "));
+        check(Math.abs(at(0, "hips").p[0] - 1) < 0.1 && Math.abs(at(1, "hips").p[0] - 1) < 0.1 && Math.abs(at(3, "hips").p[0] - 3) < 0.1 && at(1, "hips").p[1] < at(2, "hips").p[1] - 0.3, "the person is in the wrong place");
+        for (const s of [0.5, 1.3, 1.5, 1.8, 2.5])
+          for (const k of ["shin.l", "hand.r", "head"]) check(gap(s, k) < 0.01, `${k} comes loose after ${s} seconds: ${gap(s, k)}`);
+        for (let s = 0; s <= 3; s += 0.1) {
+          const low = lowest(shapesAt(S.o, s).filter((o) => o.limb));
+          check(Math.abs(low) < 0.025, `the feet are ${low} over the floor after ${s} seconds`);
+        }
+        const bad = await open([{ add: "Man", act: "walk", move: [{ sec: 1, pose: "Sit" }] }, { add: "Pine", move: [{ sec: 1, pose: "Sit" }] }, { add: "Man", move: [{ sec: 1, pose: "Fly" }] }]);
+        for (const t of ["act", "Pine", "Fly"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
+      }
+      // drawings
+      const svg = "<svg viewBox='0 0 2 2'><rect width='1' height='2' fill='#ff0000'/></svg>",
+        pixel = async (src, x) => { const i = new Image(); i.src = src; await i.decode(); const c = el("canvas", { width: i.width, height: i.height }).getContext("2d"); c.drawImage(i, 0, 0); return [...c.getImageData(i.width * x, 9, 1, 1).data]; };
+      check(!(await open([{ type: "box", mat: { svg, a: "#0000ff", logo: { svg, on: "top" } } }])).length, "an SVG picture is not understood");
+      const M = S.o[0].mat;
+      check(M.tex == "image" && about(await pixel(M.src, 0.2), [255, 0, 0, 255], 9) && about(await pixel(M.src, 0.8), [0, 0, 255, 255], 9), "the SVG picture is wrong");
+      check(M.logo.on == "top" && (await pixel(M.logo.src, 0.2))[3] == 255 && (await pixel(M.logo.src, 0.8))[3] == 0, "the logo is not clear where nothing is drawn");
+      check((await open([{ type: "box", mat: { svg: "<svg><rect></svg>" } }])).some((w) => /SVG/.test(w)), "a broken SVG is not told");
+      // a car that drives two meters to the right while its wheel turns twice, and a camera that goes around
+      check(
+        !(await open(
+          [
+            { group: "Car", p: [0, 0, 5], ry: 90, size: 2, move: [{ sec: 2, p: [2, 0, 5] }], of: [{ type: "box", p: [0, 1, 0] }, { type: "cyl", p: [0, 0, 1], move: [{ sec: 2, rx: 720 }] }] },
+            { type: "sphere", mat: { a: "#000000" }, move: [{ sec: 4, a: "#ffffff" }] },
+            { add: "Man", p: [0, 0, 9], act: "Run" },
+          ],
+          { film: [{ sec: 0, yaw: 0, dist: 5 }, { sec: 4, yaw: 360 }], long: 5 },
+        )).length,
+        "an animation is not understood",
+      );
+      const end = filmLong(),
+        then = (s) => shapesAt(S.o, s);
+      check(Math.abs(end - 5) < 0.01, "the video is not 5 seconds: " + end);
+      check(about(then(0)[0].p, [0, 2, 5]) && about(then(1)[0].p, [1, 2, 5], 0.1) && about(then(2)[0].p, [2, 2, 5]) && about(then(5)[0].p, [2, 2, 5]), "the group does not move right " + then(1)[0].p);
+      check(about(then(0)[1].p, [2, 0, 5]) && about(then(2)[1].p, [4, 0, 5]), "the wheel does not follow " + then(2)[1].p);
+      const spin = Array.from({ length: 41 }, (_, i) => rotOf(then(i / 20)[1])),
+        turned = spin.slice(1).reduce((n, R, i) => n + 2 * Math.acos(cl(Math.abs(quatOf(mul3(flip3(spin[i]), R))[3]), 0, 1)), 0);
+      check(Math.abs(turned - 4 * Math.PI) < 0.1, "the wheel turns " + turned / 2 / Math.PI + " times");
+      check(Math.abs(hex(then(2)[2].mat.a)[0] - 0.5) < 0.05 || then(2)[2].mat.a == "#808080", "the color does not change " + then(2)[2].mat.a);
+      check(then(3).find((o) => o.who).p[2] < then(0).find((o) => o.who).p[2] - 5, "nobody runs");
+      const round = flight(S.film, FPS).map((c) => c.yaw);
+      check(Math.abs(Math.abs(round.at(-1) - round[0]) - 360) < 1, "the camera does not go around: " + round.at(-1));
+      // a new movement in a scene that has a video keeps what moved already
+      const before = copy(S.o[0].at),
+        again = JSON.parse(sceneText());
+      again.S.o[2].move = [{ sec: 1.37, p: [0, 9, 0] }];
+      await openScene(again, "test");
+      check(about(then(2)[0].p, [2, 2, 5]) && about(then(2)[1].p, [4, 0, 5]) && about(then(1.37)[2].p, [0, 9, 0]) && Object.keys(before).length == Object.keys(S.o[0].at).length, "the old video is changed");
       // a file that was saved opens just as before
       load(DEMO["Neon Rain"]());
       const was = JSON.parse(sceneText());
@@ -827,16 +1545,16 @@
       // on the timeline all the joints are kept, and then another age changes them all
       S.cams = [];
       commit();
+      delete S.film;
+      when = 0;
       showTime(true);
-      press("Add moment", $("time"));
-      press("Add moment", $("time"));
-      $("timerec").click();
+      goTo(2);
       posePerson(personIn(S.o), relOf(POSES.Cheer), true);
       commit();
-      check(S.o.every((o) => o.at?.[0] && o.at[1]), "not all the joints are recorded");
+      check(S.o.every((o) => o.at?.[0] && o.at[2]), "not all the joints are recorded");
       changePerson(personIn(S.o), { age: 70 });
       commit();
-      check(S.cams.length == 2 && S.o.every((o) => Object.keys(o.at).length == 2 && near(o.at[1].p, o.p)), "another age breaks the movement");
+      check(!S.cams.length && S.o.every((o) => Object.keys(o.at).length == 2 && near(o.at[2].p, o.p)), "another age breaks the movement");
       // a ready movement
       startAct(S.o[0], "walk");
       check(S.o[0].act && S.o[0].act.k == "walk", "the movement does not start");
@@ -854,7 +1572,7 @@
         startAct(a[0], "own", m);
         const walk = hips.act;
         delete hips.act; // walking moves the arms too
-        const end = shapesAt(S.o, filmTimes().at(-1), filmTimes()),
+        const end = shapesAt(S.o, filmLong()),
           turns = (g, w) => {
             const by = new Map(end.filter((o) => o.g == g).map((o) => [o.limb.k, o])),
               B = bodyOf(w);
@@ -929,17 +1647,15 @@
         }
         // a ball that gets greener and greener, and is painted on the way
         {
-          const was = [S.o, S.cams, when],
+          const was = [S.o, S.film, when],
             ball = O("sphere", [0, 1, 0], [1, 1, 1], fullMat({ a: "#000000" }));
           ball.id = nid++;
           S.o = [ball];
           toLayer(S.o);
-          S.cams = [];
-          mark();
-          for (const _ of [0, 1]) addMoment(9, S.cam);
+          delete S.film;
           mark();
           recording = true;
-          when = filmTimes()[1];
+          when = 2;
           S.o[0].mat.a = "#00ff00";
           stroke = { paint: new Map() };
           brush = { tool: "paint" };
@@ -948,16 +1664,15 @@
           stroke = brush = null;
           commit();
           recording = false;
-          const T = filmTimes(),
-            [q] = shapesAt(S.o, T[1] / 2, T),
+          const [q] = shapesAt(S.o, 1),
             solid = (o) => paintAt(o.paint)?.px.reduce((s, v) => Math.max(s, v), 0) || 0;
           check(q.mat.a == "#008000", "the color is not on the way: " + q.mat.a);
-          check(solid(shapesAt(S.o, 0, T)[0]) == 0 && Math.abs(solid(q) * 2 - solid(S.o[0])) < 4 && solid(S.o[0]) > 60, "the paint does not come little by little");
+          check(solid(shapesAt(S.o, 0)[0]) == 0 && Math.abs(solid(q) * 2 - solid(S.o[0])) < 4 && solid(S.o[0]) > 60, "the paint does not come little by little");
           const back = clean(JSON.parse(JSON.stringify(S))).o[0];
           check(JSON.stringify(back.hue) == JSON.stringify(S.o[0].hue), "changing colors are not saved");
-          dropCam(0);
-          check(Object.keys(S.o[0].hue).join() == "0", "the colors do not follow the moments");
-          [S.o, S.cams, when] = was;
+          dropKey(rowsOf()[1], 2);
+          check(!S.o[0].hue && S.o[0].mat.a == "#000000", "the color does not go back without its key");
+          [S.o, S.film, when] = was;
           mark();
         }
         // the person is kept as a model, and comes back whole
@@ -1021,63 +1736,127 @@
         settle();
       }
     }
-    // a video where a shape moves with the camera
+    {
+    // an animation where a shape moves with the camera
     two();
-    S.cams = [0, 1].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));
+    S.film = { long: 1, cam: { 0: copy(S.cam), 1: { ...copy(S.cam), yaw: S.cam.yaw + 10 } } };
     sel = S.o[1].id;
-    panel();
-    const low = stance(S.o[1]);
-    S.o[1].p[1] = 4;
-    S.o[1].at = { 0: low, 1: stance(S.o[1]) };
+    const low = stance(S.o[1]),
+      yaw = S.cam.yaw;
+    S.o[1].at = { 0: low, 1: { ...low, p: low.p.with(1, 4) } };
     commit();
     panel();
-    press("Show", $("fw"));
-    check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.o[0].p[1] == 1, "Show does not put the shape in its place");
-    Object.assign(OUT, { back: "world", leg: 1, aa: 1, bloom: 0, glint: 0, flare: 1, retro: "none", deep: 1 });
+    Object.assign(OUT, { back: "world", fps: 24, aa: 1, bloom: 0, glint: 0, flare: 1, retro: "none", deep: 1 });
     playFlight();
     await wait(500);
-    check(S.o[1].p[1] > 1.1 && S.cam.yaw > 0, "the shape does not move in the preview");
+    check(S.o[1].p[1] > 1.1 && S.cam.yaw > yaw, "the shape does not move in the preview");
     stopFlight();
-    check(Math.abs(S.o[1].p[1] - 1) < 1e-6, "the shape does not go back after the preview");
-    // the timeline: what is moved while it records is kept at that moment
+    check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.cam.yaw == yaw, "the shape does not go back after the preview");
+    // saved cameras are only views, and can become a flight
+    S.cams = [0, 1, 2].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));
+    check(Object.keys(flyOver(S.cams).cam).join() == "0,3,6" && flyOver(S.cams).long == 6, "no flight through the saved cameras");
+    // the timeline: what is moved gets a key of its own, and the camera gets none
     two();
     S.cams = [];
+    delete S.film;
+    when = 0;
     commit();
     showTime(true);
-    press("Add moment", $("time"));
-    press("Add moment", $("time"));
-    check(S.cams.length == 2 && when == 1, "no two moments: " + when);
-    $("timerec").click();
     const [still, goes] = S.o.map((o) => o.id),
-      it = () => S.o.find((o) => o.id == goes);
+      it = () => S.o.find((o) => o.id == goes),
+      keys = () => secsOf(it().at).join(),
+      second = (s) => {
+        $("timeat").value = s;
+        $("timeat").oninput();
+        $("timeat").onchange();
+      },
+      lane = () => $("rows").querySelector(`[data-row="o${goes}"] .lane`);
     sel = goes;
+    it().p[1] = 1.5;
+    commit();
+    check(!it().at && !S.film, "what is moved at the start gets a key");
+    it().p[1] = 1;
+    commit();
+    second(4);
     it().p[1] = 4;
     commit();
-    check(it().at?.[0]?.p[1] == 1 && it().at[1]?.p[1] == 4, "the movement is not recorded: " + JSON.stringify(it().at));
-    $("timeat").value = 0.5;
-    $("timeat").oninput();
-    $("timeat").onchange();
+    check(keys() == "0,4" && it().at[0].p[1] == 1 && it().at[4].p[1] == 4, "the movement is not recorded: " + JSON.stringify(it().at));
+    check(!S.cams.length && !Object.keys(S.film.cam).length, "a movement makes cameras");
+    check(!S.o.find((o) => o.id == still).at, "a shape that was not moved is recorded");
+    check($("rows").children.length == 2 && lane().querySelectorAll(".key").length == 2, "the timeline does not show the keys");
+    second(2);
     check(Math.abs(it().p[1] - 2.5) < 1e-6, "the slider does not move the shape: " + it().p[1]);
-    // between two moments it makes a new one, and the last one keeps its time
     it().p[0] += 2;
     commit();
-    check(S.cams.length == 3 && filmTimes().join() == "0,0.5,1" && it().at[2]?.p[1] == 4 && it().at[1], "no new moment: " + JSON.stringify([filmTimes(), it().at]));
-    check(!S.o.find((o) => o.id == still).at, "a shape that was not moved is recorded");
-    const kept = JSON.parse(JSON.stringify(clean(S)));
-    check(kept.cams[0].gap == 0.5 && kept.o.find((o) => o.at), "the times are not saved");
+    check(keys() == "0,2,4" && it().at[4].p[1] == 4, "no key between the others: " + keys());
+    const kept = JSON.parse(JSON.stringify(clean(JSON.parse(JSON.stringify(S)))));
+    check(kept.film.long == 5 && Object.keys(kept.o.find((o) => o.at).at).join() == "0,2,4", "the animation is not saved");
     $("undo").click();
-    check(S.cams.length == 2 && !it().at[2] && Math.abs(it().p[1] - 2.5) < 1e-6, "undo leaves the moment: " + JSON.stringify([it().at, it().p, when]));
+    check(keys() == "0,4" && Math.abs(it().p[1] - 2.5) < 1e-6, "undo leaves the key: " + keys() + " " + it().p);
     $("redo").click();
-    check(S.cams.length == 3, "redo does not bring the moment back");
-    press("Delete moment", $("time"));
-    check(S.cams.length == 2 && filmTimes()[1] == 1 && it().at[1]?.p[1] == 4, "the moment is not deleted: " + JSON.stringify([filmTimes(), it().at]));
+    check(keys() == "0,2,4", "redo does not bring the key back");
+    // dragged to another second, with the mouse and with the keyboard
+    {
+      const b = lane().querySelectorAll(".key")[1],
+        far = lane().clientWidth / 5,
+        x = b.getBoundingClientRect().x + 12,
+        drag = (type, x) => b.dispatchEvent(new PointerEvent(type, { clientX: x, bubbles: true, pointerId: 1, button: type == "pointermove" ? -1 : 0 }));
+      b.setPointerCapture = () => {};
+      drag("pointerdown", x);
+      drag("pointermove", x + far);
+      drag("pointerup", x + far);
+      b.click();
+      check(keys() == "0,3,4" && when == 3, "the key is not dragged: " + keys() + " at " + when);
+      const c = lane().querySelectorAll(".key")[1];
+      check(c.getAttribute("aria-pressed") == "true", "the key is not chosen after it is dragged");
+      c.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+      check(keys() == "0,2.9,4" && S.o.length == 2, "the arrow keys do not move the key: " + keys());
+    }
+    press("Delete key", $("time"));
+    check(keys() == "0,4", "the key is not deleted: " + keys());
+    // the camera has a row too, and stays free until it gets a key
+    second(4);
+    const from = S.cam.yaw;
+    S.cam.yaw = from + 40;
+    press("Use this view", $("time"));
+    check(secsOf(S.film.cam).join() == "0,4" && S.film.cam[0].yaw == from && S.film.cam[4].yaw == from + 40, "the camera has no keys: " + JSON.stringify(S.film.cam));
+    second(0);
+    check(Math.abs(S.cam.yaw - from) < 1e-6, "the camera does not go back");
+    // it waits until this second
+    sel = still;
+    panel();
+    second(1);
+    press("Add key", $("time"));
+    second(2);
+    S.o.find((o) => o.id == still).p[0] -= 1;
+    commit();
+    check(secsOf(S.o.find((o) => o.id == still).at).join() == "0,1,2", "a key that waits is not added");
+    // without recording only what moves already gets keys
+    $("timerec").click();
+    const more = O("box", [5, 1, 0], [1, 1, 1], "Gold");
+    insert([more]);
+    second(3);
+    S.o.at(-1).p[1] = 3;
+    it().p[2] = 1;
+    commit();
+    check(!S.o.at(-1).at && keys() == "0,3,4", "Record changes is not followed: " + keys());
+    $("timelong").value = 2;
+    $("timelong").onchange();
+    check(S.film.long == 2 && when == 2 && keys() == "0,3,4", "the length does not change");
     showTime(false);
     check(!recording, "it still records");
-    render(true);
+    // a part of it as a video
+    askRender(true);
+    check(film.join() == "0,2" && /^49 pictures/.test($("rendp").textContent), "the window for videos is wrong: " + $("rendp").textContent);
+    film[0] = 1;
+    filmText();
+    check(/^25 pictures, 1 seconds/.test($("rendp").textContent), "a part is not shorter: " + $("rendp").textContent);
+    $("go").click();
     if (await until(() => !busy, 60000) && $("res")?.tagName == "VIDEO") {
-      check(await until(() => $("res").duration > 0.9), "the video is empty");
+      check(await until(() => $("res").duration > 0.9 && $("res").duration < 1.3), "the video has the wrong length: " + $("res").duration);
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
+    }
     log.push("Buttons, mouse, keyboard, panel and render checked.");
     check(newer("v1.10", "1.9.3") && newer("v2.0", "1.2.0") && !newer("v1.2", "1.2.0") && !newer("v1.1", "1.2.0") && $("new").hidden, "wrong about which version is new");
     // ---------- the folder models/ ----------

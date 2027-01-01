@@ -1,23 +1,35 @@
-//! The ray tracer, for the website and for the program in app/. js/comp.js prepares the scene, and js/webgl.js draws the quick preview, which must
-//! look the same. tests/workers.test.js checks the pictures.
+//! The ray tracer, for the website and for the program in app/. comp.rs prepares the scene, and js/webgl.js
+//! draws the quick preview, which must look the same. tests/workers.test.js checks the pictures.
 // the tests do not use all that the WebAssembly file does
 #![cfg_attr(test, allow(dead_code))]
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
 #[cfg(any(test, target_arch = "wasm32"))]
+mod bevel;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod build;
 mod camera;
 pub mod clothes;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod comp;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod cut;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod detail;
 mod dust;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod edit;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod effects;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod faces;
 pub mod figure;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod film;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod glb;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod knife;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod land;
 #[cfg(not(target_arch = "wasm32"))]
@@ -33,8 +45,14 @@ mod post;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod prepare;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod rope;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod save;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod scatter;
 mod scene;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod sculpt;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod shapes;
 mod sky;
@@ -42,11 +60,17 @@ mod store;
 mod surface;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod text;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod tied;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod tools;
 mod trace;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod tris;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod written;
 
 pub use camera::{Cam, Job, Picture, draw};
 pub use dust::Dust;
@@ -145,6 +169,28 @@ fn rot_of(ry: f64, rx: f64, rz: f64) -> [f64; 9] {
         sa * sc + ca * sb * cc,
         ca * cb,
     ]
+}
+/// Reads numbers one by one
+#[cfg(any(test, target_arch = "wasm32"))]
+struct Told<'a>(std::slice::Iter<'a, f64>);
+#[cfg(any(test, target_arch = "wasm32"))]
+impl Told<'_> {
+    fn n(&mut self) -> f64 {
+        *self.0.next().expect("the page gives all the numbers")
+    }
+    fn v3(&mut self) -> V3 {
+        [self.n(), self.n(), self.n()]
+    }
+}
+/// The angles ry, rx and rz of a rotation, in degrees, as anglesOf() in comp.js
+#[cfg(any(test, target_arch = "wasm32"))]
+fn angles_of(r: &[f64; 9]) -> [f64; 3] {
+    let rx = cl(-r[5], -1.0, 1.0).asin();
+    // straight up or down, turn and roll are the same
+    let flat = rx.cos().abs() < 1e-6;
+    let ry = if flat { (-r[6]).atan2(r[0]) } else { r[2].atan2(r[8]) };
+    let rz = if flat { 0.0 } else { r[3].atan2(r[4]) };
+    [ry, rx, rz].map(|v| v * 180.0 / PI)
 }
 /// Rotation a times rotation b
 fn times(a: &[f64; 9], b: &[f64; 9]) -> [f64; 9] {

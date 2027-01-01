@@ -169,6 +169,11 @@ The last two were mostly in Rust before, so there was little left to win.
 
 Part of the win in the small scenes is that the colors of the sky are now kept until the sky changes.
 
+Later all of `comp()` moved to Rust, so a scene can be made ready without a page. That part was quick in JavaScript, and the
+scene now has to go back and forth, so it takes a little longer when nothing in it is new: 0.13 ms instead of 0.08 ms with 60
+shapes, 0.45 instead of 0.33 ms for Neon Rain, and 1.6 instead of 1.3 ms with 1,000 shapes. The shapes are sent as numbers. As
+JSON it took 4.8 ms with 1,000 shapes. The numbers in the scene are the same as before, down to the last digits.
+
 ### Filters on the finished picture
 
 The picture is 1920 × 1440. It is copied to Rust and back for each filter, which takes about 2 ms and is counted here.

@@ -5,6 +5,7 @@ use crate::{
     build::{Built, build},
     cl,
     land::{Land, Lands},
+    rope,
 };
 
 type Line = Vec<[f64; 2]>;
@@ -24,6 +25,8 @@ pub struct Shape {
     pub k: f64,
     /// radius compared to half the height
     pub r: f64,
+    /// for a bent shape: which triangle each one is a piece of
+    pub from: Vec<i32>,
 }
 /// What js/build.js tells about a shape
 #[derive(Default)]
@@ -317,14 +320,14 @@ fn round_box_lines(e: f64, rx: f64, rz: f64) -> Vec<Vec<V3>> {
 
 // ---------- bend and twist ----------
 /// Cuts triangles until none is taller than 1/8. An edge is always cut in the middle, so two triangles that share it
-/// still fit together
-fn cut(mut todo: Vec<[Corner; 3]>) -> Vec<[Corner; 3]> {
+/// still fit together. Each has the number of the one it is from
+fn cut(mut todo: Vec<([Corner; 3], i32)>) -> Vec<([Corner; 3], i32)> {
     let mut out = Vec::new();
-    while let Some(t) = todo.pop() {
+    while let Some((t, from)) = todo.pop() {
         let h = [0, 1, 2].map(|k| (t[k][1] - t[(k + 1) % 3][1]).abs());
         let k = (1..3).fold(0, |a, k| if h[k] > h[a] { k } else { a });
         if h[k] <= 0.1251 {
-            out.push(t);
+            out.push((t, from));
             continue;
         }
         let [a, b, c] = [t[k], t[(k + 1) % 3], t[(k + 2) % 3]];
@@ -332,7 +335,7 @@ fn cut(mut todo: Vec<[Corner; 3]>) -> Vec<[Corner; 3]> {
         for i in 0..5 {
             m[i] = (a[i] + b[i]) / 2.0;
         }
-        todo.extend([[a, m, c], [m, b, c]]);
+        todo.extend([([a, m, c], from), ([m, b, c], from)]);
     }
     out
 }
@@ -362,6 +365,10 @@ impl Asked<'_> {
             "mesh" | "melt" => self.tris.to_vec(),
             "land" => lands.triangles(&self.land, g),
             "rbox" => round_box(self.set[0], self.rx, self.rz),
+            "rope" => {
+                let [p, _] = rope::skin(self.set, self.rx, self.rz);
+                p
+            }
             k => match line_of(k, self.set) {
                 Some(l) => spin(l, if k == "turn" { 48 } else { 64 }),
                 None => facing_out(k),
@@ -372,13 +379,16 @@ impl Asked<'_> {
     pub fn made(&self, lands: &mut Lands, g: &[f32]) -> Shape {
         let mut p = self.base(lands, g);
         let mut uv: Vec<f32> = Vec::new();
+        let mut from = Vec::new();
         if self.bent() {
             let corner = |i: usize| {
                 let [x, y, z] = p[i];
                 let [u, v] = if self.uv.is_empty() { [0.0; 2] } else { [self.uv[i * 2], self.uv[i * 2 + 1]] };
                 [x, y, z, u, v]
             };
-            let c = cut((0..p.len() / 3).map(|t| [0, 1, 2].map(|k| corner(t * 3 + k))).collect());
+            let c = cut((0..p.len() / 3).map(|t| ([0, 1, 2].map(|k| corner(t * 3 + k)), t as i32)).collect());
+            from = c.iter().map(|t| t.1).collect();
+            let c: Vec<[Corner; 3]> = c.into_iter().map(|t| t.0).collect();
             if !self.uv.is_empty() {
                 uv = c.iter().flatten().flat_map(|q| [q[3] as f32, q[4] as f32]).collect();
             }
@@ -393,6 +403,9 @@ impl Asked<'_> {
             let faces: Option<Vec<V3>> = if !self.out.is_empty() {
                 let f = [0, 1, 2].map(|c| self.set[c] / dim[c]);
                 Some(self.out.iter().map(|q| [0, 1, 2].map(|c| q[c] * f[c])).collect())
+            } else if self.kind == "rope" {
+                let [_, n] = rope::skin(self.set, self.rx, self.rz);
+                Some(n)
             } else if self.kind == "rbox" {
                 let (d, r) = box_edge(self.set[0], self.rx, self.rz);
                 Some(p.iter().map(|q| [0, 1, 2].map(|k| q[k] * d[k] - cl(q[k] * d[k], r - d[k], d[k] - r))).collect())
@@ -405,7 +418,7 @@ impl Asked<'_> {
         }
         let far = far_points(&p, dim);
         let r = p.iter().fold(0.0, |a: f64, q| a.max((q[0] * dim[0]).powi(2) + q[1].powi(2) + (q[2] * dim[2]).powi(2))).sqrt();
-        Shape { built, i, uv, far, k, r }
+        Shape { built, i, uv, far, k, r, from }
     }
     /// The shape as lines, from `own` if it is not one of those that are made from settings
     pub fn lines(&self, own: Vec<Vec<V3>>, lands: &mut Lands, g: &[f32]) -> Vec<Vec<V3>> {
@@ -415,6 +428,7 @@ impl Asked<'_> {
             match self.kind {
                 "land" => lands.lines(&self.land, g),
                 "rbox" => round_box_lines(self.set[0], self.rx, self.rz),
+                "rope" => vec![self.set[2..].as_chunks().0.to_vec()],
                 k => match line_of(k, self.set) {
                     None => Vec::new(),
                     Some(l) => match k {

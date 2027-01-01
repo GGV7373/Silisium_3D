@@ -63,6 +63,9 @@ for 60 shapes. It opens and renders every scene. The program has everything belo
 [What it can do](#what-it-can-do), room for 1,000 shapes, and also:
 
 - **Projects**: a folder with your scenes and models, chosen when the program starts
+- **Modeling**: edit the points, edges and faces of any shape. Extrude, inset, bevel, cut with a knife, mirror, round and
+  sculpt with a brush, and give each face its own surface
+- **Save as GLB or OBJ**, to use what you make in other programs
 - **Paint** on shapes and models with a brush, and let colors change in a video
 - **My models**: upload GLB, OBJ and STL files or save what you make, and use it again in every scene
 - **Videos**, and **Animate** with a timeline: move shapes and the camera, and the program fills in what is between
@@ -108,6 +111,7 @@ You can read it all [on the website](https://ggv7373.github.io/Silisium_3D/docs.
 - [Tutorial](docs/tutorial.md): build your first scene in seven steps, with pictures. Start here
 - [Animation](docs/animate.md): make your first video in the app, with pictures
 - [People](docs/people.md): dress somebody, pose them and make them walk, in the app
+- [Modeling](docs/modeling.md): make your own model from a box and a ball, in the app, with pictures
 - [User guide](docs/guide.md): everything you can do, from your first picture to shortcuts, exact control and
   fixes for common problems
 - [Make clothes](docs/clothes.md) for the people in the app
@@ -147,7 +151,7 @@ This is the whole program. The website has less.
 - **Looks** for the whole picture: black and white, sepia, warm, cool and strong contrast
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
-- **Camera flight**: a video that flies from one saved camera to the next, with motion blur if you like
+- **Animations**: every shape and the camera have keys of their own on the timeline, and a video can have motion blur if you like
 - **Haze** in the World tab makes far shapes fade like the floor does, as much as you like
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores

@@ -42,11 +42,11 @@ function piecesOf(B, pose) {
     };
   });
 }
-// a new person on the middle of the floor
+// a new person on the middle of the floor. `pose` is a name in POSES, or a pose like those
 function person(who, g, name, pose = "Stand") {
   const w = { ...WHO(), ...who },
     B = bodyOf(w),
-    a = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf(POSES[pose]) });
+    a = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf(POSES[pose] || pose) });
   for (const o of a) Object.assign(o, { g, gn: name });
   a[0].who = w;
   return a;
@@ -65,6 +65,47 @@ const POSES = {
   Cheer: { arm: [0, 0, 150], fore: [0, 0, 20], head: [10] },
   "Arms out": { arm: [0, 0, 88] },
 };
+// The joints in words, for an AI: the piece, and for each word the axis, as in JOINTS. All are more than 0 the way the word says
+const WORDED = {
+  head: ["head", { down: "rx", turn: "ry", lean: "rz" }],
+  chest: ["chest", { forward: "rx", turn: "ry", lean: "rz" }],
+  arm: ["arm", { forward: "rx", out: "rz", twist: "ry" }],
+  // the second way an elbow bends has no slider
+  elbow: ["fore", { bend: "rx", twist: "ry", out: ["rz", "", 0, 130, 1] }],
+  hand: ["hand", { bend: "rz", side: "rx", twist: "ry" }],
+  leg: ["thigh", { forward: "rx", out: "rz", twist: "ry" }],
+  knee: ["shin", { bend: "rx" }],
+  foot: ["foot", { down: "rx", twist: "ry" }],
+};
+// A pose like those in POSES from one in words, such as { "use": "Sit", "elbow.r": 90, "arm": { "out": 40 } }. A number is
+// the first word of that joint. What is wrong in it goes to tell()
+function wordedPose({ use = "Stand", ...q }, tell) {
+  const P = { ...POSES[use] };
+  // those for both sides first, so one side can be different
+  for (const [k, v] of Object.entries(q).sort(([a], [b]) => a.includes(".") - b.includes("."))) {
+    const [n, d] = k.split("."),
+      [piece, words] = (Object.hasOwn(WORDED, n) && WORDED[n]) || [],
+      alone = /^(head|chest)$/.test(n);
+    if (!piece || (d && (alone || !/^[lr]$/.test(d)))) {
+      tell(`There is no joint "${k}". Use ${Object.keys(WORDED).join(", ")}, and .l or .r after all but the first two.`);
+      continue;
+    }
+    const all = Number.isFinite(v) ? { [Object.keys(words)[0]]: v } : Object(v),
+      turns = { rx: 0, ry: 0, rz: 0 };
+    for (const [w, deg] of Object.entries(all)) {
+      const row = Object.hasOwn(words, w) && (Array.isArray(words[w]) ? words[w] : JOINTS[piece].slice(1).find((r) => r[0] == words[w]));
+      if (!row || !Number.isFinite(deg)) tell(`"${w}" in the joint "${k}" is wrong. Use ${Object.keys(words).join(", ")} with a number of degrees.`);
+      else turns[row[0]] = cl(deg, row[2], row[3]) * row[4];
+    }
+    for (const side of alone ? [""] : d ? [d] : ["l", "r"]) {
+      const e = side == "r" ? -1 : 1,
+        name = piece + (side && "." + side);
+      delete P[name]; // it goes last, after what is for both sides
+      P[name] = [turns.rx, turns.ry * e, turns.rz * e];
+    }
+  }
+  return P;
+}
 function relOf(P) {
   const rel = {};
   for (const [k, [rx, ry = 0, rz = 0]] of Object.entries(P)) {
@@ -212,7 +253,7 @@ function cleanAct(q) {
 }
 // a movement from a file or the browser, or undefined if it is broken
 function cleanMove(q) {
-  const keys = (Array.isArray(q?.keys) ? q.keys : []).slice(0, MAX_CAMS).map((k) => ({
+  const keys = (Array.isArray(q?.keys) ? q.keys : []).slice(0, MAX_KEYS).map((k) => ({
     s: num(k?.s, 0, 6000, 0),
     p: [0, 1].map((i) => num(k?.p?.[i], -500, 500, 0)),
     h: num(k?.h, -50, 50, 0),
@@ -228,8 +269,7 @@ function cleanMove(q) {
 // the movement a person has on the timeline, or undefined
 function moveOf(hips, n) {
   const a = limbsOf(hips),
-    T = filmTimes(),
-    stops = [...new Set(a.flatMap((o) => Object.keys(o.at || {}).map(Number)))].filter((i) => i < T.length).sort((p, q) => p - q);
+    stops = [...new Set(a.flatMap((o) => secsOf(o.at)))].sort((p, q) => p - q);
   if (stops.length < 2) return;
   const B = bodyOf(hips.who),
     f = sizeOf(hips, B),
@@ -239,10 +279,10 @@ function moveOf(hips, n) {
       const q = anglesOf(R);
       return [q.rx, q.ry, q.rz].map((v) => round(v, 10));
     },
-    poses = stops.map((i) => {
-      const now = placesAt(a, T[i], T),
+    poses = stops.map((s) => {
+      const now = placesAt(a, s),
         by = byPiece(now);
-      return { s: T[i], low: lowest(now), ...poseOf(B, f, (k) => by.get(k)) };
+      return { s, low: lowest(now), ...poseOf(B, f, (k) => by.get(k)) };
     }),
     first = poses[0],
     back = flip3(headOf(first.R));
@@ -279,10 +319,10 @@ function keepMove(m) {
 }
 // puts everyone where their movements have them at the second that is shown. The shapes stay the same ones
 function actNow() {
-  const now = shapesAt(S.o, when, filmTimes());
+  const now = shapesAt(S.o, when);
   S.o.forEach((o, i) => now[i] != o && Object.assign(o, now[i]));
 }
-// Starts movement k for a person, or `own`, and makes a video if there is none
+// Starts movement k for a person, or `own`, and makes an animation if there is none
 function startAct(hips, k, own) {
   if (!k) {
     delete hips.act;
@@ -293,26 +333,18 @@ function startAct(hips, k, own) {
     tall = hipsHigh(B) * sizeOf(hips, B),
     R = headOf(rotOf(hips)),
     { fast = 1, go = true } = hips.act || {},
-    video = S.cams.length > 1;
-  hips.act = { k, fast, go, t: S.cams.length ? when : 0, h: 0, ...(own ? { own: copy(own), u: 0, loop: goesRound(own), ...(video && when ? { from: when } : {}) } : {}) };
+    video = !!S.film;
+  hips.act = { k, fast, go, t: video ? when : 0, h: 0, ...(own ? { own: copy(own), u: 0, loop: goesRound(own), ...(video && when ? { from: when } : {}) } : {}) };
   // it may start with the body leaning
   if (own && !moves(hips)) Object.assign(hips, anglesOf(mul3(R, ownAt(own, false, 0).R)));
   if (!video) {
-    if (!S.cams.length) {
-      when = 0;
-      addMoment(0, S.cam);
-    }
     const long = own ? cl(own.keys.at(-1).s / fast, 1, 60) : 4,
-      end = S.cams.length,
-      c = copy(S.cam),
       [x, z] = !go || moves(hips) ? [0, 0] : own ? own.keys.at(-1).p : [0, -(ACTS[k].go || 0) * long],
       way = turn3(R, [x * tall, 0, z * tall]);
-    S.cams[0].gap = long;
-    // the camera goes along
-    c.t = c.t.map((v, i) => v + way[i]);
-    addMoment(long, c);
+    S.film = { long, cam: {} };
     when = 0;
-    S.cams[end].n = "Camera 2";
+    // the camera goes along
+    if (Math.hypot(...way) > 0.1) S.film.cam = { 0: copy(S.cam), [secOf(long)]: { ...copy(S.cam), t: S.cam.t.map((v, i) => v + way[i]) } };
   }
   actNow();
 }

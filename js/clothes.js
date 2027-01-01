@@ -138,18 +138,14 @@ function refit(a, hips) {
   });
 }
 const trisIn = (o) => (made(o)?.P || (o.type == "mesh" ? MESH[o.mesh].P : baseTris(o))).length / 9;
-// Puts the shapes n on a person. `on` is a key in PLACES, or null to tie them just as they stand now
-function putOn(n, hips, on = guessPlace(n)) {
-  if (n.reduce((s, o) => s + trisIn(o), 0) > MAX_WORN) return say(`Clothes can have at most ${MAX_WORN.toLocaleString("en")} triangles. Use Simplify under Shape first.`);
-  const by = byPiece(limbsOf(hips));
-  if (!BODY.pieces.every((k) => by.has(k))) return say("Something is missing on this person, so they cannot wear it.");
-  if (/^(bust|hips)$/.test(on) && !grown(hips.who)) return say("Underwear is only for grown-ups. Everybody younger wears the suit.");
-  const { M, f } = standOf(hips, by),
-    T = flip3(rotOf(hips)),
+// Ties the shapes n to a person, as garment number `set` with `layers` below it. `body` is the pieces of the person, and
+// they are where the shapes are around them. `fit` is where and how large, if not the usual. See putOn() for `on`
+function tieOn(n, hips, body, on, set, layers, more) {
+  const at = body.find((o) => o.who),
+    { M, f } = standOf(at, byPiece(body)),
+    T = flip3(rotOf(at)),
     c = midB(bnds(n)),
-    name = ((n.length > 1 && n[0].gn) || n[0].n || nameOf(n[0])).slice(0, 30),
-    set = Math.max(0, ...S.o.map((o) => o.worn?.set || 0)) + 1,
-    layers = /^(top|low|all)$/.test(on) ? Math.min(3, new Set(wornBy(hips).map((o) => o.worn.set)).size) : 0;
+    name = ((n.length > 1 && n[0].gn) || n[0].n || nameOf(n[0])).slice(0, 30);
   n.forEach((o, i) => {
     delete o.at;
     o.worn = {
@@ -158,18 +154,29 @@ function putOn(n, hips, on = guessPlace(n)) {
       who: copy(hips.who),
       f,
       M: copy(M),
-      p: turn3(T, sub3(o.p, hips.p)).map(round4),
+      p: turn3(T, sub3(o.p, at.p)).map(round4),
       R: mul3(T, rotOf(o)).map(round4),
       s: [...o.s],
       // so what is worn below does not show through
       ...({ bust: { out: 0.08 }, hips: { out: 0.01 } }[on] || {}),
       // edges and waistbands come after the cloth in the file, and lie on top of it. So do clothes on those below
       ...(i || layers ? { over: Math.min(i, 4) * 0.012 + layers * 0.1 } : {}),
-      ...(on ? { raw: { p: sub3(o.p, c), R: rotOf(o), s: [...o.s] }, fit: { on, size: 1, side: 0, up: 0, ahead: 0, turn: 0, tip: 0 } } : {}),
+      ...(on ? { raw: { p: sub3(o.p, c), R: rotOf(o), s: [...o.s] }, fit: { on, size: 1, side: 0, up: 0, ahead: 0, turn: 0, tip: 0, ...more } } : {}),
     };
     Object.assign(o, { g: hips.g, gn: hips.gn, l: hips.l });
   });
   if (on) refit(n, hips);
+  return name;
+}
+// Puts the shapes n on a person. `on` is a key in PLACES, or null to tie them just as they stand now
+function putOn(n, hips, on = guessPlace(n)) {
+  if (n.reduce((s, o) => s + trisIn(o), 0) > MAX_WORN) return say(`Clothes can have at most ${MAX_WORN.toLocaleString("en")} triangles. Use Simplify under Shape first.`);
+  const by = byPiece(limbsOf(hips));
+  if (!BODY.pieces.every((k) => by.has(k))) return say("Something is missing on this person, so they cannot wear it.");
+  if (/^(bust|hips)$/.test(on) && !grown(hips.who)) return say("Underwear is only for grown-ups. Everybody younger wears the suit.");
+  const set = Math.max(0, ...S.o.map((o) => o.worn?.set || 0)) + 1,
+    layers = /^(top|low|all)$/.test(on) ? Math.min(3, new Set(wornBy(hips).map((o) => o.worn.set)).size) : 0,
+    name = tieOn(n, hips, limbsOf(hips), on, set, layers);
   plainPick();
   sel = hips.id;
   openS.add("Clothes");

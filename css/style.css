@@ -296,28 +296,88 @@ main {
 #time {
   margin-top: 6px;
 }
-/* the thumb of the slider is about 16px wide, so the marks stand over its middle */
-#marks {
+/* a name, and then its seconds. The thumb of the slider is about 16px wide, so the lanes start at its middle */
+#timetop,
+.track {
+  display: grid;
+  grid-template-columns: 112px 1fr 52px;
+  align-items: center;
+  gap: 4px;
+}
+#timetop {
+  font-size: 14px;
+}
+#timetop button {
+  min-height: 36px;
+}
+#timeat {
+  width: 100%;
+  margin: 0;
+}
+#rows {
+  max-height: 148px;
+  overflow-y: auto;
+  margin: 2px 0 6px;
+}
+.track > button {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track > .on {
+  color: var(--hot);
+}
+.lane {
   position: relative;
   height: 28px;
   margin: 0 8px;
+  background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
 }
-#marks button {
+/* the second that is shown */
+.lane::before {
+  content: "";
   position: absolute;
-  transform: translateX(-50%);
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0 4px;
-  font-size: 14px;
+  inset: 0 auto 0 calc(var(--now) * 100%);
+  width: 1px;
+  background: var(--hot);
 }
-/* the selected shape has a place at this moment */
-#marks .has {
+.lane .key {
+  position: absolute;
+  top: 2px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: translateX(-50%);
+  touch-action: none;
+  cursor: ew-resize;
+}
+.lane .key::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  rotate: 45deg;
+  background: currentColor;
+}
+.lane .key[aria-pressed="true"] {
   color: var(--hot);
 }
-#timeat {
-  display: block;
-  width: 100%;
-  margin: 2px 0 6px;
+.lane .act {
+  position: absolute;
+  inset: 5px 0;
+  padding: 0 14px;
+  font-size: 12px;
+  line-height: 18px;
+  background: var(--pan);
+  border: 1px dashed;
 }
 #time .row {
   flex-wrap: wrap;
@@ -333,7 +393,7 @@ main {
   font-size: 14px;
   padding: 4px 12px;
 }
-#timegap {
+#timelong {
   width: 70px;
 }
 #vb {

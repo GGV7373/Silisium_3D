@@ -2,20 +2,26 @@
 //!
 //! Every worker has a memory of its own with one thread, so nothing else can touch it.
 use crate::{
-    Floor, NormalMap, Picture, Store, Tracer,
+    Floor, NormalMap, Picture, Store, Tracer, bevel,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    cut, detail, draw, effects,
+    comp, cut, detail, draw,
+    edit::{self, Kind, Place, View},
+    effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
+    film,
     glb::Glb,
+    knife,
     land::{Land, Lands},
     melt, paint,
     people::{Body, People, Stand, Who},
-    post, prepare::{self, Around, Tree},
+    post, prepare::Tree, sculpt,
+    save::{Part, Save},
     scatter,
     shapes::{self, Asked, Shape},
-    text,
+    text, tied::{self, How, Knots}, tools,
     tris::{self, Pixels, Tris},
+    written,
 };
 use std::{collections::HashMap, ptr::addr_of_mut, sync::atomic::AtomicBool};
 
@@ -55,10 +61,13 @@ struct State {
     /// a file that is imported, and its triangles
     file: Option<Glb>,
     tris: Tris,
+    /// a file that is made for another program
+    save: Save,
     /// people, and the clothes of their own by number
     people: Option<People>,
     tied: HashMap<u32, Tied>,
     lands: Lands,
+    hills: comp::Hills,
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
     found: [f64; 11],
@@ -130,6 +139,47 @@ extern "C" fn melt(x: f64, y: f64, z: f64, fine: f64) -> *const [usize; 2] {
     let a = s.store.list();
     s.give(melt::melt(&a, [x, y, z], fine).map(List::from))
 }
+/// How ropes and what hangs from them are in each picture, see Knots::hang() and askHang() in js/rope.js
+#[unsafe(no_mangle)]
+extern "C" fn hang(frames: usize, each: f64, rest: bool, calm: f64, x: f64, z: f64, fresh: bool) -> *const [usize; 2] {
+    let s = state();
+    let [moved, who, v] = [0, 1, 2].map(|_| s.store.list::<f64>());
+    let how = How { each, rest, calm, push: [x, 0.0, z], fresh };
+    s.give([Knots::read(&v).hang(&who, &moved, frames, how).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn rope_stamp() -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([Knots::read(&v).stamp().into()])
+}
+/// A new rope from one place to another
+#[unsafe(no_mangle)]
+extern "C" fn rope_first(length: f64, r: f64) -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([tied::first([v[0], v[1], v[2]], [v[3], v[4], v[5]], length, r).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn rope_near(most: f64) -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([vec![tied::near(v.as_chunks().0, most)].into()])
+}
+/// The camera at some seconds of an animation, see eyesAt() in js/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_eyes() -> *const [usize; 2] {
+    let s = state();
+    let [at, v, t] = [0, 1, 2].map(|_| s.store.list::<f64>());
+    s.give([film::eyes(&t, v.as_chunks().0, &at).into_flattened().into()])
+}
+/// Where the shapes are at second s, see placesAt() in js/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_places(at: f64) -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([film::places(&v, at).into_flattened().into()])
+}
 #[unsafe(no_mangle)]
 extern "C" fn cut(most: f64) -> *const [usize; 2] {
     let s = state();
@@ -152,13 +202,357 @@ extern "C" fn fewer(goal: usize) -> *const [usize; 2] {
     let [b, a] = [0, 1].map(|_| s.store.list());
     s.give(cut::fewer(&a, &b, goal).map(List::from))
 }
+// ---------- faces with shared points: lists from Faces::pack() in faces.rs ----------
+/// The faces in the corners of a shape with this size, see facesOf() in cut.js
+#[unsafe(no_mangle)]
+extern "C" fn faces(textured: bool, x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let mut q = faces::faces(&s.store.list::<f64>());
+    q.resize([1.0 / x, 1.0 / y, 1.0 / z]);
+    s.give([q.pack(textured).into()])
+}
+/// Faces at this size as loose triangles, their places in the picture, and the faces as the new model keeps them
+#[unsafe(no_mangle)]
+extern "C" fn face_tris(x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    q.resize([x, y, z]);
+    let [v, uv] = faces::triangles(&q);
+    q.fit();
+    s.give([v.into(), if textured { uv } else { Vec::new() }.into(), q.pack(textured).into()])
+}
+/// Which way the corners of a model of this size face, from how it is without the edges that are chosen as sharp or soft
+#[unsafe(no_mangle)]
+extern "C" fn face_light(x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let mut q = s.faces();
+    let mut n = s.store.list::<i16>();
+    q.resize([x, y, z]);
+    for (n, to) in n.as_chunks_mut::<3>().0.iter_mut().zip(faces::facing(&q)) {
+        if let Some(to) = to {
+            *n = to.map(|v| (v * 32767.0).round() as i16);
+        }
+    }
+    s.give([n.into()])
+}
+/// The number of the surface of each face, see `mats` in js/files.js
+#[unsafe(no_mangle)]
+extern "C" fn face_surfaces() -> *const [usize; 2] {
+    let s = state();
+    let q = s.faces();
+    s.give([q.f.iter().map(|f| f.m as i32).collect::<Vec<i32>>().into()])
+}
+/// Gives the faces in the list surface number m
+#[unsafe(no_mangle)]
+extern "C" fn face_surface(m: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::give_surface(&mut q, &on, m as u8);
+    s.give([q.pack(textured).into()])
+}
+/// The triangles of a model that have surface number m, as a model that stands in the same place. See surfacesOf() in
+/// build.js. A bent one also tells which triangles its own are pieces of. Light goes evenly from one part to the next, since the corners face the same way as in the whole model
+#[unsafe(no_mangle)]
+extern "C" fn face_part(m: usize, k: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let from = s.store.list::<i32>();
+    let q = s.faces();
+    let uv = s.store.list::<f32>();
+    let n = s.store.list::<i16>();
+    let i = s.store.list::<i16>();
+    let mut own = q.owners();
+    if !from.is_empty() {
+        own = from.iter().map(|t| own[*t as usize]).collect();
+    }
+    let i = faces::only(&i, 9, &own, m);
+    let mut b = build::build(&i, k, [x, y, z]);
+    b.n = faces::only(&n, 9, &own, m);
+    s.give(model(b).into_iter().chain([i.into(), faces::only(&uv, 6, &own, m).into()]))
+}
+/// Cuts edges off. Without the last list if there is nothing to cut. See bevel() in bevel.rs. There are fewer faces
+/// across if there would be more than `most` triangles
+#[unsafe(no_mangle)]
+extern "C" fn face_bevel(wide: f64, many: usize, most: usize) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let all = (1..=many).rev().map(|n| {
+        let mut q = q.clone();
+        let new = bevel::bevel(&mut q, &on, &at, wide, n);
+        (q, new)
+    });
+    let (q, new) = all.into_iter().find(|a| a.0.triangles() <= most).unwrap_or((q.clone(), Vec::new()));
+    s.give([q.pack(textured).into(), new.into()])
+}
+/// Cuts along a line in the picture, and gives the new edges. See knife() in knife.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_knife(x0: f64, y0: f64, x1: f64, y1: f64, through: bool, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let view = s.view();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let new = knife::knife(&mut q, &view, [[x0, y0], [x1, y1]], through, axis(mirror));
+    s.give([q.pack(textured).into(), new.into()])
+}
+/// The place in the world that is under a pixel, or nothing
+#[unsafe(no_mangle)]
+extern "C" fn face_touch(x: f64, y: f64) -> *const [usize; 2] {
+    let s = state();
+    let at = s.store.list::<f64>();
+    let at = Place::read(&at);
+    let view = View::read(&s.store.list(), &at);
+    let q = s.faces();
+    s.give([sculpt::touch(&q, &view, [x, y]).map_or(Vec::new(), |p| at.world(p).to_vec()).into()])
+}
+/// One touch of the brush at a place in the world, and how many points it reached. See sculpt() in sculpt.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_sculpt(x: f64, y: f64, z: f64, size: f64, force: f64, smooth: bool, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let to = at.model([x, y, z]);
+    let near = sculpt::sculpt(&mut q, &at, &sculpt::Brush { to, size, force, smooth, mirror: axis(mirror) });
+    s.give([q.pack(textured).into(), vec![near as i32].into()])
+}
+/// Makes the edges in the list sharp (1), soft (2) or as they are by themselves (0). See mark_edges() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_mark(how: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::mark_edges(&mut q, &on, [None, Some(true), Some(false)][how]);
+    s.give([q.pack(textured).into()])
+}
+/// The same faces in a mirror, see flipMesh() in build.js
+#[unsafe(no_mangle)]
+extern "C" fn face_flip() -> *const [usize; 2] {
+    let s = state();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    q.flip();
+    s.give([q.pack(textured).into()])
+}
+impl State {
+    // the faces in the last room
+    fn faces(&mut self) -> Faces {
+        Faces::read(&self.store.list::<u32>()).expect("faces from here are never wrong").0
+    }
+    // where the model is, and before that how a view shows it
+    fn view(&mut self) -> View {
+        let at = Place::read(&self.store.list());
+        View::read(&self.store.list(), &at)
+    }
+}
+/// What edit.js draws: the two ends of each edge, how many corners each face has, the point at each corner, the
+/// points around the holes, and for each edge 1 if it is chosen as sharp, 2 if soft and 0 if not
+#[unsafe(no_mangle)]
+extern "C" fn face_look() -> *const [usize; 2] {
+    let s = state();
+    let q = s.faces();
+    let whole = |a: Vec<usize>| a.into_iter().map(|v| v as i32).collect::<Vec<i32>>();
+    let marks = edit::edges(&q).iter().map(|[a, b]| q.e.get(&[*a.min(b), *a.max(b)]).map_or(0, |sharp| 2 - *sharp as i32)).collect::<Vec<i32>>();
+    s.give([
+        whole(edit::edges(&q).concat()).into(),
+        whole(q.f.iter().map(|f| f.len()).collect()).into(),
+        whole(q.f.iter().flatten().map(|c| c.0).collect()).into(),
+        whole(tools::holes(&q).iter().flatten().map(|c| c.0).collect()).into(),
+        marks.into(),
+    ])
+}
+/// The pixel of every point, and what can be seen, or nothing for that with `through`. See seen() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_seen(through: bool) -> *const [usize; 2] {
+    let s = state();
+    let view = s.view();
+    let q = s.faces();
+    s.give([view.pixels(&q).into(), if through { Vec::new() } else { edit::seen(&q, &view) }.into()])
+}
+/// The one under the pointer, or -1. See pick() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_pick(kind: usize, x: f64, y: f64, near: f64, through: bool) -> *const [usize; 2] {
+    let s = state();
+    let only = s.store.list::<i32>();
+    let view = s.view();
+    let q = s.faces();
+    let i = edit::pick(&q, &view, Kind::from(kind), &only, [x, y], near, through);
+    s.give([vec![i.map_or(-1, |i| i as i32)].into()])
+}
+/// Those inside a box. See inside() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_box(kind: usize, x0: f64, y0: f64, x1: f64, y1: f64, through: bool) -> *const [usize; 2] {
+    let s = state();
+    let view = s.view();
+    let q = s.faces();
+    s.give([edit::inside(&q, &view, Kind::from(kind), [[x0, y0], [x1, y1]], through).into()])
+}
+/// The selection as another kind. See swap() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_swap(from: usize, to: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give([edit::swap(&q, Kind::from(from), Kind::from(to), &on).into()])
+}
+/// The selection with more around it, or less. See reach() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_reach(kind: usize, how: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give([edit::reach(&q, Kind::from(kind), &on, edit::Reach::from(how)).into()])
+}
+/// Where some points are in the world, and the box around them. See places() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_places() -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give(edit::places(&q, &on, &at).map(|a| a.concat().into()))
+}
+// how edit.js tells which way the mirror is, where -1 is none
+fn axis(mirror: i32) -> Option<usize> {
+    usize::try_from(mirror).ok()
+}
+/// The same things on the other side of the middle. See twins_of() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_twins(kind: usize, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give([axis(mirror).map_or(Vec::new(), |a| edit::twins_of(&q, Kind::from(kind), &on, a)).into()])
+}
+/// The faces after some points have moved. The last list is the rows, the middle, how far, and how soft, see shift() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_move(mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let by = s.store.list::<f64>();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let m = edit::Move { by: &std::array::from_fn(|i| by[i]), mid: [by[9], by[10], by[11]], d: [by[12], by[13], by[14]], soft: by[15], mirror: axis(mirror) };
+    edit::shift(&mut q, &on, &at, &m);
+    s.give([q.pack(textured).into()])
+}
+/// Pulls out the faces in the list. See extrude() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_extrude(far: f64, each: bool) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::extrude(&mut q, &on, &at, far, each);
+    s.give([q.pack(textured).into()])
+}
+/// Cuts all the way around across an edge: the faces, and the numbers of the new edges. See loop_cuts() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_loop(edge: usize, many: usize, slide: f64, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let on = tools::loop_cuts(&mut q, edge, many, slide, axis(mirror));
+    s.give([q.pack(textured).into(), on.into()])
+}
+/// Makes the faces in the list smaller, with a rim around. See inset() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_inset(wide: f64, each: bool) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::inset(&mut q, &on, &at, wide, each);
+    s.give([q.pack(textured).into()])
+}
+/// Takes away what is in the list. The faces can be none at all, and such a list must not come back here
+#[unsafe(no_mangle)]
+extern "C" fn face_delete(kind: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::delete(&mut q, Kind::from(kind), &on);
+    s.give([q.pack(textured).into()])
+}
+/// Fills the holes at some points, or all of them: the faces, and the numbers of the new ones. See fill() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_fill() -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let new = tools::fill(&mut q, &on);
+    s.give([q.pack(textured).into(), new.into()])
+}
+/// Joins points that are closer than `near`, or all of them if it is 0: the faces, and the numbers of the points now.
+/// See join() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_join(near: f64, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let now = tools::both(&mut q, Kind::Point, &on, axis(mirror), Kind::Point, |q, on| tools::join(q, on, &at, (near > 0.0).then_some(near)));
+    s.give([q.pack(textured).into(), now.into()])
+}
+/// Turns the faces in the list around. See turn_around() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_turn() -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::turn_around(&mut q, &on);
+    s.give([q.pack(textured).into()])
+}
+/// Divides the faces in the list `times` times, or smooths all of them: the faces, and the numbers of the new ones. It
+/// stops before there are more than `most` triangles. See divide() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_divide(times: usize, smooth: bool, most: usize) -> *const [usize; 2] {
+    let s = state();
+    let mut on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    for _ in 0..times {
+        let mut next = q.clone();
+        let new = tools::divide(&mut next, &on, smooth);
+        if next.triangles() > most {
+            break;
+        }
+        (q, on) = (next, new);
+    }
+    s.give([q.pack(textured).into(), on.into()])
+}
+/// New faces between two holes, or two rows of edges: the faces, and the numbers of the new ones. See bridge() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_bridge(kind: usize, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let new = tools::both(&mut q, Kind::from(kind), &on, axis(mirror), Kind::Face, |q, on| tools::bridge(q, Kind::from(kind), on, &at));
+    s.give([q.pack(textured).into(), new.into()])
+}
+/// A model that someone wrote as points and faces: its middle and half its size, the faces, and the numbers of those that
+/// could not be used. The first two are empty if none of them could. See written() in written.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_written(round: usize, most: usize) -> *const [usize; 2] {
+    let s = state();
+    let corners = s.store.list::<i32>();
+    let (q, wrong) = written::written(&s.store.list::<f64>(), &corners, round, most);
+    let (frame, faces) = q.map(written::fitted).unwrap_or_default();
+    s.give([frame.into(), faces.into(), wrong.into()])
+}
+/// Can the list from a file belong to a model with so many triangles? See meshes() in files.js
+#[unsafe(no_mangle)]
+extern "C" fn face_good(tris: usize, textured: bool) -> bool {
+    Faces::read(&state().store.list::<u32>()).is_some_and(|(q, t)| q.triangles() == tris && t == textured)
+}
+/// The JSON in the last room
+fn told(s: &mut State) -> serde_json::Value {
+    serde_json::from_str(&s.store.text()).expect("JavaScript writes it")
+}
 /// The particles of an effect, see askDust() in effects.js: the numbers of the bundles, the particles in them, and
 /// the same ones with all decimals
 #[unsafe(no_mangle)]
 extern "C" fn dust() -> *const [usize; 2] {
     let s = state();
-    let name = s.store.text();
-    let mut ps = effects::particles(&name, &s.store.list::<f64>());
+    let (name, v) = comp::dust(&told(s));
+    let mut ps = effects::particles(&name, &v);
     let (heads, d) = effects::bundles(&mut ps);
     s.give([heads.into(), d.into(), ps.into_flattened().into()])
 }
@@ -199,11 +593,17 @@ fn with_shape(s: &mut State, [rx, rz, twist, curve]: [f64; 4], f: impl FnOnce(&A
     let lists = f(&a, &mut s.lands, s.store.dice());
     s.give(lists);
 }
-/// A shape as a model
+/// A shape as a model, and for a bent one which triangle each of its own is a piece of
 #[unsafe(no_mangle)]
 extern "C" fn shape(rx: f64, rz: f64, twist: f64, curve: f64) -> *const [usize; 2] {
     let s = state();
-    with_shape(s, [rx, rz, twist, curve], |a, lands, g| shape_lists(a.made(lands, g)));
+    with_shape(s, [rx, rz, twist, curve], |a, lands, g| {
+        let mut q = a.made(lands, g);
+        let from = std::mem::take(&mut q.from);
+        let mut out = shape_lists(q);
+        out.push(from.into());
+        out
+    });
     s.places.as_ptr()
 }
 /// A shape as lines: how many points each has, and then all the points. Lines that JavaScript has are the triangles
@@ -492,6 +892,52 @@ extern "C" fn holes() -> *const [usize; 2] {
     s.give([vec![yes as u8].into()])
 }
 
+// ---------- files for other programs: saveModel() in js/glb.js ----------
+impl State {
+    /// A shape to save from 2 rooms: where it stands, 15 numbers for each copy of it, and its name and material
+    fn part(&mut self) -> (Part, Vec<Place>) {
+        let look = told(self);
+        let at = self.store.list::<f64>().as_chunks::<15>().0.iter().map(|a| Place::read(a)).collect();
+        (Part { name: look["n"].as_str().unwrap_or("Shape").into(), look }, at)
+    }
+}
+/// Adds a shape to the GLB file, from its triangles, their places in the picture, and its faces or nothing. With `own`
+/// that is only the faces with the surface `m`. False if its numbers are not finite
+#[unsafe(no_mangle)]
+extern "C" fn save_part(own: bool, m: usize) -> bool {
+    let s = state();
+    let (part, at) = s.part();
+    let q = Faces::read(&s.store.list::<u32>()).map(|q| q.0);
+    let uv = s.store.list::<f32>();
+    let p = s.store.list::<f64>();
+    s.save.add(part, p.as_chunks().0, &uv, q.as_ref(), &at, own.then_some(m)).is_some()
+}
+/// Adds a shape to the OBJ file, from its faces
+#[unsafe(no_mangle)]
+extern "C" fn save_faces(own: bool, m: usize) -> bool {
+    let s = state();
+    let (part, at) = s.part();
+    let q = s.faces();
+    s.save.add_faces(part, &q, &at, own.then_some(m)).is_some()
+}
+/// The GLB file. The last room has the name and the kinds of the pictures, and each picture has a room before it
+#[unsafe(no_mangle)]
+extern "C" fn save_glb() -> *const [usize; 2] {
+    let s = state();
+    let t = told(s);
+    let kinds = t["pics"].as_array().cloned().unwrap_or_default();
+    let mut pics: Vec<(String, Vec<u8>)> = kinds.iter().rev().map(|k| (k.as_str().unwrap_or("").into(), s.store.list())).collect();
+    pics.reverse();
+    let b = s.save.glb(t["n"].as_str().unwrap_or("Model"), &pics);
+    s.give([b.into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn save_obj() -> *const [usize; 2] {
+    let s = state();
+    let t = s.save.obj();
+    s.give([t.into_bytes().into()])
+}
+
 // ---------- people: js/people.js, js/figure.js and js/clothes.js ----------
 impl State {
     fn people(&mut self) -> &mut People {
@@ -630,22 +1076,18 @@ extern "C" fn body_obj(f: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
     s.give([text.into_bytes().into()])
 }
 
-/// The tree over some shapes. For each: its middle, half its size and its rotation
+/// Makes a scene ready. See comp() in comp.rs, and in js/comp.js for what it gives: the scene, which shapes are in it,
+/// and the light from the sky, how visible the lamps are and the effects
 #[unsafe(no_mangle)]
-extern "C" fn tree() -> *const [usize; 2] {
+extern "C" fn comp() -> *const [usize; 2] {
     let s = state();
-    let a = s.store.list::<f64>();
-    let all: Vec<Around> =
-        a.chunks_exact(15).map(|q| Around::turned([q[0], q[1], q[2]], [q[3], q[4], q[5]], &q[6..])).collect();
-    s.give(tree_lists(prepare::tree(&all)))
-}
-/// The colors of the sky from the steps in the last room, and the mountains
-#[unsafe(no_mangle)]
-extern "C" fn sky_lists(mount: f64) -> *const [usize; 2] {
-    let s = state();
-    let steps = s.store.list::<f64>();
-    let mountains = prepare::mountains(mount, s.store.dice());
-    s.give([prepare::sky_colors(steps.as_chunks().0).into(), mountains.into()])
+    let (at, v) = (s.store.list::<f64>(), s.store.list::<f64>());
+    let j = told(s);
+    let q = comp::comp(&j, &v, &at, s.store.dice(), &mut s.hills);
+    let from: Vec<i32> = q.from.iter().flat_map(|a| [a.len() as i32].into_iter().chain(a.iter().copied())).collect();
+    let mut more = q.light.to_vec();
+    more.extend(q.unseen.iter().map(|v| f64::from(*v)));
+    s.give([q.scene.write().into(), from.into(), more.into(), q.effects.into_flattened().into()])
 }
 
 // ---------- the ray tracer ----------

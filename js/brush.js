@@ -22,6 +22,7 @@ const painting = () => BRUSHES[brush?.tool]?.[0] == "paint";
 const brushOn = () => brush && S.o.find((o) => o.id == brush.id);
 function setBrush(tool, id) {
   brush = tool && !(brush?.tool == tool && brush.id == id) ? { tool, id } : null;
+  if (brush) edit = null;
   brushAt = null;
   $("paint").setAttribute("aria-pressed", painting());
   view.classList.toggle("brush", !!brush);
@@ -347,5 +348,5 @@ function paintUI(T, n) {
         },
       }),
     );
-  else D.append(el("p", { textContent: "To change colors or paint in a video: press Animate and Add moment, turn on Record changes, go to another time and paint or choose a color there." }));
+  else D.append(el("p", { textContent: "To change colors or paint in a video: press Animate, go to another second and paint or choose a color there." }));
 }
