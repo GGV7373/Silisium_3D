@@ -128,6 +128,13 @@ for (const [k, f] of Object.entries(D.FX)) {
     wide = (lo, hi) => Math.max(...a.filter((p) => p[1] > lo && p[1] < hi).map((p) => Math.hypot(p[0], p[2])));
   assert(wide(0, 0.25) < 0.02 && wide(1, 1.5) > 0.1, `thin smoke is ${wide(0, 0.25)} and ${wide(1, 1.5)} wide`);
 }
+// dust in a beam stays in the beam, which starts narrow at the top
+{
+  const o = D.fxObj("motes"),
+    a = particles(o, I, [1, 1, 1]).filter((p) => p[3] < 0.1),
+    wide = (lo, hi) => Math.max(...a.filter((p) => p[1] > lo && p[1] < hi).map((p) => Math.hypot(p[0], p[2])));
+  assert(a.length == 260 && wide(3, 3.6) < 0.4 && wide(0, 0.4) > 0.6, `the beam is ${wide(3, 3.6)} and ${wide(0, 0.4)} wide`);
+}
 // sheets of paper are as large in a larger box, and some lie on the floor
 {
   const sheets = (s, n) => {

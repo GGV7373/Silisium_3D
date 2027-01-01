@@ -117,6 +117,7 @@ fn make(name: &str, add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3, o
         "data" => data(add, n, q, a, b),
         "underwater" => underwater(add, n, q, a, b),
         "curl" => curl(add, n, q, a, b),
+        "motes" => motes(add, n, q, a, b),
         "papers" => papers(add, n, q, a, b),
         "hole" => hole(add, n, q, a, b),
         "own" => own_effect(add, n, q, a, b, [words.next().unwrap(), words.next().unwrap()], own),
@@ -783,6 +784,27 @@ fn curl(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
                 let c = mix(a, b, t);
                 add.dot(inside(p, 0.97), 0.03 + 0.07 * t, c, 0.11 * edge * (1.0 - t).powf(0.8), SOFT);
             }
+        }
+    }
+}
+fn motes(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
+    // the beam, from a small hole at the top
+    let wide = |t: f64| 0.1 + 0.62 * t;
+    for k in to(70.0) {
+        let t = k / 69.0;
+        let w = wide(t);
+        add.dot(at(0.0, 0.97 - 1.94 * t, 0.0), w * 1.15, b, 0.011 / w * (1.0 - 0.45 * t), GLOW);
+    }
+    // what floats in it: most of it is small and sharp, and some is close to the eye and blurry
+    for i in to(n) {
+        let t = q().sqrt();
+        let [x, z] = round(q() * 2.0 * PI);
+        let d = wide(t) * q().sqrt();
+        let p = at(x * d, 0.97 - 1.94 * t, z * d);
+        if i % 12.0 == 0.0 {
+            add.dot(p, 0.03 + 0.02 * q(), b, 0.16, GLOW);
+        } else {
+            add.dot(p, 0.005 + 0.006 * q(), mix(a, b, q()), 0.35 + 0.65 * q(), GLOW);
         }
     }
 }

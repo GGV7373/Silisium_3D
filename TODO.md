@@ -106,7 +106,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] **Paper in the air**, for a trading floor or an empty street (small)
 - [ ] **Rain on glass**, with drops that run down (medium)
 - [x] **Thin smoke that curls**, from a cigar or a cup (small)
-- [ ] **Dust in a beam of light** (small)
+- [x] **Dust in a beam of light** (small)
 
 **Finish**
 

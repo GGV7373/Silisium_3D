@@ -352,6 +352,16 @@ const FX = {
     wide: true,
     num: 110,
   },
+  motes: {
+    n: "Dust in a beam of light",
+    kind: "Nature",
+    icon: '<path d="M12 2L3 26M16 2l9 24M12 2h4"/><circle cx="13" cy="10" r="1"/><circle cx="11" cy="17" r="1"/><circle cx="17" cy="16" r="1"/><circle cx="14" cy="22" r="1"/><circle cx="20" cy="23" r="1"/><circle cx="8" cy="23" r="1"/>',
+    size: [2.4, 3.6, 2.4],
+    a: "#fffaf0",
+    b: "#ffd9a0",
+    aim: "bottom",
+    num: 260,
+  },
   papers: {
     n: "Paper in the air",
     kind: "Show",
