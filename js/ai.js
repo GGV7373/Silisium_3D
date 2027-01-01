@@ -12,6 +12,7 @@
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
 //   "how": "bounce"                    in such a step, how it gets there, see HOWS in film.js
 //   "spot": 40, "to": [0, 1, 0]        a spotlight so many degrees wide, and the place it shines at
+//   "on": "Table"                      stands on what has that name, and the y of p is how far above it
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
 //   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
@@ -45,6 +46,8 @@ async function easy(S) {
     hues = new Map(),
     dyed = [], // pieces of people, and the materials their clothes get
     written = new Map(), // the models there are, by what was written: { id, mid, half }
+    named = [], // what has a name: { n, a }, with its shapes
+    aims = new Map(), // the places that shapes point at
     blinking = [], // what was given a name in "blink"
     drawn = []; // pictures that are not ready yet
   // the last second of the video, where what goes again and again stops
@@ -52,6 +55,7 @@ async function easy(S) {
     const secs = (a) => (Array.isArray(a) ? a : []).flatMap((o) => [...(Array.isArray(o?.move) ? o.move : []).map((q) => q?.sec), ...secs(o?.of)]);
     return Math.max(S.film?.long || 0, ...[S.long, ...secs(S.o), ...(S.way || []).map((q) => q?.sec)].map((s) => num(s, 0, MAX_LONG, 0)));
   })();
+  let stood = 0; // what scatters stand on gets names of its own, and clean() makes numbers of them
   let g = Math.max(0, ...S.o.map((o) => (o?.g > 0 ? o.g : 0)));
   // the steps in o.move, each with all that the one before had. Those that are far apart get more between them
   function wayOf(o, most = 45) {
@@ -373,62 +377,124 @@ async function easy(S) {
     blinking.push(...a);
     return a;
   }
-  const shapes = (a) =>
-    a.flatMap((o) => {
-      if (!o || typeof o != "object") return [];
-      // a saved one is an object already
-      if (typeof o.blink == "string") {
-        const { blink: k, ...more } = o;
-        return blink(shapes([more]), { blink: k, fast: o.fast });
-      }
-      if (o.again && !Array.isArray(o.move)) wrong.push('"again" repeats the steps in "move", and there are none.');
-      if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
-        wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
-      if (o.add != null) return ready(o);
-      if (o.group != null) return group(o);
-      const own = o.type == "model";
-      if (own) o.type = "mesh";
-      known(o, "type", TY, "type");
-      if (o.type == null) wrong.push('A shape needs "type" or "add".');
-      if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
-      if (typeof o.fx == "string") {
-        const k = find(FX, o.fx, "effect");
-        if (!k) return [];
-        o = { ...fxObj(k), id: o.id, ...o, fx: fx0(k) };
-      }
-      if (o.mat != null) {
-        o.mat = material(using(o.mat, mats, "material"));
-      }
-      colors(o, ["lc"]);
-      if (o.spot?.through != null) o.spot = { ...o.spot, through: find(THROUGH, o.spot.through, "thing for light to go through") };
-      // points at a place, with the side that suits it
-      if (o.to != null) {
-        const d = v3(o.to, -200, 200, 0).map((v, i) => v - v3(o.p, -200, 200, 0)[i]);
-        if (Array.isArray(o.to) && Math.hypot(...d) > 1e-6) Object.assign(o, aimAngles(d, FX[o.fx?.k]?.aim || "bottom"));
-        else wrong.push('"to" needs a place such as [0, 1, 0], and not the one where the shape is.');
-        delete o.to;
-      }
-      for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
-      let way;
-      if (own) {
-        const [q] = model(o);
-        if (!q) return [];
-        [o, way] = [q, o];
-      } else if ((way = wayOf(o))) {
-        ways.set(o, way);
-        way = { ...o };
-        delete o.move;
-      }
-      if (way?.move && o.type != "fx") {
-        let m = cleanMat(o.mat || {});
-        const steps = stepsOf(way).map((q) => {
-          colors(q, ["a", "b"]);
-          return { sec: q.sec, how: q.how, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
-        });
-        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, colorsToEnd(way, colorsBetween([{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps])));
-      }
-      return [o];
-    });
+  // The shapes in the list a. What has `on` is put on the others in the same list
+  function shapes(a) {
+    const all = a
+      .filter((o) => o && typeof o == "object")
+      .map((o) => {
+        const { on, ...more } = o,
+          stands = typeof on == "string",
+          e = { o, on: stands ? on : null, a: partsOfOne(stands ? more : o) };
+        for (const n of new Set([o.n, o.group, o.add])) if (typeof n == "string") named.push({ n: n.toLowerCase(), a: e.a });
+        return e;
+      });
+    for (const e of all) stand(e, all);
+    return all.flatMap((e) => e.a);
+  }
+  // as in the finished scene, but without colors, which could have pictures that must load
+  const bare = (a) => a.map((o, i) => cleanShape({ ...o, mat: {}, mats: null, light: 0 }, i)),
+    boxOf = (a) => {
+      const b = bare(a.filter((o) => usable(o) && !isScat(o))).map((o) => (o.type == "fx" ? roomOf(o) : bnds([o])));
+      return [0, 1].map((k) => [0, 1, 2].map((i) => Math[k ? "max" : "min"](...b.map((q) => q[k][i]))));
+    };
+  // Puts e, one of those in `all`, on what e.on is the name of
+  function stand(e, all) {
+    if (e.on == null || !e.a.length) return;
+    const { o, on } = e,
+      here = new Set(all.filter((q) => q != e).flatMap((q) => q.a)),
+      // several can have the same name, and then it is the one below
+      under = [...new Set(named.filter((q) => q.n == on.toLowerCase()).flatMap((q) => q.a))].filter((q) => here.has(q) && q.type != "fx" && !isScat(q) && !q.worn && usable(q)),
+      who = `"${o.n || o.group || o.add || o.type}"`;
+    e.on = null;
+    if (!under.length) return wrong.push(`There is nothing called "${on}" beside ${who} that it can be on. Give one a name with "n", in the same list.`);
+    // those below may stand on something too
+    e.busy = true;
+    for (const q of all.filter((q) => q.a.some((s) => under.includes(s)))) {
+      if (q.busy) return wrong.push(`${who} and "${on}" cannot both be on each other.`);
+      stand(q, all);
+    }
+    e.busy = false;
+    if (isScat(e.a[0])) {
+      for (const q of under) q.id ??= "on " + ++stood;
+      e.a[0].scat = { ...e.a[0].scat, on: under.map((q) => q.id) };
+      return;
+    }
+    const box = boxOf(under),
+      free = !Array.isArray(o.p),
+      p = v3(o.p, -200, 200, 0),
+      [x, z] = free ? [0, 2].map((i) => (box[0][i] + box[1][i]) / 2) : [p[0], p[2]],
+      far = downIn(comp({ w: W0({ floor: "none" }), o: bare(under) }, true), [x, box[1][1] + 1, z]);
+    if (far == null) wrong.push(`${who} is not above "${on}", which goes from x ${no(box[0][0])} to ${no(box[1][0])} and from z ${no(box[0][2])} to ${no(box[1][2])}.`);
+    // what is ready has its underside at p, and the lowest point of anything else is where it stands
+    const top = box[1][1] + 1 - (far ?? 1),
+      by = [free ? x : 0, o.add != null ? top : top + p[1] - boxOf(e.a)[0][1], free ? z : 0],
+      moved = (q) => q.map((v, i) => v + by[i]);
+    for (const q of e.a) {
+      const way = ways.get(q);
+      if (way) ways.set(q, { ...way, at: (s) => (({ p, R }) => ({ p: moved(p), R }))(way.at(s)) });
+      q.p = moved(v3(q.p, -200, 200, 0));
+      if (aims.has(q) && !way) aim(q, aims.get(q));
+    }
+  }
+  // points at a place, with the side that suits it
+  function aim(o, to) {
+    const d = v3(to, -200, 200, 0).map((v, i) => v - v3(o.p, -200, 200, 0)[i]);
+    if (!Array.isArray(to) || Math.hypot(...d) < 1e-6) return wrong.push('"to" needs a place such as [0, 1, 0], and not the one where the shape is.');
+    Object.assign(o, aimAngles(d, FX[o.fx?.k]?.aim || "bottom"));
+    aims.set(o, to);
+  }
+  // the shapes that o in a list becomes
+  function partsOfOne(o) {
+    // a saved one is an object already
+    if (typeof o.blink == "string") {
+      const { blink: k, ...more } = o;
+      return blink(shapes([more]), { blink: k, fast: o.fast });
+    }
+    if (o.again && !Array.isArray(o.move)) wrong.push('"again" repeats the steps in "move", and there are none.');
+    if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
+      wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
+    if (o.add != null) return ready(o);
+    if (o.group != null) return group(o);
+    const own = o.type == "model";
+    if (own) o.type = "mesh";
+    known(o, "type", TY, "type");
+    if (o.type == null) wrong.push('A shape needs "type" or "add".');
+    if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
+    if (typeof o.fx == "string") {
+      const k = find(FX, o.fx, "effect");
+      if (!k) return [];
+      o = { ...fxObj(k), id: o.id, ...o, fx: fx0(k) };
+    }
+    if (o.mat != null) {
+      o.mat = material(using(o.mat, mats, "material"));
+    }
+    colors(o, ["lc"]);
+    if (o.spot?.through != null) o.spot = { ...o.spot, through: find(THROUGH, o.spot.through, "thing for light to go through") };
+    if (o.to != null) {
+      aim(o, o.to);
+      delete o.to;
+    }
+    for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
+    let way;
+    if (own) {
+      const [q] = model(o);
+      if (!q) return [];
+      [o, way] = [q, o];
+    } else if ((way = wayOf(o))) {
+      ways.set(o, way);
+      way = { ...o };
+      delete o.move;
+    }
+    if (way?.move && o.type != "fx") {
+      let m = cleanMat(o.mat || {});
+      const steps = stepsOf(way).map((q) => {
+        colors(q, ["a", "b"]);
+        return { sec: q.sec, how: q.how, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
+      });
+      if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, colorsToEnd(way, colorsBetween([{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps])));
+    }
+    return [o];
+  }
   // One can build on those before it, and takes the place of a ready one with the same name
   for (const [n, q] of Object.entries(Object(S.mats))) {
     const own = using(q, mats, "material");

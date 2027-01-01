@@ -38,6 +38,7 @@ These are instructions for an AI. You make a scene for Silisium 3D, a ray tracer
 - `p` is the **center** of a shape, `[x, y, z]`.
 - `s` is **half** the width, height and length. A box that is 2 wide, 1 high and 4 long has `"s": [1, 0.5, 2]`.
 - A shape stands on the floor when the `y` of `p` is the same as the `y` of `s`. To put it on something, add the height of that.
+- `"on": "Table"` finds that height by itself. Then the `y` of `p` is how far above it is, usually 0. See [Things on other things](#things-on-other-things).
 - `ry` turns it, `rx` tilts it and `rz` rolls it, in degrees.
 
 ## Camera
@@ -110,7 +111,7 @@ Every shape can also have `twist` and `curve`, which twist and bend it in degree
 - In `turn`, `p` has up to 24 points from the bottom to the top: `[distance from the middle 0 to 1, height -1 to 1]`.
 - In `land`, `k` is `hills`, `mountains`, `dunes`, `island`, `canyon` or `flat`. `v` is a number that gives another variation, `n` the number of
   hills, 0.5 to 12, and `r` how rough it is, 0 to 1. The colors in `mat` are `a` low down, `b` on slopes and `c` on the tops.
-  You cannot know how high the ground is at one point, so put things a little down in it instead of above it.
+  You cannot know how high the ground is at one point, so give the terrain a name and use `on` for what stands there.
 
 ## Materials
 
@@ -198,6 +199,28 @@ its parts that do not glow stay as they are.
 - Small, like toys. Use `size` 2 to 5 beside people: `House` (2 high), `Pine` (2.1), `Palm` (2.8), `Cactus` (1.8), `Mushroom` (1.2), `Mountain` (2.7),
   `Volcano` (3.8), `Campfire` (1.4), `Lighthouse` (3.1), `Windmill` (2.8), `Sailboat` (2.4), `Crystals` (1.8), `Waterfall` (2.5)
 - In the air: `Cloud` (floats 2.5 above `p`), `Floating shapes` (8 wide)
+
+## Things on other things
+
+Give something a name with `n`, and let others be `on` it. Then the height is right, also on terrain and on models:
+
+```json
+{ "silisium": 1, "S": { "name": "Lighthouse on a hill", "w": "Meadow", "cam": { "yaw": 15, "pitch": 9, "dist": 15, "t": [0, 2, 0] }, "o": [
+  { "type": "land", "n": "Hill", "p": [0, 1, 6], "s": [9, 1.4, 7], "land": { "k": "hills", "v": 4, "n": 2, "r": 0.4 }, "mat": { "tex": "ground", "a": "#5d8f3f", "b": "#77706c", "c": "#a8c070", "rock": 0.6, "snow": 1 } },
+  { "add": "Lighthouse", "on": "Hill", "p": [1.5, -0.1, 6], "size": 1.3 },
+  { "type": "scat", "on": "Hill", "scat": { "num": 30, "size": 0.5, "vary": 0.4, "of": [{ "add": "Pine" }] } },
+  { "type": "box", "n": "Table", "p": [-1, 0.5, -3], "s": [0.8, 0.5, 0.5], "mat": "Wood" },
+  { "type": "box", "n": "Book", "on": "Table", "p": [-1.2, 0, -3], "s": [0.2, 0.05, 0.28], "ry": 20, "mat": { "a": "#a02030" } },
+  { "type": "sphere", "on": "Book", "s": 0.12, "mat": "Gold" }
+] } }
+```
+
+- `x` and `z` in `p` are as usual, and `y` is how far above it is. -0.1 is a little down in it, which is good for a house or a tree on a slope. Without `p` it is in the middle.
+- Ready objects, people and groups have a name already, such as `House`, and `n` gives them another. If several have the same name, it is on the one that is below.
+- It is on the highest surface there. So with `"on": "Room"` something is on top of the walls. Use the floor, without `on`, for what is inside.
+- Both must be in the same list: both in `o`, or both in the `of` of one group. To `on` in `wear`, other rules apply, see [Clothes of your own](#clothes-of-your-own).
+- A `scat` with `on` covers all of it, and needs no `p` and `s`.
+- In a video it has the height from second 0. So put what should follow a moving thing in the same group as that.
 
 ## Models of your own
 

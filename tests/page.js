@@ -1580,6 +1580,37 @@
           };
         check(floor(-1) > 20 && floor(3) == 0 && floor(8) == 0, `the lamp adds ${[floor(-1), floor(3), floor(8)]} in and beside its light`);
       }
+      // things on other things, also on terrain and in groups, and whatever order they are in
+      {
+        const low = (i) => bnds([S.o[i]])[0][1];
+        check(
+          !(await open([
+            { type: "sphere", on: "book", s: 0.1 },
+            { type: "box", n: "Book", on: "Table", p: [3, 0, 0], s: [0.2, 0.05, 0.2] },
+            { type: "cyl", n: "Table", p: [3, 0.5, 0], s: [1, 0.5, 1] },
+            { type: "box", on: "Table", p: [3.5, 0.2, 0], s: [0.1, 0.1, 0.1], rz: 45 },
+            { type: "box", n: "Table", p: [-5, 1, 0], s: [1, 1, 1] },
+            { type: "sphere", on: "Table", p: [-5, 0, 0], s: 0.2, move: [{ sec: 2, p: [-5, 1, 0] }] },
+            { type: "sphere", on: "Table", p: [3, 0, 0.6], s: 0.1, light: 2, spot: 30, to: [0, 1.1, 0.6] },
+          ])).length,
+          "things on other things are not understood",
+        );
+        check(about([low(0), low(1), low(3), low(5)], [1.1, 1, 1.2, 2], 0.01) && about(S.o[0].p, [3, 1.2, 0]), "things are at the wrong height: " + [low(0), low(1), low(3), low(5)]);
+        check(Math.abs(shapesAt(S.o, 2)[5].p[1] - 3.2) < 0.01, "what is on something does not move from there");
+        check(-rotOf(S.o[6])[1] < -0.99, "a lamp on something points the wrong way");
+        check(!(await open([{ type: "land", n: "Hill", p: [0, 1, 0], s: [8, 2, 8], land: { k: "hills", v: 4, n: 2, r: 0.4 } }, ...[-3, 0, 3].map((x) => ({ add: "Man", on: "Hill", p: [x, 0, 1] })), { type: "scat", on: "Hill", scat: { num: 9, of: [{ type: "cone" }] } }])).length, "things on terrain are not understood");
+        const hill = made(S.o[0]) && S.o[0];
+        K = comp({ ...S, o: [hill] });
+        for (const x of [-3, 0, 3]) {
+          findHit(x, 50, 1, 0, -1, 0);
+          const feet = lowest(S.o.filter((o) => o.limb && Math.abs(o.p[0] - x) < 1));
+          check(Math.abs(feet - (50 - hT)) < 0.01, `a man on a hill at ${x} is at ${feet} and not ${50 - hT}`);
+        }
+        check(S.o.at(-1).scat.on[0] == hill.id && spread(S.o.at(-1)).n == 9, "a scatter does not stand on the hill");
+        check(!(await open([{ type: "box", p: [9, 0, 0] }, { group: "Set", p: [0, 2, 0], size: 2, of: [{ type: "box", n: "Desk", p: [0, 1, 0] }, { type: "box", n: "Cup", on: "Desk", s: 0.1 }] }])).length && Math.abs(low(2) - 6) < 0.01, "things on others in a group are wrong: " + low(2));
+        const bad = await open([{ type: "box", n: "A", on: "Nothing" }, { type: "box", n: "B", on: "C" }, { type: "box", n: "C", on: "B" }, { type: "box", on: "A", p: [50, 0, 0] }]);
+        check(bad.length == 3 && /"Nothing"/.test(bad.join()) && /not above "A"/.test(bad.join()) && S.o.length == 4, "what has nothing to be on is not told: " + bad);
+      }
       // lamps that blink, alone and as a group
       {
         check(

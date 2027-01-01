@@ -306,6 +306,13 @@ let K,
   hz = 0,
   lx = 0,
   lz = 0;
+// how far down the first surface of scene K is from a place, or nothing if there is none
+const downIn = (K, p) =>
+  onPage(() => {
+    const at = RS.find(sceneOf(K), false, ...p, 0, -1, 0),
+      [far, i] = new Float64Array(RS.memory.buffer, at, 2);
+    return i >= 0 ? far : null;
+  });
 // Finds what a ray hits in K, from a place and in a direction that is 1 long. For a copy, hO has no
 // place or size of its own. The floor may be taken out of K after comp()
 const findHit = (...ray) =>
