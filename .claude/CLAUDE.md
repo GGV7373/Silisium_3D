@@ -1,0 +1,60 @@
+# Silisium 3D
+
+Retro 3D program in the browser, and as a Tauri app in `app/`. Plain JavaScript with no
+dependencies, and a ray tracer in Rust that is compiled to WebAssembly.
+
+## Do not read these files
+They are huge or generated. Leave them out of searches and diffs.
+- `js/wasm.js`: made by `node rust/build.js`
+- `js/library.js`: made by `node data/build.js`
+- `models/people/body.js`: made by `data/people.js`
+- `tests/pictures.json`: made by `node tests/workers.test.js --keep`
+
+Use `git diff --stat` first, then diff only the files you need.
+
+## Search, do not read all of it
+Find the heading with `grep -n "^#"`, and read only that part.
+- `docs/developers.md`: what each file does, and "Change the engine"
+- `docs/ai.md`: the format of scene files
+- `docs/guide.md`: for users
+- `tests/page.js`: what the browser test checks
+
+## Where things are
+- `js/ai.js`: the short names in scene files, `easy()`
+- `js/comp.js` and `rust/src/comp.rs`: make a scene ready to draw
+- `js/rust.js` and `rust/src/scene.rs`: move a scene to Rust
+- `rust/src/trace.rs`, `surface.rs`, `sky.rs`: the final picture
+- `js/webgl.js`: the quick preview
+- `js/files.js`: `clean()`, when a scene is opened
+- `js/panel.js`: buttons and sliders
+- `data/library.json`: materials, worlds and skies
+- `data/parts.js`: plants and machine parts
+- `models/`: ready objects, people and scenes
+
+## Rules
+- What changes in `rust/src/` must usually also change in `js/webgl.js`.
+- A new setting must be in `clean()`, or it is lost when the page is reloaded.
+- Old scenes must look the same. A new setting has a default that means off.
+- All JS files share one scope. Search before you name something at the top level.
+- Add new names and settings for scene files to `docs/ai.md`.
+- Commit the generated files together with the change that made them.
+
+## After a change
+| Changed | Run |
+| --- | --- |
+| `data/library.json`, `models/` | `node data/build.js`, `node tests/data.test.js` |
+| `data/parts.js` | `node data/parts.js`, then the line above |
+| `rust/src/` | `node rust/build.js`, `cargo test --manifest-path rust/Cargo.toml`, `node tests/workers.test.js` |
+| How something looks, on purpose | `node tests/workers.test.js --keep` |
+| Buttons, preview, `js/ai.js` | `node tests/browser.test.js` |
+| GLB or OBJ | `node tests/glb.test.js` |
+| Ropes | `node tests/rope.test.js` |
+| `docs/` | `node tests/docs.test.js` |
+
+Run only what fits while you work, with `2>&1 | tail -n 40`. Run all of them once before the last push.
+
+## How to work
+- Do one job from `TODO.md` at a time. Check it off in the same commit.
+- Work on `beta-branch`. Do not push to `main`.
+- Write code comments, docs and commits in short, plain English, as in the rest of the project.
+- Stop and ask if a job turns out to be much larger than its size in `TODO.md`.
