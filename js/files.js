@@ -255,6 +255,7 @@ function cleanShape(o, i) {
     ...cleanAt(o.at),
     ...cleanPaint(o.paint),
     ...cleanHue(o.hue),
+    ...cleanBlink(o.blink),
     ...cleanLimb(o),
     ...cleanWorn(o.worn),
     ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),

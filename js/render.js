@@ -101,12 +101,12 @@ async function render(film, area, sheet) {
   // twice as far away as what the camera looks at
   if (smart) for (const c of cs) c.smart = c.focus * 2;
   // the scene of frame f, if shapes move
-  const moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o) || isRope(o));
+  const moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o) || o.blink || isRope(o));
   let sceneNow = -1;
   const setScene = (f) => {
     if (!moving || sceneNow == f) return;
     sceneNow = f;
-    K = comp({ ...S, o: shapesAt(S.o, from + f / fps) }, true);
+    K = comp({ ...S, o: blinksAt(shapesAt(S.o, from + f / fps), from + f / fps) }, true);
   };
   K = comp(S, true);
   setScene(0);

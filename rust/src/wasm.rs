@@ -180,6 +180,13 @@ extern "C" fn film_ease(t: f64) -> *const [usize; 2] {
     let how = s.store.text();
     s.give([vec![film::ease(&how, t)].into()])
 }
+/// How much a lamp that blinks shines at second s, see blinksAt() in js/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_blink(at: f64, seed: f64) -> *const [usize; 2] {
+    let s = state();
+    let how = s.store.text();
+    s.give([vec![film::blink(&how, at, seed)].into()])
+}
 /// Where the shapes are at second s, see placesAt() in js/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_places(at: f64) -> *const [usize; 2] {

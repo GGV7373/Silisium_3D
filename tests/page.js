@@ -1301,7 +1301,7 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS },
         // those that only the panel can make
         not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
@@ -1513,6 +1513,36 @@
         check(Math.abs(flight(S.film, 10)[10].dist - 12.5) < 0.1, "the camera does not drop: " + flight(S.film, 10)[10].dist);
         check(S.o.every((o) => shapesAt([o], 2)[0].p.every((v, i) => Math.abs(v - shapesAt([o], 3.5)[0].p[i]) < 0.02)), "something is not there in time");
         check((await open([{ type: "box", move: [{ sec: 1, how: "fly" }] }])).some((w) => w.includes("fly")), "a wrong how is not told");
+      }
+      // lamps that blink, alone and as a group
+      {
+        check(
+          !(await open(
+            [
+              { type: "sphere", light: 2, mat: { glow: 1 }, blink: "OnOff", fast: 2 },
+              { group: "Sign", blink: "broken", of: [{ type: "box", light: 1, mat: "Neon" }, { type: "box", mat: "Wood" }] },
+              { type: "sphere", light: 2, mat: { glow: 1 } },
+            ],
+            { long: 20 },
+          )).length,
+          "blink is not understood",
+        );
+        const lit = (s) => blinksAt(shapesAt(S.o, s), s),
+          [on, off] = [lit(0.1), lit(0.3)],
+          was = JSON.stringify(S.o),
+          sign = Array.from({ length: 200 }, (_, i) => lit(i / 10));
+        check(on[0].light == 2 && on[0].mat.glow == 1 && off[0].light == 0 && off[0].mat.glow == 0, "a lamp does not go on and off");
+        check(sign.some((n) => n[1].light < 0.5) && sign.some((n) => n[1].light == 1) && sign.every((n) => Math.abs(n[1].mat.glow / MATS.Neon.glow - n[1].light) < 1e-9 && n[2].mat.glow == 0), "a sign does not flicker as one");
+        check(off[3].light == 2 && off[3] == S.o[3] && JSON.stringify(S.o) == was, "a lamp that does not blink is changed, or the scene is");
+        check(comp({ ...S, o: off }, true).lamps.length == comp({ ...S, o: on }, true).lamps.length - 1, "a lamp that is off still shines");
+        // on the timeline the lamp is as it was made, or it would be saved as it is there
+        when = 0.3;
+        S.o = shapesAt(S.o, when);
+        check(S.o[0].light == 2, "the timeline turns a lamp off");
+        when = 0;
+        const back = clean(JSON.parse(JSON.stringify(S)));
+        check(back.o[0].blink.k == "onoff" && back.o[0].blink.fast == 2 && back.o[1].blink.fast == 1 && !back.o[3].blink && !cleanBlink({ k: "toString" }).blink, "blinking is not saved");
+        check((await open([{ type: "box", blink: "fly", mat: "Neon" }, { type: "box", blink: "pulse" }])).length == 2, "a wrong blink is not told");
       }
       // steps that start over: a wheel that goes on, a ball up and down, a lamp that blinks, something that jumps back, and somebody who waves
       check(
@@ -2087,6 +2117,17 @@
           $("render").click();
           check(!/Motion blur/.test($("fr").textContent), "a picture has motion blur");
           $("rend").close();
+          // a lamp gets its blinking in the panel, and something that does not shine has no choice for it
+          showTime(false); load(DEMO["Empty Scene"]());
+          S.o = [O("sphere", [0, 1, 0], [1, 1, 1], "Neon"), O("box", [3, 1, 0], [1, 1, 1], "Wood")]; delete S.film;
+          const menu = () => [...$("panel").querySelectorAll("label")].find((l) => l.textContent == "Blinking")?.parentElement.querySelector("select");
+          sel = S.o[1].id; ms.clear(); tab = "tex"; panel();
+          check(!menu(), "wood can blink");
+          sel = S.o[0].id; panel();
+          menu().value = "pulse"; menu().onchange();
+          check(S.o[0].blink?.k == "pulse" && S.film?.long > 0 && /Blinking speed/.test($("panel").textContent), "a lamp cannot be made to blink");
+          menu().value = ""; menu().onchange();
+          check(!S.o[0].blink && !/Blinking speed/.test($("panel").textContent), "a lamp does not stop blinking");
           $("look").value = "woman"; $("look").oninput();
           check($("add").children.length == 3, "people are not found by the search");
           check(!$("secPaint"), "paint is in two places");

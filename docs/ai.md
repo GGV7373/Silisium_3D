@@ -162,6 +162,10 @@ Draw your own texture as SVG, in `svg`. It is made into a picture of 256 × 256 
 Any shape can be a lamp: give it `"light"` from 0 to 16, where 1.5 is a normal lamp, and a `mat` with `glow` 1. `lc` is the color of the
 light and `reach` how far it shines, 1 to 200. Use 8 lamps at most. The sky gives light too, also at night.
 
+In a video, a lamp can have `blink`: `onoff` is on and off once a second, `pulse` goes slowly up and down, and `broken` flickers now and then as an old tube. `fast` is 0.1 to 10,
+where 1 is normal: `{ "type": "cyl", "p": [0, 3, 0], "s": [0.05, 1, 0.05], "rz": 90, "light": 2, "mat": "Neon", "blink": "broken", "fast": 1.5 }`. A `group` with `blink` blinks as one, and
+its parts that do not glow stay as they are.
+
 ## Ready objects
 
 `{ "add": "House", "p": [2, 0, 5], "size": 2, "ry": 30 }`. Here `p` is the middle of the **underside**, so `y` is 0 on the floor.
@@ -490,7 +494,7 @@ only on the first and the last. For something soft, such as a fish, a stone or a
 - **Go around a corner**: a step before the corner, and one after it with the new `p` and `ry`.
 - **One after another**: give the first a step with only `sec` where it should wait.
 - **The camera around something**: `film` with `yaw` 0 at the start and 360 at the end. **Closer**: a smaller `dist`. **Follow something**: change `t` as much as it moves.
-- **Something that goes on and off**: steps with `glow` 1 and 0. Two steps 0.1 seconds apart make it quick.
+- **Something that goes on and off**: a lamp with `blink`. For just the right moments, steps with `glow` 1 and 0. Two steps 0.1 seconds apart make it quick.
 
 ```json
 { "silisium": 1, "S": { "name": "Door, ball and planet", "w": "Marble Hall", "long": 6, "cam": { "yaw": 0, "pitch": 10, "dist": 8, "t": [0, 1.3, 0] }, "o": [

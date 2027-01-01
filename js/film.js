@@ -139,6 +139,19 @@ function placesAt(n, s) {
   });
   return n.map((o) => to.get(o) || o);
 }
+// ---------- lamps that blink ----------
+// A shape can have `blink`: { k, fast }, one of these and how fast, where 1 is normal. It only shows while the animation
+// plays and in videos, and never changes the shape itself, so the timeline does not use it
+const BLINKS = { onoff: "On and off", pulse: "Slow pulse", broken: "Broken tube" },
+  cleanBlink = (q) => (Object.hasOwn(BLINKS, q?.k) ? { blink: { k: q.k, fast: num(q.fast, 0.1, 10, 1) } } : {});
+// the shapes n with the light they have after s seconds. A group blinks as one
+const blinksAt = (n, s) =>
+  n.map((o) => {
+    if (!o.blink) return o;
+    const on = askRust("film_blink", [F64], [o.blink.k], s * o.blink.fast, o.g || o.id)[0][0],
+      dim = (m) => ({ ...m, glow: (m.glow || 0) * on });
+    return { ...o, light: o.light * on, mat: dim(o.mat), ...(o.mats ? { mats: o.mats.map(dim) } : {}) };
+  });
 // Shows the flight in the 3D view. Any click or key stops it, see input.js.
 let stopFlight = () => {};
 function playFlight(from = 0, f = S.film) {
@@ -173,7 +186,7 @@ function playFlight(from = 0, f = S.film) {
     const i = Math.floor(((performance.now() - t0) / 1000) * n);
     if (i >= a.length) return stopFlight();
     S.cam = a[i];
-    S.o = shapesAt(shapes, i / n, f.long);
+    S.o = blinksAt(shapesAt(shapes, i / n, f.long), i / n);
     showWhen(i / n);
     touch();
     id = requestAnimationFrame(go);

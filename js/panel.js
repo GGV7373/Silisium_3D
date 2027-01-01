@@ -893,6 +893,22 @@ function lightUI(h, N) {
       for (const o of N) o.lc = v;
     });
 }
+// lamps that go on and off in a video. The website shows it only for one that does already
+function blinkUI(h, N) {
+  const on = N.filter((o) => o.blink);
+  if (!on.length && !(IN_APP && N.some((o) => o.light || o.mat?.glow))) return;
+  pick(h, "Blinking", { "": "No", ...BLINKS }, () => on[0]?.blink.k || "", (k) => {
+    for (const o of N)
+      if (k) o.blink = { k, fast: o.blink?.fast || 1 };
+      else delete o.blink;
+    if (k) filmNow(); // it only shows in an animation
+  });
+  if (!on.length) return;
+  slider(h, "Blinking speed, in %", 20, 400, 10, () => Math.round(on[0].blink.fast * 100), (v) => {
+    for (const o of on) o.blink.fast = cl(v / 100, 0.1, 10);
+  });
+  h.append(el("p", { textContent: "You see it when you press Play under Animate, and in videos." }));
+}
 // a menu for image setting k
 const outUI = (h, l, k, opt = OPT[k], keep = true) =>
   pick(h, l, choices(k, opt), () => OUT[k], (v) => {
@@ -1064,6 +1080,7 @@ function shapeUI(F, o, N) {
   if (o.type == "fx") {
     effectUI(F, o.fx);
     lightUI(F, N);
+    blinkUI(F, N);
     keepUI(F, N);
   }
   if (o.type == "scat") return scatUI(F, o);
@@ -1239,6 +1256,7 @@ function panel() {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
       lightUI(L, N);
+      blinkUI(L, N);
       if (solid)
         check(L, "Invisible in the render", () => !!solid.unseen, (v) => {
           flag("unseen", v);

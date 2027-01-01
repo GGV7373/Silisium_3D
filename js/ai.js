@@ -11,6 +11,7 @@
 //   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
 //   "how": "bounce"                    in such a step, how it gets there, see HOWS in film.js
+//   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
 //   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
@@ -43,6 +44,7 @@ async function easy(S) {
     hues = new Map(),
     dyed = [], // pieces of people, and the materials their clothes get
     written = new Map(), // the models there are, by what was written: { id, mid, half }
+    blinking = [], // what was given a name in "blink"
     drawn = []; // pictures that are not ready yet
   // the last second of the video, where what goes again and again stops
   const until = (() => {
@@ -360,9 +362,23 @@ async function easy(S) {
       const b = a[i + 1];
       return b?.how && b.sec > q.sec ? [q, ...between([q, b], () => 1).slice(1, -1).map((s) => colorAt(q, b, s, b.how))] : [q];
     });
+  // A lamp, or the lamps in a group, that blink as o.blink says
+  function blink(a, o) {
+    const k = find(BLINKS, o.blink, "way to blink");
+    if (!k) return a;
+    if (!a.some((q) => q.light > 0 || q.mat?.glow > 0 || q.mats?.some((m) => m.glow > 0))) wrong.push('What has "blink" needs "light" or a material with "glow", or there is nothing to see.');
+    for (const q of a) q.blink = { k, fast: o.fast };
+    blinking.push(...a);
+    return a;
+  }
   const shapes = (a) =>
     a.flatMap((o) => {
       if (!o || typeof o != "object") return [];
+      // a saved one is an object already
+      if (typeof o.blink == "string") {
+        const { blink: k, ...more } = o;
+        return blink(shapes([more]), { blink: k, fast: o.fast });
+      }
       if (o.again && !Array.isArray(o.move)) wrong.push('"again" repeats the steps in "move", and there are none.');
       if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
         wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
@@ -425,7 +441,7 @@ async function easy(S) {
     const had = S.film,
       moving = S.o.filter((o) => ways.has(o) || hues.has(o));
     if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is copied with "scat" or melted together cannot move.');
-    if (!had && !S.way && !moving.length && !(S.long > 0) && !S.o.some((o) => o.act)) return;
+    if (!had && !S.way && !moving.length && !(S.long > 0) && !blinking.length && !S.o.some((o) => o.act)) return;
     const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
     if (S.way?.length) {
       let was = { ...S.cam };

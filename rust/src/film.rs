@@ -65,6 +65,20 @@ pub fn ease(how: &str, t: f64) -> f64 {
     }
 }
 
+/// How much a lamp shines at second s, from 0 to 1, when it blinks as `how` says. Lamps with another `seed` are broken at
+/// other moments, and it is the same every time
+pub fn blink(how: &str, s: f64, seed: f64) -> f64 {
+    let dice = |v: f64, k: f64| ((v * 127.1 + seed * 311.7 + k).sin() * 43758.5453).rem_euclid(1.0);
+    match how {
+        "onoff" => (s.rem_euclid(1.0) < 0.5) as u8 as f64,
+        // up and down in three seconds, and never quite out
+        "pulse" => 0.55 + 0.45 * (s * std::f64::consts::TAU / 3.0).cos(),
+        // it works for a while, and then it flickers for a while
+        "broken" if dice(s.floor(), 0.0) < 0.55 => [0.05, 0.4, 1.0, 1.0][(dice((s * 14.0).floor(), 7.0) * 4.0) as usize],
+        _ => 1.0,
+    }
+}
+
 // ---------- turns ----------
 fn flip(a: &[f64; 9]) -> [f64; 9] {
     std::array::from_fn(|i| a[i % 3 * 3 + i / 3])
@@ -240,6 +254,17 @@ mod tests {
         }
         near(&[ease("straight", 0.3), ease("drop", 0.5), ease("bounce", 1.0 / 2.75), ease("bounce", 1.5 / 2.75)], &[0.3, 0.25, 1.0, 0.75]);
         assert!(ease("spring", 0.25) > 1.1 && ease("spring", 0.5) < 1.0);
+    }
+    #[test]
+    fn lamps_blink() {
+        let all = |how: &str, seed| (0..480).map(|i| blink(how, i as f64 / 24.0, seed)).collect::<Vec<_>>();
+        near(&all("onoff", 1.0)[..25], &[[1.0; 12], [0.0; 12]].concat());
+        near(&[blink("pulse", 0.0, 1.0), blink("pulse", 1.5, 1.0), blink("pulse", 3.0, 1.0)], &[1.0, 0.1, 1.0]);
+        let tube = all("broken", 1.0);
+        let on = tube.iter().filter(|v| **v == 1.0).count();
+        assert!((240..450).contains(&on), "a broken tube is on {on} of 480 times");
+        assert!(tube == all("broken", 1.0) && tube != all("broken", 2.0));
+        assert!(tube.iter().all(|v| (0.0..=1.0).contains(v)));
     }
     #[test]
     fn a_part_of_a_turn() {

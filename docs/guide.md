@@ -433,6 +433,9 @@ in a group, so you change them under **Texture**.
 **Neon flicker** is a slider under **Texture**. It makes parts of a glowing shape go dark, like a
 broken sign. Which parts depends on where the shape is, so move it a little to change them.
 
+**Blinking**, under **Light** in the app, lets a lamp or a sign go on and off, pulse slowly, or flicker as a broken tube. A group blinks as one. It shows when you press
+**Play** under **Animate**, and in videos. In a picture the lamp is on.
+
 **Flash** is a star from every side, so it does not have to be turned toward the camera.
 
 ### Make your own effect
