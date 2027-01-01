@@ -686,7 +686,8 @@
       press("Faces", $("ff"));
       click(where([0, 1, -1]));
       check(edit.on.size == 1 && on().length == 4 && on().every((p) => Math.abs(p[2] + 1) < 0.01), "a click does not select the front");
-      pull(where([0, 1, -1]), where([0.8, 1, -1]));
+      // not in the middle, where the arrow towards the camera is
+      pull(where([0.5, 0.4, -1]), where([1.3, 0.4, -1]));
       check(on().every((p) => p[0] > -0.9) && un.length == 1, "a face cannot be dragged");
       $("undo").click();
       slide($("ff"), "Width", 1);
@@ -1091,12 +1092,13 @@
       check(S.o[0].type == "octa" && !un.length, "a shape without faces to follow is changed");
       // a box, where the back is hidden, and through the shape
       start();
-      const [a, b] = [where([-1.6, 2.7, -1]), where([1.6, -0.4, -1])];
       S.cam.pitch = 0;
-      pull(a, b, { ctrlKey: true });
+      // the page can scroll when the panel changes, so the places are found again each time
+      const boxed = () => pull(where([-1.6, 2.7, -1]), where([1.6, -0.4, -1]), { ctrlKey: true });
+      boxed();
       const front = edit.on.size;
       edit.through = true;
-      pull(a, b, { ctrlKey: true });
+      boxed();
       check(front == 4 && edit.on.size == 8 && !edit.rect, `a box selects ${front} and ${edit.on.size} points`);
       check(!un.length, "selecting is an undo step");
       // the side views: a click takes the nearest, and a drag moves it
