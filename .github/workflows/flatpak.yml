@@ -114,10 +114,20 @@ jobs:
             Windows may warn you. Press **More info** and **Run anyway**.
 
             **Install or update on Linux:** download `silisium-3d.flatpak` below and open it in your software center, or run
-            `flatpak install silisium-3d.flatpak` in the folder where it is. It replaces an older version.
+            `flatpak install silisium-3d.flatpak` in the folder where it is. From version 1.3.3
+            your software center, such as Discover, also finds new versions by itself.
 
             Press **Save scene** in the old version first. Version 1.0 kept its scenes in another place, so they only come
             along as saved files.
+
+            **Linux, if the first version you installed was 1.3.2 or older:** remove it once and install the new file. Your scenes
+            stay. If you are asked, choose to keep the data. This also fixes the error **Can't pull from untrusted non-gpg verified
+            remote**.
+
+            ```
+            flatpak uninstall io.github.ggv7373.silisium3d
+            flatpak install ~/Downloads/silisium-3d.flatpak
+            ```
       # the website also has the address where Flatpak looks for new versions
       - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
         env:

@@ -381,8 +381,6 @@ const ofKind = (k, b) => ((b.dataset.kind = k), b);
 // the pages of buttons under the picture
 const SETS = {
   Basic: basic,
-  // the website shows people that are in a scene, but only the program can make them
-  ...(APP ? { People: Object.keys(PEOPLE).map(personB) } : {}),
   "Small world": [...Object.keys(PARTS).filter((n) => isSmall(n) && onWeb("parts", n)).map(partB), ...moreB("parts", PARTS, "objects")],
   Effects: [
     ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].filter((k) => onWeb("fx", k)).map((k) => ofKind(FX[k].kind, fxB(k))),
@@ -421,6 +419,8 @@ $("look").oninput = () => {
   if (!t) return showSet(now || "Basic");
   const a = Object.values(SETS)
     .flatMap((q) => (q.call ? q().filter((b) => b.className == "mine") : q))
+    // they have a tab of their own. The website shows people that are in a scene, but only the program can make them
+    .concat(IN_APP ? Object.keys(PEOPLE).map(personB) : [])
     .filter((b) => b.textContent.toLowerCase().includes(t));
   $("add").replaceChildren(...(a.length ? a : [el("p", { textContent: "Nothing is called that. Try a shorter word." })]));
 };
@@ -582,6 +582,7 @@ const askRender = (video) => {
   film = !!video;
   $("partb").hidden = film || !FULL;
   const n = film && filmCams().length;
+  panel(); // a video has a setting more
   $("rendh").textContent = film ? "Make the video" : "Make the picture";
   $("rendp").textContent = film
     ? `${n} frames, ${+(n / FPS).toFixed(1)} seconds. Each frame takes as long as a picture, so try Tiny size first.`
@@ -688,7 +689,7 @@ $("paint").onclick = () => {
   setBrush(painting() ? brush.tool : "paint");
   ui();
 };
-$("animate").hidden = !APP;
+$("animate").hidden = !IN_APP;
 $("animate").onclick = () => {
   showPeople(false);
   showTime(!timeOn);

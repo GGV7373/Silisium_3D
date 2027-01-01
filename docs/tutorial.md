@@ -87,7 +87,10 @@ Press the red **Render** button at the top.
    have **Bloom**, so go straight to step 2 there. Your picture is the same, only without the halo.
 2. Press **Start render** and wait a few seconds.
 
-![The render window with Bloom and Start render marked](tutorial/7-render.png)
+![The render window with Start render marked](tutorial/7-render.png)
+
+**In the app**, set **Bloom** to **Soft** first. It gives the neon a halo, as in the picture at the top of this page. The browser
+version does not have **Bloom**, so your picture is the same there, only without the halo.
 
 **You made it!** Press **Save image** to keep the picture. Press **Back to scene** to go on
 building, and **Save scene** in the **File** tab to keep the scene itself.

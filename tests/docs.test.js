@@ -28,6 +28,8 @@ for (const f of files) {
   for (const t of ["ul", "ol", "li", "table", "p", "b", "a", "code"])
     assert.equal(html.split(`<${t}>`).length + html.split(`<${t} `).length, html.split(`</${t}>`).length + 1, `${f}: <${t}> is not closed`);
 }
+// the Help window leads to these pages too
+for (const [, k] of read("demo.html").matchAll(/docs\.html\?([\w-]+)/g)) assert(files.includes(k + ".md"), `Help in demo.html leads to ${k}, which is not there`);
 assert.equal(slug("Bend, twist and terrain"), "bend-twist-and-terrain");
 const { html } = markdown("1. a\n   - b `<i>`\n\n   ```\n   c\n   ```\n\n2. <script>");
 assert.equal(html, "<ol><li>a<ul><li>b <code>&lt;i&gt;</code></li></ul><pre tabindex=\"0\"><code>c</code></pre></li><li>&lt;script&gt;</li></ol>");

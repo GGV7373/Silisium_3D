@@ -146,7 +146,7 @@ function showTime(on) {
   $("animate").setAttribute("aria-pressed", on);
   if (on && S.cams.length) goTo(when);
   fit();
-  ui();
+  panel();
   touch();
   if (on && !S.cams.length) say("Press Add moment to keep how it is now. Then add one more, and move something while it records.");
 }
@@ -160,7 +160,7 @@ function timeUI() {
   const i = momentAt(when),
     o = cur();
   $("timeat").max = end;
-  $("timeat").disabled = $("timeplay").disabled = T.length < 2;
+  $("timeat").disabled = $("timeplay").disabled = $("timevideo").disabled = T.length < 2;
   $("timerec").disabled = !T.length;
   $("timeadd").disabled = T.length >= MAX_CAMS || (i >= 0 && i < T.length - 1);
   $("timeview").disabled = $("timedel").disabled = i < 0;
@@ -197,6 +197,7 @@ $("timerec").onchange = () => {
   recording = $("timerec").checked;
   say(recording ? "Move, turn, color or paint shapes, and it is kept at this moment." : "Changes are not recorded now.");
 };
+$("timevideo").onclick = () => busy || askRender(true);
 $("timeadd").onclick = () => {
   commit();
   const i = addMoment(when, S.cam);

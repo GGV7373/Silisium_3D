@@ -417,7 +417,6 @@ const EDGE = {
   "2,0.5": "Middles, in depth",
   "2,1": "Backs",
 };
-// where shapes stand at each saved camera, so they move in a video
 function poseUI(F, n) {
   const a = n.filter((o) => o.glb);
   if (!a.length || a.some((o) => o.glb.f != a[0].glb.f)) return;
@@ -434,43 +433,18 @@ function poseUI(F, n) {
   );
 }
 function moveUI(F, n) {
-  if (!FULL) return;
-  const D = sec(F, "Movement", "Movement in videos");
-  if (S.cams.length < 2)
-    return D.append(el("p", { textContent: "Save two cameras or more under World, Camera. Then you can choose where this stands at each of them." }));
-  D.append(
-    el("p", { textContent: "Put it where it should be when the video reaches a camera, and press that camera. It moves from one place to the next." }),
-    el(
-      "div",
-      { className: "row" },
-      ...S.cams.map((c, i) => {
-        const on = n.some((o) => o.at?.[i]),
-          b = el("button", {
-            textContent: (on ? "✓ " : "") + c.n,
-            onclick() {
-              for (const o of n) if (!o.worn) o.at = { ...o.at, [i]: stance(o) };
-              commit();
-              panel();
-              say(moves(n[0]) ? "Saved. Press Preview flight under World, Camera to see it move." : "Saved. Now move it, and press another camera.");
-            },
-          });
-        b.setAttribute("aria-label", "Stands here at " + c.n + (on ? ", saved" : ""));
-        return b;
-      }),
-    ),
+  if (!FULL || !n.some((o) => o.at)) return;
+  F.append(
+    el("button", {
+      textContent: "Stand still in the video",
+      onclick() {
+        for (const o of n) delete o.at;
+        commit();
+        panel();
+        say("It does not move any more.");
+      },
+    }),
   );
-  if (n.some((o) => o.at))
-    D.append(
-      el("button", {
-        textContent: "Stand still",
-        onclick() {
-          for (const o of n) delete o.at;
-          commit();
-          panel();
-          say("It does not move any more.");
-        },
-      }),
-    );
 }
 // how many of the triangles to keep, in %; kept while the page is open
 let keepTri = 50,
@@ -757,7 +731,7 @@ function groupUI(F, n) {
       return b[1][i] - b[0][i];
     },
     largest = () => Math.max(...[0, 1, 2].map(size));
-  if (APP) whoUI(F, n);
+  if (IN_APP) whoUI(F, n);
   F.append(h2("Position"));
   slider(F, "Sideways", -12, 12, 0.05, () => mid(0), (v) => move(n, v - mid(0), 0, 0));
   slider(F, "Bottom", -2, 10, 0.05, () => B()[0][1], (v) => move(n, 0, v - B()[0][1], 0));
@@ -927,6 +901,8 @@ function viewsUI(D) {
     panel();
   };
   D.append(h2("Saved cameras"));
+  // they are the same as the moments, which have their own buttons
+  if (timeOn) return D.append(el("p", { textContent: "Every moment on the timeline is a saved camera. Press Animate to close the timeline and see them here." }));
   S.cams.forEach((v, i) => {
     const n = el("input", { type: "text", value: v.n, maxLength: 30 });
     n.setAttribute("aria-label", "Name of camera " + (i + 1));
@@ -972,31 +948,12 @@ function viewsUI(D) {
         say(n + " saved. You can give it a name of your own.");
       },
     }),
-    h2("Camera flight"),
   );
-  if (S.cams.length < 2)
-    return D.append(
-      el("p", { textContent: FULL ? "Save two cameras or more to make a video that flies from one to the next." : "Save two cameras or more to fly from one to the next." }),
-    );
-  if (FULL) {
-    outUI(D, "Time between cameras", "leg");
-    outUI(D, "Motion blur", "move");
-  }
-  D.append(
-    el(
-      "div",
-      { className: "row" },
-      el("button", { textContent: "Preview flight", onclick: () => playFlight() }),
-      FULL
-        ? el("button", {
-            textContent: "Make video",
-            onclick() {
-              if (!busy) askRender(true);
-            },
-          })
-        : el("button", { textContent: "Videos are in the app", onclick: toApp }),
-    ),
-  );
+  if (IN_APP) return D.append(el("p", { textContent: "To make a video, press Animate at the top." }));
+  // the website has no timeline
+  D.append(h2("Camera flight"));
+  if (S.cams.length < 2) return D.append(el("p", { textContent: "Save two cameras or more to fly from one to the next." }));
+  D.append(el("button", { textContent: "Preview flight", onclick: () => playFlight() }), el("p", { className: "more", textContent: "Videos are in the app" }));
 }
 // `a` has the materials to change, and shows the first one. `own` is true if a selected
 // model has a texture of its own
@@ -1293,6 +1250,7 @@ function panel() {
   outUI(Y, "Shape", "size", OPT.size, false);
   const px = Object.fromEntries(Object.entries(OPT.scale).map(([k, t]) => [k, t + ", " + wh().map((v) => v * k).join(" × ")]));
   outUI(Y, "Size", "scale", px);
+  if (film) outUI(Y, "Motion blur", "move");
   Y.append(h2("Style"));
   const some = (h, l, k) => hasChoice(k) && outUI(h, l, k);
   some(Y, "Background", "back");

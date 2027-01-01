@@ -63,7 +63,7 @@ const server = http.createServer((q, r) => {
     });
     return;
   }
-  const f = path.join(root, url == "/" || url == "/web" ? "demo.html" : url);
+  const f = path.join(root, url == "/" || url == "/web" || url == "/app" ? "demo.html" : url);
   if (!f.startsWith(root + path.sep) || !types[path.extname(f)] || !fs.existsSync(f)) {
     r.statusCode = 404;
     return r.end();
@@ -74,6 +74,8 @@ const server = http.createServer((q, r) => {
     d = String(d)
       .replace("<head>", '<head><script>localStorage.setItem("silisium-t", 1); window.errors = []; window.EVERYTHING = true; addEventListener("error", (e) => errors.push(e.message));</script>')
       .replace("</body>", '<script src="tests/page.js"></script></body>');
+  // the buttons of the program
+  if (url == "/app") d = String(d).replace("<head>", "<head><script>window.AS_APP = true;</script>");
   r.setHeader("content-type", types[path.extname(f)]);
   r.end(d);
 });

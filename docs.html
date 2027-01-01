@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Documentation – Silisium 3D</title>
-    <meta name="description" content="How to use Silisium 3D: a tutorial with pictures, the user guide, how to make clothes, the speed test and the developer guide." />
+    <meta name="description" content="How to use Silisium 3D: tutorials with pictures for your first scene, animation and person, the user guide, how to make clothes, the speed test and the developer guide." />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Michroma&display=swap" />
@@ -248,7 +248,7 @@
     <script src="docs/markdown.js"></script>
     <script>
       // The page is chosen in the address: docs.html?guide
-      const PAGES = { tutorial: "Tutorial", guide: "User guide", clothes: "Make clothes", "speed-test": "Speed test", developers: "Developer guide", rust: "Rust" },
+      const PAGES = { tutorial: "Tutorial", animate: "Animation", people: "People", guide: "User guide", clothes: "Make clothes", "speed-test": "Speed test", developers: "Developer guide", rust: "Rust" },
         GITHUB = "https://github.com/GGV7373/Silisium_3D/blob/main/",
         asked = location.search.slice(1).replace(/=.*/, ""),
         page = Object.hasOwn(PAGES, asked) ? asked : "tutorial",
