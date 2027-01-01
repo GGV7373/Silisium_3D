@@ -112,7 +112,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Finish**
 
-- [ ] ⭐ **Ready looks**: one button sets light, color, grain and bloom together, such as "Corporate 1989", "Tape machine" and "After hours" (medium)
+- [x] ⭐ **Ready looks**: one button sets light, color, grain and bloom together, such as "Corporate 1989", "Tape machine" and "After hours" (medium)
 - [x] **Dark corners** and **color edges**, as from an old lens (small)
 - [ ] **Old print**: dots, slightly misplaced colors and paper (medium)
 - [ ] **Titles on the picture**: a company name, date or logo, also in videos (medium)

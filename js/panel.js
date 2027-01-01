@@ -1334,6 +1334,14 @@ function panel() {
     outUI(Y, "Motion blur", "move");
   }
   Y.append(h2("Style"));
+  if (FULL)
+    pick(Y, "Ready look", { "": "Choose look …", ...Object.fromEntries(Object.keys(STYLES).map((k) => [k, k])) }, () => "", (v) => {
+      if (!v) return;
+      Object.assign(OUT, styleOut(v));
+      Object.assign(S.w, STYLES[v].w);
+      store();
+      say(v == "None" ? "The look is gone. The light of the world stays." : "The look is " + v + ". Ctrl+Z gives the old light back.");
+    });
   const some = (h, l, k) => hasChoice(k) && outUI(h, l, k);
   some(Y, "Background", "back");
   pick(Y, "Detail", { 1: "Sharp", "": "Chunky pixels" }, () => (OUT.sharp ? "1" : ""), (v) => {

@@ -108,9 +108,19 @@ const OPT = {
   move: { 0: "Off", 50: "Standard", 100: "Strong" },
   type: { "image/png": "PNG, best quality", "image/jpeg": "JPEG, small file" },
 };
+// Ready looks: settings that fit together, and the light that goes with them in the world
+const STYLES = {
+    None: { out: {}, w: {} },
+    "Corporate 1989": { out: { cols: 256, bloom: 1, glint: 2, look: "bold", tint: "#2850b0", tinted: 0.12, corners: 1 }, w: { soft: 0.25, rays: 0, haze: 0.4, salt: 48 } },
+    "Tape machine": { out: { cols: 0, bloom: 1, look: "warm", tint: "#c07838", tinted: 0.18, corners: 1, edges: 2, retro: "vhs" }, w: { soft: 0.6, rays: 0.2, haze: 1, salt: 26 } },
+    "After hours": { out: { cols: 0, bloom: 2, glint: 1, look: "cool", tint: "#123058", tinted: 0.2, corners: 2, edges: 1, retro: "grain" }, w: { soft: 0.8, rays: 0.3, haze: 0.8, salt: 8 } },
+  },
+  // what a look decides, so that one does not leave something behind for the next
+  STYLED = ["cols", "bloom", "glint", "look", "tint", "tinted", "corners", "edges", "retro"],
+  styleOut = (name) => ({ ...Object.fromEntries(STYLED.map((k) => [k, OUT0[k]])), ...STYLES[name].out });
 // keeps the valid settings from an earlier visit
 const cleanOut = (q) => {
-  const r = { ...OUT0 };
+  const r = { ...OUT0, ...(Object.hasOwn(STYLES, q?.use) ? styleOut(q.use) : {}) };
   for (const k in OPT)
     if (typeof q?.[k] == typeof r[k] && Object.hasOwn(OPT[k], q[k]))
       r[k] = q[k];

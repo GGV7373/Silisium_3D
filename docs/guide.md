@@ -756,6 +756,7 @@ file. **File type** is beside
 | Colors       | From 256 down to 4 colors chosen to fit the picture, or all of them      |
 | Background   | **Transparent** leaves out the sky and the floor, for a logo or a website. It is always saved as PNG |
 | Look         | Black and white, sepia, warm, cool or strong contrast. Can be combined with a retro filter |
+| Ready look   | Sets colors, tint, bloom, glints, corners, edges, the retro filter and the light of the world in one go: **Corporate 1989**, **Tape machine** or **After hours**. You can change all of it afterwards. **None** takes away all but the light, and Ctrl+Z gives the old light back |
 | Color tint   | Colors the whole picture, from 0, which is off, to 1, where only **Tint color** is left |
 | Bloom        | A halo around glowing and very bright things                             |
 | Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |

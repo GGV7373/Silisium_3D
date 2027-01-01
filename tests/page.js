@@ -1306,7 +1306,7 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS, STYLES },
         // those that only the panel can make
         not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
@@ -1659,6 +1659,43 @@
         check(row.length == 4 && row[3].startsWith("6 more"), "a row is not told once: " + row);
         check(!(await told([{ type: "box", p: [0, 2, 0] }], { w: "Color Fade" })).length, "something floats in empty space");
         check(!(await told([{ type: "box", p: [30, 1, 0], move: [{ sec: 2, p: [0, 1, 0] }] }])).length, "what comes into the picture is told");
+      }
+      // ready looks, in a file and in the panel
+      {
+        const old = { ...OUT },
+          scene = (out, w) => openScene({ S: { o: [{ type: "box" }], w }, OUT: out }, "test");
+        check(!(await scene({ use: "tape machine", bloom: 2 }, { use: "Meadow", haze: 0.1 })).length, "a ready look is not understood");
+        check(OUT.retro == "vhs" && OUT.look == "warm" && OUT.bloom == 2 && S.w.soft == 0.6 && S.w.haze == 0.1 && S.w.floor == "grass", "a ready look has other settings: " + JSON.stringify([OUT, S.w]));
+        for (const [n, q] of Object.entries(STYLES)) {
+          const all = cleanOut({ use: n });
+          check(Object.entries(q.out).every(([k, v]) => all[k] === v) && Object.keys(q.out).every((k) => STYLED.includes(k)), "a setting in the look " + n + " is not there");
+          const w = clean({ o: [], w: { ...W0(), ...q.w } }).w;
+          check(Object.entries(q.w).every(([k, v]) => w[k] === v), "the light in the look " + n + " is wrong");
+        }
+        check((await scene({ use: "Cheese" })).length == 1, "a wrong look is not told");
+        await scene({}, { use: "Studio" });
+        const before = JSON.stringify(S.w);
+        commit();
+        panel();
+        const menu = () => [...document.querySelectorAll("select")].find((q) => [...q.options].some((o) => o.value == "After hours"));
+        check(!!menu() == !!FULL, "the menu with looks is in the wrong place");
+        if (menu()) {
+          const choose = (v) => {
+            const q = menu();
+            q.value = v;
+            q.onchange();
+          };
+          OUT.size = "512x512";
+          choose("After hours");
+          check(OUT.bloom == 2 && OUT.size == "512x512" && S.w.salt == 8, "the menu does not set the look");
+          choose("None");
+          check(STYLED.every((k) => OUT[k] === OUT0[k]) && OUT.size == "512x512", "a look leaves something behind");
+          commit();
+          step(un, re);
+          check(JSON.stringify(S.w) == before, "the old light does not come back");
+        }
+        OUT = old;
+        fit();
       }
       // lamps that blink, alone and as a group
       {

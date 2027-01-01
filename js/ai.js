@@ -543,6 +543,11 @@ async function easy(S, out) {
   }
   delete S.mats; // each shape gets all of its material
   S.w = using(S.w, WORLDS, "world");
+  // the light of a ready look, where the file says nothing else
+  if (out?.use != null) {
+    known(out, "use", STYLES, "look");
+    S.w = { ...(Object.hasOwn(STYLES, out.use) ? STYLES[out.use].w : {}), ...S.w };
+  }
   known(S.w, "sky", SKIES, "sky");
   known(S.w, "floor", FL, "floor");
   colors(S.w, ["fa", "fb", "pcol", "top", "mid", "low", "sunc"]);

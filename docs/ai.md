@@ -496,6 +496,8 @@ Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size
 `480x640` (high). `bloom`, a halo around bright things, and `glint`, stars on highlights, are 0, 1 or 2. `look` is `none`, `bw`, `sepia`, `warm`, `cool` or
 `bold`. `cols` is the number of colors: 256, 64, 32, 16, 8, 4, or 0 for all.
 
+- `use` is a ready look, where light, color, grain and bloom fit together: `"OUT": { "use": "Tape machine" }`. `Corporate 1989` is clean and blue with stars on what shines, `Tape machine` is a
+  warm old video, `After hours` is dark and cold with a low sun and strong halos, and `None` is no look. What you write beside it, or in `w`, goes before it: `{ "use": "After hours", "bloom": 1 }`.
 - `tint` is a color over the whole picture, and `tinted` how much of it, 0 to 1: `"OUT": { "tint": "#20b0c0", "tinted": 0.3 }`. 0.2 to 0.4 gives a mood, and with 1 no other color is left.
 - `corners` makes the corners dark, and `edges` lets red and blue come apart towards them, as in an old lens. Both are 0, 1 or 2: `"OUT": { "corners": 1, "edges": 1 }`.
 
