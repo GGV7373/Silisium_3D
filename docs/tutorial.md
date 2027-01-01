@@ -13,7 +13,7 @@ anything about 3D. It works the same in the browser and in the app. Where they d
 3. In the **File** tab, press **Factory reset** to get an empty scene.
 
 The yellow numbers in the pictures match the numbers in the steps. If something goes wrong,
-press **Undo**. The pictures are from the app, so in the browser you see fewer buttons.
+press **Undo**. The pictures are from the browser version. The app has more buttons, and the ones you need have the same names.
 
 ## 1. Choose a world
 
@@ -83,11 +83,12 @@ Stop for a moment, and the preview gets sharper and shows real reflections.
 
 Press the red **Render** button at the top.
 
-1. In the app, set **Bloom** to **Soft**. This gives the neon its halo. The browser version does not
-   have **Bloom**, so go straight to step 2 there. Your picture is the same, only without the halo.
-2. Press **Start render** and wait a few seconds.
+Then press **Start render** and wait a few seconds.
 
-![The render window with Bloom and Start render marked](tutorial/7-render.png)
+![The render window with Start render marked](tutorial/7-render.png)
+
+**In the app**, set **Bloom** to **Soft** first. It gives the neon a halo, as in the picture at the top of this page. The browser
+version does not have **Bloom**, so your picture is the same there, only without the halo.
 
 **You made it!** Press **Save image** to keep the picture. Press **Back to scene** to go on
 building, and **Save scene** in the **File** tab to keep the scene itself.

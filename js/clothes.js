@@ -282,7 +282,7 @@ function closetUI(D, hips) {
   }
   const G = sec(D, "Sew", "Make your own clothes");
   G.append(
-    el("p", { textContent: "Any model can be clothes. Make them around this body in a program such as Blender, save them as GLB, and press Upload clothes. You can also paint them here, see Paint with a brush under Texture." }),
+    el("p", { textContent: "Any model can be clothes. Make them around this body in a program such as Blender, save them as GLB, and press Upload clothes. You can also paint them here: press Paint at the top." }),
     el("button", { textContent: "Save this body as a model", onclick: () => busy || saveBody(hips) }),
     el("p", {}, el("a", { href: "https://github.com/GGV7373/Silisium_3D/blob/main/docs/clothes.md", textContent: "Read how to make clothes" })),
   );

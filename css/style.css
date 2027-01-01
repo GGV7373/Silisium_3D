@@ -537,13 +537,8 @@ main {
 }
 /* what the website does not have, see web.js */
 .more {
-  align-content: center;
-  border-style: dashed;
-}
-#worlds .more,
-#demos .more,
-#mats .more {
   grid-column: 1 / -1;
+  margin: 4px 0;
 }
 [data-p="app"] li {
   margin: 8px 0;

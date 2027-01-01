@@ -1026,10 +1026,11 @@
     S.cams = [0, 1].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));
     sel = S.o[1].id;
     panel();
-    press("Cam 1", $("ff"));
+    const low = stance(S.o[1]);
     S.o[1].p[1] = 4;
-    press("Cam 2", $("ff"));
-    check(Object.keys(S.o[1].at || {}).length == 2, "the places are not saved");
+    S.o[1].at = { 0: low, 1: stance(S.o[1]) };
+    commit();
+    panel();
     press("Show", $("fw"));
     check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.o[0].p[1] == 1, "Show does not put the shape in its place");
     Object.assign(OUT, { back: "world", leg: 1, aa: 1, bloom: 0, glint: 0, flare: 1, retro: "none", deep: 1 });
@@ -1116,7 +1117,7 @@
           check($("home").getAttribute("href") == "index.html" && !parent.document.getElementById("home").hasAttribute("href"), "wrong link to the home page");
           for (const k of ["worlds", "demos", "mats"]) check($(k).children.length == WEB[k].length + 1, "wrong number of " + k);
           for (const [k, all] of [["worlds", WORLDS], ["demos", DEMO], ["parts", PARTS], ["fx", FX], ["mats", MATS]]) check(WEB[k].every((n) => Object.hasOwn(all, n)), "an unknown name in " + k);
-          $("worlds").lastChild.click();
+          $("appb").click();
           check(tab == "app" && !document.querySelector('[data-p="app"]').hidden && !/people|person/i.test(document.querySelector('[data-p="app"]').textContent), "the tab does not open");
           check(!SETS.People && !has("fr", "Bloom") && !has("fr", "Huge") && has("fr", "Large"), "wrong render settings");
           // a setting that came with a scene can be turned off
@@ -1160,6 +1161,53 @@
       check(!stuck, "the tutorial does not work on the website: " + stuck);
       f.remove();
       log.push("The website has what it should.");
+    }
+    // ---------- the program: one button for each thing ----------
+    {
+      const f = el("iframe", { src: "/app", width: 1100, height: 900 });
+      document.body.append(f);
+      check(await until(() => {
+        try {
+          return f.contentWindow.eval("!!S && $('demos').children.length > 0 && (loadBody(), hasBody())");
+        } catch {}
+      }), "the program does not start");
+      for (const t of JSON.parse(f.contentWindow.eval(`(() => {
+          const bad = [], check = (ok, t) => ok || bad.push("program: " + t),
+            // two buttons with the same name that are on the screen at once. The lists have one for each row
+            twice = (where) => {
+              const a = [...document.querySelectorAll("header button, #panel button, #vb button, #sets button, #time button")]
+                .filter((b) => b.offsetParent && !b.closest("#marks, #list, .view")).map((b) => b.textContent.trim().toLowerCase()),
+                two = a.filter((t, i) => t && a.indexOf(t) != i);
+              check(!two.length, where + " has two buttons for " + two.join(", "));
+            };
+          load(DEMO["Empty Scene"]());
+          document.querySelectorAll("details").forEach((d) => (d.open = true));
+          for (const b of $("tabs").children) if (!b.hidden) { b.click(); twice(b.textContent); }
+          $("topeople").click();
+          [...$("add").children].find((b) => b.textContent == "Woman").click();
+          twice("People");
+          $("toscene").click();
+          check(S.o.some((o) => o.who), "nobody is added");
+          startAct(S.o.find((o) => o.who), "walk"); showTime(true); tab = "form"; panel();
+          twice("the timeline with a person");
+          tab = "world"; openS.add("Camera"); panel();
+          check(![...$("panel").querySelectorAll("button")].some((b) => /video|flight|Save this camera/.test(b.textContent)), "videos are in two places");
+          twice("the timeline");
+          $("timevideo").click();
+          check($("rend").open && /Motion blur/.test($("fr").textContent) && /video/.test($("rendh").textContent), "no window for videos");
+          $("rend").close();
+          $("render").click();
+          check(!/Motion blur/.test($("fr").textContent), "a picture has motion blur");
+          $("rend").close();
+          $("look").value = "woman"; $("look").oninput();
+          check($("add").children.length == 3, "people are not found by the search");
+          check(!$("secPaint"), "paint is in two places");
+          $("paint").click();
+          check($("secPaint"), "the settings for paint do not open");
+          return JSON.stringify(bad);
+        })()`))) check(false, t);
+      f.remove();
+      log.push("The program has one button for each thing.");
     }
   } catch (e) {
     bad.push("page.js stopped: " + e.message + "\n" + e.stack);

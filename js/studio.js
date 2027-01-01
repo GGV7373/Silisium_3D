@@ -80,6 +80,6 @@ function showPeople(on) {
   touch();
   say0();
 }
-$("rooms").hidden = !APP;
+$("rooms").hidden = !IN_APP;
 $("toscene").onclick = () => showPeople(false);
 $("topeople").onclick = () => showPeople(true);

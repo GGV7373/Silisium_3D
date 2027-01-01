@@ -107,6 +107,7 @@ You can read it all [on the website](https://ggv7373.github.io/Silisium_3D/docs.
 
 - [Tutorial](docs/tutorial.md): build your first scene in seven steps, with pictures. Start here
 - [Animation](docs/animate.md): make your first video in the app, with pictures
+- [People](docs/people.md): dress somebody, pose them and make them walk, in the app
 - [User guide](docs/guide.md): everything you can do, from your first picture to shortcuts, exact control and
   fixes for common problems
 - [Make clothes](docs/clothes.md) for the people in the app

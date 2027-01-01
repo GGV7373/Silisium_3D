@@ -90,9 +90,9 @@ becomes a part of the video too.
 
 ## 7. Save the video
 
-Open the **World** tab, scroll down and open **Camera**. At the bottom, under **Camera flight**, press **Make video**.
+Press **Make video**, next to the other buttons of the timeline.
 
-![The Make video button](animate/7-video.png)
+![The timeline with Make video marked](animate/7-video.png)
 
 1. Set **Size** to **Tiny**. Try this first, because the app has to draw 24 pictures for each second.
 2. Press **Start render** and wait.
@@ -116,8 +116,9 @@ Press **Back to scene** to go on, and **Save scene** in the **File** tab to keep
 
 ## What to try next
 
-- **Softer movement.** Set **Motion blur** to **Standard**, just above **Make video**. It only blurs the camera's
+- **Softer movement.** Press **Make video** and set **Motion blur** to **Standard**. It only blurs the camera's
   movement, shows only in the finished video, and takes longer to render.
 - **More moments.** Go to the end, press **Add moment** and let the ball jump down again.
 - **Paint that appears.** Turn on **Record changes**, press **Paint** and paint on the ball at a later moment.
-- **People.** They can walk and wave. See [saved movements](guide.md#change-colors-in-a-video) in the user guide.
+- **[People](people.md).** Add a person, open **Movement** under **Shape** and choose **Walk**, **Wave** or **Dance**. Somebody who walks
+  also moves forward. Turn off **Move ahead** to keep them in the same place.

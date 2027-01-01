@@ -13,7 +13,9 @@ const WEB = {
   shapes: 60, // that can be in a scene before nothing more can be added
 };
 // tests/browser.test.js turns everything on, to try it without the program
-const FULL = !!APP || !!globalThis.EVERYTHING,
+// IN_APP is what only the program shows. The tests turn it on to look at its buttons
+const IN_APP = !!APP || !!globalThis.AS_APP,
+  FULL = IN_APP || !!globalThis.EVERYTHING,
   onWeb = (k, n) => FULL || WEB[k].includes(n),
   only = (k, o) => Object.entries(o).filter(([n]) => onWeb(k, n));
 // The choices for image setting k. One that came with a scene stays there, so it can be turned off
@@ -26,18 +28,16 @@ function choices(k, opt = OPT[k]) {
   return Object.fromEntries(a.filter(([n]) => n == now || (b.length ? WEB.out[k].includes(n) : n == String(OUT0[k]))));
 }
 const hasChoice = (k) => Object.keys(choices(k)).length > 1;
-const toApp = () => {
-  tab = "app";
-  ui();
-  $("panel").scrollIntoView({ block: "nearest" });
-};
-// a button that tells how many more there are in the program, or nothing there
+// A line that tells how many more there are in the program, or nothing there. The tab Get the app is the only
+// button that leads there
 function moreB(k, all, what) {
   const n = Object.keys(all).length - only(k, all).length;
-  return n ? [el("button", { className: "more", textContent: `${n} more ${what} in the app`, onclick: toApp })] : [];
+  return n ? [el("p", { className: "more", textContent: `${n} more ${what} in the app` })] : [];
 }
 // the name at the top goes to the home page, which the program does not have
 if (!FULL) Object.assign($("home"), { href: "index.html", title: "Home page" });
+// the program opens links in the normal browser by itself
+if (!APP) for (const a of $("read").querySelectorAll("a")) a.target = "_blank";
 $("appb").hidden = FULL;
 $("tabs").classList.toggle("web", !FULL);
 $("webmax").textContent = WEB.shapes;

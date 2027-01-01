@@ -14,7 +14,7 @@
 
 ## Your first picture
 
-Open <https://ggv7373.github.io/Silisium_3D/>. There is nothing to install.
+Open the [browser version](https://ggv7373.github.io/Silisium_3D/demo.html), where there is nothing to install, or start the app.
 
 1. **Add a shape.** Press **Box** in the row under the picture.
 2. **Move it.** The yellow shape is the selected one. Drag it.
@@ -46,9 +46,9 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 - **The picture** shows the scene in 3D, with the top, front and side beside it. The buttons
   below it switch between all four views and just one. **Only selected** hides everything else in
   the top, front and side views.
-- **The row under the picture** adds things. It has four pages: **Basic**,
-  **Small world**, **Effects** and **My effects**. **Search** looks through all of them, and
-  beside it you can choose one kind of effects. On a phone, both are under **Effects**.
+- **The row under the picture** adds things. Its pages are **Basic**, **Small world** and **Effects**. The app
+  also has **My effects**, **My models** and **Project**. **Search** looks through
+  all of them, and in the app you can choose one kind of effects beside it. On a phone, both are under **Effects**.
 - **The panel** has five tabs:
   - **Shape**: position, size and angle of what you selected
   - **Layers**: a list of [layers](#layers-and-hiding) with everything in the scene
@@ -170,14 +170,23 @@ houses are already groups. To change one piece, press it under **Parts**. The bu
 
 ## People
 
-This is only in the app. Press **People** at the top to see one person alone, without the rest of the scene.
+This is only in the app. The [people tutorial](people.md) shows it step by step, with pictures. Press **People** at the top to see one person alone, without the rest of the scene.
 
 - Choose who to edit under **Person**, or press somebody under the picture to add them.
 - Change age, body, height, face, hair and **Clothes**. You can also put on [clothes of your own](clothes.md).
 - Pull the dots to pose arms, legs and head, or choose a **Ready pose**.
 - Drag to look around, and scroll to come closer.
 
-Press **Scene** to go back. The person is already changed there. **Movement** for videos is in the scene, under **Shape**.
+Press **Scene** to go back. The person is already changed there.
+
+**Make them walk.** In the scene, select somebody, open **Movement** under **Shape** and choose **Walk**, **Run**, **Wave**,
+**Dance**, **Jump** or **Talk with the hands**. If the scene has no video yet, you get one of 4 seconds, and the camera goes along.
+
+- **Speed, in %** makes the movement faster or slower, and **Starts at, in s** lets them wait first
+- **Move ahead** makes those who walk or run go forward. Turn it off to keep them in the same place
+- The movement takes over from the pose. After **None** they stop in the middle of a step, so choose a **Ready pose** again
+
+You can also [record your own movements](#change-colors-in-a-video).
 
 ## Layers and hiding
 
@@ -396,11 +405,6 @@ settings**, set **Smooth edges** to **Extra smooth**.
 nothing in front of it. Choose **only from the sun** if many lamps make too many circles. The sun is often behind you, so change its **Direction** under
 **World > Sun** until it is in the picture.
 
-**A creature that attacks.** Save at least two cameras. Put the creature where it should start,
-open **Movement in videos** under **Shape** and press the first camera. Move or turn it, and press the
-next camera. **Preview flight** shows how it moves. A group turns as one piece, and its pieces can also move by
-themselves. A shape cannot change size on the way, and motion blur only follows the camera.
-
 **The timeline, in the app.** The [animation tutorial](animate.md) shows it step by step, with pictures. Press **Animate** at the top, next to **Render**. A video is made of moments, and
 between them everything moves by itself:
 
@@ -412,8 +416,10 @@ between them everything moves by itself:
 5. Move the camera and press **Use this view** to change where it is at a moment.
 
 A red number means that the selected shape has a place at that moment. Turn **Record changes** off
-before you change the scene without making it a part of the video. Every moment is also a saved camera, so **Make video** is under
-**World > Camera**. The website shows and renders these scenes too, but does not have the timeline.
+before you change the scene without making it a part of the video. Press **Make video** when you are happy
+with it. Every moment is also a saved camera, so they are in the list under **World > Camera** when the timeline is closed.
+**Stand still in the video**, under **Shape**, takes the movement away from what you selected.
+A shape cannot change size on the way, and motion blur only follows the camera. The website shows and renders these scenes too, but does not have the timeline.
 
 ### Change colors in a video
 
@@ -442,15 +448,17 @@ press **Group** to keep them together.
 **Half the work.** Build the left half of a gate or a robot and select it. Open **Mirror** under
 **Shape** and press **To the right**.
 
-**A camera flight.**
+**A camera flight, in the app.**
 
-1. Look around until you like the view. Under **World > Camera**, press **Save this camera**.
-2. Move the camera and save another one. Two are enough, but you can have up to 100.
-3. Choose **Time between cameras** and press **Preview flight** to see it.
+1. Look around until you like the view. Press **Animate** at the top, and then **Add moment**.
+2. Move the camera and press **Add moment** again. Two are enough, but you can have up to 100.
+3. Press **Play** to see it. **Seconds to the next** sets how long it takes from one moment to the next.
 4. Press **Make video**, choose **Tiny** size for a first try and press **Start render**.
 5. Press **Save video**. You get a `.webm` file, which plays in browsers and most video players.
 
-Set **Motion blur** to **Standard** for the soft movement of a real film camera. **Strong**
+On the website, save the cameras under **World > Camera** and press **Preview flight** to see it there.
+
+Set **Motion blur** in the window that **Make video** opens to **Standard** for the soft movement of a real film camera. **Strong**
 smears twice as far. It only shows in the finished video, not in the preview, and a fast
 flight can take about six times as long to render. Fast movement blurs the most, and pictures are never affected.
 
@@ -473,7 +481,7 @@ Drag a file onto the picture, or press **Own file**.
 | Images         | Become a texture, or a standing picture                              |
 | `.json`        | A saved scene. It replaces the one you have open, unless you [add it](#putting-scenes-together) |
 
-A model can have up to 1,000,000 triangles and be up to 200 MB. In the Linux program it is 5,000,000 and 1 GB, and **Save a copy for
+A model can have up to 1,000,000 triangles and be up to 200 MB. In the app, on Windows and Linux, it is 5,000,000 and 1 GB, and **Save a copy for
 the website** under **File** makes the models small enough for the website. It is scaled to 2.4 units
 at its longest. `.gltf` files do not work, so export as `.glb` instead.
 
@@ -563,6 +571,7 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Shift+up, Shift+down    | Lift, lower                                             |
 | Ctrl+click              | Add to or remove from the selection                     |
 | Ctrl+D                  | Duplicate                                               |
+| Ctrl+S                  | Save the scene, in the app. Ctrl+Shift+S saves a new file |
 | Ctrl+Z                  | Undo                                                    |
 | Ctrl+Y, Ctrl+Shift+Z    | Redo                                                    |
 | Delete, Backspace       | Delete                                                  |
@@ -591,7 +600,7 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
   While you move things everything looks sharp; stop for a moment to see the blur.
 - **Saved cameras.** Press **Save this camera** under **World > Camera** to keep the
   current view, and give it a name. **Show** goes back to it. They are saved with the
-  scene, up to 20 of them.
+  scene, up to 100 of them.
 
 ## Image settings
 
@@ -649,7 +658,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 - Lamps light up smoke and other effects, but shapes do not cast lamp shadows on them.
 - Textures on models are at most 1024 pixels wide, or 512 if a model has more than three.
   Shine is the same all over a part, and bump textures are not used.
-- A scene can hold 1,000 shapes. A house with six pieces counts as six, also when you
+- A scene can hold 1,000 shapes in the app. On the website you can add shapes until there are 60. A house with six pieces counts as six, also when you
   duplicate it. A scatter counts as one, however many copies it has.
 - Models with more than 10,000 triangles cannot be bent or twisted.
 
@@ -667,6 +676,6 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 | An effect ignores the Texture tab          | Its colors are in the **Shape** tab                       |
 | "The scene is too large for the browser to remember" | Use **Save scene**. The disk is full, or the window is private |
 | "This GLB is compressed"                   | Export it again without Draco or Meshopt compression      |
-| The model has too many triangles           | The limit for a file is 1,000,000. Simplify it in another program first, such as with Decimate in Blender |
+| The model has too many triangles           | The limit for a file is 1,000,000 on the website and 5,000,000 in the app. Simplify it in another program first, such as with Decimate in Blender |
 | "This browser cannot make videos"          | Use a new version of Chrome, Edge or Firefox on a computer |
 | The preview is coarse                      | The browser lacks WebGL2 or has it turned off. The final render is not affected |

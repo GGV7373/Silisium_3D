@@ -297,9 +297,9 @@ function paintRing() {
     w = cross(n, u);
   return Array.from({ length: 33 }, (_, i) => [0, 1, 2].map((k) => p[k] + n[k] * 0.01 + PB.size * (u[k] * C((i / 16) * PI) + w[k] * Si((i / 16) * PI))));
 }
-// the settings for paint, in the Texture tab
+// The settings for paint, in the Texture tab. They are there while Paint at the top is on
 function paintUI(T, n) {
-  if (!FULL) return;
+  if (!painting()) return;
   const D = sec(T, "Paint", "Paint with a brush"),
     c = el("input", { type: "color", id: "paintc", value: PB.c });
   c.oninput = () => (PB.c = c.value);

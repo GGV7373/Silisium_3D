@@ -79,7 +79,7 @@ const jointAt = (o) => turn3(rotOf(o), o.limb.j.map((v, i) => v * o.s[i])).map((
   dotAt = (o) => (/^(chest|head)$/.test(o.limb.k) ? turn3(rotOf(o), [0, o.s[1] * (o.limb.k == "head" ? 1.1 : 0.75), 0]).map((v, i) => o.p[i] + v) : jointAt(o));
 // the person whose dots are shown, if any
 function rigged() {
-  if (!APP || !rigOn || !hasBody() || brush || turning || placing || busy || shown || multi) return;
+  if (!IN_APP || !rigOn || !hasBody() || brush || turning || placing || busy || shown || multi) return;
   const g = cur()?.limb && cur().g,
     hips = g && S.o.find((o) => o.g == g && o.who);
   return hips && !pinned(hips) && BODY.pieces.every((k) => S.o.some((o) => o.g == g && o.limb?.k == k)) ? hips : undefined;
@@ -214,7 +214,6 @@ function actUI(F, who) {
       });
     if (own) check(A, "Again and again", () => hips.act?.loop, (v) => all((q) => q.own && (q.loop = v)));
     if (own ? own.keys.some((k) => Math.hypot(...k.p) > 0.05) : ACTS[act.k].go) check(A, "Move ahead", () => hips.act?.go, (v) => all((q) => (q.go = v)));
-    button("Play", () => playFlight(0));
     if (!own) return;
     if (!mine.some((q) => q.n == own.n)) return button("Save to My movements", () => save(own));
     button("Delete from My movements", () => {
