@@ -601,6 +601,7 @@ layer that new shapes go in.
 | `clear`          | `true` if haze does not touch it                                     |
 | `fx`             | For effects: `k` (a key in `FX`), colors `a` and `b`, `n` (amount), `r` (dot size), `s` (strength) and `v` (variation). `own` also has `m` (a key in `MOVES`), `d` (a key in `DOTS`), `t` (tail, 0 to 1), `g` (fall, -1 to 1) and `w` (spread, 0 to 1) |
 | `mesh`, `n`      | For models: the id in the `mesh` list, and a name                    |
+| `mats`           | For models: up to 255 more surfaces like `mat`, for faces with a surface of their own. The faces tell which one they use, see `f` below |
 
 Give shapes an `id` if a scatter stands on them.
 
@@ -620,9 +621,11 @@ corner, in base64: six 16-bit whole numbers per triangle, where 32767 is `k` tim
 height, counted from the top left. `t` is a `data:image/` address, or the id of another model
 in the same file that has the same picture. The shape shows it when `mat.tex` is `"own"`.
 
-A model made from faces with shared points has `f`, in base64. All numbers are 32 bits: how many points, how many faces
-and 1 if there is a picture, then the points, how many corners each face has, the point at each corner, and the places in
-the picture. If `f` does not fit the triangles in `q`, it is left out.
+A model made from faces with shared points has `f`, in base64. All numbers are 32 bits. First how many points, how many faces, and
+a sum: 1 if there is a picture, 2 if some edges are chosen to be sharp or soft, and 4 if some faces have a surface of their own.
+Then the points, how many corners each face has, the point at each corner, and the places in the picture. With 2 in the sum comes how many
+edges there are, and two numbers for each: its points, where the lowest comes first and is doubled, with 1 more if the edge
+is sharp. With 4 comes the surface of each face: 0 is `mat`, and 1 is the first in `mats`. If `f` does not fit the triangles in `q`, it is left out.
 
 A model with a normal map has `n`: two bytes per pixel in base64, see `nmPack()`.
 

@@ -2,7 +2,7 @@
 
 > **The website is the small version.** The app has everything in this guide. On the website some things are missing:
 > videos, most worlds, scenes, objects, effects and materials, looks and filters for the picture, and the tools for
-> cutting, melting, simplifying, scattering, rows and painting. It has room for 60 shapes, and the app for 1,000. It still opens
+> modeling, cutting, melting, simplifying, scattering, rows and painting. It has room for 60 shapes, and the app for 1,000. It still opens
 > and renders every scene, and **Get the app** there tells you more.
 
 - **New to 3D?** Follow the [tutorial with pictures](tutorial.md), then try the
@@ -125,7 +125,7 @@ one disappears and leaves its shape behind. The first one can be a group, such a
 work best if they are closed. After a cut the shape is a model, so its own settings, such as the
 rounding of a box, cannot be changed any more.
 
-**Points, edges and faces, in the app.** Click a shape and press Tab, or **Edit points, edges and faces** under
+**Points, edges and faces, in the app.** The [modeling tutorial](modeling.md) shows it step by step, with pictures. Click a shape and press Tab, or **Edit points, edges and faces** under
 **Shape**. In a group, press a piece under **Parts** first.
 
 1. Choose **Points**, **Edges** or **Faces**, and click one in the picture. Hold Ctrl and click for more.
@@ -616,7 +616,7 @@ In the app, select anything you made, open **Save for other programs** at the bo
 - **Save as OBJ** keeps the faces with four or more corners, which is best for going on with the modelling somewhere else. It has one color for
   each part, and no textures
 
-Patterns such as wood and marble, bumps, paint and logos are not in the files, only the color of the shape. Effects, lamps and movement are not
+Faces with a surface of their own become a part each. Patterns such as wood and marble, bumps, paint and logos are not in the files, only the color of the shape. Effects, lamps and movement are not
 there either. A scatter becomes ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
 triangles.
 
