@@ -1444,6 +1444,13 @@
       check(then(3).find((o) => o.who).p[2] < then(0).find((o) => o.who).p[2] - 5, "nobody runs");
       const round = flight(S.film, FPS).map((c) => c.yaw);
       check(Math.abs(Math.abs(round.at(-1) - round[0]) - 360) < 1, "the camera does not go around: " + round.at(-1));
+      // the lens of the camera, and half of it makes things twice as large
+      const wide = (fov) => proj(cam({ ...S.cam, fov }, 4 / 3), [1, 1, 0])[0] - proj(cam({ ...S.cam, fov }, 4 / 3), [0, 1, 0])[0],
+        had = copy(S);
+      check(!(await open([{ type: "box" }], { cam: { yaw: 0, pitch: 0, dist: 6, fov: 0.5, t: [0, 1, 0] }, film: [{ sec: 0, fov: 1 }, { sec: 4, fov: 0.5 }] })).length && S.cam.fov == 0.5, "fov is not understood: " + S.cam.fov);
+      check(Math.abs(wide(0.5) / wide(1) - 2) < 1e-6, "half the fov does not make things twice as large");
+      check(flight(S.film, FPS)[0].fov == 1 && flight(S.film, FPS).at(-1).fov == 0.5, "the camera does not zoom in a video");
+      load(had);
       // a new movement in a scene that has a video keeps what moved already
       const before = copy(S.o[0].at),
         again = JSON.parse(sceneText());

@@ -48,6 +48,9 @@ fill the picture. The picture is a third wider than it is high. If you leave out
 
 - `lens`: 0 to 1, how blurry the background is. 0 is sharp.
 - `focus`: the distance to what is sharp. 0 is `t`.
+- `fov`: how wide the camera sees, 0.2 to 3, where 1 is normal. 2 is a wide lens, for a small room or a dramatic street. 0.5 is a long lens, which brings
+  things far away closer together. Half the `fov` makes everything twice as large, so double `dist` to keep the same size:
+  `"cam": { "yaw": 20, "pitch": 4, "dist": 14, "fov": 0.5, "t": [0, 1, 0] }`. In `film` it zooms: `[{ "sec": 0, "fov": 1 }, { "sec": 4, "fov": 0.5 }]`.
 
 ## World
 
