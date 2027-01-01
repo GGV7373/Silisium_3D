@@ -122,6 +122,20 @@ for (const [k, f] of Object.entries(D.FX)) {
     wide = [0, 1, 2].map((k) => Math.max(...a.map((p) => p[k])) - Math.min(...a.map((p) => p[k])));
   assert(wide.every((v) => Math.abs(v - wide[0]) < 1e-6), `flash is flat: ${wide}`);
 }
+// sheets of paper are as large in a larger box, and some lie on the floor
+{
+  const sheets = (s, n) => {
+      const o = { ...D.fxObj("papers"), s };
+      o.fx.n = n;
+      return particles(o, I, [1, 1, 1]);
+    },
+    // the longest way across one sheet
+    wide = (a) => Math.max(...a.map((p) => Math.max(...a.map((q) => Math.hypot(...[0, 1, 2].map((k) => p[k] - q[k])))))),
+    [small, large] = [[3, 1.7, 2.5], [9, 4, 9]].map((s) => wide(sheets(s, 1 / 45))),
+    all = sheets([3, 1.7, 2.5], 1);
+  assert(small > 0.3 && small < 0.4 && Math.abs(small - large) < 0.01, `a sheet is ${small} or ${large} across`);
+  assert(all.length == 45 * 165 && Math.min(...all.map((p) => p[1])) < 0.1, "no paper on the floor");
+}
 // every own effect stays inside its box
 for (const m in D.MOVES)
   for (const d in D.DOTS) {

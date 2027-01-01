@@ -393,7 +393,9 @@ picture, look at it from left to right and line by line, with the second on each
 - Fire and action: `flames`, `embers`, `sparks`, `flash`, `explosion`, `fireball`, `blast`, `muzzle`, `tracers`, `shockwave`, `debris`, `splatter`, `welding`, `rocket`, `speed`, `hole`
 - Nature: `smoke`, `fog`, `dust`, `steam`, `snow`, `rain`, `lightning`, `leaves`, `sand`, `splash`, `bubbles`, `underwater`, `fireflies`, `aurora`, `meteor`
 - Magic and space: `magic`, `circle`, `portal`, `wisps`, `heal`, `poison`, `galaxy`, `warp`, `hologram`, `field`, `arcs`, `data`
-- Show: `laser`, `beams`, `confetti`, `fireworks`
+- Show: `laser`, `beams`, `confetti`, `fireworks`, `papers` (sheets of paper in the air and on the floor)
+
+A street after a parade, or a trading floor: `{ "type": "fx", "fx": "papers", "p": [0, 1.7, 0], "s": [5, 1.7, 4] }`. The sheets stay as large in a larger box.
 
 ## Many copies
 

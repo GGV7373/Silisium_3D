@@ -82,7 +82,9 @@ for (const twist of [0, 60])
     mesh: skinned,
     twist,
   });
-for (const k in D.FX) o.push(D.fxObj(k));
+// those that came later have a picture of their own, so the others keep theirs
+const LATER = ["papers"];
+for (const k in D.FX) if (!LATER.includes(k)) o.push(D.fxObj(k));
 // copies of a lamp, an effect and a model, terrain with everything, and melted shapes
 const scatter = (of, on, more) => ({ ...D.O("scat", [0, 0, 0], [4, 1, 4], "Plastic"), scat: { ...D.SCAT(), of, on: on.map((q) => q.id), ...more } });
 {
@@ -138,6 +140,7 @@ const W = 48,
     same("light rays and a normal map", [o[0], ball], "plain", sharp, 0, 0.5);
     same("shapes", solid, "check", sharp);
     same("effects", [...o.slice(0, 2), ...fx], "plain", sharp);
+    for (const k of LATER) same("effect " + k, [o[0], D.fxObj(k)], "plain", sharp);
     for (const floor in D.FL) same("a few shapes", few, floor, sharp, floor == "check" ? 0.5 : 0);
   }
 }

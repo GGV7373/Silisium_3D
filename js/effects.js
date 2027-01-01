@@ -343,6 +343,16 @@ const FX = {
     wide: true,
     num: 110,
   },
+  papers: {
+    n: "Paper in the air",
+    kind: "Show",
+    icon: '<path d="M3 9l8-5 4 7-8 5zM16 15l9-2 1 8-9 2zM5 21l7-1 1 5-7 1zM19 4l6 1-1 5-6-1z"/>',
+    size: [6, 3.4, 5],
+    a: "#ffffff",
+    b: "#ece6d6",
+    wide: true,
+    num: 45,
+  },
   sand: {
     n: "Sandstorm",
     kind: "Nature",

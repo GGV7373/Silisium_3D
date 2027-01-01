@@ -116,6 +116,7 @@ fn make(name: &str, add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3, o
         "circle" => circle(add, n, q, a, b),
         "data" => data(add, n, q, a, b),
         "underwater" => underwater(add, n, q, a, b),
+        "papers" => papers(add, n, q, a, b),
         "hole" => hole(add, n, q, a, b),
         "own" => own_effect(add, n, q, a, b, [words.next().unwrap(), words.next().unwrap()], own),
         k => panic!("there is no effect {k}"),
@@ -757,6 +758,31 @@ fn leaves(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
             let k = k as f64;
             let p = at(p[0] + k * 0.0068 * s * x, p[1] + k * 0.0136 * s * y, p[2] + k * 0.0077 * s * z);
             add.dot(p, 0.014 * s * (1.0 - k * k / 14.0), scale(c, 1.0 + k * 0.06), 1.0, HARD);
+        }
+    }
+}
+fn papers(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
+    // sheets keep their size when the box gets another one, and the dot size makes them larger
+    let usual = add.s.iter().product::<f64>().cbrt();
+    let big = add.size / usual;
+    for i in to(n) {
+        // every fourth lies on the floor
+        let lies = i % 4.0 == 3.0;
+        let m = at(q() * 1.8 - 0.9, if lies { -0.99 } else { q() * 1.8 - 0.85 }, q() * 1.8 - 0.9);
+        let lean = if lies { 0.0 } else { 90.0 };
+        let r = crate::rot_of(q() * 360.0, (q() - 0.5) * 2.0 * lean, (q() - 0.5) * 2.0 * lean);
+        let bow = if lies { 0.1 } else { 0.3 + 0.7 * q() };
+        let c = mix(a, b, q());
+        for x in -5..=5 {
+            for z in -7..=7 {
+                let (x, z) = (x as f64 * 0.022, z as f64 * 0.022);
+                // it bends across, which also makes some of it face another way
+                let p = crate::turn(&r, [x, bow * (x * x * 4.0 - 0.02), z]);
+                let up = crate::turn(&r, [-bow * x * 8.0, 1.0, 0.0]);
+                let shade = 0.5 + 0.45 * up[1].abs() / crate::len(up);
+                let p = [0, 1, 2].map(|k| m[k] + p[k] * big / add.s[k]);
+                add.dot(inside(p, 0.995), 0.0165 / usual, scale(c, shade), 1.0, HARD);
+            }
         }
     }
 }
