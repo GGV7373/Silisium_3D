@@ -49,7 +49,7 @@ const paintsOf = (o) => [o.paint, ...Object.values(o.hue || {}).map((q) => q.pai
 // those in the scene, ready to be saved
 function usedPaint() {
   const out = {};
-  for (const k of S.o.flatMap((o) => (o.scat ? o.scat.of : [o])).flatMap(paintsOf))
+  for (const k of allIn(S.o).flatMap(paintsOf))
     if (PAINT[k]) {
       const { n, c, h, z } = PAINT[k];
       out[k] = { n, c, h, z: (PAINT[k].text ||= b64(z)) };
@@ -101,7 +101,7 @@ function fitPaint(o, s, d) {
 // what is not in the scene or in an undo step can go
 function dropPaint() {
   if (Object.keys(PAINT).length < 150) return;
-  const text = [...un, ...re, last, JSON.stringify(S), JSON.stringify([...ready.values()])].join();
+  const text = [...un, ...re, last, JSON.stringify([S, OWN, ...ready.values()])].join();
   for (const k in PAINT) if (!text.includes('"' + k + '"')) delete PAINT[k];
 }
 // ---------- colors that change in a video ----------

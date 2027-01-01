@@ -99,7 +99,7 @@ let meshNo = 0;
 function dropMeshes() {
   const own = Object.keys(MESH).filter((k) => MESH[k].faces);
   if (own.length < 150 && own.reduce((n, k) => n + MESH[k].n, 0) < 1e6) return;
-  const text = [...un, ...re, last, JSON.stringify(S), JSON.stringify([...ready.values()])].join();
+  const text = [...un, ...re, last, JSON.stringify([S, OWN, ...ready.values()])].join();
   for (const k of own) if (!text.includes('"' + k + '"')) delete MESH[k];
 }
 // The materials in the .mtl files among `files`, by name, as { s, skin }: the 7 numbers of a surface
@@ -157,7 +157,7 @@ function readSTL(b) {
 function usedMesh() {
   const out = {},
     first = new Map();
-  for (const { mesh: k } of S.o.flatMap((o) => (o.scat ? o.scat.of : o))) {
+  for (const { mesh: k } of allIn(S.o)) {
     if (!k || out[k]) continue;
     const M = MESH[k],
       s = M.skin;

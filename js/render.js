@@ -72,7 +72,7 @@ function filmPrint([from = 0, to = filmLong()]) {
   const q = clean(copy({ ...S, o: shapesAt(S.o, 0) })),
     still = Object.keys(S.film?.cam || {}).length ? null : ORBIT.map((k) => S.cam[k]);
   for (const k of ["id", "lay", "layers", "cam", "cams", "name"]) delete q[k];
-  const text = JSON.stringify([q, still, cleanOut(OUT), from, to, usedMesh(), usedPaint(), WASM.length]);
+  const text = JSON.stringify([q, still, cleanOut(OUT), from, to, usedMesh(), usedPaint(), usedOwn(), WASM.length]);
   let [a, b] = [1, 2];
   for (let i = 0; i < text.length; i++) {
     a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
@@ -132,7 +132,7 @@ function sheetOf(w, h, secs) {
 // `on` goes on with the video that is kept, see keptFrames()
 async function render(film, area, sheet, on) {
   if (busy) return stopRender("Render cancelled.");
-  if (S.o.some((o) => o.limb) && !hasBody()) {
+  if (allIn(S.o).some((o) => o.limb) && !hasBody()) {
     await loadBody();
     if (busy) return; // Render was pressed twice
   }
@@ -408,7 +408,7 @@ const pace = () => {
 // The cost of a picture or a video, see render(). `go` is asked between the pieces if it should go on, and then the answer
 // is null if it should not. `names` is what each shape is called, see troubles()
 async function costOf(film, go = () => true, names = []) {
-  if (S.o.some((o) => o.limb) && !hasBody()) await loadBody();
+  if (allIn(S.o).some((o) => o.limb) && !hasBody()) await loadBody();
   const { sharp, scale, aa, deep, fps, smart } = OUT,
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     a = W / H,

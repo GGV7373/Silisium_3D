@@ -61,7 +61,7 @@
     for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)
-      if (!["mesh", "fx", "land", "scat", "melt", "rope"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+      if (!["mesh", "fx", "land", "scat", "melt", "rope", "part"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
     cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
     cases["a city far away"] = [{ sky: "night", floor: "none", city: 1 }, []];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
@@ -84,6 +84,11 @@
     // copies, terrain, a melted shape and a normal map
     const kit = [O("box", [0, 0.4, 0], [0.3, 0.4, 0.3], mat({ tex: "stripes" }), 20), O("sphere", [0, 0.9, 0], [0.3, 0.2, 0.3], mat())];
     cases.copies = [{}, [{ ...O("scat", [0, 0, 1], [3, 1, 2], mat()), scat: { ...SCAT(), num: 12, of: kit, size: 1.4 } }]];
+    {
+      const part = newPart({ n: "Kit", h: [0.5, 0.55, 0.5], of: kit.map((o) => ({ ...o, p: [o.p[0], o.p[1] - 0.55, o.p[2]] })) }),
+        one = (x, f, ry, rx) => ({ ...O("part", [x, 1, 0], OWN[part].h.map((v) => v * f), mat(), ry, rx), part });
+      cases.parts = [{}, [one(-1.5, 1.4, 20, 0), one(0, 0.8, 70, 30), one(1.5, 1.7, -30, 0)]];
+    }
     for (const k in LANDS) cases["terrain " + k] = [{ sky: "day", salt: 60 }, [{ ...O("land", [0, 0.7, 1], [3, 0.7, 2.5], groundMat(k), 20), land: { k, v: 2, n: 2, r: 0.3 } }]];
     cases.melted = [{}, [melted([O("sphere", [-0.7, 1.2, 0], [0.8, 0.8, 0.8], mat()), O("cyl", [0.6, 1.2, 0], [0.5, 0.9, 0.5], mat(), 0, 30)])]];
     {
@@ -1311,7 +1316,7 @@
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
         lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, SHINES, COVERS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS, STYLES },
         // those that only the panel can make
-        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
+        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "part", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
       const blocks = [...AI_GUIDE.matchAll(/```json\n(.*?)```/gs)].map((m) => m[1]);
       check(blocks.length > 2, "no scenes in docs/ai.md");
@@ -1442,6 +1447,53 @@
         }
         const bad = await open([{ add: "Man", act: "walk", move: [{ sec: 1, pose: "Sit" }] }, { add: "Pine", move: [{ sec: 1, pose: "Sit" }] }, { add: "Man", move: [{ sec: 1, pose: "Fly" }] }]);
         for (const t of ["act", "Pine", "Fly"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
+      }
+      // parts of its own: each copy is one shape at just the place that is written
+      {
+        const Window = [{ type: "box", p: [0, 1, 0], s: [0.5, 1, 0.1], mat: { svg: "<svg viewBox='0 0 2 2'><rect width='2' height='2' fill='#ff0000'/></svg>" } }, { type: "sphere", n: "Knob", p: [0.3, 1, -0.2], s: 0.1, mat: "Brass" }],
+          parts = { Window, Floor: [{ add: "window", p: [-1, 0, 0] }, { add: "Window", p: [1, 0, 0] }, { add: "Pine", p: [0, 0, 2] }] },
+          room = [
+            { add: "window", p: [3, 2, 1], row: { num: 300, step: [0, 0, 0.1] } },
+            { add: "Window", n: "Big", p: [0, 0, 0], size: 2, ry: 90, move: [{ sec: 2, p: [0, 5, 0] }] },
+            { add: "Floor", p: [-9, 0, 0] },
+            { type: "box", n: "Table", p: [20, 0.5, 0], s: [1, 0.5, 1] },
+            { add: "Window", on: "Table" },
+            { type: "sphere", on: "Big", p: [0, 0, 0], s: 0.1 },
+            { add: "Window", p: [30, 0, 0], cover: "moss" },
+            { type: "scat", p: [0, 0, 30], scat: { num: 3, of: [{ add: "Window" }] } },
+          ];
+        let wrong = await open(room, { parts, cam: { look: "Big" } });
+        check(!wrong.length, "parts are not understood: " + wrong);
+        const a = S.o.filter(isPart),
+          near = (p, q) => about(p, q, 0.001);
+        check(a.length == 303 && S.o.length == 308 && Object.keys(usedOwn()).length == 2, `each part is not one shape: ${a.length} of ${S.o.length}`);
+        const at = (o) => partShapes(o).map((q) => q.p);
+        check(near(at(a[0])[0], [3, 3, 1]) && near(at(a[0])[1], [3.3, 3, 0.8]) && near(at(a[299])[0], [3, 3, 30.9]), "a part is in the wrong place " + at(a[0]));
+        check(near(at(a[300])[1], [-0.4, 2, -0.6]) && near(at({ ...a[300], ...shapesAt(S.o, 2)[300] })[0], [0, 7, 0]), "a part is turned or moved wrong " + at(a[300]));
+        check(near(at(a[302])[0], [20, 2, 0]) && Math.abs(S.o[304].p[1] - 4.1) < 0.01, "parts on things are at the wrong height " + [at(a[302])[0], S.o[304].p]);
+        const floor = partShapes(a[301]);
+        check(floor.length > 4 && near(floor[0].p, [-10, 1, 0]) && near(floor[2].p, [-8, 1, 0]), "a part in a part is wrong");
+        check(a.every((o) => insideOf(o).filter((q) => q.mat.svg || (q.mat.tex == "image" && !q.mat.src)).length == 0) && insideOf(a[0])[0].mat.src, "a drawing in a part is lost");
+        check(S.o[306].mat.cover == "moss" && insideOf(S.o.at(-1)).length == 2, "a part with moss, or one that is scattered, is not ordinary shapes");
+        // saved and opened again, and the same after undo
+        const text = sceneText(),
+          places = JSON.stringify(a.slice(0, 302).map(at));
+        // in the window, twice in the floor, and in those that are ordinary shapes
+        check(text.split("data:image").length - 1 <= 5, "a part is stored many times: " + text.split("data:image").length);
+        for (const k in OWN) if (usedOwn()[k]) OWN[k] = { ...OWN[k], of: [] }; // the file has all of it
+        await openScene(JSON.parse(text), "test");
+        check(S.o.length == 308 && JSON.stringify(S.o.filter(isPart).slice(0, 302).map(at)) == places && nameOf(S.o[0]) == "Window", "a saved part is not as before");
+        commit();
+        select(S.o[0].id);
+        press("Make separate shapes", $("ff"));
+        check(S.o.length == 309 && S.o.filter(isPart).length == 302 && selO().length == 2 && near(S.o[0].p, [3, 3, 1]), "a part cannot be taken apart");
+        $("undo").click();
+        check(S.o.length == 308 && S.o.filter(isPart).length == 303, "undo does not bring a part back");
+        check(openGLB((await modelFile("x", [S.o[0]], "glb")).buffer), "a part cannot be saved as GLB");
+        await open([{ add: "Window", p: [0, 0, 0] }, { add: "Window", p: [0, 3, 0] }], { parts });
+        check(troubles().some((t) => /"Window" at .* floats/.test(t)) && !troubles().some((t) => /is under|completely/.test(t)), "a part that floats is not told: " + troubles());
+        wrong = await open([{ add: "A", p: [0, 0, 0] }, { add: "Windw" }, { type: "box" }], { parts: { A: [{ type: "box" }, { add: "B" }], B: [{ add: "A" }, { type: "cone", move: [{ sec: 1, p: [0, 1, 0] }] }], C: [] } });
+        for (const t of ["inside itself", "cannot move", '"C" needs', '"Windw"']) check(wrong.some((b) => b.includes(t)), `nothing is said about ${t}: ${wrong}`);
       }
       // materials by name: one that builds on another, one that takes the place of a ready one, and one that is changed where it is used
       check(

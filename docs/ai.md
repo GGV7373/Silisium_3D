@@ -298,8 +298,43 @@ Anything can have `row` or `ring`, so what is repeated exactly is written once: 
   `"ry": 180` lets them look in, such as chairs around a table.
 - With both, there is a ring at each place in the row, such as windows around a tower, floor by floor.
 - The circle lies flat. For one that stands, such as bolts on a wheel, put it in a `group` with `"rx": 90`.
-- Each one counts as a shape of its own, and a scene has room for 1,000. For hundreds of trees or stones use `scat`, which also puts them in no order.
+- Each one counts as a shape of its own, and a scene has room for 1,000. If it is made of several, put it in [`parts`](#parts-of-your-own) first. For hundreds of trees or stones use `scat`, which also puts them in no order.
 - They can have `move`, and all do the same. With `on`, each one finds its own height.
+
+## Parts of your own
+
+What you need many times and is more than one shape can be made once, in `parts` beside `o`, and then placed with `add`, as the ready objects. Use it for windows, balconies, seats, engines and lamp posts.
+It is stored once, and each copy counts as **one** shape however many it has, so there is room for hundreds.
+
+```json
+{ "silisium": 1, "S": { "name": "The office tower", "w": { "use": "Neon Street", "city": 0.6 }, "cam": { "look": "Tower", "fill": 0.85, "yaw": -32, "pitch": 4 },
+  "mats": { "Stone": { "tex": "granite", "a": "#8a8078", "b": "#5f5750", "gloss": 0.3 } },
+  "parts": {
+    "Window": [
+      { "type": "box", "p": [0, 0.5, 0], "s": [0.36, 0.45, 0.02], "mat": { "a": "#ffd890", "glow": 0.7 } },
+      { "type": "box", "p": [0, 0.5, -0.04], "s": [0.02, 0.45, 0.03], "mat": "Brass" },
+      { "type": "box", "p": [0, 0.02, -0.08], "s": [0.44, 0.04, 0.1], "mat": "Stone" },
+      { "type": "box", "p": [0, 0.99, -0.05], "s": [0.44, 0.04, 0.07], "mat": "Stone" } ],
+    "Floor": [
+      { "add": "Window", "p": [-1.5, 0.3, -2.02], "row": { "num": 4, "step": [1, 0, 0] } },
+      { "add": "Window", "p": [2.02, 0.3, -1.5], "ry": -90, "row": { "num": 4, "step": [0, 0, 1] } },
+      { "type": "box", "p": [0, 0.08, 0], "s": [2.08, 0.08, 2.08], "mat": "Stone" } ] },
+  "o": [
+    { "group": "Tower", "of": [
+      { "type": "box", "p": [0, 7, 0], "s": [2, 7, 2], "mat": { "use": "Stone", "a": "#4a4f5c", "b": "#3a3e49" } },
+      { "add": "Floor", "p": [0, 0, 0], "row": { "num": 10, "step": [0, 1.4, 0] } } ] },
+    { "type": "box", "p": [-7, 2.8, 4], "s": [2, 2.8, 2], "mat": "Stone" },
+    { "add": "Floor", "p": [-7, 0, 4], "row": { "num": 4, "step": [0, 1.4, 0] } }
+] } }
+```
+
+- Make the part around 0, 0, 0, as a `group`. That point comes to `p`, and `size`, `rx`, `ry` and `rz` turn and resize it from there. So put 0, 0, 0 where it is fastened, such as the back of a window.
+- A part can have shapes, groups, models, ready objects, people, effects and other parts in it, up to 300 shapes in all, but not `scat`.
+- Copies can have `row`, `ring`, `on`, `n` and `move`, and be in groups. What is inside a part stands still.
+- All copies look the same. For another color, make another part. With `cover` or `blink` beside `add`, that copy becomes ordinary shapes, which count one by one, so for many it is better to
+  write `cover` inside the part.
+- Lamps and effects in a part shine in the first 100 copies, and a scene has room for 8 lamps. Use `glow` for lit windows.
+- A name that is there already, such as `Column`, is replaced in this scene.
 
 ## Models of your own
 
@@ -519,7 +554,7 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
   It goes on in the next steps, until one has another `look`, or `t` or `dist`. Between the steps it goes straight, so give something that turns or bounces a step for each second.
 - `long` is how many seconds the video is. Without it, it ends at the last step. 5 to 12 seconds is good.
 - Each thing has steps of its own, so they do not have to happen at the same seconds. One thing can have 1,000, and each eighth of a turn needs one, or each 15 degrees for what turns around something else than its middle.
-- Effects such as smoke and fire move by themselves. What is copied with `scat` cannot move.
+- Effects such as smoke and fire move by themselves. What is copied with `scat` or is inside `parts` cannot move.
 
 Tell the user to press **Animate** in the app to see it, and then **Make video**. In the same window, **Contact sheet** gives 12 small pictures of it in one. If they send you that
 picture, look at it from left to right and line by line, with the second on each, and correct what is wrong. If you can run the app yourself, this makes it:

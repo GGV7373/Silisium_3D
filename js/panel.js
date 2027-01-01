@@ -170,7 +170,7 @@ function scatterUI(F, n) {
     n,
     (A, name, on) => {
       if (n.some(isScat)) return say("These are copies already. Select what they are copied from instead.");
-      if (n.length > MAX_KIT) return say("That is too much to copy. The limit is " + MAX_KIT + " shapes.");
+      if (allIn(n).length > MAX_KIT) return say("That is too much to copy. The limit is " + MAX_KIT + " shapes.");
       const ground = on && solidOn(on);
       if (on && !ground.length) return say("Choose something solid, not an effect.");
       if (!canAdd(1)) return;
@@ -367,7 +367,7 @@ function mirrorUI(F, n) {
       textContent: text,
       onclick() {
         if (!canAdd(n.length)) return;
-        if (n.some((o) => o.type == "land" || isScat(o))) return say("Terrain and scattered copies cannot be mirrored.");
+        if (n.some((o) => o.type == "land" || isCopy(o))) return say("Terrain, parts and scattered copies cannot be mirrored.");
         const [k, at] = f();
         addCopies([mirrored(n, k, at)]);
         say("The mirror image is added and selected.");
@@ -755,57 +755,60 @@ function groupUI(F, n) {
       o.s = o.s.map((q) => q * f);
     }
   });
-  slider(F, "Height", 0.2, 12, 0.05, () => size(1), (v) => {
-    const low = B()[0][1],
-      tall = size(1),
-      h = n.map((o) => {
-        const q = bnd(o);
-        return q[1][1] - q[0][1];
-      }),
-      m = Math.max(...h),
-      T = n.filter((o, i) => h[i] > m - 1e-3 && !o.rx && !o.rz),
-      d = Math.max(v - tall, 0.05 - m);
-    if (!T.length || n.some((o) => o.mesh) || m < tall * 0.4) {
-      const f = v / tall;
-      for (const o of n) {
-        o.p[1] = low + (o.p[1] - low) * f;
-        o.s[1] *= f;
+  // parts keep their proportions
+  if (!n.some(isPart)) {
+    slider(F, "Height", 0.2, 12, 0.05, () => size(1), (v) => {
+      const low = B()[0][1],
+        tall = size(1),
+        h = n.map((o) => {
+          const q = bnd(o);
+          return q[1][1] - q[0][1];
+        }),
+        m = Math.max(...h),
+        T = n.filter((o, i) => h[i] > m - 1e-3 && !o.rx && !o.rz),
+        d = Math.max(v - tall, 0.05 - m);
+      if (!T.length || n.some((o) => o.mesh) || m < tall * 0.4) {
+        const f = v / tall;
+        for (const o of n) {
+          o.p[1] = low + (o.p[1] - low) * f;
+          o.s[1] *= f;
+        }
+        return;
       }
-      return;
-    }
-    const top = T[0].p[1];
-    for (const o of n) {
-      if (T.includes(o)) {
-        o.s[1] += d / 2;
-        o.p[1] += d / 2;
-      } else if (o.p[1] > top) o.p[1] += d;
-    }
-  });
-  const wid = (l, i) =>
-    slider(F, l, 0.1, 12, 0.05, () => size(i), (v) => {
-      const c = mid(i),
-        f = v / size(i);
+      const top = T[0].p[1];
       for (const o of n) {
-        o.p[i] = c + (o.p[i] - c) * f;
-        const q = o.ry % 180 && !(o.ry % 90) ? 2 - i : i;
-        o.s[q] = Math.max(0.01, o.s[q] * f);
+        if (T.includes(o)) {
+          o.s[1] += d / 2;
+          o.p[1] += d / 2;
+        } else if (o.p[1] > top) o.p[1] += d;
       }
     });
-  if (n.every((o) => o.type != "cyl" && o.type != "cone") || PARTS[n[0].gn]?.wide) {
-    wid("Width", 0);
-    wid("Length", 2);
-  } else
-    slider(F, "Width", 0.1, 12, 0.05, () => size(0), (v) => {
-      const x = mid(0),
-        z = mid(2),
-        f = v / size(0);
-      for (const o of n) {
-        o.p[0] = x + (o.p[0] - x) * f;
-        o.p[2] = z + (o.p[2] - z) * f;
-        o.s[0] *= f;
-        o.s[2] *= f;
-      }
-    });
+    const wid = (l, i) =>
+      slider(F, l, 0.1, 12, 0.05, () => size(i), (v) => {
+        const c = mid(i),
+          f = v / size(i);
+        for (const o of n) {
+          o.p[i] = c + (o.p[i] - c) * f;
+          const q = o.ry % 180 && !(o.ry % 90) ? 2 - i : i;
+          o.s[q] = Math.max(0.01, o.s[q] * f);
+        }
+      });
+    if (n.every((o) => o.type != "cyl" && o.type != "cone") || PARTS[n[0].gn]?.wide) {
+      wid("Width", 0);
+      wid("Length", 2);
+    } else
+      slider(F, "Width", 0.1, 12, 0.05, () => size(0), (v) => {
+        const x = mid(0),
+          z = mid(2),
+          f = v / size(0);
+        for (const o of n) {
+          o.p[0] = x + (o.p[0] - x) * f;
+          o.p[2] = z + (o.p[2] - z) * f;
+          o.s[0] *= f;
+          o.s[2] *= f;
+        }
+      });
+  }
   F.append(h2("Angle"));
   aimUI(F, n);
   // each one turns the whole group from where it is now
@@ -1085,7 +1088,49 @@ function logoUI(T, a) {
 }
 // the materials of shape o, which are those of what is copied for a scatter
 // those of its own faces are not among them, so they stay when the rest of the shape changes
-const matsOf = (o) => (isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
+const matsOf = (o) => (isPart(o) ? [] : isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
+// a part of its own, see OWN in scatter.js
+const PART_LOOK = "A part has the surface it was made with. Press Make separate shapes under Shape to change this one.";
+function partUI(F, o, N) {
+  const { n, h, of } = OWN[o.part],
+    lo = () => bnd(o)[0][1];
+  F.append(h2(n), el("p", { textContent: "A part that is stored once, however many there are of it. It counts as one shape." }), h2("Position"));
+  slider(F, "Sideways", -12, 12, 0.05, () => o.p[0], (v) => (o.p[0] = v));
+  slider(F, "Bottom", -2, 10, 0.05, lo, (v) => (o.p[1] += v - lo()));
+  slider(F, "Depth", -8, 20, 0.05, () => o.p[2], (v) => (o.p[2] = v));
+  onTop(F, N);
+  slider(F, "Size", 0.1, 4, 0.05, () => partSize(o), (v) => {
+    const b = lo();
+    o.s = h.map((q) => q * cl(v, 0.01, 100));
+    o.p[1] += b - lo();
+  });
+  F.append(h2("Angle"));
+  aimUI(F, N);
+  for (const [l, k] of [["Turn (Y)", "ry"], ["Tilt (X)", "rx"], ["Roll (Z)", "rz"]]) prop(F, l, [o], k, [-180, 180, 1], [-360, 360]);
+  toolsUI(F, N);
+  F.append(
+    el("button", {
+      textContent: "Make separate shapes",
+      onclick() {
+        if (busy || !hasRoom(of.length - 1)) return;
+        const g = o.g || newG(),
+          a = partShapes(o),
+          ways = Object.entries(o.at || {}).map(([s, q]) => [s, partShapes({ ...o, ...q })]);
+        a.forEach((q, i) => {
+          q.id = nid++;
+          // people stay groups of their own, or nobody knows whose arm it is
+          if (!q.limb && !q.worn && (of.length > 1 || o.g)) Object.assign(q, { g, gn: o.gn || n });
+          if (ways.length) q.at = Object.fromEntries(ways.map(([s, b]) => [s, stance(b[i])]));
+        });
+        S.o = S.o.flatMap((t) => (t == o ? a : t));
+        unpick();
+        sel = a[0].id;
+        settle();
+        say("Now it is ordinary shapes. The others are as before.");
+      },
+    }),
+  );
+}
 // one shape
 function shapeUI(F, o, N) {
   if (edited()) return editUI(F, o);
@@ -1115,6 +1160,7 @@ function shapeUI(F, o, N) {
   if (o.type == "scat") return scatUI(F, o);
   if (o.type == "rope") return ropeUI(F, o);
   hungUI(F, N);
+  if (o.type == "part") return partUI(F, o, N);
   if (o.type == "land") landUI(F, o);
   if (o.type == "melt") meltUI(F, o);
   if (o.type == "turn") turnUI(F, o);
@@ -1271,7 +1317,7 @@ function panel() {
       }),
     );
   if (N.length > 1 && N.every((q) => q.type == "fx")) keepUI(F, N);
-  const solid = N.find((q) => q.type != "fx"),
+  const solid = N.find((q) => q.type != "fx" && !isPart(q)),
     // a setting that is only there when it is on
     flag = (k, v) => {
       for (const q of N)
@@ -1282,9 +1328,9 @@ function panel() {
   paintUI($("fp"), N);
   if (o) {
     if (N.length == 1) shapeUI(F, o, N);
-    if (!solid) T.append(el("p", { textContent: "Effects have their own colors in the Shape tab." }));
+    if (!solid) T.append(el("p", { textContent: N.some(isPart) ? PART_LOOK : "Effects have their own colors in the Shape tab." }));
     else if (!faceSurfaceUI(T, o)) materialUI(T, [...matsOf(solid), ...N.flatMap(matsOf)], N.some((q) => q.mesh && MESH[q.mesh].pic));
-    if ((solid || N.length > 1) && !N.some(isScat)) {
+    if ((solid || N.length > 1) && !N.some(isCopy)) {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
       lightUI(L, N);
@@ -1297,10 +1343,10 @@ function panel() {
         });
     }
     if (solid) {
-      if (!N.some(isScat)) check(T, "No haze on this shape", () => !!solid.clear, (v) => flag("clear", v));
+      if (!N.some(isCopy)) check(T, "No haze on this shape", () => !!solid.clear, (v) => flag("clear", v));
       pickShape(T, "Copy surface from", N, (B, name, a) => {
-        const from = a.find((q) => q.type != "fx");
-        if (!from) return say("Effects have no surface to copy.");
+        const from = a.find((q) => q.type != "fx" && !isPart(q));
+        if (!from) return say("There is no surface to copy there.");
         wear(matsOf(from)[0] || from.mat);
         say("Surface copied from " + name + ".");
       });
@@ -1435,7 +1481,7 @@ function select(i, add) {
   if (!shown && !busy) say0();
 }
 // all of them
-const allMats = (o) => (isScat(o) ? o.scat.of : [o]).filter((q) => q.type != "fx").flatMap((q) => [q.mat, ...(q.mats || [])]);
+const allMats = (o) => (isCopy(o) ? insideOf(o) : [o]).filter((q) => q.type != "fx").flatMap((q) => [q.mat, ...(q.mats || [])]);
 const ball = (mat) => [O("sphere", [0, 1, 0], [1, 1, 1], mat)];
 // small ray-traced picture for the material, world and scene buttons
 function thumb(W, H, w, o, c) {
@@ -1448,10 +1494,11 @@ function wear(M) {
   if (!cur()) return say("Select a shape first.");
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
+  if (selO().every(isPart)) return say(PART_LOOK);
   if (chosenFaces()) return ownSurface(M);
   // a logo stays when the cloth under it changes
   for (const q of selO())
-    for (const t of isScat(q) ? q.scat.of : [q]) t.mat = { ...(t.mat.logo && { logo: t.mat.logo }), ...copy(M) };
+    for (const t of isScat(q) ? q.scat.of : isPart(q) ? [] : [q]) t.mat = { ...(t.mat.logo && { logo: t.mat.logo }), ...copy(M) };
   panel();
   change();
 }

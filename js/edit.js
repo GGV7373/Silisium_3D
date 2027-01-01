@@ -9,7 +9,7 @@
 let edit = null;
 const ELEMENTS = ["Points", "Edges", "Faces"],
   SAME3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const canEdit = (o) => FULL && !!o && o.type != "fx" && !isRope(o) && !isScat(o) && !o.limb && !o.worn;
+const canEdit = (o) => FULL && !!o && o.type != "fx" && !isRope(o) && !isCopy(o) && !o.limb && !o.worn;
 // The shape that is being changed, or null. Also finds out if it has changed since the last time, such as by Undo
 function edited() {
   if (!edit) return null;
@@ -44,7 +44,7 @@ function setEdit(on = !edit) {
     const o = cur();
     if (timeOn) return say("Press Animate to close the timeline first.");
     if (selO().length > 1) return say("Select one shape first. In a group, press a piece under Parts.");
-    if (!canEdit(o)) return say("Select a shape first. Effects, people, clothes and scattered copies cannot be edited.");
+    if (!canEdit(o)) return say("Select a shape first. Effects, people, clothes, parts and scattered copies cannot be edited.");
     if (brush) setBrush();
     edit = { id: o.id, scene: S.id, kind: 0, on: new Set(), pts: new Int32Array(0), through: false, marks: new Map() };
     try {

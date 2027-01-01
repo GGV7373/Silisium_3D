@@ -166,28 +166,32 @@ function tellLight(v, o) {
 }
 // is there something to draw? The model of a shape can be gone
 const drawn = (o) => o.type != "mesh" || !!MESH[o.mesh],
-  shines = (o) => (o.type == "fx" || o.light > 0) && drawn(o);
+  shines = (o) => (o.type == "fx" || (o.light > 0 && !isPart(o))) && drawn(o);
 // Everything there is to draw in scene S. `final` is for finished pictures: lamps can be invisible there, but still shine
 function comp(S, final) {
   const w = S.w,
     all = S.all || S.o, // `o` can be without what is hidden, but copies stand as in the render
     things = [],
-    solids = (a) => smoothPeople(a).filter((o) => o.type != "fx" && !isScat(o) && drawn(o)).flatMap(surfacesOf),
+    solids = (a) => smoothPeople(a).filter((o) => o.type != "fx" && !isCopy(o) && drawn(o)).flatMap(surfacesOf),
     shapes = [solids(S.o)],
     more = [S.o.filter(shines)],
     sets = [],
     at = [];
-  for (const o of S.o) {
-    const L = isScat(o) && spread(o, all);
-    if (!L?.n) continue;
-    const a = o.scat.of.filter(shines),
+  // `ids` has the shape that each of the copies is, if they are not all the same one
+  const copies = (L, of, id, ids) => {
+    const a = of.filter(shines),
       // effects and lamps shine in the first of the copies only, see SHINING in comp.rs
       n = a.length ? Math.min(L.n, 100) * CN : 0;
-    sets.push({ id: o.id, n: L.n, at: L.at, tree: L.tree });
-    shapes.push(solids(o.scat.of));
+    sets.push({ id, ids, n: L.n, at: L.at, tree: L.tree });
+    shapes.push(solids(of));
     more.push(a);
     at.push(L.at.subarray(0, n));
+  };
+  for (const o of S.o) {
+    const L = isScat(o) && spread(o, all);
+    if (L?.n) copies(L, o.scat.of, o.id);
   }
+  for (const a of Object.values(Object.groupBy(S.o.filter(isPart), (o) => o.part))) copies(layParts(a), OWN[a[0].part].of, a[0].id, a.map((o) => o.id));
   const spots = new F64(at.reduce((n, a) => n + a.length, 0));
   at.reduce((n, a) => (spots.set(a, n), n + a.length), 0);
   const v = [],
@@ -209,6 +213,7 @@ function comp(S, final) {
     [k, from, [lr, lg, lb, ...hidden], fx] = askRust("comp", [F64, Int32Array, F64, F64], [JSON.stringify(told), v, spots]);
   // the shapes that Rust kept, one list for the scene and one for each scatter
   let i = 0;
+  const nth = {}; // how many copies of each effect there have been
   const kept = shapes.map((a) => Array.from({ length: from[i++] }, () => a[from[i++]])),
     K = sceneFromRust(k, kept, things);
   K.fl = w.floor;
@@ -216,8 +221,10 @@ function comp(S, final) {
   K.sets = K.sets.map(({ kit }, k) => ({ ...sets[k], kit })).filter((q) => q.kit.o.length);
   K.fx = Array.from({ length: fx.length / 17 }, (_, k) => {
     const [list, j, ...q] = fx.subarray(k * 17, k * 17 + 17),
-      o = more[list][j];
-    return fxOf({ id: list ? sets[list - 1].id : o.id, fx: o.fx, p: q.slice(0, 3), s: q.slice(3, 6), R: q.slice(6) }, [lr, lg, lb], K.lamps);
+      o = more[list][j],
+      { id, ids } = list ? sets[list - 1] : o,
+      c = (nth[[list, j]] = (nth[[list, j]] ?? -1) + 1);
+    return fxOf({ id: ids ? ids[c] : id, fx: o.fx, p: q.slice(0, 3), s: q.slice(3, 6), R: q.slice(6) }, [lr, lg, lb], K.lamps);
   }).flat();
   return K;
 }

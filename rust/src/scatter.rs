@@ -133,18 +133,22 @@ pub fn place(q: &Asked, ground: Option<&World>, rest: Option<&World>) -> Placed 
         copy[4..].copy_from_slice(&rot);
         at.push(copy);
     }
-    let middle = [0, 1, 2].map(|k| (q.lo[k] + q.hi[k]) / 2.0);
+    let tree = (!at.is_empty()).then(|| around(&at, q.lo, q.hi));
+    Placed { n, at, spots, tree }
+}
+/// The tree over copies of something in the box from `lo` to `hi`
+pub fn around(at: &[[f64; 13]], lo: V3, hi: V3) -> Tree {
+    let middle = [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0);
     let boxes: Vec<Around> = at
         .iter()
         .map(|a| {
             let (f, r) = (a[3], &a[4..]);
             let p = [0, 1, 2]
                 .map(|k| a[k] + f * (r[k * 3] * middle[0] + r[k * 3 + 1] * middle[1] + r[k * 3 + 2] * middle[2]));
-            Around::turned(p, [0, 1, 2].map(|k| (q.hi[k] - middle[k]) * f), r)
+            Around::turned(p, [0, 1, 2].map(|k| (hi[k] - middle[k]) * f), r)
         })
         .collect();
-    let tree = (!at.is_empty()).then(|| tree(&boxes));
-    Placed { n, at, spots, tree }
+    tree(&boxes)
 }
 
 #[cfg(test)]
@@ -168,5 +172,14 @@ mod tests {
         }
         let half = ask(&(0..MASK_N * MASK_N).map(|i| if i % MASK_N < MASK_N / 2 { 255 } else { 0 }).collect::<Vec<_>>());
         assert!(half.len() > 15 && half.len() < 45 && half.iter().all(|s| all.contains(s)));
+    }
+    #[test]
+    fn the_tree_has_room_for_copies_that_are_turned() {
+        let mut copy = [1.0, 2.0, 3.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        copy[4..].copy_from_slice(&rot_of(90.0, 0.0, 0.0));
+        let t = around(&[copy], [-3.0, -1.0, -0.5], [3.0, 1.0, 0.5]);
+        for (v, want) in t.bb.iter().zip([0.0, 0.0, -3.0, 2.0, 4.0, 9.0]) {
+            assert!((v - want).abs() < 2e-3, "{:?}", t.bb);
+        }
     }
 }

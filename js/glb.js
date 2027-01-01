@@ -190,9 +190,9 @@ async function plainPicture(src) {
 // The shapes n as they are drawn, each with all the places it has: { o, at }. A scatter has many
 function standing(n) {
   return smoothPeople(n.filter((o) => o.type != "fx")).flatMap((o) => {
-    if (!isScat(o)) return [{ o, at: [placeOf(o)] }];
-    const L = spread(o);
-    return smoothPeople(o.scat.of.filter((q) => q.type != "fx")).map((q) => ({ o: q, at: Array.from({ length: L.n }, (_, i) => placeOf(copyAt(L, i, q))) }));
+    if (!isCopy(o)) return [{ o, at: [placeOf(o)] }];
+    const L = isPart(o) ? { n: 1, at: partPlace(o) } : spread(o);
+    return smoothPeople(insideOf(o).filter((q) => q.type != "fx")).map((q) => ({ o: q, at: Array.from({ length: L.n }, (_, i) => placeOf(copyAt(L, i, q))) }));
   });
 }
 // The same once for each of its surfaces. Rust finds the faces by the number m. A bent model has no faces, so its parts
@@ -204,7 +204,7 @@ const surfacesApart = (q) => {
 };
 // The shapes n as the bytes of a file, where `kind` is "glb" or "obj"
 async function modelFile(name, n, kind) {
-  if (n.some((o) => o.limb) && !hasBody()) await loadBody();
+  if (allIn(n).some((o) => o.limb) && !hasBody()) await loadBody();
   const all = standing(n).filter(({ at }) => at.length),
     many = all.reduce((s, { o, at }) => s + trisIn(o) * at.length, 0),
     R = newRust(),

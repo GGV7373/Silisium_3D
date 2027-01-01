@@ -274,7 +274,7 @@ impl<'a> Tracer<'a> {
         if let Some(h) = self.strike(&k.solids, o, d, far) {
             let q = &k.solids.o[h.i];
             far = h.t;
-            what = What::Shape(At { o: q, s: q.s, r: q.r, l: h.l, q: h.q, uv: h.uv, on: h.on });
+            what = What::Shape(At { o: q, s: q.s, r: q.r, l: h.l, q: h.q, uv: h.uv, on: h.on, copy: 0 });
         }
         // among(): the ray is moved to where the shapes that are copied stand
         for set in &k.sets {
@@ -290,7 +290,7 @@ impl<'a> Tracer<'a> {
                 let q = &set.kit.o[h.i];
                 let c = |a: usize, b: usize| r[a] * q.r[b] + r[a + 1] * q.r[b + 3] + r[a + 2] * q.r[b + 6];
                 let r = [c(0, 0), c(0, 1), c(0, 2), c(3, 0), c(3, 1), c(3, 2), c(6, 0), c(6, 1), c(6, 2)];
-                what = What::Shape(At { o: q, s: scale(q.s, f), r, l: h.l, q: h.q, uv: h.uv, on: h.on });
+                what = What::Shape(At { o: q, s: scale(q.s, f), r, l: h.l, q: h.q, uv: h.uv, on: h.on, copy: i });
             }
             self.near_c = near;
         }
@@ -302,22 +302,23 @@ impl<'a> Tracer<'a> {
         (far, what, n)
     }
     /// What a ray hits, for the page: how far away, the place of the shape in its list (-1 is nothing
-    /// and -2 the floor), the scatter it is a copy in or -1, which way it faces, and x and z on the shape
-    pub fn find(&mut self, o: V3, d: V3) -> [f64; 11] {
+    /// and -2 the floor), the scatter it is a copy in or -1, which way it faces, x and z on the shape,
+    /// the place for paint, and which of the copies it is
+    pub fn find(&mut self, o: V3, d: V3) -> [f64; 12] {
         let (t, what, n) = self.hit(o, d);
-        let (i, set, l, on) = match what {
-            What::Sky => (-1.0, -1.0, [0.0; 3], [0.0; 3]),
-            What::Floor => (-2.0, -1.0, [0.0; 3], [0.0; 3]),
+        let (i, set, l, on, copy) = match what {
+            What::Sky => (-1.0, -1.0, [0.0; 3], [0.0; 3], 0),
+            What::Floor => (-2.0, -1.0, [0.0; 3], [0.0; 3], 0),
             What::Shape(a) => {
                 let k = &self.w.scene;
                 let place = |s: &Solids| s.o.iter().position(|q| std::ptr::eq(q, a.o));
                 let own = place(&k.solids).map(|i| (i, -1.0));
                 let copy = || k.sets.iter().enumerate().find_map(|(n, s)| Some((place(&s.kit)?, n as f64)));
                 let (i, set) = own.or_else(copy).expect("the shape is in the scene");
-                (i as f64, set, a.l, a.on)
+                (i as f64, set, a.l, a.on, a.copy)
             }
         };
-        [t, i, set, n[0], n[1], n[2], l[0], l[2], on[0], on[1], on[2]]
+        [t, i, set, n[0], n[1], n[2], l[0], l[2], on[0], on[1], on[2], copy as f64]
     }
     // how much light gets past the shapes in k
     fn veil(&mut self, k: &Solids, o: V3, d: V3, far: f64, lamp: bool) -> f64 {

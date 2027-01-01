@@ -205,7 +205,7 @@ function takeOff(a, hips) {
 }
 // for a model that somebody could wear
 function wearUI(F, n) {
-  if (!FULL || !hasBody() || n.some((o) => o.limb || o.worn || o.type == "fx" || isScat(o) || o.land)) return;
+  if (!FULL || !hasBody() || n.some((o) => o.limb || o.worn || o.type == "fx" || isCopy(o) || o.land)) return;
   const who = wearers();
   if (!who.length) return;
   if (!who.some((o) => o.id == wearer)) wearer = who.at(-1).id;
@@ -223,7 +223,7 @@ async function addWorn(hips, add) {
   const there = new Set(S.o),
     scene = S.id;
   await add();
-  const n = S.o.filter((o) => !there.has(o) && o.type != "fx" && !isScat(o));
+  const n = S.o.filter((o) => !there.has(o) && o.type != "fx" && !isCopy(o));
   // something else may have been opened, or it was not a model
   if (S.id != scene || !n.length || !S.o.includes(hips)) return;
   putOn(n, hips);

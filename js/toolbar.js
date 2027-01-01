@@ -269,7 +269,7 @@ function aloneText(name, o) {
   const all = S.o;
   try {
     S.o = o; // usedMesh() looks there
-    return JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh(), paint: usedPaint() });
+    return JSON.stringify({ silisium: 1, S: { name, o }, mesh: usedMesh(), paint: usedPaint(), own: usedOwn() });
   } finally {
     S.o = all;
   }
@@ -308,9 +308,9 @@ async function keepModel(name, N) {
   return true;
 }
 // the scene in a file that was saved in the program
-function readSaved({ S, mesh, paint }) {
+function readSaved({ S, mesh, paint, own }) {
   const q = copy(S); // it gets new names for its models
-  meshes(mesh, q, paint);
+  meshes(mesh, q, paint, own);
   return clean(q);
 }
 async function addModel(name) {

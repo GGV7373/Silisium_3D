@@ -20,7 +20,7 @@ async function start() {
     lost = true;
   }
   try {
-    if (s) meshes(s.mesh, s.S, s.paint);
+    if (s) meshes(s.mesh, s.S, s.paint, s.own);
     load(s?.S?.o ? clean(newFilm(s.S, s.OUT?.leg)) : DEMO["Chrome Ball"]());
   } catch {
     load(DEMO["Chrome Ball"]());

@@ -278,7 +278,7 @@ pages opened from a folder.
 | `land.js`       | Terrain: the names and colors of the kinds, and painting on top of them. `land.rs` makes the shape |
 | `melt.js`       | Shapes that flow over in each other                                  |
 | `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
-| `scatter.js`    | Many copies as one object. `scatter.rs` finds where they stand |
+| `scatter.js`    | Many copies as one object, and parts that are stored once. `scatter.rs` finds where they stand |
 | `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
 | `edit.js`       | Selecting and moving points, edges and faces of one shape            |
 | `cut.js`        | Cutting shapes with each other, faces with shared points, and models with fewer triangles |
@@ -399,6 +399,16 @@ stand, always the same for the same settings and surroundings, and keeps the las
 
 `comp({ w, o, all })` needs `all`, every shape in the scene, when `o` leaves some out. Otherwise the
 copies would move when something is hidden.
+
+### Parts
+
+A shape of type `part` only has the name of its part, in `part`, and its place. The shapes it is made of are in `OWN`, once
+for all copies. `layParts()` finds the places of all with the same part, and from there they are one entry in
+`K.sets`, as a scatter. There `ids` has the shape that each copy belongs to, so `findHit()` can tell which one was hit.
+
+What is in `OWN` never changes, so undo only needs the name. `partShapes()` gives ordinary shapes for one copy, for what
+cannot use a part: a GLB file, a scatter, or **Make separate shapes**. A copy cannot have copies in it, so a part
+inside another is made into ordinary shapes by `easy()`. For lists of everything in a scene, use `allIn(S.o)`, which has what is inside parts and scatters too.
 
 ### Simpler models and normal maps
 
@@ -617,6 +627,7 @@ layer that new shapes go in.
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation), `n` (hills, 0.5 to 12), `k` (a key in `LANDS`), `r` (roughness, 0 to 1) and `h` (what is painted, in base64) |
 | `scat`           | For scatter: `num`, `size`, `vary` (0 to 1), `v` (pattern), `lean`, `on` (the `id` of each shape they stand on, or empty for the floor), `of` (the shapes to copy, with 0, 0, 0 in the middle of their underside) and `mask` (painted, in base64). On the floor, `p` and `s` are the area |
+| `part`           | For parts: the name of one in the `own` list beside `S`, where each has `n` (what it is called), `of` (its shapes, with 0, 0, 0 in the middle) and `h` (half its size). `s` is `h` times how large this copy is |
 | `rope`           | For ropes: see the top of `rope.js`. `a` and `b` are the ends, such as `{ "on": 3, "at": [0, 1, 0] }` for the top of the shape with `id` 3. Without `line` it finds out how to hang |
 | `hung`           | What hangs from a rope: `b` is a number that is the same for all its shapes, and `w` its weight in kg |
 | `melt`           | For melted shapes: `of` (the shapes, around the middle), `b` (half the size of the box they fill), `soft` (0 to 1), `fine` (16 to 96) and `own` (small shapes get narrower joints, off in older scenes) |

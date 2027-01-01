@@ -177,7 +177,7 @@ const canvasOf = (o) => (o?.limb && !o.worn ? limbsOf(o).find((q) => q.who) : o)
 // how large 1 is in the numbers of the paint, along each axis
 const paintSize = (o) => (o.limb && !o.worn ? Array(3).fill((formOf(o.who).u * o.s[1]) / formOf(o.who).at.hips.s[1]) : o.worn?.s || o.s);
 function paintHit(e, v) {
-  const r = aimRay(e, v, canPick().filter((o) => o.type != "fx" && !isScat(o)));
+  const r = aimRay(e, v, canPick().filter((o) => o.type != "fx" && !isCopy(o)));
   if (!findHit(...r) || hI < 0) return null;
   const hit = S.o.find((o) => o.id == hO.id),
     o = canvasOf(hit);
@@ -228,7 +228,7 @@ function paintDab() {
   // the other pieces of a group that the brush reaches
   if (h.o.g && !h.o.limb && !h.o.worn)
     for (const o of S.o)
-      if (o != h.o && o.g == h.o.g && !o.limb && !o.worn && o.type != "fx" && !isScat(o) && pickable(o)) {
+      if (o != h.o && o.g == h.o.g && !o.limb && !o.worn && o.type != "fx" && !isCopy(o) && pickable(o)) {
         const p = turn3(flip3(rotOf(o)), sub3(h.p, o.p));
         if (p.every((v, i) => Math.abs(v) < o.s[i] * 1.5 + PB.size)) blot(o, p.map((v, i) => v / o.s[i]));
       }
@@ -322,7 +322,7 @@ function paintUI(T, n) {
   slider(D, "Brush size", 0.02, 1.5, 0.01, () => PB.size, (v) => (PB.size = cl(v, 0.01, 20)));
   slider(D, "Strength", 0.05, 1, 0.05, () => PB.force, (v) => (PB.force = cl(v, 0.05, 1)));
   slider(D, "Soft edge", 0, 1, 0.05, () => PB.soft, (v) => (PB.soft = cl(v, 0, 1)));
-  const solid = n.filter((o) => o.type != "fx" && !isScat(o));
+  const solid = n.filter((o) => o.type != "fx" && !isCopy(o));
   if (solid.some((o) => o.paint))
     D.append(
       el("button", {

@@ -164,7 +164,7 @@ function sceneToRust(K, slot) {
   RS.scene(slot);
 }
 // The opposite: K from the numbers that Scene::write() in scene.rs gives. `kept` has the shapes in it, one list for the
-// scene and one for each scatter, and `things` the models, pictures and paints. The names of patterns and the like are
+// scene and one for each scatter or part, and `things` the models, pictures and paints. The names of patterns and the like are
 // those of the shapes, so one that Rust does not know is found in sceneToRust()
 function sceneFromRust(v, kept, things) {
   let at = 0;
@@ -324,12 +324,12 @@ const downIn = (K, p) =>
 const findHit = (...ray) =>
   onPage(() => {
     const at = RS.find(sceneOf(K), K.fl != "none", ...ray),
-      a = new Float64Array(RS.memory.buffer, at, 11),
+      a = new Float64Array(RS.memory.buffer, at, 12),
       Q = K.sets[a[2]];
     [hT, hI, , hx, hy, hz, lx, lz] = a;
-    hP = Array.from(a.subarray(8));
+    hP = Array.from(a.subarray(8, 11));
     if (Q) {
-      hO = { ...Q.kit.o[hI], id: Q.id, copy: true };
+      hO = { ...Q.kit.o[hI], id: Q.ids ? Q.ids[a[11]] : Q.id, copy: true };
       hI = K.o.length;
     } else if (hI >= 0) hO = K.o[hI];
     return hI != -1;

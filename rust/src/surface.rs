@@ -19,6 +19,8 @@ pub struct At<'a> {
     pub uv: [f64; 2],
     /// the place for paint: l, or where it was before the body moved
     pub on: V3,
+    /// which of the copies it is, if it is one
+    pub copy: usize,
 }
 impl At<'_> {
     // round shapes, where patterns go around

@@ -530,7 +530,7 @@ const fxObj = (k) =>
     fx: fx0(k),
   });
 const nameOf = (o) =>
-  o.type == "fx" ? FX[o.fx.k].n : o.scat ? "Scattered " + kitName(o.scat.of).toLowerCase() : TY[o.type];
+  o.type == "fx" ? FX[o.fx.k].n : isPart(o) ? OWN[o.part].n : o.scat ? "Scattered " + kitName(o.scat.of).toLowerCase() : TY[o.type];
 // what is copied by a scatter
 const kitName = (a) => (a.length > 1 && a[0].gn) || a[0].n || nameOf(a[0]);
 // numbers per particle: x, y, z, radius, red, green, blue, strength, kind

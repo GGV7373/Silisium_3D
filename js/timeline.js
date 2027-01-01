@@ -119,7 +119,7 @@ function recordHues(old) {
   const now = (o) => JSON.stringify(hueOf(o));
   for (const o of S.o) {
     const q = old.get(o.id);
-    if (q && o.type != "fx" && !isScat(o) && (recording || hasHue(o)) && now(o) != now(q)) putKey(o, "hue", hueOf(o), hueOf(q));
+    if (q && o.type != "fx" && !isCopy(o) && (recording || hasHue(o)) && now(o) != now(q)) putKey(o, "hue", hueOf(o), hueOf(q));
   }
 }
 // Keeps the shapes that were changed since the last undo step at this second, see commit()

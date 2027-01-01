@@ -170,16 +170,19 @@ async function saveWeb() {
   commit();
   const old = S.o,
     size = (o) => MESH[o.mesh].n;
-  if (!S.o.flatMap((o) => (o.scat ? [o, ...o.scat.of] : o)).some((o) => o.type == "mesh" && size(o) > WEB_TRI))
+  if (!allIn(S.o).some((o) => o.type == "mesh" && size(o) > WEB_TRI))
     return say("The website can open this scene as it is, so press Save scene.");
   say("Making the models smaller. This can take some minutes …");
   await new Promise((r) => setTimeout(r, 30));
   if (busy || S.o != old) return say("The scene changed, so no copy was made.");
-  const made = [];
+  const made = [],
+    parts = { ...OWN };
   let text;
   try {
     S.o = copy(old);
-    for (const o of S.o.flatMap((o) => (o.scat ? [o, ...o.scat.of] : o)))
+    // a part never changes, so these are others with the same names
+    for (const k in OWN) OWN[k] = copy(OWN[k]);
+    for (const o of new Set(allIn(S.o)))
       if (o.type == "mesh" && size(o) > WEB_TRI) {
         simplify([o], WEB_TRI / size(o), true);
         made.push(o.mesh);
@@ -190,6 +193,7 @@ async function saveWeb() {
     return say("No copy was made. " + (e.message || e));
   } finally {
     S.o = old;
+    Object.assign(OWN, parts);
     for (const id of made) delete MESH[id];
   }
   await saveAs(fn() + "-website.silisium.json", text);

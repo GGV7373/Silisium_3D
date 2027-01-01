@@ -29,7 +29,7 @@ async function saveVideo(b) {
   // in the program nothing is saved if the user cancels
   if (b == keptPic && (p || !APP)) forgetFilm();
 }
-const sceneText = () => JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh(), paint: usedPaint() });
+const sceneText = () => JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh(), paint: usedPaint(), own: usedOwn() });
 $("savejson").onclick = () => save(fn() + ".json", sceneText());
 const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),
   hx6 = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -188,9 +188,10 @@ const usable = (o) =>
   (o.type != "mesh" || MESH[o.mesh]) &&
   (o.type != "fx" || Object.hasOwn(FX, o.fx?.k)) &&
   (o.type != "scat" || partsIn(o.scat).some(usable)) &&
+  (o.type != "part" || Object.hasOwn(OWN, o.part)) &&
   (o.type != "melt" || partsIn(o.melt).some((q) => usable(q) && MELTS.includes(q.type)));
-// the shapes inside a scatter or a melted shape, which cannot have such shapes inside again
-const partsIn = (t) => (Array.isArray(t?.of) ? t.of : []).filter((q) => q?.type != "scat");
+// the shapes inside a scatter, a part or a melted shape, which cannot have such shapes inside again
+const partsIn = (t) => (Array.isArray(t?.of) ? t.of : []).filter((q) => q?.type != "scat" && q?.type != "part");
 function cleanShapes(a, most) {
   const n = a.slice(0, most).filter(usable),
     ids = new Map(n.map((o, i) => [o.id, i + 1])),
@@ -212,6 +213,7 @@ const cleanScat = (t) => ({
   of: cleanShapes(partsIn(t), MAX_KIT).map((q) => ({ ...q, id: 0 })),
   ...(goodText(t.mask, MASK_N ** 2) ? { mask: t.mask } : {}),
 });
+const cleanPart = (of) => cleanShapes(partsIn({ of }), MAX_KIT).map((q) => ({ ...q, id: 0 }));
 const cleanMelt = (t) => ({
   of: cleanShapes(partsIn(t).filter((q) => MELTS.includes(q?.type)), MAX_MELT).map((q) => ({ ...q, id: 0 })),
   b: v3(t.b, 0.01, 200, 1),
@@ -247,6 +249,7 @@ function cleanShape(o, i) {
       : {}),
     ...(o.type == "tube" || o.type == "rbox" ? { edge: num(o.edge, 0.02, 1, EDGE_W) } : {}),
     ...(o.type == "scat" ? { scat: cleanScat(o.scat) } : {}),
+    ...(o.type == "part" ? { part: o.part } : {}),
     ...(o.type == "melt" ? { melt: cleanMelt(o.melt) } : {}),
     ...(o.type == "turn" ? { turn: cleanTurn(o.turn) } : {}),
     ...(o.type == "rope" ? { rope: cleanRope(o.rope) } : cleanHung(o.hung)),
@@ -261,7 +264,7 @@ function cleanShape(o, i) {
     ...(o.clear === true ? { clear: true } : {}),
     ...(o.unseen === true ? { unseen: true } : {}),
     p: v3(o.p, -200, 200, 0),
-    s: v3(o.s, 1e-5, 50, 1),
+    s: o.type == "part" ? OWN[o.part].h.map((v) => v * num(partSize({ ...o, s: v3(o.s, 1e-5, 200, 1) }), 1e-3, 1e3, 1)) : v3(o.s, 1e-5, 50, 1),
     ry: num(o.ry, -360, 360, 0),
     rx: num(o.rx, -360, 360, 0),
     rz: num(o.rz, -360, 360, 0),
@@ -346,7 +349,7 @@ function cleanTurn(t) {
     .map(([r, y]) => [num(r, 0, 1.5, 0), num(y, -1.5, 1.5, 0)]);
   return p.length > 1 ? { p, smooth: t.smooth !== false } : TURN();
 }
-function meshes(m, S, paint) {
+function meshes(m, S, paint, own) {
   const map = {};
   for (const k in m || {}) {
     const d = m[k].d,
@@ -373,11 +376,20 @@ function meshes(m, S, paint) {
   }
   // an AI can put them in groups too, see ai.js
   const all = (a) => (Array.isArray(a) ? a : []).flatMap((o) => [o, ...all(o?.of), ...all(o?.scat?.of)]),
-    list = all(S?.o);
+    parts = Object.entries(Object(copy(own ?? {}))).filter(([, q]) => q && typeof q == "object"),
+    shapes = all(S?.o),
+    list = [...shapes, ...all(Object.values(Object(S?.parts)).flat()), ...parts.flatMap(([, q]) => all(q.of))];
   for (const o of list)
     if (o?.type == "mesh")
       o.mesh = Object.hasOwn(map, o.mesh) ? map[o.mesh] : null;
   paints(paint, list);
+  const ids = new Map(
+    parts.flatMap(([k, q]) => {
+      const of = cleanPart(q.of);
+      return of.length ? [[k, newPart({ n: String(q.n || "Part").slice(0, 30), h: v3(q.h, 1e-3, 200, 1), of })]] : [];
+    }),
+  );
+  for (const o of shapes) if (o?.type == "part") o.part = ids.get(o.part);
 }
 // Puts the shapes of scene q to the right of the ones that are here, or in the place they had, and selects
 // them. The world, camera and name of the open scene stay.
@@ -491,9 +503,9 @@ function putLogo(f, o) {
 // Opens the scene in j, or adds it to the one that is there. Gives what was wrong in it, see ai.js
 async function openScene(j, name) {
   if (!Array.isArray(j?.S?.o)) throw Error("That file is not a Silisium scene.");
-  if (j.S.o.some((o) => o?.add != null)) await loadBody();
+  if (j.S.parts || j.S.o.some((o) => o?.add != null)) await loadBody();
   // before easy(), which makes models that are not in the file
-  meshes(j.mesh, j.S, j.paint);
+  meshes(j.mesh, j.S, j.paint, j.own);
   newFilm(j.S, j.OUT?.leg);
   const wrong = await easy(j.S, j.OUT),
     aimed = !!j.S.cam;
@@ -585,7 +597,7 @@ async function take(f, on, all = [f]) {
     if (f.type.startsWith("image/"))
       return picture(
         f,
-        S.o.find((o) => o.id == on && o.type != "fx"),
+        S.o.find((o) => o.id == on && o.type != "fx" && !isPart(o)),
       );
     throw Error(
       "Can open images, GLB, OBJ, STL and Silisium scenes, but not ." + x + ".",
@@ -634,14 +646,15 @@ $("img").onchange = (e) => {
   if (!cur()) return say("Select a shape first.");
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
+  if (selO().every(isPart)) return say(PART_LOOK);
   picture(f, cur());
 };
 $("logo").onchange = (e) => {
   const f = e.target.files[0],
-    o = selO().find((q) => q.type != "fx");
+    o = selO().find((q) => q.type != "fx" && !isPart(q));
   e.target.value = "";
   if (!f || busy) return;
-  if (!o) return say("Select a shape first. Effects cannot have a logo.");
+  if (!o) return say("Select a shape first. Effects and parts cannot have a logo.");
   putLogo(f, o);
 };
 addEventListener("dragover", (e) => {

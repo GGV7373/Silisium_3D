@@ -657,7 +657,7 @@ In the app, select anything you made, open **Save for other programs** at the bo
   each part, and no textures
 
 Faces with a surface of their own become a part each. Patterns such as wood and marble, bumps, paint and logos are not in the files, only the color of the shape. Effects, lamps and movement are not
-there either. A scatter becomes ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
+there either. A scatter and parts become ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
 triangles.
 
 ## Saving your work
@@ -818,7 +818,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 - Textures on models are at most 1024 pixels wide, or 512 if a model has more than three.
   Shine is the same all over a part, and bump textures are not used.
 - A scene can hold 1,000 shapes in the app. On the website you can add shapes until there are 60. A house with six pieces counts as six, also when you
-  duplicate it. A scatter counts as one, however many copies it has.
+  duplicate it. A scatter counts as one, however many copies it has. In a scene that an AI or you have written, a [part](ai.md#parts-of-your-own) counts as one for each copy, whatever it is made of.
 - Models with more than 10,000 triangles cannot be bent or twisted.
 
 ## Problems and fixes

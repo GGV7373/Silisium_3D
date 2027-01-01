@@ -4,6 +4,7 @@
 //   "w": "Meadow"                      a world by its name, or { "use": "Meadow", … } to change some of it
 //   "mat": "Gold"                      a material, or { "use": "Gold", … }
 //   "mats": { "Hull": { "use": "Copper", … } }   materials of its own, which "mat": "Hull" uses
+//   "parts": { "Window": [ … ] }       parts of its own, which { "add": "Window", "p": … } places, see OWN in scatter.js
 //   { "type": "fx", "fx": "smoke" }    an effect with its usual size and colors
 //   { "add": "Pine", "p": … }          a ready object or person, with p in the middle of its underside
 //   { "type": "model", "points": …, "faces": … }   a model of its own, see written.rs
@@ -289,8 +290,53 @@ async function easy(S, out) {
     if (!opened.has(n)) opened.set(n, readSaved(PARTS[n].saved).o);
     return opened.get(n);
   }
+  // Parts of its own, by their names in small letters. `of` is what was written, `made` the shapes of that around 0, 0, 0,
+  // `id` its name in OWN and `mid` the middle of it there
+  const own = new Map(Object.entries(Object(S.parts)).map(([n, q]) => [n.toLowerCase(), { n: n.slice(0, 30), of: [q].flat() }])),
+    ownOf = (o) => (typeof o.add == "string" ? own.get(o.add.toLowerCase()) : undefined),
+    making = []; // the parts that are being made now, each inside the one before
+  let whole = 0; // over 0 where a part must be ordinary shapes, since a copy cannot have copies in it
+  const split = (f) => {
+    whole++;
+    try {
+      return f();
+    } finally {
+      whole--;
+    }
+  };
+  // the shapes of part q, where o says. They are made again each time, since pictures in them load later
+  function shapesOf(q, o) {
+    if (making.includes(q)) return wrong.push(`The part "${q.n}" cannot be inside itself.`), [];
+    making.push(q);
+    const a = split(() => group({ ...o, group: q.n, of: copy(q.of) }));
+    making.pop();
+    return a;
+  }
+  function makePart(q) {
+    if (q.made) return;
+    const all = shapesOf(q, {});
+    q.made = all.filter((o) => !isScat(o) && usable(o));
+    if (q.made.length < all.length) wrong.push(`The part "${q.n}" cannot have "scat" in it.`);
+    if (!q.made.length) return wrong.push(`The part "${q.n}" needs a list of shapes.`);
+    if (q.made.length > MAX_KIT) wrong.push(`The part "${q.n}" has ${q.made.length} shapes, and there is room for ${MAX_KIT}.`);
+    const a = bare(q.made.slice(0, MAX_KIT)),
+      solid = a.filter((o) => o.type != "fx"),
+      [lo, hi] = roomsOf(solid.length ? solid : a);
+    q.mid = lo.map((v, k) => (v + hi[k]) / 2);
+    // without colors so far, see the end of easy()
+    q.id = newPart({ n: q.n, h: lo.map((v, k) => Math.max((hi[k] - v) / 2, 1e-3)), of: around(a, q.mid) });
+  }
+  const around = (a, mid) => a.map((o) => ({ ...o, p: o.p.map((v, k) => v - mid[k]) }));
+  function placed(q, o) {
+    if (changes(o) || o.act != null) wrong.push(`Only people can have "pose" and "act", and not "${q.n}".`);
+    if (whole) return shapesOf(q, o);
+    makePart(q);
+    return q.id ? place([{ type: "part", part: q.id, p: [...q.mid], s: [...OWN[q.id].h], rx: 0, ry: 0, rz: 0 }], o) : [];
+  }
   function ready(o) {
-    const n = find({ ...PARTS, ...people }, o.add, "object or person");
+    const mine = ownOf(o);
+    if (mine) return placed(mine, o);
+    const n = find({ ...Object.fromEntries([...own.values()].map((q) => [q.n, q])), ...PARTS, ...people }, o.add, "object or person");
     if (!n) return [];
     g++;
     let a;
@@ -351,7 +397,7 @@ async function easy(S, out) {
     (Array.isArray(list) ? list : [list]).forEach((q, i) => {
       if (!q || typeof q != "object") return;
       const { on: where, size, up, ahead, side, looser, n: name, ...more } = q,
-        n = shapes([more.of ? { ...more, group: name || "Clothes" } : { ...more, n: name }]).filter((o) => o.type != "fx" && !isScat(o) && !o.limb && !o.land && usable(o)),
+        n = split(() => shapes([more.of ? { ...more, group: name || "Clothes" } : { ...more, n: name }])).filter((o) => o.type != "fx" && !isScat(o) && !o.limb && !o.land && usable(o)),
         place = where == null ? null : find(on, where, "place for clothes");
       if (!n.length) return wrong.push(`"wear" number ${i + 1} has no shapes that can be worn.`);
       if (place === undefined) return;
@@ -415,6 +461,7 @@ async function easy(S, out) {
   function blink(a, o) {
     const k = find(BLINKS, o.blink, "way to blink");
     if (!k) return a;
+    if (making.length) return wrong.push(`What is inside the part "${making[0].n}" cannot blink. Put "blink" beside "add" instead.`), a;
     if (!a.some((q) => q.light > 0 || q.mat?.glow > 0 || q.mats?.some((m) => m.glow > 0))) wrong.push('What has "blink" needs "light" or a material with "glow", or there is nothing to see.');
     for (const q of a) q.blink = { k, fast: o.fast };
     blinking.push(...a);
@@ -509,7 +556,7 @@ async function easy(S, out) {
     if (far == null) wrong.push(`${who} is not above "${on}", which goes from x ${no(box[0][0])} to ${no(box[1][0])} and from z ${no(box[0][2])} to ${no(box[1][2])}.`);
     // what is ready has its underside at p, and the lowest point of anything else is where it stands
     const top = box[1][1] + 1 - (far ?? 1),
-      by = [free ? x : 0, o.add != null ? top : top + p[1] - boxOf(e.a)[0][1], free ? z : 0],
+      by = [free ? x : 0, o.add != null && !ownOf(o) ? top : top + p[1] - boxOf(e.a)[0][1], free ? z : 0],
       moved = (q) => q.map((v, i) => v + by[i]);
     for (const q of e.a) {
       const way = ways.get(q);
@@ -530,13 +577,13 @@ async function easy(S, out) {
     // a saved one is an object already
     if (typeof o.blink == "string") {
       const { blink: k, ...more } = o;
-      return blink(shapes([more]), { blink: k, fast: o.fast });
+      return blink(split(() => shapes([more])), { blink: k, fast: o.fast });
     }
     // it lies on all the parts of a group or something ready
     if (o.cover != null) {
       const { cover, lay, ...more } = o,
         k = find(COVERS, cover, "cover"),
-        a = partsOfOne(more);
+        a = split(() => partsOfOne(more));
       if (k) for (const q of a) if (q.type != "fx") q.mat = { ...q.mat, cover: k, lay };
       return a;
     }
@@ -564,7 +611,7 @@ async function easy(S, out) {
       aim(o, o.to);
       delete o.to;
     }
-    for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
+    for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = split(() => shapes(o[k].of));
     let way;
     if (own) {
       const [q] = model(o);
@@ -600,11 +647,15 @@ async function easy(S, out) {
   known(S.w, "sky", SKIES, "sky");
   known(S.w, "floor", FL, "floor");
   colors(S.w, ["fa", "fb", "pcol", "top", "mid", "low", "sunc"]);
+  // also those that are not used, so their mistakes are told
+  for (const q of own.values()) makePart(q);
+  delete S.parts;
   S.o = shapes(S.o);
-  if (S.o.length > MAX_SHAPES) wrong.push(`The scene has ${S.o.length} shapes, and there is room for ${MAX_SHAPES}. Ready objects are many shapes each. Use "scat" for many copies.`);
+  if (S.o.length > MAX_SHAPES) wrong.push(`The scene has ${S.o.length} shapes, and there is room for ${MAX_SHAPES}. Ready objects are many shapes each. What is used many times can be in "parts", where each copy is one shape. Use "scat" for many copies without order.`);
   moments(S);
   await Promise.all(drawn);
   for (const [q, mat] of dyed) q.mat = cleanMat(mat);
+  for (const q of own.values()) if (q.id) OWN[q.id].of = around(cleanPart(q.made), q.mid);
   const told = [...new Set(wrong)],
     // what each shape is called by whoever wrote the file, for troubles(). The outermost group comes last
     calls = new Map(named.flatMap((q) => q.a.map((o) => [o, q.as])));
@@ -634,7 +685,7 @@ async function easy(S, out) {
     if (S.cam?.look != null) S.cam = { ...lookAt(S.cam, 0), look: S.cam.look, fill: S.cam.fill };
     const had = S.film,
       moving = S.o.filter((o) => ways.has(o) || hues.has(o));
-    if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is copied with "scat" or melted together cannot move.');
+    if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is inside "parts", copied with "scat" or melted together cannot move.');
     if (!had && !S.way && !moving.length && !(S.long > 0) && !blinking.length && !S.o.some((o) => o.act)) return;
     const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
     if (S.way?.length) {
@@ -693,7 +744,8 @@ function troubles(names = []) {
     things = units(solid),
     // what draws a person has the id of one of the pieces, and no group
     number = new Map(things.flatMap((n, i) => n.map((o) => [o.id, i]))),
-    K = comp({ ...S, o: solid }, false),
+    there = (o) => (isPart(o) ? partShapes(o).filter((q) => q.type != "fx") : [o]),
+    K = comp({ ...S, o: solid.flatMap(there) }, false),
     out = [],
     many = new Map(), // how many times something like it has been said
     at = (n) => midB(bnds(n)).map((v) => +v.toFixed(1)).join(", "),
@@ -712,7 +764,7 @@ function troubles(names = []) {
   if (!things.length) return out;
   // the places of each thing that are farthest out along each axis
   const ends = things.flatMap((n, i) =>
-      n.filter((o) => !o.worn).flatMap((o) => {
+      n.filter((o) => !o.worn).flatMap(there).flatMap((o) => {
         const p = pointsOf(o);
         return [0, 1, 2].flatMap((k) => [p.reduce((a, b) => (b[k] < a[k] ? b : a)), p.reduce((a, b) => (b[k] > a[k] ? b : a))].map((q) => [i, k, ...q]));
       }),

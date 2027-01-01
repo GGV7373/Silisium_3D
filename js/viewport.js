@@ -241,7 +241,7 @@ const LN = (() => {
     ],
   };
 })();
-LN.fx = LN.box;
+LN.fx = LN.part = LN.box;
 // The boxes around the copies of scatter o, in the form of lines from bounds to bounds.
 // ponytail: at most `most` of them, spread evenly, since a side view with thousands is just a blur
 function copyBoxes(o, most) {
@@ -343,7 +343,7 @@ const o2 = (v, p) => {
   ];
 };
 const canSize = (n) =>
-    n.length == 1 && !isBent(n[0]) && !isRope(n[0]) && !isScat(n[0]) && !n[0].land?.h && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
+    n.length == 1 && !isBent(n[0]) && !isRope(n[0]) && !isCopy(n[0]) && !n[0].land?.h && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
   HN = [
     [-1, -1],
     [0, -1],

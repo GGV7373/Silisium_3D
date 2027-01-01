@@ -16,6 +16,12 @@ const isScat = (o) => o.type == "scat",
   SCAT = () => ({ num: 40, size: 1, vary: 0.5, v: 1, lean: false, on: [], of: [] }),
   // the shapes that scatter o stands on
   onOf = (o, all) => all.filter((q) => o.scat.on.includes(q.id)),
+  isPart = (o) => o.type == "part",
+  // has no surface of its own, only that of what is copied
+  isCopy = (o) => isScat(o) || isPart(o),
+  // the shapes inside o, and those in the list a with what is inside them
+  insideOf = (o) => (isScat(o) ? o.scat.of : isPart(o) ? OWN[o.part].of : []),
+  allIn = (a) => a.flatMap((o) => [o, ...insideOf(o)]),
   // true if it follows other shapes, so it cannot be moved by itself
   pinned = (o, all = S.o) => isScat(o) && onOf(o, all).length > 0;
 // the box around shape o in the world, or around several
@@ -75,7 +81,7 @@ const areaOn = ({ c, h, ry }, x, z) => {
 const SPREAD = new Map(); // the layouts used last, by everything they depend on
 let spreadN = 0;
 const shapeKey = (q) =>
-  q.type + (q.mesh || "") + q.p + "," + q.s + "," + [q.ry, q.rx, q.rz, q.twist, q.curve, q.edge] + (q.land || q.turn ? JSON.stringify(q.land || q.turn) : "");
+  q.type + (q.mesh || q.part || "") + q.p + "," + q.s + "," + [q.ry, q.rx, q.rz, q.twist, q.curve, q.edge] + (q.land || q.turn ? JSON.stringify(q.land || q.turn) : "");
 // Where the copies of scatter o stand among the shapes in `all`:
 //   n, at       how many, and CN numbers for each
 //   tree        boxes around them, see tree() in prepare.rs
@@ -146,6 +152,37 @@ function copyAt(L, i, q) {
     ...anglesOf(mulR(R, rotOf(q))),
   };
 }
+// ---------- own parts: made once, and placed many times ----------
+// A shape of type "part" has in `part` the name of one in OWN. That one never changes, so undo only needs the name. `p` is
+// the middle of the box around it and `s` half its size, and it always keeps its proportions. All with the same part are
+// drawn together, as the copies of a scatter.
+// shortcut: one that is no longer used stays until the page is closed. Let it go as in dropMeshes() if that takes much memory
+const OWN = {}, // { n: what it is called, h: half its size, of: the shapes, with 0, 0, 0 in the middle }
+  LAID = new Map(); // where those of each part were the last time, and the tree around them
+function newPart(q) {
+  let i = Object.keys(OWN).length;
+  while (OWN["w" + i]) i++;
+  OWN["w" + i] = q;
+  return "w" + i;
+}
+// how large part o is, where 1 is as it was made, and its place as the CN numbers of a copy
+const partSize = (o) => Math.max(...o.s.map((v, k) => v / OWN[o.part].h[k])),
+  partPlace = (o) => [...o.p, partSize(o), ...rotOf(o)];
+// the copies for the shapes a, which all have the same part, in the same form as spread() gives
+function layParts(a) {
+  const { part } = a[0],
+    at = a.flatMap(partPlace),
+    had = LAID.get(part);
+  if (had?.at.length == at.length && at.every((v, i) => v == had.at[i])) return had;
+  const [id, bb, nd] = askRust("copies", [Int32Array, F64, Int32Array], [at], ...OWN[part].h),
+    L = { n: a.length, at: F64.from(at), tree: { id, bb, nd } };
+  LAID.set(part, L);
+  return L;
+}
+// the shapes that part o is made of, where they are in the world. People in it stay apart from those in other parts
+const partShapes = (o) => OWN[o.part].of.map((q) => ({ ...copy(copyAt({ at: partPlace(o) }, 0, q)), id: o.id, l: o.l, ...(q.g ? { g: o.id * 1e4 + q.g } : {}) }));
+// those in the scene, ready to be saved
+const usedOwn = () => Object.fromEntries(S.o.filter(isPart).map((o) => [o.part, OWN[o.part]]));
 // a new scatter with copies of the shapes n on the shapes `on`, or on the floor if it is null
 function newScat(n, on) {
   const B = bnds(n),
@@ -158,7 +195,7 @@ function newScat(n, on) {
 }
 // copies of the shapes n, moved so that c is in the middle, without what belongs to the scene
 const kitFrom = (n, c) =>
-  copy(n).map(({ id, l, off, g, at, glb, ...q }) => ({ ...q, id: 0, p: q.p.map((v, k) => v - c[k]) }));
+  copy(n.flatMap((o) => (isPart(o) ? partShapes(o) : [o]))).map(({ id, l, off, g, at, glb, ...q }) => ({ ...q, id: 0, p: q.p.map((v, k) => v - c[k]) }));
 // new ids for the shapes that scatters in `a` stand on and ropes are tied to, where `ids` is a Map from old to new
 function remapOn(a, ids) {
   for (const o of a) {

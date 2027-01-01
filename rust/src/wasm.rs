@@ -70,7 +70,7 @@ struct State {
     hills: comp::Hills,
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
-    found: [f64; 11],
+    found: [f64; 12],
     // the lists that were given last, and where they are
     made: Vec<List>,
     places: Vec<[usize; 2]>,
@@ -1177,6 +1177,13 @@ extern "C" fn scatter(on: i32, out: i32) -> *const [usize; 2] {
     let first = [p.at.into_flattened().into(), p.spots.into_flattened().into(), vec![p.n].into()];
     s.give(first.into_iter().chain(tree))
 }
+/// The tree over the copies of a part, 13 numbers each, where half its size is x, y, z: see layParts() in scatter.js
+#[unsafe(no_mangle)]
+extern "C" fn copies(x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let at = s.store.list::<f64>();
+    s.give(tree_lists(scatter::around(at.as_chunks().0, [-x, -y, -z], [x, y, z])))
+}
 #[unsafe(no_mangle)]
 extern "C" fn pic(w: usize, h: usize) -> usize {
     state().store.pic(w, h)
@@ -1217,7 +1224,7 @@ extern "C" fn sky(i: usize, w: usize, y0: usize, y1: usize) -> *const u8 {
     s.im.d = s.store.world(i).sky_rows(w, y0, y1);
     s.im.d.as_ptr()
 }
-/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 11 numbers from
+/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 12 numbers from
 /// Tracer::find()
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]

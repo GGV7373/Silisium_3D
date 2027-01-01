@@ -23,7 +23,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, addTint, addCorners, addEdges, cleanOut, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, addTint, addCorners, addEdges, cleanOut, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, OWN, newPart, partShapes, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -69,7 +69,7 @@ Object.keys(D.TX).forEach((t, i) =>
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
-  .filter((t) => !["fx", "scat", "melt", "rope"].includes(t))
+  .filter((t) => !["fx", "scat", "melt", "rope", "part"].includes(t))
   .forEach((t, i) => {
     const q = D.O(t, [i * 1.2 - 4, 1.8, 3], [0.5, 0.5, 0.5], "Chrome", 20, 10);
     if (t == "mesh") q.mesh = mesh;
@@ -638,7 +638,7 @@ const seen = (K, c) => {
 }
 // bent, twisted and terrain models are closed, face outward and stay inside their radius
 {
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope", "part"].includes(t)))
     for (const [twist, curve] of [[0, 0], [200, 0], [0, 70], [-120, -90]]) {
       const o = Object.assign(D.O(type, [0, 0, 0], [0.5, 1, 0.4], "Gold"), { twist, curve }),
         M = D.made(o),
@@ -803,6 +803,30 @@ const seen = (K, c) => {
     }
     assert(off < 8, `copies look different from separate shapes: ${off}`);
   }
+}
+// Parts of its own: drawn as the ordinary shapes would be, also turned, in another size and by a worker, and each is a
+// shape to click on
+{
+  const of = [D.O("box", [0, 0, 0.1], [0.5, 0.7, 0.05], "Wood"), D.O("cyl", [0.2, 0.1, -0.05], [0.1, 0.3, 0.1], "Chrome", 10, 20), { ...D.fxObj("smoke"), p: [0, 0.3, 0], s: [0.1, 0.2, 0.1] }],
+    h = [0.5, 0.7, 0.2],
+    part = D.newPart({ n: "Window", h, of }),
+    put = (id, x, f, ry, rx = 0) => ({ ...D.O("part", [x, 1.2, 0], h.map((v) => v * f), "Plastic", ry, rx), id, part }),
+    o = [put(7, -1.5, 1, 0), put(8, 0, 0.6, 40, 20), put(9, 1.6, 1.4, -30)],
+    w = D.W0(),
+    [A, B] = [o, o.flatMap(D.partShapes)].map((o) => D.comp({ w, o })),
+    W = 90,
+    H = 60,
+    c = D.cam(D.CAM({ yaw: 15, pitch: 8, dist: 6, t: [0, 1.2, 0] }), W / H),
+    draw = (K) => D.drawHere({ K, W, H, cs: [c], MD: 3, aa: 1 }, 0, H).data,
+    [a, b] = [A, B].map(draw);
+  assert.equal(A.sets.length, 1, "equal parts are stored more than once");
+  assert.equal(A.o.length, 0);
+  assert(a.filter((v, i) => Math.abs(v - b[i]) > 6).length < a.length * 0.002, "parts look different from ordinary shapes");
+  for (const { id, p } of o) assert.equal(D.hit(A, [p[0], 1.2, -9], [0, 0, 1])?.id, id, "the wrong part is hit");
+  assert.deepEqual([...new Set(A.fx.map((q) => q.id))], [7, 8, 9], "the effects belong to the wrong parts");
+  // one that is moved gives a new place, and the others stay
+  const K = D.comp({ w, o: [o[0], { ...o[1], p: [0, 3, 0] }, o[2]] });
+  assert(D.hit(K, [0, 3, -9], [0, 0, 1])?.id == 8 && D.hit(K, [-1.5, 1.2, -9], [0, 0, 1])?.id == 7, "a part that is moved is not there");
 }
 // every kind of terrain: closed, facing out, and the quick tree finds what is there
 for (const k in D.LANDS) {
@@ -1025,7 +1049,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   const w = D.W0({ floor: "none" }),
     // a crooked model with nothing the same on both sides
     odd = D.addMesh([-1, -1, 0, 1, -0.6, 0.2, 0.3, 1, -0.4, -1, -1, 0, 0.3, 1, -0.4, -0.2, 0.1, 0.9]);
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt", "rope"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt", "rope", "part"].includes(t)))
     for (const bent of [{}, { twist: 70, curve: 50 }]) {
       const o = { ...D.O(type, [2, 1, 0.5], [0.8, 1.1, 0.5], "Marble", 35, 20), rz: 15, ...bent, ...(type == "mesh" ? { mesh: odd } : {}) },
         K = D.comp({ w, o: [o] });
@@ -1216,7 +1240,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   // side by side, with a side in common, nothing happens
   assert.equal(D.cutShape(flat, [put("box", [2, 0, 0], [1, 1, 1])]), flat);
   // what is cut away and what is left are the whole, for all shapes, turned
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t))) {
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope", "part"].includes(t))) {
     const by = put(type, [1.7, 2.6, 2.5], [0.7, 0.8, 0.6], 50),
       left = D.cutShape(box, [by]);
     assert.equal(left.type, "mesh");
@@ -1316,7 +1340,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       return Array.from(v, (_, i) => o.p[i % 3] + [0, 1, 2].reduce((s, m) => s + R[(i % 3) * 3 + m] * v[i - (i % 3) + m], 0));
     },
     near = (a, b, far, name) => assert(a.length == b.length && a.every((v, i) => Math.abs(v - b[i]) < far), name);
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope", "part"].includes(t)))
     for (const twist of [0, 50]) {
       const o = Object.assign(D.O(type, [1, 2, 3], [0.5, 1, 0.4], "Gold", 30, 10), { twist }),
         name = `${type}, twist ${twist}`,

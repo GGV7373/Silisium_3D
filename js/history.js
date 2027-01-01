@@ -44,7 +44,7 @@ let saves = 0, // counts them, so an old one that is slow cannot replace a new o
   shelved = false, // there is a scene in IndexedDB
   full = false; // the user knows that there is no room
 function store() {
-  const text = JSON.stringify({ S, OUT, mesh: usedMesh(), paint: usedPaint() });
+  const text = JSON.stringify({ S, OUT, mesh: usedMesh(), paint: usedPaint(), own: usedOwn() });
   if (APP)
     try {
       localStorage.setItem("silisium-at", PATHS.get(S.id) || "");

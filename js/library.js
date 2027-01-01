@@ -68,7 +68,8 @@ const LIBRARY = {
     "turn": "Turned shape",
     "melt": "Melted shape",
     "scat": "Scatter",
-    "rope": "Rope"
+    "rope": "Rope",
+    "part": "Part"
   },
   "material": {
     "tex": "plain",

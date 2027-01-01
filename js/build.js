@@ -74,7 +74,7 @@ function shapeLines(o, own) {
 }
 const MAX_BEND = 10000; // triangles in a model that can be bent, so the sliders stay quick
 const canBend = (o) =>
-  o.type != "fx" && o.type != "scat" && o.type != "rope" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
+  o.type != "fx" && !isCopy(o) && o.type != "rope" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
 const isBent = (o) => !!(o.twist || o.curve) && canBend(o);
 // ponytail: only the 200 models used last are kept. A scene with more different bent
 // shapes than that makes them all again at every change, so raise it if that is slow.

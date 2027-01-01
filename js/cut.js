@@ -57,7 +57,7 @@ function cutSelected() {
   const [first, ...rest] = units(selO()).sort((a, b) => b.includes(cur()) - a.includes(cur())),
     by = rest.flat();
   if (busy) return;
-  if ([...first, ...by].some((o) => o.type == "fx" || isScat(o))) return say("Effects and scattered copies cannot cut or be cut.");
+  if ([...first, ...by].some((o) => o.type == "fx" || isCopy(o))) return say("Effects, parts and scattered copies cannot cut or be cut.");
   let n = 0;
   try {
     const to = new Map();
