@@ -129,34 +129,41 @@ const LAMPS = 8,
   REACH = 20;
 // rust/src/comp.rs makes the scene ready, for the ray tracer and the preview. It gets the settings of the shapes, and
 // what only the page knows: which pictures are loaded, how large the models are, and where copies stand.
-const noText = ({ src, ...q }) => q; // the text of a picture can be very long
-// What Rust needs to know about shape o. The models, pictures and paints it uses are added to `things`, and Rust gets
-// their places there
-function tell(o, things) {
-  const { type, p, s, ry, rx, rz, light, lc, reach, unseen, clear } = o,
-    q = { type, p, s, ry, rx, rz, light, lc, reach, unseen, clear };
-  if (type == "fx" || isScat(o)) return q;
+// Shapes are sent as numbers, and the order is that of shape() and shining() in comp.rs. A missing number is NaN
+const colorNo = (h) => (h ? parseInt(h.slice(1), 16) : NaN),
+  placeIn = (k, name) => Math.max(RUST_LISTS[k].indexOf(name), 0);
+// Writes shape o to the list v. The models, pictures and paints it uses are added to `things`, and Rust gets their places
+function tell(v, o, things) {
   const D = made(o), // terrain, or a bent or twisted shape
     M = D || (o.mesh && MESH[o.mesh]),
-    { logo, ...mat } = o.mat,
-    at = (thing) => (thing ? things.push(thing) - 1 : undefined),
-    paint = paintAt(o.paint),
-    d = logo && image(logo.src, LS);
-  if (M) q.model = { i: at(M), made: !!D, dim: M.dim, r: M.r };
-  q.mat = { ...noText(mat), img: at(mat.tex == "image" && mat.src && image(mat.src)) };
-  if (d) q.mat.logo = { ...noText(logo), pic: at({ d, w: LS, h: LS }) };
-  if (paint) q.paint = { pic: at(paint), n: paint.n, c: paint.c, h: paint.h };
-  return q;
+    { p, s, mat: m } = o,
+    { logo } = m,
+    at = (thing) => (thing ? things.push(thing) - 1 : -1),
+    d = logo && image(logo.src, LS),
+    paint = paintAt(o.paint);
+  v.push(placeIn("shape", D ? "mesh" : o.type), at(M), D ? 1 : 0);
+  if (M) v.push(M.dim[0], M.dim[1], M.dim[2], M.r);
+  else v.push(0, 0, 0, 0);
+  v.push(p[0], p[1], p[2], s[0], s[1], s[2], o.ry, o.rx, o.rz, o.light, o.unseen ? 1 : 0, o.clear ? 1 : 0);
+  v.push(placeIn("tex", m.tex), placeIn("bump", m.bump), colorNo(m.a), colorNo(m.b), colorNo(m.c));
+  v.push(m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow);
+  v.push(at(m.tex == "image" && m.src && image(m.src)));
+  if (d) v.push(at({ d, w: LS, h: LS }), LOGO_SIDES.indexOf(logo.on), logo.size, logo.x, logo.y, logo.turn);
+  else v.push(-1);
+  if (paint) v.push(at(paint), ...paint.n, ...paint.c, ...paint.h);
+  else v.push(-1);
 }
 // the same for a lamp or an effect, where only the light matters
-const shines = (o) => o.type == "fx" || o.light > 0,
-  tellLight = ({ type, mesh, p, s, ry, rx, rz, light, lc, reach, unseen, fx, mat }) => ({
-    type, p, s, ry, rx, rz, light, lc, reach, unseen, fx,
-    mat: type == "fx" ? undefined : { tex: mat.tex, a: mat.a, b: mat.b },
-    model: type == "mesh" && MESH[mesh] ? {} : undefined,
-  });
+function tellLight(v, o) {
+  const { p, s } = o,
+    fx = o.type == "fx",
+    m = fx ? o.fx : o.mat;
+  v.push(fx ? 1 : 0, p[0], p[1], p[2], s[0], s[1], s[2], o.ry, o.rx, o.rz, o.light, o.reach, o.unseen ? 1 : 0);
+  v.push(colorNo(o.lc), placeIn("tex", m.tex), colorNo(m.a), colorNo(m.b));
+}
 // is there something to draw? The model of a shape can be gone
-const drawn = (o) => o.type != "mesh" || !!MESH[o.mesh];
+const drawn = (o) => o.type != "mesh" || !!MESH[o.mesh],
+  shines = (o) => (o.type == "fx" || o.light > 0) && drawn(o);
 // Everything there is to draw in scene S. `final` is for finished pictures: lamps can be invisible there, but still shine
 function comp(S, final) {
   const w = S.w,
@@ -180,21 +187,27 @@ function comp(S, final) {
   }
   const spots = new F64(at.reduce((n, a) => n + a.length, 0));
   at.reduce((n, a) => (spots.set(a, n), n + a.length), 0);
-  const told = {
-      w,
-      sky: w.sky == "own" ? null : SKIES[w.sky] || SKIES.sunset,
-      o: shapes[0].map((o) => tell(o, things)),
-      more: more[0].map(tellLight),
-      sets: sets.map((q, i) => ({ at: at[i].length, o: shapes[i + 1].map((o) => tell(o, things)), more: more[i + 1].map(tellLight) })),
-      final: !!final,
-      bend: BEND,
-      one: ONE_COLOR,
+  const v = [],
+    list = (a, f) => {
+      v.push(a.length);
+      for (const o of a) f(v, o, things);
     },
-    [v, from, [lr, lg, lb, ...hidden], fx] = askRust("comp", [F64, Int32Array, F64, F64], [JSON.stringify(told), spots]);
+    both = (i) => {
+      list(shapes[i], tell);
+      list(more[i], tellLight);
+    };
+  both(0);
+  v.push(sets.length);
+  at.forEach((a, i) => {
+    v.push(a.length);
+    both(i + 1);
+  });
+  const told = { w, sky: w.sky == "own" ? null : SKIES[w.sky] || SKIES.sunset, final: !!final, bend: BEND, one: ONE_COLOR },
+    [k, from, [lr, lg, lb, ...hidden], fx] = askRust("comp", [F64, Int32Array, F64, F64], [JSON.stringify(told), v, spots]);
   // the shapes that Rust kept, one list for the scene and one for each scatter
   let i = 0;
   const kept = shapes.map((a) => Array.from({ length: from[i++] }, () => a[from[i++]])),
-    K = sceneFromRust(v, kept, things);
+    K = sceneFromRust(k, kept, things);
   K.fl = w.floor;
   K.lamps.forEach((l, k) => (l.unseen = !!hidden[k]));
   K.sets = K.sets.map(({ kit }, k) => ({ ...sets[k], kit })).filter((q) => q.kit.o.length);

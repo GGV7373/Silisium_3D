@@ -444,7 +444,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `scene.rs`   | The scene as the ray tracer has it. Writes it for `sceneFromRust()` and reads it from `sceneToRust()`, both in `rust.js`, and finds shapes in its tree |
 | `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
 | `post.rs`    | Bloom, lens flare, star glints, looks, retro filters and fewer colors, on the finished picture |
-| `comp.rs`    | `comp()`: makes shapes, materials, logos, lamps, effects and the world ready, from the scene as JSON |
+| `comp.rs`    | `comp()`: makes shapes, materials, logos, lamps, effects and the world ready, from the numbers that `tell()` in `comp.js` writes |
 | `prepare.rs` | The slow parts of that: the tree over the shapes, the colors of the sky and the mountains |
 | `effects.rs` | The particles of each effect                                               |
 | `land.rs`    | The kinds of terrain                                                       |

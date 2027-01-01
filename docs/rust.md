@@ -54,7 +54,7 @@ cannot send, and it does not work when `demo.html` is opened from a folder.
 6. **Done: the calculations on the page.** Effects, terrain, shapes, people and clothes, scatter, 3D text, simpler models,
    import, paint, `comp()`, and the filters on the finished picture. They are [up to 5.7 times faster](speed-test.md#the-calculations-on-the-page)
 7. **Started: rendering from the terminal without a desktop.** Done: `comp()` is in `comp.rs`, and makes a scene ready from
-   JSON. The materials, objects and worlds are ready too: `library.rs` reads them from `data/library.json`. Left is what
+   numbers and the world as JSON. The materials, objects and worlds are ready too: `library.rs` reads them from `data/library.json`. Left is what
    JavaScript still gathers for it: opening the scene file (`files.js`), loading pictures, asking for the models of bent
    shapes, terrain and the like (`made()`), putting people together (`smoothPeople()`), and the area a scatter covers
    (`spread()`). The calculations behind them are in Rust already

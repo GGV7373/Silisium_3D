@@ -16,7 +16,7 @@ macro_rules! kinds {
         #[derive(Clone, Copy, PartialEq, Debug)]
         pub enum $name { $($k),+ }
         impl $name {
-            fn read(r: &mut Read) -> Self {
+            pub fn read(r: &mut Read) -> Self {
                 [$(Self::$k),+][r.whole()]
             }
             /// by its name in the library, which is the same in small letters
@@ -168,25 +168,28 @@ impl From<&[f64; 13]> for Spot {
 pub struct Read<'a> {
     v: std::slice::Iter<'a, f64>,
 }
-impl Read<'_> {
-    fn n(&mut self) -> f64 {
+impl<'a> Read<'a> {
+    pub fn new(v: &'a [f64]) -> Self {
+        Read { v: v.iter() }
+    }
+    pub fn n(&mut self) -> f64 {
         *self.v.next().expect("the scene is too short")
     }
-    fn whole(&mut self) -> usize {
+    pub fn whole(&mut self) -> usize {
         self.n() as usize
     }
-    fn yes(&mut self) -> bool {
+    pub fn yes(&mut self) -> bool {
         self.n() != 0.0
     }
-    fn all<const N: usize>(&mut self) -> [f64; N] {
+    pub fn all<const N: usize>(&mut self) -> [f64; N] {
         std::array::from_fn(|_| self.n())
     }
     // a list with its length first
-    fn list<T>(&mut self, f: impl Fn(&mut Self) -> T) -> Vec<T> {
+    pub fn list<T>(&mut self, f: impl Fn(&mut Self) -> T) -> Vec<T> {
         (0..self.whole()).map(|_| f(self)).collect()
     }
     // a place in a list, or -1
-    fn maybe(&mut self) -> Option<usize> {
+    pub fn maybe(&mut self) -> Option<usize> {
         let v = self.n();
         (v >= 0.0).then_some(v as usize)
     }
@@ -239,7 +242,7 @@ impl Read<'_> {
 }
 impl Scene {
     pub fn read(v: &[f64]) -> Scene {
-        let r = &mut Read { v: v.iter() };
+        let r = &mut Read::new(v);
         let k = Scene {
             solids: r.solids(),
             sets: r.list(|r| Set {

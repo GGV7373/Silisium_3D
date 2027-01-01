@@ -818,9 +818,9 @@ extern "C" fn body_obj(f: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
 #[unsafe(no_mangle)]
 extern "C" fn comp() -> *const [usize; 2] {
     let s = state();
-    let at = s.store.list::<f64>();
+    let (at, v) = (s.store.list::<f64>(), s.store.list::<f64>());
     let j = told(s);
-    let q = comp::comp(&j, &at, s.store.dice(), &mut s.hills);
+    let q = comp::comp(&j, &v, &at, s.store.dice(), &mut s.hills);
     let from: Vec<i32> = q.from.iter().flat_map(|a| [a.len() as i32].into_iter().chain(a.iter().copied())).collect();
     let mut more = q.light.to_vec();
     more.extend(q.unseen.iter().map(|v| f64::from(*v)));

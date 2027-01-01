@@ -1,10 +1,13 @@
 //! comp(): makes a scene, as it is saved, ready for the ray tracer and the preview. js/comp.js tells what only the page
 //! knows: which pictures are loaded, how large the models are and where the copies of a scatter stand.
+//!
+//! The world comes as JSON. The shapes come as numbers, since there can be thousands, and this is done for every picture
+//! while something is dragged. tell() and tellLight() write them in the order that shape() and shining() read them here.
 use crate::{
     PI, V3, along, cl, len, mix,
     prepare::{self, Around},
     rot_of, scale,
-    scene::{Bump, Floor, Lamp, Logo, Mat, Obj, Paint, Scene, Set, Shape, Solids, Spot, Tex},
+    scene::{Bump, Floor, Lamp, Logo, Mat, Obj, Paint, Read, Scene, Set, Shape, Solids, Spot, Tex},
     times, turn,
 };
 use serde_json::Value;
@@ -16,14 +19,23 @@ const REACH: f64 = 20.0;
 /// Effects and lamps shine in so many copies of a scatter, since particles are slow to draw
 const SHINING: usize = 100;
 
-/// A lamp or an effect in the world: list 0 is `more` of the scene, and the others are `more` of each scatter
-struct Shining<'a> {
-    o: &'a Value,
+/// A lamp or an effect in the world. List 0 is that of the scene, and the others are those of each scatter
+#[derive(Clone)]
+struct Shining {
+    fx: bool,
     list: usize,
     i: usize,
     p: V3,
     s: V3,
     r: [f64; 9],
+    light: f64,
+    reach: f64,
+    unseen: bool,
+    /// a light color of its own
+    own: Option<V3>,
+    tex: Tex,
+    a: V3,
+    b: V3,
 }
 pub struct Ready {
     /// The sets have no places yet, since whoever asks has those
@@ -42,9 +54,6 @@ pub struct Ready {
 fn num(v: &Value, k: &str) -> f64 {
     v[k].as_f64().unwrap_or(0.0)
 }
-fn or(v: &Value, k: &str, other: f64) -> f64 {
-    v[k].as_f64().unwrap_or(other)
-}
 fn yes(v: &Value, k: &str) -> bool {
     v[k].as_bool().unwrap_or(num(v, k) != 0.0)
 }
@@ -59,8 +68,21 @@ fn hex(v: &Value) -> V3 {
     let text = v.as_str().unwrap_or("");
     [1, 3, 5].map(|i| text.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0) as f64 / 255.0)
 }
-fn rotation(o: &Value) -> [f64; 9] {
-    rot_of(num(o, "ry"), num(o, "rx"), num(o, "rz"))
+/// The same from 0xrrggbb, or nothing if it is missing
+fn color(r: &mut Read) -> Option<V3> {
+    let v = r.n();
+    (v >= 0.0).then(|| [16, 8, 0].map(|k| (v as u32 >> k & 255) as f64 / 255.0))
+}
+// a missing number is NaN
+fn or(v: f64, other: f64) -> f64 {
+    if v.is_nan() { other } else { v }
+}
+fn number(r: &mut Read) -> f64 {
+    or(r.n(), 0.0)
+}
+fn rotation(r: &mut Read) -> [f64; 9] {
+    let [ry, rx, rz] = [0; 3].map(|_| number(r));
+    rot_of(ry, rx, rz)
 }
 /// The direction toward a place on the sky, in degrees around and up
 fn way(around: f64, up: f64) -> V3 {
@@ -68,30 +90,26 @@ fn way(around: f64, up: f64) -> V3 {
     [sa * cu, su, ca * cu]
 }
 
-/// Which way is right and up for someone who looks at each side, and which way it faces
-fn side(name: &str) -> [V3; 3] {
-    match name {
-        "back" => [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        "right" => [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
-        "left" => [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
-        "top" => [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
-        "bottom" => [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, -1.0, 0.0]],
-        _ => [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]],
-    }
-}
-fn place(v: &Value, k: &str) -> Option<usize> {
-    v[k].as_u64().map(|i| i as usize)
-}
+/// Which way is right and up for someone who looks at each side, and which way it faces. The order is that of LOGO_SIDES
+const SIDES: [[V3; 3]; 6] = [
+    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]],
+    [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
+    [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
+    [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+    [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, -1.0, 0.0]],
+];
 /// A logo that is put straight onto one side of a shape with half size h. `u` and `v` turn a place on the shape into a
 /// place in the picture, 0 to 1: x, y and z times three numbers, plus the fourth. See stamp(), and main() in webgl.js
-fn logo(q: &Value, s: V3, h: V3) -> Option<Logo> {
-    let pic = place(q, "pic")?;
-    let [r, t, n] = side(q["on"].as_str().unwrap_or(""));
+fn logo(q: &mut Read, s: V3, h: V3) -> Option<Logo> {
+    let pic = q.maybe()?;
+    let [r, t, n] = SIDES[q.whole().min(5)];
+    let [size, x, y, turn] = [0; 4].map(|_| number(q));
     let half = |a: V3| crate::dot(a, h).abs();
-    let w = 2.0 * num(q, "size") * half(r).min(half(t));
-    let (e, c) = (num(q, "turn") * PI / 180.0).sin_cos();
+    let w = 2.0 * size * half(r).min(half(t));
+    let (e, c) = (turn * PI / 180.0).sin_cos();
     let (c, e) = (c / w, e / w);
-    let (x, y) = (num(q, "x") * half(r), num(q, "y") * half(t));
+    let (x, y) = (x * half(r), y * half(t));
     let row = |f: &dyn Fn(usize) -> f64, last| [f(0), f(1), f(2), last];
     Some(Logo {
         pic,
@@ -100,78 +118,77 @@ fn logo(q: &Value, s: V3, h: V3) -> Option<Logo> {
         v: row(&|i| -s[i] * (r[i] * e + t[i] * c), 0.5 + x * e + y * c),
     })
 }
-fn mat(m: &Value, bend: f64) -> Mat {
-    let rise = num(m, "rise");
-    let bump = m["bump"].as_str().filter(|_| rise > 0.0).and_then(Bump::named);
+fn mat(r: &mut Read, bend: f64) -> Mat {
+    let (tex, bump) = (Tex::read(r), Bump::read(r));
+    let [a, b] = [0; 2].map(|_| color(r).unwrap_or_default());
+    // the color of snow
+    let c = color(r).unwrap_or([244.0, 248.0, 255.0].map(|v| v / 255.0));
+    let [refl, glass, gloss, k, glow, flick, own, blur, rise] = [0; 9].map(|_| number(r));
     Mat {
-        tex: m["tex"].as_str().and_then(Tex::named).unwrap_or(Tex::Plain),
-        bump: bump.unwrap_or(Bump::None),
-        a: hex(&m["a"]),
-        b: hex(&m["b"]),
-        // the color of snow
-        c: if m["c"].is_string() { hex(&m["c"]) } else { [244.0, 248.0, 255.0].map(|v| v / 255.0) },
-        refl: num(m, "refl"),
-        glass: num(m, "glass"),
-        gloss: num(m, "gloss"),
-        k: num(m, "k"),
-        glow: num(m, "glow"),
-        flick: num(m, "flick"),
-        bend: Some(num(m, "bend")).filter(|v| *v != 0.0).unwrap_or(bend),
-        blur: num(m, "blur"),
+        tex,
+        bump: if rise > 0.0 { bump } else { Bump::None },
+        a,
+        b,
+        c,
+        refl,
+        glass,
+        gloss,
+        k,
+        glow,
+        flick,
+        bend: if own == 0.0 { bend } else { own },
+        blur,
         rise,
-        rock: or(m, "rock", 0.5),
-        snow: or(m, "snow", 0.8),
-        img: place(m, "img"),
+        rock: or(r.n(), 0.5),
+        snow: or(r.n(), 0.8),
+        img: r.maybe(),
         logo: None,
         paint: None,
     }
 }
-fn shape(o: &Value, bend: f64) -> Obj {
-    let (s, model) = (three(&o["s"]), &o["model"]);
-    let mut m = mat(&o["mat"], bend);
-    let dim = three(&model["dim"]);
-    m.logo = logo(&o["mat"]["logo"], s, if model.is_null() { s } else { [0, 1, 2].map(|k| s[k] * dim[k]) });
-    let q = &o["paint"];
-    m.paint = place(q, "pic").map(|pic| Paint { pic, n: three(&q["n"]), c: three(&q["c"]), h: three(&q["h"]) });
-    let light = num(o, "light");
+/// The next shape, and if it is invisible
+fn shape(r: &mut Read, bend: f64) -> (Obj, bool) {
+    let kind = Shape::read(r);
+    let mesh = r.maybe();
+    // a model that is made from the settings of a shape, such as a tube or something bent
+    let made = r.yes();
+    let (dim, far): (V3, f64) = (r.all(), r.n());
+    let (p, s) = (r.all(), r.all());
+    let turned = rotation(r);
+    let (light, unseen, clear) = (number(r), r.yes(), r.yes());
+    let mut m = mat(r, bend);
+    m.logo = logo(r, s, if mesh.is_none() { s } else { [0, 1, 2].map(|k| s[k] * dim[k]) });
+    m.paint = r.maybe().map(|pic| Paint { pic, n: r.all(), c: r.all(), h: r.all() });
     // a lamp looks lit itself
     if light > 0.0 {
         m.glow = m.glow.max(light.min(1.0));
     }
-    // a model that is made from the settings of a shape, such as a tube or something bent
-    let made = yes(model, "made");
-    let kind = o["type"].as_str().filter(|_| !made).map_or(Some(Shape::Mesh), Shape::named).unwrap_or(Shape::Mesh);
     let around = if made {
-        num(model, "r") * s[1] * 1.01
+        far * s[1] * 1.01
     } else if kind == Shape::Sphere {
         s[0].max(s[1]).max(s[2])
     } else {
         len(s) * 1.001
     };
-    Obj {
+    let o = Obj {
         shape: kind,
-        mesh: place(model, "i").unwrap_or(usize::MAX),
-        p: three(&o["p"]),
+        mesh: mesh.unwrap_or(usize::MAX),
+        p,
         br: around * around,
         s,
-        r: rotation(o),
+        r: turned,
         lit: light > 0.0,
-        clear: yes(o, "clear"), // no haze
+        clear, // no haze
         m,
-    }
+    };
+    (o, unseen)
 }
-/// is there something to draw? The model of a shape can be gone
-fn there(o: &Value) -> bool {
-    o["type"] != "mesh" || !o["model"].is_null()
-}
-/// The shapes that rays can hit, and which of those in `all` they are. Lamps can be invisible in a finished picture
-fn solids(all: &[Value], finished: bool, bend: f64) -> (Solids, Vec<i32>) {
-    let hidden = |o: &Value| finished && yes(o, "unseen") && num(o, "light") > 0.0;
-    let (from, o): (Vec<i32>, Vec<Obj>) = all
-        .iter()
-        .enumerate()
-        .filter(|(_, o)| o["type"] != "fx" && o["type"] != "scat" && there(o) && !hidden(o))
-        .map(|(i, o)| (i as i32, shape(o, bend)))
+/// The shapes that rays can hit, and their numbers among those that are given. Lamps can be invisible in a finished picture
+fn solids(r: &mut Read, finished: bool, bend: f64) -> (Solids, Vec<i32>) {
+    let (from, o): (Vec<i32>, Vec<Obj>) = (0..r.whole() as i32)
+        .map(|i| (i, shape(r, bend)))
+        .filter(|(_, (o, unseen))| !(finished && *unseen && o.lit))
+        .map(|(i, (o, _))| (i, o))
         .unzip();
     let boxes: Vec<Around> = o
         .iter()
@@ -183,23 +200,37 @@ fn solids(all: &[Value], finished: bool, bend: f64) -> (Solids, Vec<i32>) {
         .collect();
     (Solids { o, tree: prepare::tree(&boxes).into() }, from)
 }
-/// Any shape or effect with light above 0 shines from its center. `lc` is a light color of its own
-fn lamp(q: &Shining, one_color: &[Value]) -> Lamp {
-    let fx = q.o["type"] == "fx";
-    let m = &q.o[if fx { "fx" } else { "mat" }];
-    let (a, b) = (hex(&m["a"]), hex(&m["b"]));
+fn shining(r: &mut Read, list: usize) -> Vec<Shining> {
+    (0..r.whole())
+        .map(|i| Shining {
+            list,
+            i,
+            fx: r.yes(),
+            p: r.all(),
+            s: r.all(),
+            r: rotation(r),
+            light: number(r),
+            reach: number(r),
+            unseen: r.yes(),
+            own: color(r),
+            tex: Tex::read(r),
+            a: color(r).unwrap_or_default(),
+            b: color(r).unwrap_or_default(),
+        })
+        .collect()
+}
+/// Any shape or effect with light above 0 shines from its center. `one` has the patterns that do not use color 2
+fn lamp(q: &Shining, one: &[Tex]) -> Lamp {
     let sum = |c: V3| c[0] + c[1] + c[2];
-    let c = if q.o["lc"].is_string() {
-        hex(&q.o["lc"])
-    } else if fx {
-        mix(a, b, 0.5)
-    } else if !one_color.contains(&m["tex"]) && sum(b) > sum(a) {
-        b
+    let c = q.own.unwrap_or(if q.fx {
+        mix(q.a, q.b, 0.5)
+    } else if !one.contains(&q.tex) && sum(q.b) > sum(q.a) {
+        q.b
     } else {
-        a
-    };
-    let reach = Some(num(q.o, "reach")).filter(|v| *v != 0.0).unwrap_or(REACH);
-    Lamp { p: q.p, c: c.map(|v| v * num(q.o, "light") * 4.0), k: (REACH / reach).powi(2) }
+        q.a
+    });
+    let reach = if q.reach == 0.0 { REACH } else { q.reach };
+    Lamp { p: q.p, c: c.map(|v| v * q.light * 4.0), k: (REACH / reach).powi(2) }
 }
 /// The colors of a sky: from low to high with their heights, the light from it and from the sun, and the clouds and
 /// mountains
@@ -245,41 +276,36 @@ pub type Hills = Option<(f64, Vec<f64>)>;
 /// `j` has:
 ///   w            the world
 ///   sky          its entry in SKIES, or nothing if the colors are its own
-///   o            the shapes as they are drawn, see tell() in js/comp.js
-///   more         the shapes and effects that can shine
-///   sets         for each scatter: what is copied in `o`, what can shine of that in `more`, and in `at` how many of
-///                the numbers in `at` belong to it, 13 for each copy
 ///   final        true for a finished picture
 ///   bend, one    the usual bend of light in glass, and the patterns that do not use color 2
-pub fn comp(j: &Value, at: &[f64], g: &[f32], hills: &mut Hills) -> Ready {
+/// `v` has the shapes as they are drawn, and then the lamps and effects. After that comes how many scatters there are, and
+/// for each: how many numbers in `at` belong to it, 13 for each copy, and the shapes and lamps in what is copied. Every
+/// list has its length first
+pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> Ready {
     let (w, finished, bend) = (&j["w"], yes(j, "final"), num(j, "bend"));
-    let (first, from) = solids(list(j, "o"), finished, bend);
+    let r = &mut Read::new(v);
+    let (first, from) = solids(r, finished, bend);
     let mut from = vec![from];
-    let mut more: Vec<Shining> = list(j, "more")
-        .iter()
-        .enumerate()
-        .map(|(i, o)| Shining { o, list: 0, i, p: three(&o["p"]), s: three(&o["s"]), r: rotation(o) })
-        .collect();
+    let mut more = shining(r, 0);
     let (mut sets, mut at) = (Vec::new(), at);
-    for (n, q) in list(j, "sets").iter().enumerate() {
-        let (kit, of) = solids(list(q, "o"), finished, bend);
+    for n in 0..r.whole() {
+        let mine = at.split_off(..r.whole().min(at.len())).unwrap_or_default();
+        let (kit, of) = solids(r, finished, bend);
         from.push(of);
         sets.push(Set { at: Vec::new(), tree: prepare::tree(&[]).into(), kit });
-        let mine = at.split_off(..(num(q, "at") as usize).min(at.len())).unwrap_or_default();
+        let lit = shining(r, n + 1);
         for c in mine.as_chunks::<13>().0.iter().take(SHINING).map(Spot::from) {
-            more.extend(list(q, "more").iter().enumerate().map(|(i, o)| Shining {
-                o,
-                list: n + 1,
-                i,
-                p: along(c.p, turn(&c.r, scale(three(&o["p"]), c.f)), 1.0),
-                s: scale(three(&o["s"]), c.f),
-                r: times(&c.r, &rotation(o)),
+            more.extend(lit.iter().map(|o| Shining {
+                p: along(c.p, turn(&c.r, scale(o.p, c.f)), 1.0),
+                s: scale(o.s, c.f),
+                r: times(&c.r, &o.r),
+                ..o.clone()
             }));
         }
     }
     let effects = more
         .iter()
-        .filter(|q| q.o["type"] == "fx")
+        .filter(|q| q.fx)
         .map(|q| {
             let mut v = [0.0; 17];
             (v[0], v[1]) = (q.list as f64, q.i as f64);
@@ -289,9 +315,10 @@ pub fn comp(j: &Value, at: &[f64], g: &[f32], hills: &mut Hills) -> Ready {
             v
         })
         .collect();
-    let mut lit: Vec<&Shining> = more.iter().filter(|q| num(q.o, "light") > 0.0 && there(q.o)).collect();
-    lit.sort_by(|a, b| num(b.o, "light").total_cmp(&num(a.o, "light")));
+    let mut lit: Vec<&Shining> = more.iter().filter(|q| q.light > 0.0).collect();
+    lit.sort_by(|a, b| b.light.total_cmp(&a.light));
     lit.truncate(LAMPS);
+    let one: Vec<Tex> = list(j, "one").iter().filter_map(|n| Tex::named(n.as_str()?)).collect();
 
     let k = sky(&j["sky"], w);
     let lut: Vec<V3> = prepare::sky_colors(&k.steps).as_chunks().0.iter().map(|c| c.map(f64::from)).collect();
@@ -307,13 +334,13 @@ pub fn comp(j: &Value, at: &[f64], g: &[f32], hills: &mut Hills) -> Ready {
     let (ps, pc) = num(w, "planet").sin_cos();
     Ready {
         from,
-        unseen: lit.iter().map(|q| yes(q.o, "unseen")).collect(),
+        unseen: lit.iter().map(|q| q.unseen).collect(),
         light: [0, 1, 2].map(|i| (k.amb[i] + 0.65 * k.sun[i]).min(1.0)),
         effects,
         scene: Scene {
             solids: first,
             sets,
-            lamps: lit.iter().map(|q| lamp(q, list(j, "one"))).collect(),
+            lamps: lit.iter().map(|q| lamp(q, &one)).collect(),
             hz: lut[12],
             lut,
             mt: hills.as_ref().unwrap().1.clone(),
@@ -373,42 +400,61 @@ mod tests {
     use serde_json::json;
 
     /// a scene in a world from the library
-    fn scene(o: Value, more: Value, sets: Value, finished: bool) -> Value {
+    fn world(finished: bool) -> Value {
         let all: Value = serde_json::from_str(include_str!("../../data/library.json")).unwrap();
-        json!({ "w": all["world"], "sky": all["skies"]["sunset"], "o": o, "more": more, "sets": sets, "final": finished, "bend": 1.35, "one": all["oneColor"] })
+        json!({ "w": all["world"], "sky": all["skies"]["sunset"], "final": finished, "bend": 1.35, "one": all["oneColor"] })
     }
-    fn ready(j: &Value, at: &[f64]) -> Ready {
-        comp(j, at, &vec![0.5; 65536], &mut None)
+    fn ready(finished: bool, v: &[Vec<f64>], at: &[f64]) -> Ready {
+        comp(&world(finished), &v.concat(), at, &vec![0.5; 65536], &mut None)
     }
-    fn thing(kind: &str, x: f64, more: Value) -> Value {
-        let mut o = json!({ "type": kind, "p": [x, 1, 0], "s": [0.5, 1, 0.5], "ry": 0, "rx": 0, "rz": 0, "mat": { "tex": "marble", "a": "#ff0000", "b": "#00ff80", "k": 1 } });
-        o.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        o
+    const NO: f64 = f64::NAN;
+    /// a shape as tell() in comp.js writes it, with what is different in `more` by its place in the list
+    fn thing(kind: Shape, x: f64, more: &[(usize, f64)]) -> Vec<f64> {
+        let mut v = vec![kind as u8 as f64, -1.0, 0.0, NO, NO, NO, NO];
+        v.extend([x, 1.0, 0.0, 0.5, 1.0, 0.5, 0.0, 0.0, 0.0]);
+        // light, unseen, clear, pattern, bump and the colors
+        v.extend([NO, 0.0, 0.0, Tex::Marble as u8 as f64, 0.0, 0xff0000 as f64, 0x00ff80 as f64, NO]);
+        v.extend([NO, NO, NO, 1.0, NO, NO, NO, NO, NO, NO, NO, -1.0]);
+        for (k, n) in more {
+            v[*k] = *n;
+        }
+        v
+    }
+    const PLAIN: [f64; 2] = [-1.0, -1.0]; // no logo and no paint
+    /// the same for tellLight()
+    fn light(fx: bool, unseen: bool, size: V3, light: f64) -> Vec<f64> {
+        let mut v = vec![fx as u8 as f64, 1.0, 0.0, 0.0];
+        v.extend(size);
+        v.extend([0.0, 0.0, 0.0, light, NO, unseen as u8 as f64, NO, Tex::Marble as u8 as f64, 0xff0000 as f64, 0x00ff80 as f64]);
+        v
     }
     #[test]
     fn a_scene_is_ready_to_draw_without_a_page() {
-        let lit = thing("sphere", 3.0, json!({ "light": 0.5, "unseen": true }));
-        let gone = thing("mesh", 6.0, json!({ "light": 2 }));
-        let o = json!([thing("fx", 0.0, json!({})), gone, lit, thing("box", 0.0, json!({ "ry": 45 }))]);
-        for (finished, from) in [(false, vec![2, 3]), (true, vec![3])] {
-            let q = ready(&scene(o.clone(), json!([gone, lit]), json!([]), finished), &[]);
-            assert_eq!(q.from, [from], "a model that is gone, an effect or an invisible lamp is drawn");
+        let lit = thing(Shape::Sphere, 3.0, &[(16, 0.5), (17, 1.0)]);
+        let v = [vec![2.0], lit, PLAIN.to_vec(), thing(Shape::Box, 0.0, &[(13, 45.0)]), PLAIN.to_vec(), vec![1.0], light(false, true, [1.0; 3], 0.5), vec![0.0]];
+        for (finished, from) in [(false, vec![0, 1]), (true, vec![1])] {
+            let q = ready(finished, &v, &[]);
+            assert_eq!(q.from, [from], "an invisible lamp is drawn, or a shape is gone");
             assert_eq!((q.scene.lamps.len(), &q.unseen[..]), (1, &[true][..]));
             // the second color is the brighter one
             assert_eq!(q.scene.lamps[0].c, [0.0, 2.0, 2.0 * 128.0 / 255.0]);
+            assert_eq!(q.scene.lamps[0].k, 1.0);
             let w = World { g: &vec![0.5; 65536], scene: &q.scene, meshes: &[], pics: &[], dust: &Dust::empty() };
             let [far, what, ..] = Tracer::new(&w, 0).find([0.0, 1.0, -5.0], [0.0, 0.0, 1.0]);
-            assert_eq!(q.from[0][what as usize], 3);
+            assert_eq!(q.from[0][what as usize], 1);
             assert!((far - (5.0 - 0.5f64.sqrt())).abs() < 1e-3, "the box is not turned: {far}");
+            // what is missing has its usual value
+            let m = &q.scene.solids.o[0].m;
+            assert_eq!([m.refl, m.k, m.bend, m.rock, m.snow], [0.0, 1.0, 1.35, 0.5, 0.8]);
         }
     }
     #[test]
     fn copies_shine_and_stand_where_they_should() {
-        let fx = json!({ "type": "fx", "p": [1, 0, 0], "s": [1, 2, 3], "ry": 0, "rx": 0, "rz": 0, "fx": { "a": "#ffffff", "b": "#000000" }, "light": 1 });
+        let fx = light(true, false, [1.0, 2.0, 3.0], 1.0);
         // twice as large, and turned a quarter around
         let copy = [&[10.0, 0.0, 5.0, 2.0][..], &rot_of(90.0, 0.0, 0.0)].concat();
-        let sets = json!([{ "at": 13 * 150, "o": [thing("cone", 0.0, json!({}))], "more": [fx] }]);
-        let q = ready(&scene(json!([]), json!([fx]), sets, false), &copy.repeat(150));
+        let v = [vec![0.0, 1.0], fx.clone(), vec![1.0, 13.0 * 150.0, 1.0], thing(Shape::Cone, 0.0, &[]), PLAIN.to_vec(), vec![1.0], fx];
+        let q = ready(false, &v, &copy.repeat(150));
         assert_eq!((q.from.len(), q.scene.sets.len(), q.effects.len()), (2, 1, 1 + SHINING));
         assert_eq!(q.effects[0][..8], [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 2.0, 3.0]);
         let v = q.effects[1];
@@ -417,13 +463,13 @@ mod tests {
     }
     #[test]
     fn what_is_written_can_be_read() {
-        let mut dressed = thing("box", 0.0, json!({ "model": { "i": 4, "made": true, "dim": [1, 1, 1], "r": 2 }, "paint": { "pic": 2, "n": [2, 3, 4], "c": [0, 0, 0], "h": [1, 1, 1] } }));
-        dressed["mat"]["logo"] = json!({ "pic": 1, "on": "left", "size": 1, "x": 0, "y": 0, "turn": 30 });
-        dressed["mat"]["rise"] = json!(0.5);
-        dressed["mat"]["bump"] = json!("scales");
-        let many: Vec<Value> = (0..30).map(|i| thing("cyl", i as f64, json!({ "light": 1 }))).collect();
-        let j = scene(json!([dressed]), json!(many), json!([{ "at": 0, "o": many, "more": [] }]), false);
-        let mut q = ready(&j, &[]).scene;
+        // model 4, made from a shape, 1 wide and 2 in radius, with scales that rise
+        let dressed = thing(Shape::Mesh, 0.0, &[(1, 4.0), (2, 1.0), (3, 1.0), (4, 1.0), (5, 1.0), (6, 2.0), (20, Bump::Scales as u8 as f64), (32, 0.5)]);
+        let logo = vec![1.0, 3.0, 1.0, 0.0, 0.0, 30.0];
+        let paint = vec![2.0, 2.0, 3.0, 4.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+        let many = (0..30).flat_map(|i| [thing(Shape::Cyl, i as f64, &[]), PLAIN.to_vec()]).collect::<Vec<_>>().concat();
+        let lamps = light(false, false, [1.0; 3], 1.0).repeat(30);
+        let mut q = ready(false, &[vec![1.0], dressed, logo, paint, vec![30.0], lamps, vec![1.0, 0.0, 30.0], many, vec![0.0]], &[]).scene;
         q.sets[0].at = vec![Spot { p: [1.0, 2.0, 3.0], f: 4.0, r: [5.0; 9] }];
         let v = q.write();
         assert_eq!(Scene::read(&v).write(), v);
@@ -432,6 +478,7 @@ mod tests {
         // the middle of the shape is the middle of the logo
         let l = o.m.logo.as_ref().unwrap();
         assert_eq!((l.pic, l.u[3], l.v[3]), (1, 0.5, 0.5));
+        assert_eq!(o.m.paint.as_ref().unwrap().n, [2.0, 3.0, 4.0]);
     }
     #[test]
     fn every_name_in_the_library_is_known() {

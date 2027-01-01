@@ -32,7 +32,7 @@ let HELPER = null,
 const F64 = Float64Array;
 function putIn(R, a) {
   if (typeof a == "string") a = new TextEncoder().encode(a);
-  else if (Array.isArray(a)) a = F64.from(a);
+  else if (Array.isArray(a)) a = new F64(a); // much quicker than F64.from()
   const to = R.room(a.byteLength);
   new a.constructor(R.memory.buffer, to, a.length).set(a);
 }
