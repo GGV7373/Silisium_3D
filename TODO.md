@@ -78,5 +78,49 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
 - [ ] **Render on the graphics card** (large)
 
+## Looks and atmosphere
+
+**Light**
+
+- [ ] ⭐ **Spotlight**: a lamp with a direction, a width and a soft edge. Today lamps shine in every direction (medium)
+- [ ] ⭐ **Light through blinds and windows**: a pattern in front of a lamp, so it draws stripes on the wall (medium)
+- [ ] **Flat lamps**: ceiling panels and screens that light softly over a whole surface (medium)
+- [ ] **Blinking lamps**: on, off, slow pulse or broken tube, in videos (small)
+
+**Skies**
+
+- [ ] ⭐ **City at night**: a skyline far away with lit windows, as a choice beside mountains (medium)
+- [ ] **Sun with stripes** and a grid to the horizon (small)
+- [ ] **Empty space with a color fade**, as in old computer graphics ads (small)
+
+**Surfaces**
+
+- [ ] ⭐ **Shine that differs over a surface**: wet spots, fingerprints, worn edges and polished inlays (medium)
+- [ ] **Deco patterns**: fans, sunbursts, steps and thin gold lines (small)
+- [ ] **Lacquered wood, brass, smoked glass, leather and carpet** as materials (small)
+- [ ] **Screens**: green or amber text, charts and a ticker that moves (medium)
+- [ ] **Oil and soap colors** that change with the angle (small)
+
+**Effects**
+
+- [ ] **Paper in the air**, for a trading floor or an empty street (small)
+- [ ] **Rain on glass**, with drops that run down (medium)
+- [ ] **Thin smoke that curls**, from a cigar or a cup (small)
+- [ ] **Dust in a beam of light** (small)
+
+**Finish**
+
+- [ ] ⭐ **Ready looks**: one button sets light, color, grain and bloom together, such as "Corporate 1989", "Tape machine" and "After hours" (medium)
+- [ ] **Dark corners** and **color edges**, as from an old lens (small)
+- [ ] **Old print**: dots, slightly misplaced colors and paper (medium)
+- [ ] **Titles on the picture**: a company name, date or logo, also in videos (medium)
+- [ ] **Fades and cuts** between cameras (medium)
+
+**Ready objects**
+
+- [ ] **Office**: desk, chair, phone, screen, desk lamp, newspaper, coffee and blinds (medium)
+- [ ] **Deco**: lobby, elevator door, clock, stepped tower and eagle (medium)
+- [ ] **Cassette futurism**: terminal, tape reels, button panel and vent (medium)
+
 ## Mabye later, if there is time
 - [ ] **Make use of folders and projects** in the app, for organizing models, textures, animations and scenes that you make you self (medium)
