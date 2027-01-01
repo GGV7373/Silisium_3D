@@ -1,4 +1,4 @@
-//! What comp() in js/comp.js needs to make a scene ready: the tree over the shapes, and the lists for the sky
+//! What comp() in comp.rs needs to make a scene ready: the tree over the shapes, and the lists for the sky
 use crate::{PI, V3, cl, sky::fbm};
 
 /// A shape for the tree: its middle, and half the size of the box around it

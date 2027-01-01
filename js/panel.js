@@ -999,7 +999,7 @@ function logoUI(T, a) {
     q = n.map((M) => M.logo);
   if (!n.length) return;
   const D = sec(T, "Logo", "Logo or mark");
-  pick(D, "Side", Object.fromEntries(Object.keys(LOGO_SIDES).map((k) => [k, SIDES[k]])), () => q[0].on, (v) => {
+  pick(D, "Side", Object.fromEntries(LOGO_SIDES.map((k) => [k, SIDES[k]])), () => q[0].on, (v) => {
     for (const l of q) l.on = v;
   });
   prop(D, "Logo size", q, "size", [0.05, 2, 0.01], [0.05, 3]);

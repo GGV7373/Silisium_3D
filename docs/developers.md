@@ -268,7 +268,7 @@ pages opened from a folder.
 | `mesh.js`       | Models, and reading OBJ and STL files with `tris.rs` |
 | `glb.js`        | Reading GLB files with `glb.rs`, and their pictures |
 | `pose.js`       | The window that asks which pose to import                            |
-| `comp.js`       | Prepares the scene for drawing with `comp()`, aiming and the camera. `prepare.rs` does the slow parts |
+| `comp.js`       | `comp()` prepares the scene for drawing: it gathers the pictures and models, and `comp.rs` does the rest. Also aiming and the camera |
 | `land.js`       | Terrain: the names and colors of the kinds, and painting on top of them. `land.rs` makes the shape |
 | `melt.js`       | Shapes that flow over in each other                                  |
 | `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
@@ -441,10 +441,11 @@ keep a copy of their own, since the body and the file stay in it.
 | File         | What it does                                                               |
 | ------------ | -------------------------------------------------------------------------- |
 | `lib.rs`     | Short math names and what the other files share                            |
-| `scene.rs`   | Reads the scene that `sceneToRust()` in `rust.js` writes, and finds shapes in its tree |
+| `scene.rs`   | The scene as the ray tracer has it. Writes it for `sceneFromRust()` and reads it from `sceneToRust()`, both in `rust.js`, and finds shapes in its tree |
 | `build.rs`   | Makes triangles ready for the rays: which way corners face, sharp edges, and boxes inside boxes. `meshOf()` in `mesh.js` calls it |
 | `post.rs`    | Bloom, lens flare, star glints, looks, retro filters and fewer colors, on the finished picture |
-| `prepare.rs` | The slow parts of `comp()`: the tree over the shapes, the colors of the sky and the mountains |
+| `comp.rs`    | `comp()`: makes shapes, materials, logos, lamps, effects and the world ready, from the scene as JSON |
+| `prepare.rs` | The slow parts of that: the tree over the shapes, the colors of the sky and the mountains |
 | `effects.rs` | The particles of each effect                                               |
 | `land.rs`    | The kinds of terrain                                                       |
 | `shapes.rs`  | Shapes as triangles, bend and twist                                        |
@@ -507,8 +508,8 @@ change in `rust/src/` must usually also be changed in `webgl.js`.** New names al
 | A floor               | `FL`, `FLOOR0`, `floor()` in `trace.rs`, and in `webgl.js` both `flo()` and `FI`                 |
 | A shape type          | `TY`, `loc()` in `trace.rs`, `TRI` in `build.js`, `LN` in `viewport.js`, `IC` in `toolbar.js` |
 | A particle kind       | The constants in `effects.js`, `haze()` in `dust.rs`, and `FP` in `webgl.js` |
-| A world setting       | `W0`, `comp()`, `sceneToRust()`, `scene.rs`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
-| A shape or material setting | `clean()` in `files.js`, `objC()` or `matC()`, `sceneToRust()`, `scene.rs`, and `shapeUI()` or `materialUI()` in `panel.js` |
+| A world setting       | `W0`, `comp.rs`, `scene.rs`, `sceneFromRust()` and `sceneToRust()` in `rust.js`, `worldUI()` in `panel.js`, and usually a uniform in `webgl.js` |
+| A shape or material setting | `clean()` in `files.js`, `tell()` in `comp.js` for a shape, `comp.rs`, `scene.rs`, `sceneFromRust()` and `sceneToRust()` in `rust.js`, and `shapeUI()` or `materialUI()` in `panel.js` |
 | An image setting      | `OUT` and `OPT` in `scenes.js`, `panel()`, `render()`, and `post.rs` if it changes the picture |
 
 Watch out for these:

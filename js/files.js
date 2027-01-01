@@ -51,13 +51,13 @@ function cleanFx(q) {
       : {}),
   };
 }
-// a logo on top of the pattern, see logoC() in comp.js
+// a logo on top of the pattern, see logo() in comp.rs
 const cleanLogo = (q) =>
   typeof q?.src == "string" && /^data:image\//.test(q.src)
     ? {
         logo: {
           src: q.src,
-          on: Object.hasOwn(LOGO_SIDES, q.on) ? q.on : "front",
+          on: LOGO_SIDES.includes(q.on) ? q.on : "front",
           size: num(q.size, 0.05, 3, 0.6),
           x: num(q.x, -1, 1, 0),
           y: num(q.y, -1, 1, 0),

@@ -17,57 +17,8 @@ function image(src, n = TS) {
   e.src = src;
   return null;
 }
-function matC(M) {
-  return {
-    tex: M.tex,
-    a: hex(M.a),
-    b: hex(M.b),
-    refl: M.refl,
-    glass: M.glass,
-    gloss: M.gloss,
-    k: M.k,
-    glow: M.glow || 0,
-    flick: M.flick || 0,
-    bend: M.bend || BEND,
-    blur: M.blur || 0,
-    bump: M.rise > 0 && M.bump != "none" ? M.bump : "",
-    rise: M.rise,
-    c: hex(M.c || "#f4f8ff"),
-    rock: M.rock ?? 0.5,
-    snow: M.snow ?? 0.8,
-    img: M.tex == "image" && M.src ? image(M.src) : null,
-  };
-}
-// Which way is right and up for someone who looks at each side, and which way it faces
-const LOGO_SIDES = {
-  front: [[1, 0, 0], [0, 1, 0], [0, 0, -1]],
-  back: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]],
-  right: [[0, 0, 1], [0, 1, 0], [1, 0, 0]],
-  left: [[0, 0, -1], [0, 1, 0], [-1, 0, 0]],
-  top: [[1, 0, 0], [0, 0, 1], [0, 1, 0]],
-  bottom: [[1, 0, 0], [0, 0, -1], [0, -1, 0]],
-};
-// A logo that is put straight onto one side of a shape with half size h. `u` and `v` turn a
-// place on the shape into a place in the picture, 0 to 1: x, y and z times three numbers,
-// plus the fourth. See stamp(), and main() in webgl.js.
-function logoC(q, s, h) {
-  const d = q && image(q.src, LS);
-  if (!d) return null;
-  const [r, t, n] = LOGO_SIDES[q.on],
-    half = (a) => Math.abs(a[0] * h[0] + a[1] * h[1] + a[2] * h[2]),
-    w = 2 * q.size * Math.min(half(r), half(t)),
-    a = (q.turn * PI) / 180,
-    c = C(a) / w,
-    e = Si(a) / w,
-    X = q.x * half(r),
-    Y = q.y * half(t);
-  return {
-    px: { d, w: LS, h: LS },
-    n,
-    u: [...s.map((k, i) => k * (r[i] * c - t[i] * e)), 0.5 - X * c + Y * e],
-    v: [...s.map((k, i) => -k * (r[i] * e + t[i] * c)), 0.5 + X * e + Y * c],
-  };
-}
+// the sides of a shape that can have a logo, see logo() in comp.rs
+const LOGO_SIDES = ["front", "back", "right", "left", "top", "bottom"];
 // turn * tilt * roll
 function rotOf(o) {
   const a = (o.ry * PI) / 180,
@@ -90,36 +41,6 @@ function rotOf(o) {
     sa * sc + ca * sb * cc,
     ca * cb,
   ];
-}
-function objC(o) {
-  const R = rotOf(o),
-    s = o.s.slice(),
-    D = made(o); // terrain, or a bent or twisted shape
-  const mt = matC(o.mat),
-    lit = o.light > 0;
-  const mesh = D || (o.mesh && MESH[o.mesh]);
-  mt.logo = logoC(o.mat.logo, s, mesh ? s.map((v, i) => v * mesh.dim[i]) : s);
-  mt.paint = paintAt(o.paint);
-  // a lamp looks lit itself
-  if (lit) mt.glow = Math.max(mt.glow, Math.min(o.light, 1));
-  return {
-    id: o.id,
-    type: D ? "mesh" : o.type,
-    mesh,
-    p: o.p,
-    R,
-    s,
-    br:
-      (D
-        ? D.r * s[1] * 1.01
-        : o.type == "sphere"
-          ? Math.max(...s)
-          : Math.hypot(...s) * 1.001) ** 2,
-    m: mt,
-    lit,
-    clear: !!o.clear, // no haze
-    many: o.gn == "Scattered", // a copy from before scatter was one object
-  };
 }
 // ---------- aiming ----------
 // the sides of a shape that can point at something
@@ -190,141 +111,99 @@ function aimAt(n, c, to, side) {
   Object.assign(n[0], a);
   return true;
 }
-// ---------- lamps ----------
-// Any shape or effect with light above 0 is a lamp that shines from its center.
-// ponytail: only the 8 strongest count, since each costs a shadow ray per hit.
-// webgl.js uses the same number.
-const LAMPS = 8,
-  REACH = 20; // units, if nothing else is chosen
-// `lc` is a light color of its own, and `reach` how far the light goes.
-function lampC(o) {
-  const M = o.type == "fx" ? o.fx : o.mat,
-    a = hex(M.a),
-    b = hex(M.b),
-    sum = (c) => c[0] + c[1] + c[2],
-    two = !ONE_COLOR.includes(M.tex) && sum(b) > sum(a),
-    c = o.lc ? hex(o.lc) : o.type == "fx" ? mixC(a, b, 0.5) : two ? b : a;
-  return { p: o.p, unseen: !!o.unseen, c: c.map((v) => v * o.light * 4), k: (REACH / (o.reach || REACH)) ** 2 };
-}
-const dirOf = (az, al) => {
-  az *= PI / 180;
-  al *= PI / 180;
-  return [Si(az) * C(al), Si(al), C(az) * C(al)];
-};
-// The shapes that rays can hit, as `o`. `tree` sorts them by place.
-function solids(a) {
-  const o = smoothPeople(a).filter((o) => o.type != "fx" && !isScat(o) && (o.type != "mesh" || MESH[o.mesh])).map(objC);
-  return { sets: [], o, tree: treeOf(o) };
-}
-// Boxes inside boxes, so a ray can skip most shapes. See Tree in rust/src/prepare.rs
-function treeOf(o) {
-  const v = o.flatMap(({ type, p, R, s, br }) => {
-    // bent shapes can reach outside `s`
-    const r = Math.sqrt(br);
-    return type == "mesh" ? [...p, r, r, r, 1, 0, 0, 0, 1, 0, 0, 0, 1] : [...p, ...s, ...R];
-  });
-  const [id, bb, nd] = askRust("tree", [Int32Array, F64, Int32Array], [v]);
-  return { id, bb, nd };
-}
 // The particles of an effect, ready for K. They are kept until something they depend on
 // changes, so looking around costs nothing.
 const DUST = new Map();
 function fxOf(o, light, lamps) {
-  const key = JSON.stringify([o.id, o.fx, o.p, o.s, o.rx, o.ry, o.rz, light, lamps]);
+  const key = JSON.stringify([o, light, lamps]);
   let a = DUST.get(key);
   DUST.delete(key); // the last used goes last
-  a ||= bundles(o, rotOf(o), light, lamps);
+  a ||= bundles(o, o.R, light, lamps);
   DUST.set(key, a);
   if (DUST.size > 400) DUST.delete(DUST.keys().next().value);
   return a;
 }
-// the sky of world w, in the form of an entry in SKIES
-function skyOf(w) {
-  if (w.sky != "own") return SKIES[w.sky] || SKIES.sunset;
-  const a = [w.top, w.mid, w.low].map(hex),
-    [, mid, low] = a;
-  return {
-    r: [
-      [0, w.low],
-      [0.25, w.mid],
-      [1, w.top],
-    ],
-    // a dark sky gives little light
-    amb: [0, 1, 2].map((i) => 0.06 + (0.4 * (a[0][i] + a[1][i] + a[2][i])) / 3),
-    sun: hex(w.sunc).map((v) => v * cl(w.sunp, 0, 3)),
-    cloud: toHex(mixC(low, [1, 1, 1], 0.4 * Math.max(...low))),
-    m1: toHex(low.map((v) => v * 0.7)),
-    m2: toHex(mid.map((v) => v * 0.6)),
-  };
+// ---------- making K ----------
+// as in comp.rs: only the strongest lamps count, and how far one shines if nothing else is chosen
+const LAMPS = 8,
+  REACH = 20;
+// rust/src/comp.rs makes the scene ready, for the ray tracer and the preview. It gets the settings of the shapes, and
+// what only the page knows: which pictures are loaded, how large the models are, and where copies stand.
+const noText = ({ src, ...q }) => q; // the text of a picture can be very long
+// What Rust needs to know about shape o. The models, pictures and paints it uses are added to `things`, and Rust gets
+// their places there
+function tell(o, things) {
+  const { type, p, s, ry, rx, rz, light, lc, reach, unseen, clear } = o,
+    q = { type, p, s, ry, rx, rz, light, lc, reach, unseen, clear };
+  if (type == "fx" || isScat(o)) return q;
+  const D = made(o), // terrain, or a bent or twisted shape
+    M = D || (o.mesh && MESH[o.mesh]),
+    { logo, ...mat } = o.mat,
+    at = (thing) => (thing ? things.push(thing) - 1 : undefined),
+    paint = paintAt(o.paint),
+    d = logo && image(logo.src, LS);
+  if (M) q.model = { i: at(M), made: !!D, dim: M.dim, r: M.r };
+  q.mat = { ...noText(mat), img: at(mat.tex == "image" && mat.src && image(mat.src)) };
+  if (d) q.mat.logo = { ...noText(logo), pic: at({ d, w: LS, h: LS }) };
+  if (paint) q.paint = { pic: at(paint), n: paint.n, c: paint.c, h: paint.h };
+  return q;
 }
-// The colors of the sky from low to high, and how high the mountains are all the way around. They are kept, since
-// everything that moves asks for them again
-let skyMade = { key: "" };
-function skyLists({ r }, mount) {
-  const key = JSON.stringify([r, mount]);
-  if (skyMade.key != key)
-    skyMade = { key, lists: askRust("sky_lists", [Float32Array, Float32Array], [r.flatMap(([y, c]) => [y, ...hex(c)])], mount) };
-  return skyMade.lists;
-}
-// `final` is for finished pictures: lamps can be invisible there, but still shine
+// the same for a lamp or an effect, where only the light matters
+const shines = (o) => o.type == "fx" || o.light > 0,
+  tellLight = ({ type, mesh, p, s, ry, rx, rz, light, lc, reach, unseen, fx, mat }) => ({
+    type, p, s, ry, rx, rz, light, lc, reach, unseen, fx,
+    mat: type == "fx" ? undefined : { tex: mat.tex, a: mat.a, b: mat.b },
+    model: type == "mesh" && MESH[mesh] ? {} : undefined,
+  });
+// is there something to draw? The model of a shape can be gone
+const drawn = (o) => o.type != "mesh" || !!MESH[o.mesh];
+// Everything there is to draw in scene S. `final` is for finished pictures: lamps can be invisible there, but still shine
 function comp(S, final) {
   const w = S.w,
-    k = skyOf(w),
-    [lut, mt] = skyLists(k, w.mount);
-  const P = dirOf(w.paz, w.palt),
-    l = Math.hypot(P[0], P[2]) || 1,
-    R = [P[2] / l, 0, -P[0] / l],
-    U = [
-      P[1] * R[2] - P[2] * R[1],
-      P[2] * R[0] - P[0] * R[2],
-      P[0] * R[1] - P[1] * R[0],
-    ];
-  const light = k.amb.map((v, i) => Math.min(1, v + 0.65 * k.sun[i]));
-  const all = S.all || S.o, // `o` can be without what is hidden, but copies stand as in the render
-    scat = S.o.filter(isScat),
-    more = [...S.o, ...scat.flatMap((o) => glowing(o, all))];
-  const lamps = more
-    .filter((o) => o.light > 0 && (o.type != "mesh" || MESH[o.mesh]))
-    .sort((p, q) => q.light - p.light)
-    .slice(0, LAMPS)
-    .map(lampC);
-  return {
-    lamps,
-    ...solids(final ? S.o.filter((o) => !(o.unseen && o.light > 0)) : S.o),
-    sets: scat.map((o) => setOf(o, all, final)).filter(Boolean),
-    fx: more
-      .filter((o) => o.type == "fx")
-      .flatMap((o) => fxOf(o, light, lamps)),
-    lut,
-    mt,
-    P,
-    R,
-    U,
-    pr: w.planet,
-    pc: Math.cos(w.planet),
-    ps: Si(w.planet),
-    pcol: hex(w.pcol),
-    sun: dirOf(w.saz, w.salt),
-    amb: k.amb,
-    sc: k.sun,
-    cloud: hex(k.cloud),
-    m1: hex(k.m1),
-    m2: hex(k.m2),
-    clouds: w.clouds,
-    stars: w.stars,
-    hz: [lut[36], lut[37], lut[38]],
-    fl: w.floor,
-    fa: hex(w.fa),
-    fb: hex(w.fb),
-    fr: w.frefl,
-    ft: w.ft,
-    deep: cl(w.deep, 0.1, 20),
-    refl: w.refl,
-    shad: w.shad,
-    soft: cl(w.soft, 0, 1),
-    haze: cl(w.haze, 0, 3),
-    rays: cl(w.rays, 0, 1),
-  };
+    all = S.all || S.o, // `o` can be without what is hidden, but copies stand as in the render
+    things = [],
+    solids = (a) => smoothPeople(a).filter((o) => o.type != "fx" && !isScat(o) && drawn(o)),
+    shapes = [solids(S.o)],
+    more = [S.o.filter(shines)],
+    sets = [],
+    at = [];
+  for (const o of S.o) {
+    const L = isScat(o) && spread(o, all);
+    if (!L?.n) continue;
+    const a = o.scat.of.filter(shines),
+      // effects and lamps shine in the first of the copies only, see SHINING in comp.rs
+      n = a.length ? Math.min(L.n, 100) * CN : 0;
+    sets.push({ id: o.id, n: L.n, at: L.at, tree: L.tree });
+    shapes.push(solids(o.scat.of));
+    more.push(a);
+    at.push(L.at.subarray(0, n));
+  }
+  const spots = new F64(at.reduce((n, a) => n + a.length, 0));
+  at.reduce((n, a) => (spots.set(a, n), n + a.length), 0);
+  const told = {
+      w,
+      sky: w.sky == "own" ? null : SKIES[w.sky] || SKIES.sunset,
+      o: shapes[0].map((o) => tell(o, things)),
+      more: more[0].map(tellLight),
+      sets: sets.map((q, i) => ({ at: at[i].length, o: shapes[i + 1].map((o) => tell(o, things)), more: more[i + 1].map(tellLight) })),
+      final: !!final,
+      bend: BEND,
+      one: ONE_COLOR,
+    },
+    [v, from, [lr, lg, lb, ...hidden], fx] = askRust("comp", [F64, Int32Array, F64, F64], [JSON.stringify(told), spots]);
+  // the shapes that Rust kept, one list for the scene and one for each scatter
+  let i = 0;
+  const kept = shapes.map((a) => Array.from({ length: from[i++] }, () => a[from[i++]])),
+    K = sceneFromRust(v, kept, things);
+  K.fl = w.floor;
+  K.lamps.forEach((l, k) => (l.unseen = !!hidden[k]));
+  K.sets = K.sets.map(({ kit }, k) => ({ ...sets[k], kit })).filter((q) => q.kit.o.length);
+  K.fx = Array.from({ length: fx.length / 17 }, (_, k) => {
+    const [list, j, ...q] = fx.subarray(k * 17, k * 17 + 17),
+      o = more[list][j];
+    return fxOf({ id: list ? sets[list - 1].id : o.id, fx: o.fx, p: q.slice(0, 3), s: q.slice(3, 6), R: q.slice(6) }, [lr, lg, lb], K.lamps);
+  }).flat();
+  return K;
 }
 // the flat sides of shapes, for melting and bending
 const pl = {

@@ -169,6 +169,10 @@ The last two were mostly in Rust before, so there was little left to win.
 
 Part of the win in the small scenes is that the colors of the sky are now kept until the sky changes.
 
+Later all of `comp()` moved to Rust, so a scene can be made ready without a page. That part was quick in JavaScript, and the
+scene now has to go back and forth as text and numbers, so it takes longer: 0.3 ms instead of 0.1 ms with 60 shapes, and
+5 ms instead of 1 ms with 1,000. This is when nothing in the scene is new. The numbers in the scene are the same as before, down to the last digits.
+
 ### Filters on the finished picture
 
 The picture is 1920 × 1440. It is copied to Rust and back for each filter, which takes about 2 ms and is counted here.

@@ -73,13 +73,12 @@ const areaOn = ({ c, h, ry }, x, z) => {
   return [(x * C(t) - z * Si(t)) / h[0], (x * Si(t) + z * C(t)) / h[2]];
 };
 const SPREAD = new Map(); // the layouts used last, by everything they depend on
-let spreadN = 0,
-  EMPTY; // a scene with nothing in it
+let spreadN = 0;
 const shapeKey = (q) =>
   q.type + (q.mesh || "") + q.p + "," + q.s + "," + [q.ry, q.rx, q.rz, q.twist, q.curve, q.edge] + (q.land || q.turn ? JSON.stringify(q.land || q.turn) : "");
 // Where the copies of scatter o stand among the shapes in `all`:
 //   n, at       how many, and CN numbers for each
-//   tree        boxes around them, see treeOf()
+//   tree        boxes around them, see tree() in prepare.rs
 //   lo, hi      the box around them all, and `kit` the one around a single copy
 //   area, spots the area, and x, z and radius of each copy
 //   full        true if there was no room for more
@@ -115,7 +114,7 @@ function placeAll(q, A, on, others, before) {
     kit = roomsOf(solid.length ? solid : q.of),
     num = Math.min(Math.round(q.num), MAX_COPIES),
     // a scene with only the shapes a
-    only = (a) => (a.length ? { ...(EMPTY ||= comp({ w: W0({ floor: "none" }), o: [] })), ...solids(a) } : null),
+    only = (a) => (a.length ? comp({ w: W0({ floor: "none", mount: 0 }), o: a.filter((t) => !isScat(t)) }) : null),
     ground = only(on),
     rest = only(others),
     slot = (k) => (k ? sceneOf(k) : -1),
@@ -146,20 +145,6 @@ function copyAt(L, i, q) {
     s: q.s.map((v) => v * f),
     ...anglesOf(mulR(R, rotOf(q))),
   };
-}
-// Effects and lamps among the copies, as ordinary shapes.
-// ponytail: only in the first 100 copies, since particles are slow to draw
-function glowing(o, all) {
-  const a = o.scat.of.filter((q) => q.type == "fx" || q.light > 0);
-  if (!a.length) return [];
-  const L = spread(o, all);
-  return Array.from({ length: Math.min(L.n, 100) }, (_, i) => a.map((q) => ({ ...copyAt(L, i, q), id: o.id }))).flat();
-}
-// what the ray tracer and the preview need to draw scatter o
-function setOf(o, all, final) {
-  const L = spread(o, all),
-    kit = solids(final ? o.scat.of.filter((q) => !(q.unseen && q.light > 0)) : o.scat.of);
-  return L.n && kit.o.length ? { id: o.id, n: L.n, at: L.at, tree: L.tree, kit } : null;
 }
 // a new scatter with copies of the shapes n on the shapes `on`, or on the floor if it is null
 function newScat(n, on) {

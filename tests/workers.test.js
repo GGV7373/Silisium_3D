@@ -17,7 +17,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -1387,7 +1387,16 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       c = D.rgb(K, at, dir);
     return Math.max(...c) < 0.3 ? -1 : c.indexOf(Math.max(...c));
   };
-  for (const [on, [r, u, f]] of Object.entries(D.LOGO_SIDES)) {
+  const ways = {
+    front: [[1, 0, 0], [0, 1, 0], [0, 0, -1]],
+    back: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    right: [[0, 0, 1], [0, 1, 0], [1, 0, 0]],
+    left: [[0, 0, -1], [0, 1, 0], [-1, 0, 0]],
+    top: [[1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    bottom: [[1, 0, 0], [0, 0, -1], [0, -1, 0]],
+  };
+  assert.deepEqual(Object.keys(ways), D.LOGO_SIDES);
+  for (const [on, [r, u, f]] of Object.entries(ways)) {
     const look = (x, y, q) => see(r.map((v, i) => v * x + u[i] * y + f[i] * 5), f.map((v) => -v), { on, ...q });
     assert.deepEqual([look(-0.4, 0.4), look(0.4, 0.4), look(-0.4, -0.4), look(0.4, -0.4)], [0, 1, 2, -1], `logo on ${on}`);
     assert.equal(see(r.map((v, i) => v * -0.4 + u[i] * 0.4 - f[i] * 5), f, { on }), -1, `the logo on ${on} shows on the other side`);
@@ -1526,8 +1535,8 @@ for (const sharp of [true, false]) {
 {
   D.set(D.comp({ w: D.W0(), o: [D.O("box", [0, 1, 0], [1, 1, 1], "Marble", 30)] }));
   const { id, o } = D.holeAt([0, 1, -9, 0, 0, 1]),
-    q = D.objC(o),
-    out = [q.R[1], q.R[4], q.R[7]];
+    R = D.rotOf(o),
+    out = [R[1], R[4], R[7]];
   assert.equal(id, D.K().o[0].id);
   assert(out[2] < -0.8 && Math.abs(out[1]) < 1e-9, "the hole faces the wrong way");
   const under = o.p.map((v, i) => v - out[i] * o.s[1]);

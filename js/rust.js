@@ -157,6 +157,67 @@ function sceneToRust(K, slot) {
   toRust(Float64Array.from(v));
   RS.scene(slot);
 }
+// The opposite: K from the numbers that Scene::write() in scene.rs gives. `kept` has the shapes in it, one list for the
+// scene and one for each scatter, and `things` the models, pictures and paints. The names of patterns and the like are
+// those of the shapes, so one that Rust does not know is found in sceneToRust()
+function sceneFromRust(v, kept, things) {
+  let at = 0;
+  const n = () => v[at++],
+    // written out, since Array.from() on thousands of small parts takes most of the time
+    a3 = () => [v[at++], v[at++], v[at++]],
+    a4 = () => [v[at++], v[at++], v[at++], v[at++]],
+    thing = () => things[n()] ?? null,
+    // copied, since the workers would get all of v with a part of it
+    flat = (k = 1) => {
+      const many = n() * k;
+      return v.slice(at, (at += many));
+    },
+    tree = () => ({ id: flat(), bb: flat(6), nd: flat(3) }),
+    mat = (M) => {
+      at++; // the pattern
+      const m = {
+          tex: M.tex, bump: n() ? M.bump : "", a: a3(), b: a3(), c: a3(),
+          refl: n(), glass: n(), gloss: n(), k: n(), glow: n(), flick: n(), bend: n(), blur: n(), rise: n(), rock: n(), snow: n(),
+          img: thing(), logo: null, paint: null,
+        },
+        px = thing();
+      if (px) m.logo = { px, n: a3(), u: a4(), v: a4() };
+      m.paint = thing();
+      if (m.paint) at += 9; // it has the same numbers itself
+      return m;
+    },
+    solids = (from) => {
+      const o = Array.from({ length: n() }, (_, i) => {
+        const q = from[i],
+          type = RUST_LISTS.shape[n()],
+          mesh = thing() ?? undefined;
+        // `many` is a copy from before scatter was one object
+        return { id: q.id, type, mesh, p: a3(), br: n(), s: a3(), R: [...a3(), ...a3(), ...a3()], lit: !!n(), clear: !!n(), m: mat(q.mat), many: q.gn == "Scattered" };
+      });
+      return { o, tree: tree() };
+    };
+  const K = solids(kept[0]);
+  K.sets = Array.from({ length: n() }, (_, i) => {
+    flat(CN);
+    tree();
+    return { kit: solids(kept[i + 1]) };
+  });
+  K.lamps = Array.from({ length: n() }, () => ({ p: a3(), c: a3(), k: n() }));
+  K.lut = flat(3);
+  K.mt = flat();
+  for (const k of ["P", "R", "U"]) K[k] = a3();
+  for (const k of ["pr", "pc", "ps"]) K[k] = n();
+  for (const k of ["pcol", "sun", "amb", "sc", "cloud", "m1", "m2"]) K[k] = a3();
+  K.clouds = n();
+  K.stars = !!n();
+  K.hz = a3();
+  K.fl = RUST_LISTS.floor[n()];
+  for (const k of ["fa", "fb"]) K[k] = a3();
+  for (const k of ["fr", "ft", "deep"]) K[k] = n();
+  for (const k of ["refl", "shad"]) K[k] = !!n();
+  for (const k of ["soft", "haze", "rays"]) K[k] = n();
+  return K;
+}
 const camNumbers = (c) => [...c.e, ...c.f, ...c.R, ...c.U, c.h, c.v, c.lens, c.focus];
 // What strip() needs to draw lines y0 to y1 of job J. J.cs has a camera for each frame, and the lines count on from one
 // frame to the next. `c.xs`, if there, is the first pixel of each line to draw and the one after the

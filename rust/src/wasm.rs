@@ -5,7 +5,7 @@ use crate::{
     Floor, NormalMap, Picture, Store, Tracer,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    cut, detail, draw,
+    comp, cut, detail, draw,
     edit::{self, Kind, Place, View},
     effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
@@ -13,7 +13,7 @@ use crate::{
     land::{Land, Lands},
     melt, paint,
     people::{Body, People, Stand, Who},
-    post, prepare::{self, Around, Tree},
+    post, prepare::Tree,
     scatter,
     shapes::{self, Asked, Shape},
     text, tools,
@@ -61,6 +61,7 @@ struct State {
     people: Option<People>,
     tied: HashMap<u32, Tied>,
     lands: Lands,
+    hills: comp::Hills,
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
     found: [f64; 11],
@@ -330,13 +331,17 @@ extern "C" fn face_join(near: f64) -> *const [usize; 2] {
 extern "C" fn face_good(tris: usize, textured: bool) -> bool {
     Faces::read(&state().store.list::<u32>()).is_some_and(|(q, t)| q.triangles() == tris && t == textured)
 }
+/// The JSON in the last room
+fn told(s: &mut State) -> serde_json::Value {
+    serde_json::from_str(&s.store.text()).expect("JavaScript writes it")
+}
 /// The particles of an effect, see askDust() in effects.js: the numbers of the bundles, the particles in them, and
 /// the same ones with all decimals
 #[unsafe(no_mangle)]
 extern "C" fn dust() -> *const [usize; 2] {
     let s = state();
-    let name = s.store.text();
-    let mut ps = effects::particles(&name, &s.store.list::<f64>());
+    let (name, v) = comp::dust(&told(s));
+    let mut ps = effects::particles(&name, &v);
     let (heads, d) = effects::bundles(&mut ps);
     s.give([heads.into(), d.into(), ps.into_flattened().into()])
 }
@@ -808,22 +813,18 @@ extern "C" fn body_obj(f: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
     s.give([text.into_bytes().into()])
 }
 
-/// The tree over some shapes. For each: its middle, half its size and its rotation
+/// Makes a scene ready. See comp() in comp.rs, and in js/comp.js for what it gives: the scene, which shapes are in it,
+/// and the light from the sky, how visible the lamps are and the effects
 #[unsafe(no_mangle)]
-extern "C" fn tree() -> *const [usize; 2] {
+extern "C" fn comp() -> *const [usize; 2] {
     let s = state();
-    let a = s.store.list::<f64>();
-    let all: Vec<Around> =
-        a.chunks_exact(15).map(|q| Around::turned([q[0], q[1], q[2]], [q[3], q[4], q[5]], &q[6..])).collect();
-    s.give(tree_lists(prepare::tree(&all)))
-}
-/// The colors of the sky from the steps in the last room, and the mountains
-#[unsafe(no_mangle)]
-extern "C" fn sky_lists(mount: f64) -> *const [usize; 2] {
-    let s = state();
-    let steps = s.store.list::<f64>();
-    let mountains = prepare::mountains(mount, s.store.dice());
-    s.give([prepare::sky_colors(steps.as_chunks().0).into(), mountains.into()])
+    let at = s.store.list::<f64>();
+    let j = told(s);
+    let q = comp::comp(&j, &at, s.store.dice(), &mut s.hills);
+    let from: Vec<i32> = q.from.iter().flat_map(|a| [a.len() as i32].into_iter().chain(a.iter().copied())).collect();
+    let mut more = q.light.to_vec();
+    more.extend(q.unseen.iter().map(|v| f64::from(*v)));
+    s.give([q.scene.write().into(), from.into(), more.into(), q.effects.into_flattened().into()])
 }
 
 // ---------- the ray tracer ----------

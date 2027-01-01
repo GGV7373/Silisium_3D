@@ -1,5 +1,5 @@
-//! The scene as comp() in js/comp.js makes it. sceneToRust() in rust.js writes it as one long
-//! list of numbers, and Scene::read() reads them in the same order.
+//! The scene as comp() in comp.rs makes it. Scene::write() gives it to JavaScript as one long list of numbers, for the
+//! preview. sceneToRust() in rust.js writes the same list, and Scene::read() reads it.
 use crate::{V3, through};
 
 /// A picture with red, green, blue and how solid it is for each pixel
@@ -18,6 +18,12 @@ macro_rules! kinds {
         impl $name {
             fn read(r: &mut Read) -> Self {
                 [$(Self::$k),+][r.whole()]
+            }
+            /// by its name in the library, which is the same in small letters
+            #[cfg(any(test, target_arch = "wasm32"))]
+            pub fn named(name: &str) -> Option<Self> {
+                $(if stringify!($k).eq_ignore_ascii_case(name) { return Some(Self::$k) })+
+                None
             }
         }
     };
@@ -143,6 +149,22 @@ pub struct Scene {
     pub bare: bool,
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
+impl From<crate::prepare::Tree> for Tree {
+    fn from(t: crate::prepare::Tree) -> Tree {
+        Tree {
+            id: t.id.into_iter().map(|i| i as usize).collect(),
+            bb: t.bb.as_chunks().0.to_vec(),
+            nd: t.nd.as_chunks().0.to_vec(),
+        }
+    }
+}
+/// 13 numbers for each copy, as in scatter.js
+impl From<&[f64; 13]> for Spot {
+    fn from(v: &[f64; 13]) -> Spot {
+        Spot { p: [v[0], v[1], v[2]], f: v[3], r: std::array::from_fn(|i| v[4 + i]) }
+    }
+}
 pub struct Read<'a> {
     v: std::slice::Iter<'a, f64>,
 }
@@ -221,7 +243,7 @@ impl Scene {
         let k = Scene {
             solids: r.solids(),
             sets: r.list(|r| Set {
-                at: r.list(|r| Spot { p: r.all(), f: r.n(), r: r.all() }),
+                at: r.list(|r| Spot::from(&r.all())),
                 tree: r.tree(),
                 kit: r.solids(),
             }),
@@ -259,6 +281,107 @@ impl Scene {
         };
         assert!(r.v.next().is_none(), "the scene is too long");
         k
+    }
+}
+#[cfg(any(test, target_arch = "wasm32"))]
+#[derive(Default)]
+struct Write(Vec<f64>);
+#[cfg(any(test, target_arch = "wasm32"))]
+impl Write {
+    fn all(&mut self, v: &[f64]) {
+        self.0.extend_from_slice(v);
+    }
+    fn n(&mut self, v: impl Into<f64>) {
+        self.0.push(v.into());
+    }
+    fn whole(&mut self, v: usize) {
+        self.0.push(v as f64);
+    }
+    fn mat(&mut self, m: &Mat) {
+        self.all(&[m.tex as u8 as f64, m.bump as u8 as f64]);
+        self.all([m.a, m.b, m.c].as_flattened());
+        self.all(&[m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow]);
+        self.n(m.img.map_or(-1.0, |i| i as f64));
+        match &m.logo {
+            Some(l) => {
+                self.whole(l.pic);
+                self.all(&l.n);
+                self.all([l.u, l.v].as_flattened());
+            }
+            None => self.n(-1.0),
+        }
+        match &m.paint {
+            Some(p) => {
+                self.whole(p.pic);
+                self.all([p.n, p.c, p.h].as_flattened());
+            }
+            None => self.n(-1.0),
+        }
+    }
+    fn tree(&mut self, t: &Tree) {
+        self.whole(t.id.len());
+        self.0.extend(t.id.iter().map(|i| *i as f64));
+        self.whole(t.bb.len());
+        self.all(t.bb.as_flattened());
+        self.whole(t.nd.len());
+        self.0.extend(t.nd.as_flattened().iter().map(|i| *i as f64));
+    }
+    fn solids(&mut self, q: &Solids) {
+        self.whole(q.o.len());
+        for o in &q.o {
+            self.n(o.shape as u8);
+            self.n(if o.mesh == usize::MAX { -1.0 } else { o.mesh as f64 });
+            self.all(&o.p);
+            self.n(o.br);
+            self.all(&o.s);
+            self.all(&o.r);
+            self.n(o.lit);
+            self.n(o.clear);
+            self.mat(&o.m);
+        }
+        self.tree(&q.tree);
+    }
+}
+#[cfg(any(test, target_arch = "wasm32"))]
+impl Scene {
+    /// What read() reads
+    pub fn write(&self) -> Vec<f64> {
+        let w = &mut Write::default();
+        w.solids(&self.solids);
+        w.whole(self.sets.len());
+        for s in &self.sets {
+            w.whole(s.at.len());
+            for c in &s.at {
+                w.all(&c.p);
+                w.n(c.f);
+                w.all(&c.r);
+            }
+            w.tree(&s.tree);
+            w.solids(&s.kit);
+        }
+        w.whole(self.lamps.len());
+        for l in &self.lamps {
+            w.all([l.p, l.c].as_flattened());
+            w.n(l.k);
+        }
+        w.whole(self.lut.len());
+        w.all(self.lut.as_flattened());
+        w.whole(self.mt.len());
+        w.all(&self.mt);
+        w.all([self.p, self.r, self.u].as_flattened());
+        w.all(&[self.pr, self.pc, self.ps]);
+        w.all([self.pcol, self.sun, self.amb, self.sc, self.cloud, self.m1, self.m2].as_flattened());
+        w.n(self.clouds);
+        w.n(self.stars);
+        w.all(&self.hz);
+        w.n(self.fl as u8);
+        w.all([self.fa, self.fb].as_flattened());
+        w.all(&[self.fr, self.ft, self.deep]);
+        w.n(self.refl);
+        w.n(self.shad);
+        w.all(&[self.soft, self.haze, self.rays]);
+        w.n(self.bare);
+        std::mem::take(&mut w.0)
     }
 }
 impl Tree {

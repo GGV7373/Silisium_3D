@@ -7,7 +7,6 @@
 // Check your changes with: node tests/data.test.js
 
 const GLOW = 1; // the kind of particle that adds light. effects.rs has all kinds
-const mixC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // n:    name in the menu
 // kind: one of KINDS, for the menu beside the search
@@ -509,12 +508,8 @@ const kitName = (a) => (a.length > 1 && a[0].gn) || a[0].n || nameOf(a[0]);
 const PN = 9;
 // The particles of an effect in world coordinates, with colors lit by `light` and by lamps, which nothing blocks here.
 // R is the rotation from rotOf(). See dust() in wasm.rs for the lists it gives
-function askDust(kinds, o, R, light, lamps) {
-  const f = o.fx,
-    name = f.k == "own" ? `own ${f.m} ${f.d}` : f.k,
-    num = Math.max(1, Math.round(FX[f.k].num * f.n)),
-    v = [o.p, o.s, R, light, hex(f.a), hex(f.b), f.r, f.s, f.v, num, f.t ?? 0, f.g ?? 0, f.w ?? 0, lamps.map((l) => [l.p, l.c, l.k])];
-  return askRust("dust", kinds, [v.flat(3), name]);
+function askDust(kinds, { fx, p, s }, R, light, lamps) {
+  return askRust("dust", kinds, [JSON.stringify({ fx, p, s, R, light, lamps, num: FX[fx.k].num })]);
 }
 // The particles in small bundles, so a ray can skip most of them
 function bundles(o, R, light, lamps) {

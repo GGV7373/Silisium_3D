@@ -1,5 +1,5 @@
-//! The ray tracer, for the website and for the program in app/. js/comp.js prepares the scene, and js/webgl.js draws the quick preview, which must
-//! look the same. tests/workers.test.js checks the pictures.
+//! The ray tracer, for the website and for the program in app/. comp.rs prepares the scene, and js/webgl.js
+//! draws the quick preview, which must look the same. tests/workers.test.js checks the pictures.
 // the tests do not use all that the WebAssembly file does
 #![cfg_attr(test, allow(dead_code))]
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
@@ -8,6 +8,8 @@
 mod build;
 mod camera;
 pub mod clothes;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod comp;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod cut;
 #[cfg(any(test, target_arch = "wasm32"))]
