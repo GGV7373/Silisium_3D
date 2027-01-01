@@ -38,6 +38,9 @@ These are instructions for an AI. You make a scene for Silisium 3D, a ray tracer
 - `x` goes to the right, `y` up and `z` away from the camera. The floor is at `y` = 0. One unit is about a meter.
 - `p` is the **center** of a shape, `[x, y, z]`.
 - `s` is **half** the width, height and length. A box that is 2 wide, 1 high and 4 long has `"s": [1, 0.5, 2]`.
+- **Nothing can be more than 100 meters** wide, high or long, since `s` stops at 50. This is also so for one `model`, and after `size`. What is larger is squeezed to 100 that way,
+  without a warning. Make a longer thing, such as a ship or a bridge, from several shapes or models after each other in a `group`, or make all of the scene smaller.
+- `p` is within 200 meters of the middle of the scene, each way.
 - A shape stands on the floor when the `y` of `p` is the same as the `y` of `s`. To put it on something, add the height of that.
 - `"on": "Table"` finds that height by itself. Then the `y` of `p` is how far above it is, usually 0. See [Things on other things](#things-on-other-things).
 - `ry` turns it, `rx` tilts it and `rz` rolls it, in degrees.
@@ -783,7 +786,7 @@ new move, use `move` as above. You do not have to change `film` for that.
 ## Before you answer
 
 1. Does every shape stand on something? The `y` of `p` is the height under it plus the `y` of `s`.
-2. Is `s` half the size, and not the whole size?
+2. Is `s` half the size, and not the whole size? And is no single shape or model over 100 meters?
 3. Is the most important thing near `t`, and nothing large between it and the camera?
 4. Are things in front of each other in a good way: something near, the main thing, and something far away?
 5. Are there at most 1,000 shapes? A ready object is 1 to 40, a person about 16, and a copy of one of your `parts` is 1.

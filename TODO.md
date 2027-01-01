@@ -32,12 +32,16 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [x] ⭐ **Check a scene from the terminal**: `--check scene.json` lists what is wrong, and also finds things that float, sit inside each other or are outside the picture (medium)
 - [x] ⭐ **Contact sheet of a video**: 12 small pictures in one file, to check the movement without a full render (small)
+- [ ] ⭐ **Render from the terminal through a browser**: a small script that opens the page, renders a scene file and saves the picture, until the program can do it without a desktop (small)
 - [x] **`fov` in `docs/ai.md`**: it works already, but the guide does not mention it (small)
 
 **Easier scene files**
 
 - [x] ⭐ **Put things on other things**: `"on": "Table"` or `"on": "Hill"`, so the height is found by itself (medium)
 - [x] ⭐ **Aim the camera by name**: `"look": "Ship", "fill": 0.6`, instead of guessing `dist` and `t` (medium)
+- [ ] ⭐ **Place by the picture**: `"framed": [0.6, 0.5], "away": 35` puts a thing at that place in the picture, so many meters from the camera. `[0, 0]` is the top left corner. It is worked out once, when the scene is opened, and saved as an ordinary `p`. Not `at`, which is where a shape is in an animation, and not `seen`, which looks like the opposite of `unseen` (medium)
+- [ ] ⭐ **Colors on ready objects**: `{ "add": "Bush", "colors": { "Leaves": "#7a2a2c" } }`. Today `mat` beside `add` is ignored without a word, so also warn about fields that do nothing (medium)
+- [ ] **Scatter along a path, and keep away**: `"along": [[0, 0, 0], [5, 0, 30]], "wide": 3`, and `"not": "Road"` (medium)
 - [ ] **Mirror and cuts in the scene file**, for windows, fences and machines (medium)
 - [x] **Own materials by name**: written once and used many times (small)
 
@@ -70,6 +74,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Rows, circles and grids**: `"row": { "num": 20, "step": [2, 0, 0] }`, for windows, columns, bolts and ribs (medium)
 - [x] ⭐ **Models from outlines**: a flat drawing with a thickness, a pipe along a path, and a hull between several outlines. No lists of faces (medium)
 - [ ] ⭐ **Warn when a large model is squeezed**: a shape or model over 100 meters long is cut down to 100 without a word, since `s` stops at 50. Say it when the scene is opened and in `--check`, or allow larger ones (small)
+- [ ] **Lattice**: a truss between two points, and a mast, as one shape. `"truss": [[0, 0, 0], [0, 20, 0]], "wide": 1.2` (medium)
 - [ ] **Build in several files**: a ship can use `engine.silisium.json`, so one part can be changed without writing all of it again (medium)
 - [ ] **Surface details**: fill a surface with small panels, pipes and vents, with a number for another variation (medium)
 - [ ] **Fasten parts to each other**: `"to": "Hull", "side": "top"` (medium)
