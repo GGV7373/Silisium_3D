@@ -9,7 +9,7 @@ let RS = null, // what rust/src/wasm.rs offers, or null
 // Rust gets the places in these lists instead of the names. scene.rs has the same order
 const RUST_LISTS = {
   shape: ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "mesh"],
-  tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own"],
+  tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own", "fans", "burst", "steps", "lines"],
   bump: ["", "scratches", "bark", "scales", "folds"],
   floor: ["check", "water", "marble", "grid", "plain", "sand", "grass", "snow", "street", "clear", "none", "neon"],
 };

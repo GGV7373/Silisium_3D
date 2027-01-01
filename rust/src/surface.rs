@@ -214,6 +214,38 @@ impl World<'_> {
                 (if end { d > 0.09 } else { line }) as u8 as f64
             }
             Tex::Weave | Tex::Denim | Tex::Knit => self.thread(at, p),
+            Tex::Fans => {
+                // rows of fans, each half a fan to the side of the one below, which covers it
+                let [a, c] = self.across(at, p);
+                let row = floor(c * 2.0);
+                let fan = |n: i64| {
+                    let half = 0.5 * bit(n);
+                    let (x, y) = (part(a - half) - 0.5, c - n as f64 * 0.5);
+                    (x, y, (x * x + y * y).sqrt() * 2.0)
+                };
+                let (x, y, d) = Some(fan(row)).filter(|f| f.2 < 1.0).unwrap_or_else(|| fan(row + 1));
+                // 8 ribs on the half that is up, with the same width all the way
+                let rib = part(x.atan2(y) / PI * 8.0) - 0.5;
+                (d > 0.93 || (d - 0.8).abs() < 0.025 || (d < 0.8 && (0.5 - rib.abs()) * d < 0.08)) as u8 as f64
+            }
+            Tex::Burst => {
+                // rays from the middle of the lower side of each square, and half a sun there
+                let [a, c] = self.across(at, p);
+                let (x, y) = (part(a) - 0.5, part(c));
+                let d = (x * x + y * y).sqrt();
+                if d < 0.22 { (d < 0.18) as u8 as f64 } else { bit(floor(x.atan2(y) / PI * 15.0 + 0.5)) }
+            }
+            Tex::Steps => {
+                let [a, c] = self.across(at, p);
+                bit(floor((part(c) + ((part(a) - 0.5).abs() * 8.0).floor() / 8.0) * 4.0))
+            }
+            Tex::Lines => {
+                // diamonds of a wide and a narrow line, with one more through the middle
+                let [a, c] = self.across(at, p);
+                let (x, y) = ((part(a) - 0.5).abs(), (part(c) - 0.5).abs());
+                let m = x + y;
+                (m > 0.475 && m < 0.525 || (m - 0.41).abs() < 0.016 || (x < 0.016 && m < 0.41)) as u8 as f64
+            }
             Tex::Granite => cl(
                 (self.noise(x * 13.0 + z * 7.0, y * 13.0 + z * 5.0) * 0.6
                     + self.noise(x * 29.0 + z * 11.0, y * 29.0 - z * 17.0) * 0.6

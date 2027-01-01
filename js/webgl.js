@@ -395,6 +395,30 @@ vec3 tex() {
     t = (abs(f.y) < .07 && (f.x > 0. ? r : l)) || (abs(f.x) < .07 && (f.y > 0. ? a : b)) ? 1. : 0.;
     if (int(r) + int(l) + int(a) + int(b) == 1 && d < .22)
       t = d > .09 ? 1. : 0.;
+  } else if (tx == 22) {
+    vec2 u = acr(q);
+    float n = floor(u.y * 2.), d;
+    vec2 f;
+    for (int i = 0; i < 2; i++) {
+      f = vec2(fract(u.x - .5 * float(int(n) & 1)) - .5, u.y - n * .5);
+      d = length(f) * 2.;
+      if (d < 1.)
+        break;
+      n += 1.;
+    }
+    float r = fract(atan(f.x, f.y) / 3.14159265 * 8.) - .5;
+    t = d > .93 || abs(d - .8) < .025 || (d < .8 && (.5 - abs(r)) * d < .08) ? 1. : 0.;
+  } else if (tx == 23) {
+    vec2 f = fract(acr(q)) - vec2(.5, 0);
+    float d = length(f);
+    t = d < .18 ? 1. : d < .22 ? 0. : float(int(floor(atan(f.x, f.y) / 3.14159265 * 15. + .5)) & 1);
+  } else if (tx == 24) {
+    vec2 f = fract(acr(q));
+    t = float(int(floor((f.y + floor(abs(f.x - .5) * 8.) / 8.) * 4.)) & 1);
+  } else if (tx == 25) {
+    vec2 f = abs(fract(acr(q)) - .5);
+    float m = f.x + f.y;
+    t = (m > .475 && m < .525) || abs(m - .41) < .016 || (f.x < .016 && m < .41) ? 1. : 0.;
   } else if (tx > 18)
     t = thr(q);
   return mix(ca, cb, t);
@@ -493,7 +517,7 @@ void main() {
   vec2 lu = vec2(dot(lgu, vec4(L, 1)), dot(lgv, vec4(L, 1)));
   vec4 lg = texture(uL, lu);
   if (lgo && lu == clamp(lu, 0., 1.) && dot(lgn, Ln) >= .05 * length(Ln)) {
-    c = c * (1. - lg.a) + lg.rgb * (tx > 18 ? 1. - .45 * thr(L * SZ * k) : 1.);
+    c = c * (1. - lg.a) + lg.rgb * (tx > 18 && tx < 22 ? 1. - .45 * thr(L * SZ * k) : 1.);
     prt = 1. - (1. - prt) * (1. - lg.a);
   }
   float rfl = refl * (1. - .7 * prt), gls = gla * (1. - prt);
@@ -1034,6 +1058,10 @@ void main() {
                     weave: 19,
                     denim: 20,
                     knit: 21,
+                    fans: 22,
+                    burst: 23,
+                    steps: 24,
+                    lines: 25,
                   }[M.tex],
           );
           g.uniform1i(u.ty, TT.indexOf(o.type));

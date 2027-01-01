@@ -1463,7 +1463,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert(lit({ top: "#000000", mid: "#000000", low: "#000000" }).amb[2] < lit({}).amb[2], "a dark sky is as light");
 }
 // brick and the like have no seam around a cylinder and use both colors
-for (const tex of ["brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit"]) {
+for (const tex of ["brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "fans", "burst", "steps", "lines"]) {
   const K = D.comp({ w: D.W0({ floor: "none", shad: false, refl: false }), o: [D.O("cyl", [0, 0, 0], [0.83, 1, 0.71], { ...D.MATS.Plastic, tex, a: "#ff0000", b: "#0000ff", refl: 0, gloss: 0 })] }),
     c = Array.from({ length: 900 }, (_, i) => D.rgb(K, [(i % 30) / 25 - 0.6, Math.floor(i / 30) / 18 - 0.8, -5], [0, 0, 1])),
     part = c.map(([r, , b]) => b / (r + b));

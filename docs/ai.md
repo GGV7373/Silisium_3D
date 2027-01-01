@@ -123,7 +123,7 @@ own, leave out `use`:
 | Field           | Meaning                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------- |
 | `a`, `b`        | The color, and the second color of a pattern. Always `#rrggbb`                          |
-| `tex`           | The pattern: `plain`, `marble`, `wood`, `check`, `stripes`, `fade`, `brick`, `tiles`, `rust`, `carbon`, `circuit`, `weave`, `denim`, `knit`, `granite`, `clouds`, `water`, `fire` or `lava` |
+| `tex`           | The pattern: `plain`, `marble`, `wood`, `check`, `stripes`, `fade`, `brick`, `tiles`, `rust`, `carbon`, `circuit`, `weave`, `denim`, `knit`, `granite`, `clouds`, `water`, `fire` or `lava`, and `fans`, `burst` (rays of the sun), `steps` or `lines` (thin diamonds) as in the 1920s |
 | `k`             | How small the pattern is, 0.05 to 20, where 1 is normal                                 |
 | `refl`          | Reflection, 0 to 1. A mirror is 0.9                                                     |
 | `gloss`         | Shine, 0 to 2                                                                           |
@@ -131,6 +131,9 @@ own, leave out `use`:
 | `glow`          | How much it glows, 0 to 1. It does not light up other things, see `light`               |
 | `blur`          | Blurry reflections, 0 to 1                                                              |
 | `bump`, `rise`  | `none`, `scratches`, `bark`, `scales` or `folds`, and how high it is, 0 to 1            |
+
+For the style of the 1920s, take a dark color and gold: `"mat": { "tex": "fans", "a": "#0e3b3a", "b": "#d8a94a", "gloss": 0.8, "refl": 0.12 }`. One fan is 1 unit
+wide, so use `k` 2 or 4 on small things, and sizes that fit a whole number of them.
 
 ### Materials with a name
 

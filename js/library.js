@@ -23,7 +23,11 @@ const LIBRARY = {
     "lava": "Lava",
     "image": "Custom image",
     "ground": "Grass, rock and snow",
-    "own": "From model"
+    "own": "From model",
+    "fans": "Deco fans",
+    "burst": "Sunbursts",
+    "steps": "Deco steps",
+    "lines": "Thin lines"
   },
   "bumps": {
     "none": "None",

@@ -30,7 +30,7 @@ macro_rules! kinds {
 }
 kinds!(Shape: Sphere, Box, Cyl, Cone, Pyr, Octa, Torus, Mesh);
 kinds!(Tex: Plain, Marble, Wood, Check, Stripes, Fade, Brick, Tiles, Rust, Carbon, Circuit, Weave, Denim,
-    Knit, Granite, Clouds, Water, Fire, Lava, Image, Ground, Own);
+    Knit, Granite, Clouds, Water, Fire, Lava, Image, Ground, Own, Fans, Burst, Steps, Lines);
 kinds!(Bump: None, Scratches, Bark, Scales, Folds);
 kinds!(Floor: Check, Water, Marble, Grid, Plain, Sand, Grass, Snow, Street, Clear, None, Neon);
 
