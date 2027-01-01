@@ -135,6 +135,9 @@ rounding of a box, cannot be changed any more.
 - **A box around many.** Hold Ctrl and drag, or press **Drag a box** first. In the 3D view you get only what you can see,
   unless **Select through the shape** is on. The side views always select through the shape
 - **All**, **None** and **Opposite** change the whole selection. Ctrl+A and Ctrl+I do the same as **All** and **Opposite**
+- **Loop** or L selects the whole row that the selection is a part of. Start with one edge, or with two points or two faces
+  beside each other. It follows edges straight on and faces with four corners, and goes around a lid
+- **Connected** selects everything that hangs together with the selection. **More** and **Less** make it grow and shrink
 - **Size.** Drag the yellow squares in the side views, or use the sliders under **Shape**
 
 **Extrude.** Select one or more faces and press **Extrude**, or X. They are pulled out, and get new sides around
@@ -149,6 +152,10 @@ chimney, inset the top and extrude it out.
 **Delete and fill.** **Delete faces** or the Delete key takes away what you selected. If you delete points or edges, the
 faces around them go too. **Fill holes** closes the shape again, with one new face for each hole. If you select something beside a
 hole first, only that one is filled.
+
+**Join points.** Select two or more points and press **Join in one point**, or J. They meet in the middle: the four points on top
+of a box become the tip of a pyramid. **Join close points** joins only those that are closer to each other than **How close**.
+Press **All** first to clean up a whole model, such as one where you have moved points on top of each other.
 
 **Loop cut.** Select one edge and press **Loop cut**, or C. The cut goes across that edge and all the way around the shape, and
 the new edges are selected. Set **How many**, and **Slide** them toward one of the ends. Then move them, make the loop smaller

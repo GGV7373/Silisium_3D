@@ -6,7 +6,7 @@ use crate::{
     mesh::Mesh,
     scale, sub,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -254,6 +254,150 @@ pub fn swap(q: &Faces, from: Kind, to: Kind, on: &[i32]) -> Vec<i32> {
     }
     all(q, to).iter().enumerate().filter(|(_, o)| o.iter().all(|i| p[*i])).map(|(i, _)| i as i32).collect()
 }
+/// How a selection grows or shrinks, in the order of the buttons in edit.js
+#[derive(Clone, Copy, PartialEq)]
+pub enum Reach {
+    Loop,
+    Connected,
+    More,
+    Less,
+}
+impl Reach {
+    pub fn from(n: usize) -> Reach {
+        [Reach::Loop, Reach::Connected, Reach::More, Reach::Less][n]
+    }
+}
+/// The selection with more around it, or less
+pub fn reach(q: &Faces, kind: Kind, on: &[i32], how: Reach) -> Vec<i32> {
+    let parts = all(q, kind);
+    let mut lit = vec![false; parts.len()];
+    for i in on {
+        if let Some(l) = lit.get_mut(*i as usize) {
+            *l = true;
+        }
+    }
+    // points are beside each other when there is an edge between them, and the others when they share a point
+    let links: Vec<[usize; 2]> = if kind == Kind::Point { edges(q) } else { Vec::new() };
+    let mut near = vec![false; q.p.len()];
+    match how {
+        Reach::Loop => match kind {
+            Kind::Point => {
+                let more = edge_loops(q, &swap(q, Kind::Point, Kind::Edge, on));
+                swap(q, Kind::Edge, Kind::Point, &more).iter().for_each(|i| lit[*i as usize] = true);
+            }
+            Kind::Edge => edge_loops(q, on).iter().for_each(|i| lit[*i as usize] = true),
+            Kind::Face => face_loops(q, &mut lit),
+        },
+        Reach::Connected => {
+            let mut beside = vec![Vec::new(); q.p.len()];
+            for [a, b] in edges(q) {
+                beside[a].push(b);
+                beside[b].push(a);
+            }
+            let mut next: Vec<usize> = parts.iter().zip(&lit).filter(|(_, l)| **l).flat_map(|(p, _)| p.clone()).collect();
+            while let Some(i) = next.pop() {
+                if !std::mem::replace(&mut near[i], true) {
+                    next.extend(&beside[i]);
+                }
+            }
+            lit = parts.iter().map(|p| near[p[0]]).collect();
+        }
+        // less is more of what is not selected
+        Reach::More | Reach::Less => {
+            let more = how == Reach::More;
+            for p in parts.iter().zip(&lit).filter(|(_, l)| **l == more).flat_map(|(p, _)| p) {
+                near[*p] = true;
+            }
+            let mut grown: Vec<bool> = parts.iter().map(|p| p.iter().any(|i| near[*i])).collect();
+            for [a, b] in links {
+                grown[a] |= near[b];
+                grown[b] |= near[a];
+            }
+            lit = grown.into_iter().map(|g| g == more).collect();
+        }
+    }
+    lit.iter().enumerate().filter(|(_, l)| **l).map(|(i, _)| i as i32).collect()
+}
+// the faces beside each of the edges, which have the same numbers as in `sides`
+fn beside(q: &Faces, sides: &[[usize; 2]]) -> (HashMap<[usize; 2], usize>, Vec<Vec<usize>>) {
+    let number: HashMap<[usize; 2], usize> = sides.iter().enumerate().flat_map(|(i, [a, b])| [([*a, *b], i), ([*b, *a], i)]).collect();
+    let mut out = vec![Vec::new(); sides.len()];
+    for (i, f) in q.f.iter().enumerate() {
+        for k in 0..f.len() {
+            out[number[&[f[k].0, f[(k + 1) % f.len()].0]]].push(i);
+        }
+    }
+    (number, out)
+}
+/// The edges in `on` and the ones that go on from them: straight over points where four edges meet, along the border of
+/// an open model, and around a face with more than four corners, such as a lid
+fn edge_loops(q: &Faces, on: &[i32]) -> Vec<i32> {
+    let sides = edges(q);
+    let (_, faces) = beside(q, &sides);
+    let mut at = vec![Vec::new(); q.p.len()];
+    for (i, e) in sides.iter().enumerate() {
+        e.iter().for_each(|p| at[*p].push(i));
+    }
+    let on_from = |e: usize, p: usize| -> Option<usize> {
+        let others = || at[p].iter().copied().filter(move |i| *i != e);
+        let only = |ok: &dyn Fn(usize) -> bool| {
+            let mut a = others().filter(|i| ok(*i));
+            a.next().filter(|_| a.next().is_none())
+        };
+        let shares = |i: usize| faces[i].iter().any(|f| faces[e].contains(f));
+        match (faces[e].len(), at[p].len()) {
+            (1, _) => only(&|i| faces[i].len() == 1),
+            (2, 4) if others().all(|i| faces[i].len() == 2) => only(&|i| !shares(i)),
+            (2, 3) => {
+                let mut lids = faces[e].iter().filter(|f| q.f[**f].len() > 4);
+                let lid = lids.next().filter(|_| lids.next().is_none())?;
+                only(&|i| faces[i].contains(lid))
+            }
+            _ => None,
+        }
+    };
+    let mut out: Vec<i32> = Vec::new();
+    let mut known = HashSet::new();
+    for &e in on {
+        let Some(&ends) = sides.get(e as usize) else { continue };
+        if known.insert(e as usize) {
+            out.push(e);
+        }
+        for end in ends {
+            let (mut e, mut p) = (e as usize, end);
+            while let Some(i) = on_from(e, p).filter(|i| known.insert(*i)) {
+                out.push(i as i32);
+                p = if sides[i][0] == p { sides[i][1] } else { sides[i][0] };
+                e = i;
+            }
+        }
+    }
+    out
+}
+/// Adds the rows of faces with four corners that go on from two selected ones beside each other
+fn face_loops(q: &Faces, lit: &mut [bool]) {
+    let sides = edges(q);
+    let (number, faces) = beside(q, &sides);
+    let quad = |i: usize| q.f[i].len() == 4;
+    let between: Vec<usize> =
+        (0..sides.len()).filter(|e| faces[*e].len() == 2 && faces[*e].iter().all(|i| lit[*i] && quad(*i))).collect();
+    let mut crossed = HashSet::new();
+    for start in between {
+        if !crossed.insert(start) {
+            continue;
+        }
+        for first in &faces[start] {
+            let (mut e, mut i) = (start, *first);
+            while quad(i) {
+                lit[i] = true;
+                let side = |k: usize| number[&[q.f[i][k % 4].0, q.f[i][(k + 1) % 4].0]];
+                e = side((0..4).find(|k| side(*k) == e).unwrap() + 2);
+                let Some(next) = faces[e].iter().find(|j| **j != i).filter(|_| crossed.insert(e)) else { break };
+                i = *next;
+            }
+        }
+    }
+}
 /// Where the points in `on` are in the world, and the two ends of the box around them
 pub fn places(q: &Faces, on: &[i32], at: &Place) -> [Vec<V3>; 2] {
     let p: Vec<V3> = on.iter().filter_map(|i| q.p.get(*i as usize)).map(|p| at.world(*p)).collect();
@@ -334,6 +478,62 @@ mod tests {
         assert_eq!(swap(&q, Kind::Point, Kind::Face, &p), face);
         assert!(swap(&q, Kind::Point, Kind::Edge, &p[..1]).is_empty());
         assert!(swap(&q, Kind::Point, Kind::Point, &[99, -1]).is_empty());
+    }
+    // a flat sheet of 4 by 4 squares
+    fn sheet() -> Faces {
+        let p = (0..25).map(|i| [(i % 5) as f64, (i / 5) as f64, 0.0]).collect();
+        let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec()).collect();
+        Faces { p, f }
+    }
+    fn edge(q: &Faces, a: V3, b: V3) -> i32 {
+        edges(q).iter().position(|e| e.map(|i| q.p[i]) == [a, b] || e.map(|i| q.p[i]) == [b, a]).unwrap() as i32
+    }
+    #[test]
+    fn loops_go_on_from_the_selection() {
+        let q = sheet();
+        let go = |kind, on: &[i32]| reach(&q, kind, on, Reach::Loop);
+        // straight across the sheet, and all the way around it
+        let row = go(Kind::Edge, &[edge(&q, [1.0, 2.0, 0.0], [2.0, 2.0, 0.0])]);
+        assert!(row.len() == 4 && row.iter().all(|e| edges(&q)[*e as usize].iter().all(|i| q.p[*i][1] == 2.0)), "{row:?}");
+        assert_eq!(go(Kind::Edge, &[edge(&q, [1.0, 0.0, 0.0], [2.0, 0.0, 0.0])]).len(), 16);
+        assert_eq!(go(Kind::Point, &[11, 12]), [10, 11, 12, 13, 14]);
+        assert_eq!(go(Kind::Point, &[11]), [11], "one point has no direction");
+        assert_eq!(go(Kind::Face, &[5, 6]), [4, 5, 6, 7]);
+        assert_eq!(go(Kind::Face, &[5, 9]), [1, 5, 9, 13]);
+        assert_eq!(go(Kind::Face, &[5]), [5]);
+        assert_eq!(go(Kind::Edge, &[999, -1]), [0i32; 0]);
+        // around the lid of a cylinder, and the faces around its side
+        let p: Vec<f64> = crate::shapes::facing_out("cyl").iter().flat_map(|q| [q[0], q[1], q[2], 0.0, 0.0]).collect();
+        let q = faces::faces(&p);
+        let up = |i: &usize| q.p[*i][1] == 1.0;
+        let rim = edges(&q).iter().position(|e| e.iter().all(up)).unwrap() as i32;
+        let rim = reach(&q, Kind::Edge, &[rim], Reach::Loop);
+        assert!(rim.len() == 64 && rim.iter().all(|e| edges(&q)[*e as usize].iter().all(up)), "{}", rim.len());
+        let wall = (0..q.f.len()).find(|i| q.f[*i].len() == 4).unwrap();
+        let next = (0..q.f.len()).find(|i| *i != wall && q.f[*i].len() == 4 && q.f[*i].iter().filter(|c| q.f[wall].iter().any(|d| d.0 == c.0)).count() == 2);
+        assert_eq!(reach(&q, Kind::Face, &[wall as i32, next.unwrap() as i32], Reach::Loop).len(), 64);
+        // three edges meet at the corners of a box
+        assert_eq!(reach(&cube(), Kind::Edge, &[3], Reach::Loop), [3]);
+    }
+    #[test]
+    fn more_and_less_and_connected() {
+        let mut q = sheet();
+        let go = |q: &Faces, kind, on: &[i32], how| reach(q, kind, on, how);
+        assert_eq!(go(&q, Kind::Point, &[12], Reach::More), [7, 11, 12, 13, 17]);
+        assert_eq!(go(&q, Kind::Point, &[7, 11, 12, 13, 17], Reach::Less), [12]);
+        assert_eq!(go(&q, Kind::Face, &[5], Reach::More), [0, 1, 2, 4, 5, 6, 8, 9, 10]);
+        // the border of the sheet is not beside anything else
+        assert_eq!(go(&q, Kind::Face, &[0, 1, 2, 4, 5, 6, 8, 9, 10], Reach::Less), [0, 1, 4, 5]);
+        assert_eq!(go(&q, Kind::Edge, &[0], Reach::More).len(), 4);
+        // two sheets that do not touch
+        let other = sheet();
+        q.f.extend(other.f.iter().map(|f| f.iter().map(|c| (c.0 + 25, c.1)).collect()));
+        q.p.extend(other.p);
+        let n = |kind, on: &[i32]| go(&q, kind, on, Reach::Connected).len();
+        assert_eq!([n(Kind::Point, &[3]), n(Kind::Edge, &[3]), n(Kind::Face, &[3]), n(Kind::Face, &[3, 20]), n(Kind::Face, &[])], [25, 40, 16, 32, 0]);
+        for kind in [Kind::Point, Kind::Edge, Kind::Face] {
+            assert!(go(&q, kind, &[], Reach::More).is_empty() && go(&q, kind, &[], Reach::Less).is_empty());
+        }
     }
     #[test]
     fn points_move_in_the_world() {

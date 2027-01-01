@@ -173,7 +173,10 @@ pub fn delete(q: &mut Faces, kind: Kind, on: &[i32]) {
             Kind::Point => f.iter().any(|c| on.contains(&c.0)),
         }
     });
-    // and the points that no face has any more
+    tidy(q);
+}
+/// Takes away the points that no face has any more, and gives the new numbers of the others
+fn tidy(q: &mut Faces) -> Vec<usize> {
     let used: HashSet<usize> = q.f.iter().flatten().map(|c| c.0).collect();
     let mut to = vec![0; q.p.len()];
     let old = std::mem::take(&mut q.p);
@@ -184,6 +187,93 @@ pub fn delete(q: &mut Faces, kind: Kind, on: &[i32]) {
     for c in q.f.iter_mut().flatten() {
         c.0 = to[c.0];
     }
+    to
+}
+/// Joins the points in `on` that are closer than `near` in the world, or all of them without it. They meet in the
+/// middle, and faces that have nothing left go away. Gives the numbers the points have now. Nothing changes if no points
+/// are that close, or if there would be no faces left
+pub fn join(q: &mut Faces, on: &[i32], at: &Place, near: Option<f64>) -> Vec<i32> {
+    let mut on: Vec<usize> = on.iter().map(|i| *i as usize).filter(|i| *i < q.p.len()).collect();
+    on.sort();
+    on.dedup();
+    let same = on.iter().map(|i| *i as i32).collect();
+    // each point goes to the first one that is close enough, so a long row of them does not become one
+    let mut groups: Vec<(V3, Vec<usize>)> = Vec::new();
+    let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+    for i in on {
+        let p = at.world(q.p[i]);
+        let cell = near.map_or([0; 3], |n| p.map(|v| (v / n.max(1e-6)).floor() as i64));
+        let close = (0..27)
+            .filter_map(|j| cells.get(&[cell[0] + j % 3 - 1, cell[1] + j / 3 % 3 - 1, cell[2] + j / 9 - 1]))
+            .flatten()
+            .copied()
+            .find(|g| near.is_none_or(|n| len(sub(groups[*g].0, p)) < n));
+        match close {
+            Some(g) => groups[g].1.push(i),
+            None => {
+                cells.entry(cell).or_default().push(groups.len());
+                groups.push((p, vec![i]));
+            }
+        }
+    }
+    let mut new = Faces { p: q.p.clone(), f: Vec::new() };
+    let mut to: Vec<usize> = (0..q.p.len()).collect();
+    let mut joined = HashSet::new();
+    for (_, g) in groups.iter().filter(|g| g.1.len() > 1) {
+        new.p[g[0]] = scale(g.iter().fold([0.0; 3], |s, i| along(s, q.p[*i], 1.0)), 1.0 / g.len() as f64);
+        g.iter().for_each(|i| to[*i] = g[0]);
+        joined.insert(g[0]);
+    }
+    if joined.is_empty() {
+        return same;
+    }
+    // where each new face is, by its points from the lowest one on
+    let mut known: HashMap<Vec<usize>, Vec<usize>> = HashMap::new();
+    let mut gone = HashSet::new();
+    for f in &q.f {
+        let f: Vec<At> = f.iter().map(|c| (to[c.0], c.1)).collect();
+        if !f.iter().any(|c| joined.contains(&c.0)) {
+            new.f.push(f);
+            continue;
+        }
+        // a face that meets itself in a point becomes one on each side of it
+        let mut parts = Vec::new();
+        let mut line: Vec<At> = Vec::new();
+        for c in f {
+            if let Some(k) = line.iter().position(|d| d.0 == c.0 && joined.contains(&c.0)) {
+                parts.push(line.split_off(k));
+            }
+            line.push(c);
+        }
+        parts.push(line);
+        for f in parts.into_iter().filter(|f| f.len() > 2) {
+            let from_low = |mut i: Vec<usize>| {
+                let k = (0..i.len()).min_by_key(|k| i[*k]).unwrap();
+                i.rotate_left(k);
+                i
+            };
+            let i: Vec<usize> = f.iter().map(|c| c.0).collect();
+            // two faces back to back have nothing between them
+            if let Some(j) = known.get_mut(&from_low(i.iter().rev().copied().collect())).and_then(Vec::pop) {
+                gone.insert(j);
+                continue;
+            }
+            known.entry(from_low(i)).or_default().push(new.f.len());
+            new.f.push(f);
+        }
+    }
+    let mut i = 0;
+    new.f.retain(|_| {
+        i += 1;
+        !gone.contains(&(i - 1))
+    });
+    if new.f.is_empty() {
+        return same;
+    }
+    let used: HashSet<usize> = new.f.iter().flatten().map(|c| c.0).collect();
+    let now = tidy(&mut new);
+    *q = new;
+    groups.iter().flat_map(|g| &g.1).map(|i| to[*i]).filter(|i| used.contains(i)).map(|i| now[i] as i32).collect::<std::collections::BTreeSet<_>>().into_iter().collect()
 }
 /// The holes in a model, each as the face that would fill it
 pub fn holes(q: &Faces) -> Vec<Vec<At>> {
@@ -469,6 +559,57 @@ mod tests {
         assert_eq!(n, [4, 4, 16], "the last one is around the sheet");
         let middle = q.p.iter().position(|p| *p == [2.0, 2.0, 0.0]).unwrap() as i32;
         assert_eq!(fill(&mut q, &[middle]).len(), 2);
+    }
+    #[test]
+    fn points_are_joined() {
+        // 2 wide, 4 tall and 6 long, so the points are 2 apart at least
+        let at = place();
+        let on = |q: &Faces, ok: &dyn Fn(V3) -> bool| (0..q.p.len()).filter(|i| ok(q.p[*i])).map(|i| i as i32).collect::<Vec<_>>();
+        let up = |p: V3| p[1] == 1.0;
+        // the lid in one point makes a pyramid
+        let mut q = of("box");
+        let lid = on(&q, &up);
+        let new = join(&mut q, &lid, &at, None);
+        assert_eq!((q.p.len(), q.f.len(), new.len()), (5, 5, 1));
+        assert!(len(sub(q.p[new[0] as usize], [0.0, 1.0, 0.0])) < 1e-9);
+        let (open, size) = measure(&q, &at);
+        assert!(open == 0 && (size - 16.0).abs() < 1e-6, "{open} {size}");
+        // only those that are close: a roof, and nothing at all
+        let shortest = {
+            let p: Vec<V3> = lid.iter().map(|i| at.world(of("box").p[*i as usize])).collect();
+            p[1..].iter().map(|v| len(sub(*v, p[0]))).fold(f64::MAX, f64::min)
+        };
+        let mut q = of("box");
+        assert_eq!(join(&mut q, &lid, &at, Some(shortest * 1.01)).len(), 2);
+        let (open, size) = measure(&q, &at);
+        assert!((q.p.len(), q.f.len(), open) == (6, 5, 0) && (size - 24.0).abs() < 1e-6, "{open} {size}");
+        let mut q = of("box");
+        assert_eq!(join(&mut q, &lid, &at, Some(shortest * 0.99)), lid);
+        assert_eq!((q.p.len(), q.f.len()), (8, 6));
+        assert_eq!(join(&mut q, &[], &at, None).len(), 0);
+        // opposite corners of a face: what is left of it has no size
+        let far = on(&q, &|p| up(p) && p[0] == p[2]);
+        join(&mut q, &far, &at, None);
+        assert!(far.len() == 2 && (q.p.len(), q.f.len(), measure(&q, &at).0) == (7, 5, 0), "{} {}", q.p.len(), q.f.len());
+        // all of it: nothing would be left
+        let mut q = of("box");
+        join(&mut q, &(0..8).collect::<Vec<_>>(), &at, None);
+        assert_eq!((q.p.len(), q.f.len()), (8, 6));
+        // flat: the top down on the bottom is back to back, and that is nothing either
+        let n = q.p.len();
+        for p in &mut q.p {
+            p[1] *= 1e-6;
+        }
+        join(&mut q, &(0..8).collect::<Vec<_>>(), &at, Some(0.01));
+        assert_eq!(q.p.len(), n);
+        // two boxes beside each other become one, without a wall between them
+        let (mut q, mut r) = (of("box"), of("box"));
+        r.p.iter_mut().for_each(|p| p[0] += 2.0);
+        q.f.extend(r.f.iter().map(|f| f.iter().map(|c| (c.0 + 8, c.1)).collect()));
+        q.p.extend(r.p);
+        assert_eq!(join(&mut q, &(0..16).collect::<Vec<_>>(), &at, Some(0.01)).len(), 12);
+        let (open, size) = measure(&q, &at);
+        assert!((q.p.len(), q.f.len(), open) == (12, 10, 0) && (size - 96.0).abs() < 1e-6, "{open} {size}");
     }
     // the number of the first edge where both ends are like this
     fn edge(q: &Faces, ok: impl Fn(V3, V3) -> bool) -> usize {

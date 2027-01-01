@@ -240,6 +240,14 @@ extern "C" fn face_swap(from: usize, to: usize) -> *const [usize; 2] {
     let q = s.faces();
     s.give([edit::swap(&q, Kind::from(from), Kind::from(to), &on).into()])
 }
+/// The selection with more around it, or less. See reach() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_reach(kind: usize, how: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give([edit::reach(&q, Kind::from(kind), &on, edit::Reach::from(how)).into()])
+}
 /// Where some points are in the world, and the box around them. See places() in edit.rs
 #[unsafe(no_mangle)]
 extern "C" fn face_places() -> *const [usize; 2] {
@@ -305,6 +313,17 @@ extern "C" fn face_fill() -> *const [usize; 2] {
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     let new = tools::fill(&mut q, &on);
     s.give([q.pack(textured).into(), new.into()])
+}
+/// Joins points that are closer than `near`, or all of them if it is 0: the faces, and the numbers of the points now.
+/// See join() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_join(near: f64) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let now = tools::join(&mut q, &on, &at, (near > 0.0).then_some(near));
+    s.give([q.pack(textured).into(), now.into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js
 #[unsafe(no_mangle)]

@@ -86,6 +86,27 @@ function setKind(k) {
 const kindCount = () => [edit.look.N, edit.look.e.length / 2, edit.look.n.length][edit.kind];
 const pickAll = () => chosen(Array(kindCount()).keys()),
   pickOther = () => chosen([...Array(kindCount()).keys()].filter((i) => !edit.on.has(i)));
+// selects more or less than now: `how` is a place in WIDEN
+const WIDEN = [
+  ["Loop", "Everything in a row with the selection, all the way around (L)"],
+  ["Connected", "Everything that hangs together with the selection"],
+  ["More", "What is beside the selection too"],
+  ["Less", "Not the outermost part of the selection"],
+];
+function widen(how) {
+  if (!edit.on.size) return say("Select something first.");
+  const [a] = askRust("face_reach", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, how);
+  if (a.length != edit.on.size) return chosen(a);
+  say(
+    how
+      ? "There is nothing more to select."
+      : [
+          "Select two points beside each other, and the loop goes on from them. It stops where the edges do not go straight on, such as at the corners of a box.",
+          "No edge goes straight on from this one. For the edges around a face, select the face and press Edges.",
+          "Select two faces with four corners beside each other, and the loop goes on from them.",
+        ][edit.kind],
+  );
+}
 const placeOf = (o) => [...o.p, ...rotOf(o), ...o.s];
 // where points are in the world, as one list, and the two ends of the box around them
 function editPlaces(pts = edit.pts) {
@@ -172,6 +193,7 @@ function editNudge(o, d) {
 const PUSH = { far: 0.5, each: false },
   CUT = { many: 1, slide: 0 },
   RIM = { wide: 0.25, each: false },
+  MEET = { near: 0.1 },
   EXTRUDE = {
     kind: 2,
     make: (on) => PUSH.far && ((q, place) => [...askRust("face_extrude", [Uint32Array], [q, on, place], PUSH.far, PUSH.each), on]),
@@ -182,6 +204,9 @@ const PUSH = { far: 0.5, each: false },
   },
   DELETE = { make: (on) => (q) => [...askRust("face_delete", [Uint32Array], [q, on], edit.kind), []] },
   FILL = { kind: 2, make: (on) => (q) => askRust("face_fill", [Uint32Array, Int32Array], [q, on]) },
+  // 0 is all of them, however far apart they are
+  JOIN = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], 0) },
+  JOIN_NEAR = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], MEET.near) },
   LOOP = { kind: 1, make: (on) => (q) => askRust("face_loop", [Uint32Array, Int32Array], [q], on[0], CUT.many, CUT.slide) };
 // Uses a tool on `on`. Its settings can be changed until something else is done, and each time it starts over from `start`
 function useTool(tool, on, text) {
@@ -256,6 +281,16 @@ function fillHoles() {
   const on = atHoles();
   useTool(FILL, on, on.length ? "The holes beside the selection are filled." : "All the holes are filled.");
 }
+// makes one point of the selected ones, or of those that are close to each other
+function joinPoints(tool = JOIN) {
+  const on = Int32Array.from(edit.pts);
+  if (on.length < 2) return say("Select two or more points first.");
+  const left = tool.make(on)(edit.q, placeOf(edited()))[0][0],
+    gone = edit.q[0] - left;
+  if (!gone)
+    return say(tool == JOIN ? "Nothing would be left of the shape. Select fewer points." : "No selected points are that close, or nothing would be left of the shape. Change How close under Shape.");
+  useTool(tool, on, tool == JOIN ? "The points are one now." : `${gone} ${gone > 1 ? "points" : "point"} fewer. Change how close they must be under Shape.`);
+}
 // cuts all the way around, across the selected edge
 function loopCut() {
   const on = asKind(1);
@@ -285,6 +320,15 @@ function insetUI(F) {
     if (edit.pushed.on.length > 1) check(F, "Each face by itself", () => RIM.each, setting(INSET, RIM, "each"));
   }
   toolButton(F, was ? "Inset again" : "Inset", "Make the faces smaller, with a rim around them (I)", inset);
+}
+function joinUI(F) {
+  F.append(h2("Join points"));
+  toolButton(F, "Join in one point", "All the selected points meet in the middle (J)", () => joinPoints());
+  slider(F, "How close", 0.01, 2, 0.01, () => MEET.near, (v) => {
+    MEET.near = Math.max(v, 0.001);
+    if (isPushed(JOIN_NEAR)) again();
+  });
+  toolButton(F, "Join close points", "Only the selected points that are this close to each other", () => joinPoints(JOIN_NEAR));
 }
 function loopUI(F) {
   F.append(h2("Loop cut"));
@@ -391,6 +435,14 @@ function editUI(F, o) {
     button("Opposite", pickOther),
     button("Drag a box", boxNext, !!edit.boxing),
   );
+  if (edit.on.size)
+    row(
+      ...WIDEN.map(([n, title], how) => {
+        const b = button(n, () => widen(how));
+        b.title = title;
+        return b;
+      }),
+    );
   check(F, "Select through the shape", () => edit.through, (v) => (edit.through = v));
   row(
     ...(edit.on.size ? [button("Delete " + ELEMENTS[edit.kind].toLowerCase(), deletePart)] : []),
@@ -401,6 +453,7 @@ function editUI(F, o) {
     insetUI(F);
   }
   if (edit.kind == 1 && edit.on.size) loopUI(F);
+  if (edit.pts.length > 1 || isPushed(JOIN_NEAR)) joinUI(F);
   if (edit.pts.length) {
     const box = editBox,
       mid = (i) => midB(box())[i],
@@ -437,6 +490,8 @@ function editKeys(e, k) {
   else if (!ctrl && !e.altKey && k == "b") boxNext();
   else if (!ctrl && !e.altKey && k == "x") extrude();
   else if (!ctrl && !e.altKey && k == "c") loopCut();
+  else if (!ctrl && !e.altKey && k == "l") widen(0);
+  else if (!ctrl && !e.altKey && k == "j") joinPoints();
   else if (k == "delete" || k == "backspace") deletePart();
   else if (!ctrl && !e.altKey && k == "i") inset();
   else return false;

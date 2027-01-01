@@ -810,6 +810,47 @@
       check(near(B[0], [-1, 0, -1], 1e-3) && near(B[1], [1, 2, 1], 1e-3), "a cut changes the size of the shape");
       while (un.length) $("undo").click();
       check(S.o[0].type == "box" && edit.kind == 1 && edit.on.size == 1, "undo after a cut forgets the edge");
+      // the cut again: one of its edges gives the loop, and two faces beside each other the row they are in
+      start();
+      setKind(1);
+      click(where([1, 1, -1]));
+      key("l");
+      check(edit.on.size == 1, "a loop goes around the corners of a box");
+      CUT.many = 1;
+      key("c");
+      const ring = [...edit.on];
+      chosen([ring[0]]);
+      key("l");
+      check(edit.on.size == 4 && ring.every((i) => edit.on.has(i)), "L selects " + [...edit.on]);
+      press("More", $("ff"));
+      check(edit.on.size == 12, "More selects " + edit.on.size);
+      press("Less", $("ff"));
+      check(edit.on.size == 4, "Less leaves " + edit.on.size);
+      press("Connected", $("ff"));
+      check(edit.on.size == 20, "Connected selects " + edit.on.size);
+      check(un.length == 1, "selecting more is an undo step");
+      // the top of a box in one point, and then only close points
+      start();
+      const top4 = () => chosen([...Array(edit.look.N).keys()].filter((i) => editPlaces(Int32Array.from([i]))[0][1] > 1.9));
+      top4();
+      key("j");
+      check(counts() == "5,5" && edit.on.size == 1 && near(on()[0], [0, 2, 0], 1e-3) && un.length == 1, "joining the top gives " + counts() + " " + JSON.stringify(on()));
+      $("undo").click();
+      check(S.o[0].type == "box" && edit.on.size == 4, "undo after joining forgets the points");
+      MEET.near = 0.1;
+      press("Join close points", $("ff"));
+      check(S.o[0].type == "box" && !un.length, "points far apart are joined");
+      slide($("ff"), "How close", 1.9);
+      check(S.o[0].type == "box", "the slider joins before the button is pressed");
+      MEET.near = 2.01;
+      press("Join close points", $("ff"));
+      check(edit.look.N == 6 && edit.on.size == 2, "the top does not become a ridge: " + counts());
+      slide($("ff"), "How close", 0.5);
+      check(edit.look.N == 8 && edit.on.size == 4, "fewer are not let go again: " + counts());
+      MEET.near = 0.1;
+      press("All", $("ff"));
+      key("j");
+      check(edit.look.N == 8, "the whole shape is one point");
       // a pyramid has triangles on the sides
       fresh([O("octa", [0, 1, 0], [1, 1, 1], "Marble")]);
       setEdit(true);

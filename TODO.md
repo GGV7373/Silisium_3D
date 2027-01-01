@@ -48,8 +48,8 @@ tools such as Extrude and Loop cut are in `rust/src/tools.rs`.
 
 - [x] **Delete, and fill a hole** with a new face (small)
 - [x] **Inset**: a smaller face inside a face, for windows and panels (small)
-- [ ] **Join points** that are in the same place or selected (small)
-- [ ] **Select a loop**, everything connected, or more and less around it (small)
+- [x] **Join points** that are in the same place or selected (small)
+- [x] **Select a loop**, everything connected, or more and less around it (small)
 - [ ] **Bevel** edges, so they catch the light (large)
 - [ ] **Knife**: draw a cut across faces (large)
 - [ ] **Bridge** two holes or edges with new faces (medium)

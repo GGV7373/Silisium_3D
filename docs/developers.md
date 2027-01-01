@@ -460,8 +460,8 @@ keep a copy of their own, since the body and the file stay in it.
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
-| `edit.rs`    | Selecting points, edges and faces in a view, and moving them, for `edit.js` |
-| `tools.rs`   | Tools that give a model more faces, such as Extrude, Inset and Loop cut, and filling holes, for `edit.js` |
+| `edit.rs`    | Selecting points, edges and faces in a view or beside others, and moving them, for `edit.js` |
+| `tools.rs`   | Tools that give a model more faces, such as Extrude, Inset and Loop cut, filling holes and joining points, for `edit.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |
