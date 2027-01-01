@@ -10,6 +10,7 @@
 //   { "group": "Car", "of": [ … ] }    shapes that belong together
 //   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
+//   "again": true                      the steps in "move" start over until the video ends
 //   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
 // Changes scene S, and gives a list of what was wrong, in words that the AI can use to correct it
@@ -42,6 +43,11 @@ async function easy(S) {
     dyed = [], // pieces of people, and the materials their clothes get
     written = new Map(), // the models there are, by what was written: { id, mid, half }
     drawn = []; // pictures that are not ready yet
+  // the last second of the video, where what goes again and again stops
+  const until = (() => {
+    const secs = (a) => (Array.isArray(a) ? a : []).flatMap((o) => [...(Array.isArray(o?.move) ? o.move : []).map((q) => q?.sec), ...secs(o?.of)]);
+    return Math.max(S.film?.long || 0, ...[S.long, ...secs(S.o), ...(S.way || []).map((q) => q?.sec)].map((s) => num(s, 0, MAX_LONG, 0)));
+  })();
   let g = Math.max(0, ...S.o.map((o) => (o?.g > 0 ? o.g : 0)));
   // the steps in o.move, each with all that the one before had. Those that are far apart get more between them
   function wayOf(o, most = 45) {
@@ -53,14 +59,14 @@ async function easy(S) {
         ...Object.fromEntries(turns.map((k) => [k, num(q[k], -1e5, 1e5, was[k])])),
       }),
       keys = [step(0, o, { p: [0, 0, 0], rx: 0, ry: 0, rz: 0 })];
-    for (const q of inTime(o.move, "move")) {
+    for (const q of stepsOf(o)) {
       const k = step(q.sec, q, keys.at(-1));
       if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
       keys.push(k);
     }
     return {
       // a turn takes the shortest way from one moment to the next, so a whole one needs several
-      secs: between(keys, (a, b) => Math.max(...turns.map((k) => Math.abs(b[k] - a[k]))) / most),
+      secs: toEnd(o, between(keys, (a, b) => Math.max(...turns.map((k) => Math.abs(b[k] - a[k]))) / most)),
       at(s) {
         const i = Math.max(0, keys.findLastIndex((k) => k.sec <= s)),
           a = keys[i],
@@ -77,6 +83,29 @@ async function easy(S) {
     if (good.length < a.length) wrong.push(`Each step in "${name}" needs "sec", the second it happens, 0 to 3600.`);
     return good.sort((p, q) => p.sec - q.sec);
   }
+  // The steps in o.move. With "again" they start over until the video ends. What turned all the way around goes on from
+  // there, and what did not end as it started jumps back
+  function stepsOf(o) {
+    const a = inTime(o.move, "move"),
+      long = a.at(-1)?.sec;
+    if (!o.again || !a.length) return a;
+    if (long < SAME_TIME * 2) return wrong.push(`What has "again" needs a last step after second ${SAME_TIME * 2}.`), a;
+    const turns = ["rx", "ry", "rz"],
+      { a: color, b, glow } = cleanMat(o.mat || {}),
+      first = { p: v3(o.p, -200, 200, 0), ...Object.fromEntries(turns.map((k) => [k, num(o[k], -1e5, 1e5, 0)])), a: color, b, glow, pose: o.pose ?? "Stand" },
+      end = a.reduce((was, q) => ({ ...was, ...Object.fromEntries(Object.entries(q).filter(([, v]) => v != null)), p: was.p.map((v, i) => num(q.p?.[i], -200, 200, v)) }), first),
+      around = turns.map((k) => 360 * Math.round((end[k] - first[k]) / 360)),
+      turned = (q, n) => ({ ...q, ...Object.fromEntries(turns.flatMap((k, i) => (Number.isFinite(q[k]) ? [[k, q[k] + around[i] * n]] : []))) }),
+      same = Object.keys(first).every((k) => JSON.stringify(turned(first, 1)[k]) == JSON.stringify(end[k])),
+      out = [];
+    // one with too many steps is told later, so it needs no more than that
+    for (let n = 0; n * long < until && out.length <= MAX_KEYS; n++) {
+      if (n && !same) out.push({ ...turned(first, n), sec: n * long + SAME_TIME * 1.01 });
+      out.push(...a.map((q) => ({ ...turned(q, n), sec: n * long + q.sec })));
+    }
+    return out;
+  }
+  const toEnd = (o, secs) => (o.again && secs.at(-1) > until ? [...secs.filter((s) => s < until), until] : secs);
   const still = (q) => {
     // an angle that is left out is 0, or all of them would be lost
     const at = { p: q.p, R: rotOf({ rx: num(q.rx, -360, 360, 0), ry: num(q.ry, -360, 360, 0), rz: num(q.rz, -360, 360, 0) }) };
@@ -168,9 +197,12 @@ async function easy(S) {
   function pose(a, o, standing) {
     // copies, since a is moved to its place later, and gets clothes
     const body = copy(a),
-      keys = [{ sec: 0, b: body }];
-    for (const q of inTime(o.move, "move")) {
-      const k = { sec: q.sec, b: q.pose == null ? keys.at(-1).b : standing(q.pose) };
+      keys = [{ sec: 0, b: body }],
+      bodies = new Map(); // those that come again are made once
+    for (const q of stepsOf(o)) {
+      const name = JSON.stringify(q.pose);
+      if (q.pose != null && !bodies.has(name)) bodies.set(name, standing(q.pose));
+      const k = { sec: q.sec, b: q.pose == null ? keys.at(-1).b : bodies.get(name) };
       if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
       keys.push(k);
     }
@@ -199,7 +231,7 @@ async function easy(S) {
       extra.push(...mid);
     }
     made.clear();
-    a.forEach((q, i) => ways.set(q, { secs: [...secs, ...extra], at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
+    a.forEach((q, i) => ways.set(q, { secs: toEnd(o, [...secs, ...extra].sort((p, q) => p - q)), at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
   }
   function ready(o) {
     const n = find({ ...PARTS, ...people }, o.add, "object or person");
@@ -305,9 +337,19 @@ async function easy(S) {
     for (const q of a) if (!bodies.has(q.g)) Object.assign(q, { g: mine, gn: String(o.group) });
     return place(a, o);
   }
+  // the same as toEnd() for steps with colors
+  function colorsToEnd(o, steps) {
+    const i = steps.findIndex((q) => q.sec > until);
+    if (!o.again || i < 1) return steps;
+    const [A, B] = [steps[i - 1], steps[i]],
+      t = (until - A.sec) / (B.sec - A.sec),
+      color = (k) => toHex(mix3(hex(A.mat[k]), hex(B.mat[k]), t));
+    return [...steps.slice(0, i), { sec: until, mat: { ...B.mat, a: color("a"), b: color("b"), glow: A.mat.glow + (B.mat.glow - A.mat.glow) * t } }];
+  }
   const shapes = (a) =>
     a.flatMap((o) => {
       if (!o || typeof o != "object") return [];
+      if (o.again && !Array.isArray(o.move)) wrong.push('"again" repeats the steps in "move", and there are none.');
       if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
         wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
       if (o.add != null) return ready(o);
@@ -339,11 +381,11 @@ async function easy(S) {
       }
       if (way?.move && o.type != "fx") {
         let m = cleanMat(o.mat || {});
-        const steps = inTime(way.move, "move").map((q) => {
+        const steps = stepsOf(way).map((q) => {
           colors(q, ["a", "b"]);
           return { sec: q.sec, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
         });
-        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, [{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps]);
+        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, colorsToEnd(way, [{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps]));
       }
       return [o];
     });

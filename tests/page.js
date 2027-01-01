@@ -1486,6 +1486,30 @@
       check(!(await open([{ type: "box" }], { cam: { yaw: 0, pitch: 0, dist: 6, fov: 0.5, t: [0, 1, 0] }, film: [{ sec: 0, fov: 1 }, { sec: 4, fov: 0.5 }] })).length && S.cam.fov == 0.5, "fov is not understood: " + S.cam.fov);
       check(Math.abs(wide(0.5) / wide(1) - 2) < 1e-6, "half the fov does not make things twice as large");
       check(flight(S.film, FPS)[0].fov == 1 && flight(S.film, FPS).at(-1).fov == 0.5, "the camera does not zoom in a video");
+      // steps that start over: a wheel that goes on, a ball up and down, a lamp that blinks, something that jumps back, and somebody who waves
+      check(
+        !(await open(
+          [
+            { type: "cyl", again: true, move: [{ sec: 2, rx: 360 }] },
+            { type: "sphere", p: [5, 1, 0], again: true, move: [{ sec: 1, p: [5, 3, 0] }, { sec: 2, p: [5, 1, 0] }] },
+            { type: "box", p: [0, 0, 5], mat: { glow: 0 }, again: true, move: [{ sec: 0.5, glow: 1 }, { sec: 1, glow: 0 }] },
+            { group: "Jump", p: [0, 0, 9], again: true, move: [{ sec: 2, p: [4, 0, 9] }], of: [{ type: "box" }] },
+            { add: "Man", p: [-5, 0, 0], who: { top: "tee", low: "long", shoe: "shoes" }, again: true, move: [{ sec: 1, pose: "Wave" }, { sec: 2, pose: "Stand" }] },
+          ],
+          { long: 7 },
+        )).length,
+        "again is not understood",
+      );
+      const at7 = (s) => shapesAt(S.o, s),
+        hand = (s) => at7(s).find((o) => o.limb?.k == "hand.r").p[1],
+        facing = (s) => turn3(rotOf(at7(s)[0]), [0, 1, 0]);
+      check(Math.abs(filmLong() - 7) < 1e-6 && S.o.every((o) => [...secsOf(o.at), ...secsOf(o.hue)].every((s) => s <= 7)), "what goes again makes the video longer: " + filmLong());
+      check([2.5, 4.5].every((s) => about(facing(s), [0, 0, 1], 0.1)) && about(facing(7), [0, -1, 0], 0.02), "the wheel does not go on: " + [2.5, 4.5, 7].map(facing).join(" "));
+      check([1, 3, 5, 7].every((s) => Math.abs(at7(s)[1].p[1] - 3) < 0.01) && [2, 4, 6].every((s) => Math.abs(at7(s)[1].p[1] - 1) < 0.01), "the ball does not go up and down all the time");
+      check([0.5, 3.5, 6.5].every((s) => Math.abs(at7(s)[2].mat.glow - 1) < 0.01) && [1, 4, 7].every((s) => at7(s)[2].mat.glow < 0.01), "the lamp does not blink all the time");
+      check(Math.abs(at7(4)[3].p[0] - 4) < 0.02 && at7(4.2)[3].p[0] < 0.3 && Math.abs(at7(7)[3].p[0] - 2) < 0.2, "the box does not jump back: " + [4, 4.2, 7].map((s) => at7(s)[3].p[0]));
+      check(hand(3) > hand(2) + 0.4 && Math.abs(hand(3) - hand(5)) < 0.01 && Math.abs(hand(2) - hand(6)) < 0.01, "nobody waves again: " + [2, 3, 5, 6].map(hand));
+      check((await open([{ type: "box", again: true }, { type: "box", again: true, move: [{ sec: 0 }] }])).length == 2, "again without steps is not told");
       load(had);
       // a new movement in a scene that has a video keeps what moved already
       const before = copy(S.o[0].at),

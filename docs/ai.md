@@ -275,7 +275,7 @@ Put `pose` in the steps of `move`, by name or with joints. The arms and legs go 
 
 - The person starts in the `pose` outside `move`. A step without `pose` keeps the one before, so a step with only `sec` makes them wait.
 - Each pose starts from `use` or `Stand`, and not from the step before. Write all the joints that should stay bent.
-- Calm movements take 0.6 to 1.2 seconds, quick ones 0.2 to 0.4. Something that is repeated, such as waving, needs its steps written each time.
+- Calm movements take 0.6 to 1.2 seconds, quick ones 0.2 to 0.4. Something that is repeated all the time, such as waving, can have `again`. If it is only for a while, write its steps each time.
 - In `Sit`, the feet are 0.45 in front of the hips. When somebody gets up, let `p` go that far ahead, so the feet stay where they are, and the other way when they sit down.
 - A jump is a pose with bent knees, a step with a higher `y` in `p`, and bent knees again on the ground.
 - Use either `act` or poses in `move` for a person, and not both. The clothes follow by themselves.
@@ -344,6 +344,9 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
 - It starts at second 0 where the shape is. A step can have `p`, `rx`, `ry` and `rz`, and what you leave out stays as in the step before. To let something
   wait, give a step with only `sec`. Everything starts and stops softly.
 - Turns can be more than 360. `rz` is done first, then `rx` and then `ry`, whichever order you write them in.
+- **Repeat**: `"again": true` beside `move` lets the steps start over until the video ends, for wheels, waving and blinking lamps. Give the video a `long`:
+  `{ "type": "cyl", "p": [0, 1, 0], "s": [1, 0.1, 1], "rz": 90, "again": true, "move": [{ "sec": 2, "rx": 360 }] }` turns once every 2 seconds. Let the last step be
+  as the start, or a whole turn from it. If not, it jumps back. It starts softly the first time, and then goes evenly.
 - **Wheels**: build a car with its front towards `z`, and give each wheel `"rz": 90`, so that it stands. Then it rolls forward when `rx` grows, by 360 × distance /
   (6.28 × radius). Turn the whole group with `ry`: 90 drives to the right in the picture, -90 to the left, 180 towards the camera and 0 away.
 - Inside a group, `p` is from the middle of the group, also in `move`. So a wheel turns by itself, and follows the car.
