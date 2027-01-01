@@ -21,6 +21,11 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [ ] **A queue of renders**, MP4 and single pictures (large)
 - [ ] **Render from the terminal without a desktop**, when the last job under [Rust](#rust) is done (medium)
 
+## Tests
+
+- [ ] ⭐ **`workers.test.js` with two cores**: the check of workers that fail stops with `false == true` when the computer has only two. Let the test choose the number itself (small)
+- [ ] ⭐ **One command for the tests**: `node tests/run.js` runs only what fits the changed files, and `--all` runs all. One line for each that passes, and the error for one that fails (small)
+
 ## Add for the app only
 
 - [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
@@ -33,6 +38,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Check a scene from the terminal**: `--check scene.json` lists what is wrong, and also finds things that float, sit inside each other or are outside the picture (medium)
 - [x] ⭐ **Contact sheet of a video**: 12 small pictures in one file, to check the movement without a full render (small)
 - [ ] ⭐ **Render from the terminal through a browser**: a small script that opens the page, renders a scene file and saves the picture, until the program can do it without a desktop (small)
+- [ ] **Open again when the file changes**: the app shows the new scene by itself when an AI or an editor saves it, and keeps the camera (medium)
 - [x] **`fov` in `docs/ai.md`**: it works already, but the guide does not mention it (small)
 
 **Easier scene files**
@@ -84,6 +90,8 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Store equal models once**: today each `model` in an AI file is stored by itself, also when two are the same (small)
 - [x] ⭐ **Show the cost before a render**: shapes, triangles, memory and about how long it takes, and what costs the most (medium)
 - [x] ⭐ **Continue a stopped video**: save the finished frames, so a crash does not cost the whole night (medium)
+- [ ] ⭐ **Draft render**: one button, and `--draft` in the terminal. Small picture, no edge smoothing and no soft shadows, without changing the scene. Soft shadows took 60 % of the time in a large scene (small)
+- [ ] **Faster soft shadows**: fewer rays where the shadow is even or far away, also without "Smart" (medium)
 - [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
 - [ ] **Render on the graphics card** (large)
 
