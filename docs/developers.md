@@ -104,6 +104,7 @@ Each file in `models/` gets its own button, with the file name as its name:
 | -------------------- | ----------------------------- |
 | `models/objects`     | Basic                         |
 | `models/small-world` | Small world                   |
+| `models/machines`    | Machines, only in the program |
 | `models/people`      | People, only in the program   |
 | `models/scenes`      | Ready-made scenes, under File |
 
@@ -133,7 +134,7 @@ Or write it by hand, like `Street Lamp.silisium.json`:
   - `air: true` puts the button under Effects, and the object around the camera's target.
   - `say` is a tip that is shown when the object is added.
 - A person can also be only `who`, the choices that differ from `WHO` in `people.js`. See `models/people/Girl.json`.
-- The trees and plants that are models are made by [data/parts.js](../data/parts.js). Change them there, and run `node data/parts.js` and then `node data/build.js`.
+- The trees, plants and machine parts that are models are made by [data/parts.js](../data/parts.js). Change them there, and run `node data/parts.js` and then `node data/build.js`.
 - The website shows only the ones that are listed in `js/web.js`.
 
 The clothes in `clothes/` are cut out of the bodies in `models/people/body.js` by

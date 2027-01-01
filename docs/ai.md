@@ -229,7 +229,33 @@ its parts that do not glow stay as they are.
   `Volcano` (3.8), `Campfire` (1.4), `Lighthouse` (3.1), `Windmill` (2.8), `Sailboat` (2.4), `Crystals` (1.8), `Waterfall` (2.5)
 - Nature, in the right size beside people: `Bare tree` (6.5 high), `Bush` (0.9), `Grass tuft` (0.5), `Flowers` (0.4) and `Rock` (0.7 high, 1.4 wide). Put many out with `scat`, and turn and resize
   those you place yourself, since each kind is always the same
+- Machine parts, in the right size beside people: `Panel` (1.2 wide and high), `Pipes` (1.4 wide and 2.6 high, with a valve), `Vent` (1.3 wide, 0.9 high), `Antenna` (a mast, 8.4 high), `Ladder` (4.2 high),
+  `Landing leg` (1.5 high) and `Satellite dish` (3 high). `Panel`, `Pipes`, `Vent` and `Ladder` look towards the camera, with their back at `z` 0.05 to 0.25, for a wall behind them
 - In the air: `Cloud` (floats 2.5 above `p`), `Floating shapes` (8 wide)
+
+A place that people have left, with moss, rust, wet concrete and plants in front:
+
+```json
+{ "silisium": 1, "S": { "name": "The forsaken station", "w": { "use": "Meadow", "sky": "arctic", "mount": 0.6, "haze": 0.9, "fa": "#6d7a45", "fb": "#39452a" }, "cam": { "yaw": 16, "pitch": 5, "dist": 14, "t": [0.3, 3, 0] },
+  "mats": { "Concrete": { "tex": "granite", "a": "#8f8b84", "b": "#67635d", "gloss": 0.15, "shine": "wet", "much": 0.8 } },
+  "o": [
+  { "group": "Tower", "n": "Tower", "p": [-1, 0, 3], "cover": "moss", "lay": 0.6, "of": [
+    { "type": "box", "p": [0, 2.5, 0], "s": [1.8, 2.5, 1.5], "mat": "Concrete" },
+    { "type": "box", "p": [0, 5.15, 0], "s": [2.1, 0.15, 1.8], "mat": "Concrete" },
+    { "type": "box", "p": [0.9, 1, -1.5], "s": [0.5, 1, 0.06], "mat": { "a": "#4d5a58", "gloss": 0.4, "shine": "worn", "much": 1 } },
+    { "add": "Ladder", "p": [-1.2, 1, -1.8] },
+    { "add": "Vent", "p": [0.6, 3.5, -1.66] },
+    { "add": "Pipes", "p": [-0.3, 0, -1.65] } ] },
+  { "add": "Satellite dish", "on": "Tower", "p": [-1.9, 0, 3.2], "size": 0.8, "ry": 20, "cover": "dust", "lay": 0.5 },
+  { "add": "Antenna", "p": [4.2, 0, 5] },
+  { "add": "Panel", "p": [2.4, 0, 0.6], "rx": -12, "ry": 25, "cover": "moss" },
+  { "add": "Bare tree", "p": [-5.5, 0, 2], "ry": 50 },
+  { "add": "Rock", "p": [-2.9, 0, -2.5], "size": 1.2, "cover": "moss" },
+  { "add": "Bush", "p": [3.7, 0, -1], "size": 1.3 },
+  { "add": "Flowers", "p": [0.7, 0, -4.6], "size": 1.2 },
+  { "type": "scat", "p": [0, 0, -1], "s": [8, 1, 5], "scat": { "num": 260, "size": 1.1, "vary": 0.6, "v": 5, "of": [{ "add": "Grass tuft" }] } }
+] } }
+```
 
 ## Things on other things
 

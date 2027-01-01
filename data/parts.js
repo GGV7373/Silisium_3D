@@ -1,5 +1,5 @@
 "use strict";
-// Makes the nature in models/small-world, which is too much to write by hand.
+// Makes the nature in models/small-world and the machine parts in models/machines, which are too much to write by hand.
 // Everything is in meters, and looks the same every time. Run after a change here, and then data/build.js:
 //   node data/parts.js
 const fs = require("fs"),
@@ -222,3 +222,153 @@ file(NATURE, "Bush", 24, '<path d="M5 24q-4-4 0-8 0-6 6-6 4-6 8 0 6 0 5 6 3 5-1 
 file(NATURE, "Grass tuft", 25, '<path d="M14 25Q13 12 9 5M14 25q-4-9-10-12M14 25q0-13 5-21M14 25q3-10 10-13M14 25V8"/>', grass);
 file(NATURE, "Flowers", 26, '<path d="M9 25q0-7 1-12M19 25q0-5-1-8M10 13l-4 1 2-4-2-4 4 1 4-1-2 4 2 4zM18 17l-3-1 2-3 2 1 3-1-1 3 1 3z"/>', flowers);
 file(NATURE, "Rock", 27, '<path d="M3 23l3-10 7-6 8 4 4 12zM13 7l2 8 10 8M15 15L6 13M15 15l-4 8"/>', rock);
+// ---------- machine parts ----------
+const PAINTED = { a: "#8a8f8c", refl: 0.03, gloss: 0.35, shine: "worn", much: 0.9, k: 1.5 },
+  DARK = { a: "#3b3f42", refl: 0.04, gloss: 0.35 },
+  METAL = { a: "#8d9296", refl: 0.22, gloss: 0.6, blur: 0.4 },
+  RUST = { tex: "rust", a: "#84878a", b: "#7c4526", refl: 0.06, gloss: 0.3, k: 1.3 };
+// a rod between two places, and a box from its middle and half its size
+const rod = (a, b, r, sides = 6) => pipe([a, b], [r, r], sides);
+function block([x, y, z], [a, b, c]) {
+  const p = (i, j, k) => [x + i * a, y + j * b, z + k * c];
+  return [
+    ...quad(p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), p(1, -1, -1)),
+    ...quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)),
+    ...quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1)),
+    ...quad(p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1)),
+    ...quad(p(-1, 1, -1), p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1)),
+    ...quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1)),
+  ];
+}
+// the head of a bolt that looks at the camera
+const bolt = (x, y, z, r = 0.022) => turnX(turned([[0, 0], [r, 0], [r, 0.014], [0, 0.018]], 6), -90).map((q) => q.map((p) => add(p, [x, y, z])));
+function panel(list) {
+  shape(list, "box", [0, 0.6, 0], [0.6, 0.6, 0.05], PAINTED);
+  shape(list, "box", [-0.14, 0.76, -0.06], [0.36, 0.34, 0.03], PAINTED);
+  shape(list, "box", [-0.14, 0.24, -0.06], [0.36, 0.1, 0.02], DARK);
+  shape(list, "box", [0.42, 0.78, -0.055], [0.1, 0.32, 0.015], DARK);
+  shape(list, "box", [0.42, 0.24, -0.06], [0.1, 0.1, 0.025], { a: "#c08a1e", refl: 0.03, gloss: 0.35, shine: "worn", k: 3 });
+  const t = [];
+  for (const x of [-0.54, 0, 0.54]) for (const y of [0.06, 1.14]) t.push(...bolt(x, y, -0.05));
+  for (const x of [-0.54, 0.54]) for (const y of [0.42, 0.78]) if (x < 0) t.push(...bolt(x, y, -0.05));
+  for (const x of [-0.45, 0.17]) for (const y of [0.47, 1.05]) t.push(...bolt(x, y, -0.09, 0.018));
+  // a handle, and ribs to cool it
+  t.push(...pipe([[0.1, 0.66, -0.09], [0.1, 0.66, -0.14], [0.1, 0.86, -0.14], [0.1, 0.86, -0.09]], 0.012, 6));
+  for (let i = 0; i < 7; i++) t.push(...block([0.42, 0.52 + i * 0.087, -0.078], [0.085, 0.012, 0.012]));
+  model(list, t, "Bolts", METAL);
+}
+function pipes(list) {
+  const t = [],
+    joint = (p, d, r) => {
+      const [a, b] = [add(p, d, -0.035), add(p, d, 0.035)];
+      t.push(...pipe([a, b], [r * 1.5, r * 1.5], 14));
+    },
+    // round corners
+    way = (points, bend) => {
+      const out = [points[0]];
+      for (let i = 1; i + 1 < points.length; i++) {
+        const [a, b] = [unit(sub(points[i - 1], points[i])), unit(sub(points[i + 1], points[i]))];
+        for (let k = 0; k <= 6; k++) {
+          const f = k / 6;
+          out.push(add(add(points[i], a, bend * (1 - f) ** 2), b, bend * f ** 2));
+        }
+      }
+      return [...out, points.at(-1)];
+    };
+  t.push(...pipe(way([[-0.3, 0, 0], [-0.3, 1.9, 0], [0.9, 1.9, 0], [0.9, 2.6, 0]], 0.28), 0.11, 14));
+  joint([-0.3, 0.04, 0], [0, 1, 0], 0.11);
+  joint([-0.3, 1, 0], [0, 1, 0], 0.11);
+  joint([0.3, 1.9, 0], [1, 0, 0], 0.11);
+  joint([0.9, 2.56, 0], [0, 1, 0], 0.11);
+  t.push(...pipe(way([[0.12, 0, 0.02], [0.12, 1.5, 0.02], [0.5, 1.5, 0.02], [0.5, 0, 0.02]], 0.16), 0.055, 10));
+  for (const x of [0.12, 0.5]) joint([x, 0.04, 0.02], [0, 1, 0], 0.055);
+  // what holds them
+  t.push(...block([0.1, 0.62, 0.13], [0.62, 0.035, 0.02]), ...block([0.3, 2.06, 0.13], [0.7, 0.035, 0.02]));
+  model(list, t, "Pipes", RUST);
+  // a valve with a wheel
+  const w = [];
+  const ring = Array.from({ length: 19 }, (_, i) => [-0.3 + 0.13 * Math.cos((i / 18) * 2 * Math.PI), 1, -0.24 + 0 * i].map((v, k) => (k == 1 ? 1 + 0.13 * Math.sin((i / 18) * 2 * Math.PI) : v)));
+  w.push(...pipe(ring, 0.014, 6), ...rod([-0.3, 1, -0.08], [-0.3, 1, -0.26], 0.02, 8));
+  for (const a of [0.5, 2.6, 4.7]) w.push(...rod([-0.3, 1, -0.24], [-0.3 + 0.13 * Math.cos(a), 1 + 0.13 * Math.sin(a), -0.24], 0.01));
+  model(list, w, "Wheel", { tex: "rust", a: "#a03226", b: "#6a3a22", refl: 0.03, gloss: 0.4, k: 2 });
+}
+function vent(list) {
+  shape(list, "box", [0, 0.45, 0.14], [0.6, 0.45, 0.02], DARK);
+  for (const [p, s] of [[[0, 0.04, 0], [0.64, 0.04, 0.16]], [[0, 0.86, 0], [0.64, 0.04, 0.16]], [[-0.6, 0.45, 0], [0.04, 0.37, 0.16]], [[0.6, 0.45, 0], [0.04, 0.37, 0.16]]]) shape(list, "box", p, s, PAINTED);
+  const t = [];
+  for (let i = 0; i < 9; i++) t.push(...turnX(block([0, 0.13 + i * 0.08, -0.05], [0.56, 0.006, 0.055]), 38, [0, 0.13 + i * 0.08, -0.05]));
+  for (const x of [-0.59, 0.59]) for (const y of [0.05, 0.85]) t.push(...bolt(x, y, -0.16));
+  model(list, t, "Slats", METAL);
+}
+function antenna(list) {
+  const t = [],
+    at = (i, y) => {
+      const a = (i / 3) * 2 * Math.PI, r = 0.42 - 0.052 * y;
+      return [Math.sin(a) * r, y, Math.cos(a) * r];
+    };
+  for (let i = 0; i < 3; i++) {
+    t.push(...rod(at(i, 0), at(i, 6), 0.028));
+    t.push(...block(add(at(i, 0), [0, 0.03, 0]), [0.09, 0.03, 0.09]));
+    for (let k = 0; k < 10; k++) {
+      const [y, z] = [k * 0.6, (k + 1) * 0.6];
+      t.push(...rod(at(i, z), at(i + 1, z), 0.013, 4), ...(k % 2 ? rod(at(i, y), at(i + 1, z), 0.011, 4) : rod(at(i + 1, y), at(i, z), 0.011, 4)));
+    }
+  }
+  t.push(...pipe([[0, 5.9, 0], [0, 7.2, 0], [0, 8.4, 0]], [0.035, 0.02, 0.008], 6));
+  // short rods across it, as for television
+  for (let k = 0; k < 6; k++) t.push(...rod([-0.5 + k * 0.035, 6.5, -0.35 + k * 0.17], [0.5 - k * 0.035, 6.5, -0.35 + k * 0.17], 0.011, 4));
+  t.push(...rod([0, 6.5, -0.45], [0, 6.5, 0.6], 0.016, 5));
+  for (const y of [4.1, 4.9]) for (const s of [-1, 1]) t.push(...rod([0, y, 0], [s * 0.55, y, 0], 0.014, 5), ...rod([s * 0.55, y - 0.3, 0], [s * 0.55, y + 0.3, 0], 0.03, 7));
+  model(list, t, "Mast", RUST);
+  shape(list, "sphere", [0, 6.03, -0.14], [0.06, 0.08, 0.06], { a: "#ff3020", glow: 0.9, gloss: 0.5, refl: 0.02 });
+}
+function ladder(list) {
+  const t = [];
+  for (const x of [-0.24, 0.24]) t.push(...pipe([[x, 0, 0], [x, 3.9, 0], [x, 4.1, 0.07], [x, 4.15, 0.25]], 0.025, 8));
+  for (let i = 0; i < 13; i++) t.push(...rod([-0.24, 0.3 + i * 0.3, 0], [0.24, 0.3 + i * 0.3, 0], 0.016));
+  for (const y of [0.45, 2.1, 3.75]) for (const x of [-0.24, 0.24]) t.push(...rod([x, y, 0], [x, y, 0.25], 0.016), ...block([x, y, 0.25], [0.05, 0.05, 0.008]));
+  model(list, t, "Ladder", RUST);
+}
+function leg(list) {
+  const t = [],
+    foot = [0, 0.1, -0.75];
+  t.push(...turned([[0, 0], [0.3, 0], [0.34, 0.03], [0.3, 0.07], [0.1, 0.1], [0, 0.1]], 20, [0, 0, -0.75]));
+  t.push(...rod([0, 1.45, 0.3], [0, 0.72, -0.235], 0.085, 14), ...rod([-0.28, 1.45, 0.3], [-0.03, 0.72, -0.25], 0.032, 8), ...rod([0.28, 1.45, 0.3], [0.03, 0.72, -0.25], 0.032, 8));
+  t.push(...block([0, 1.48, 0.3], [0.4, 0.05, 0.12]), ...ball(1, (d) => add([0, 0.14, -0.75], d, 0.075)));
+  t.push(...rod([0, 1.45, 0.06], [0, 0.55, -0.38], 0.022, 8));
+  model(list, t, "Leg", { a: "#a9aeb0", refl: 0.05, gloss: 0.4 });
+  // the part that slides in
+  model(list, [...rod([0, 0.78, -0.191], foot, 0.05, 12)], "Piston", { a: "#dfe5ea", refl: 0.6, gloss: 1 });
+}
+function dish(list) {
+  const tilt = (t) => turnX(t, -52, [0, 1.75, 0]).map((q) => q.map((p) => add(p, [0, 0, -0.15]))),
+    R = 1.3,
+    deep = (r) => 1.75 + 0.3 * (r / R) ** 2,
+    rs = [0, 0.2, 0.42, 0.64, 0.86, 1.08, R],
+    // the inside, the edge and the outside, which is a bit thicker
+    bowl = turned([...rs.map((r) => [r, deep(r)]), [R + 0.03, deep(R) + 0.01], [R + 0.03, deep(R) - 0.03], ...rs.slice(0, -1).reverse().map((r) => [r, deep(r) - 0.04])], 36),
+    t = [],
+    top = [0, 2.75, 0];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * 2 * Math.PI + 0.5;
+    t.push(...rod([Math.sin(a) * 1.1, deep(1.1), Math.cos(a) * 1.1], top, 0.016, 5));
+  }
+  t.push(...turned([[0, 2.66], [0.06, 2.66], [0.1, 2.72], [0.1, 2.9], [0, 2.92]], 12), ...turned([[0, 1.48], [0.2, 1.48], [0.24, 1.72], [0, 1.72]], 14));
+  // ribs behind it
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * 2 * Math.PI, p = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
+    t.push(...rod(p(0.2, 1.6), p(1.15, deep(1.15) - 0.06), 0.018, 5));
+  }
+  model(list, tilt(bowl), "Dish", { tex: "rust", a: "#d3d4cc", b: "#8a6a4a", refl: 0.02, gloss: 0.3, k: 0.45 });
+  const foot = [...turned([[0, 0], [0.42, 0], [0.42, 0.07], [0.16, 0.12], [0.13, 1.35], [0.2, 1.38], [0.2, 1.5], [0, 1.5]], 18), ...rod([-0.26, 1.6, 0.05], [0.26, 1.6, 0.05], 0.07, 10)];
+  for (const s of [-1, 1]) foot.push(...block([s * 0.24, 1.55, 0.03], [0.03, 0.2, 0.12]));
+  model(list, [...tilt(t), ...foot], "Mount", RUST);
+}
+const MACHINES = "machines";
+file(MACHINES, "Panel", 1, '<path d="M4 4h20v20H4zM7 7h10v9H7zM7 19h10v2H7zM20 7h1M20 10h1M20 13h1M20 16h1M20 20h1"/>', panel);
+file(MACHINES, "Pipes", 2, '<path d="M5 26V11q0-5 5-5h6V2M11 26V15q0-3 3-3h2M3 20h10M16 4h4v10h-4zM20 7h5M20 11h5"/>', pipes);
+file(MACHINES, "Vent", 3, '<path d="M4 5h20v18H4zM7 9h14M7 12h14M7 15h14M7 18h14"/>', vent);
+file(MACHINES, "Antenna", 4, '<path d="M14 2v7M9 26l4-17h2l4 17M12 14h4l-6 7h8M10 21l6-7M8 5h12M10 7h8"/>', antenna);
+file(MACHINES, "Ladder", 5, '<path d="M9 2v24M19 2v24M9 6h10M9 10h10M9 14h10M9 18h10M9 22h10"/>', ladder);
+file(MACHINES, "Landing leg", 6, '<path d="M8 3h14v3H8zM18 6l-8 15M9 6l5 8M4 24q6-5 12 0z"/>', leg);
+file(MACHINES, "Satellite dish", 7, '<path d="M5 5q-2 12 12 14zM11 12l7-7M17 4l2 2M12 18l-2 7h8l-3-6M7 25h14"/>', dish);

@@ -167,7 +167,7 @@
       };
     press("3D", $("vb"));
     // every button that adds something
-    for (const set of ["Basic", "Small world", "Effects"]) {
+    for (const set of ["Basic", "Small world", "Machines", "Effects"]) {
       press(set, $("sets"));
       for (const b of [...$("add").children]) {
         const n = b.textContent;
@@ -1701,12 +1701,12 @@
         OUT = old;
         fit();
       }
-      // nature is made of models, which are stored once however many there are
-      for (const n of ["Bare tree", "Bush", "Grass tuft", "Flowers", "Rock"]) {
+      // nature and machine parts are made of models, which are stored once however many there are
+      for (const n of ["Bare tree", "Bush", "Grass tuft", "Flowers", "Rock", ...Object.keys(PARTS).filter((n) => PARTS[n].machine)]) {
         const bad = await open([{ add: n, p: [3, 0, 1], size: 2 }, { add: n, p: [-3, 0, 0], ry: 40 }]),
           half = S.o.length / 2,
           [lo, hi] = bnds(S.o.slice(0, half));
-        check(!bad.length && half >= 1 && S.o.slice(0, half).every((o, i) => o.mesh && MESH[o.mesh] && o.mesh == S.o[i + half].mesh && o.g == S.o[0].g) && S.o[0].g != S.o[half].g, n + " is not ready: " + bad);
+        check(!bad.length && half >= 1 && S.o.slice(0, half).every((o, i) => (o.type == "box" || o.type == "sphere" || MESH[o.mesh]) && o.mesh == S.o[i + half].mesh && o.g == S.o[0].g) && S.o[0].g != S.o[half].g, n + " is not ready: " + bad);
         check(Math.abs(lo[1]) < 0.06 && hi[1] > 0.7 && Math.abs((lo[0] + hi[0]) / 2 - 3) < 1.5, n + " does not stand where it should: " + [lo, hi]);
       }
       // moss on all the parts of something ready, and on a shape
