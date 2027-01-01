@@ -8,6 +8,7 @@ These are instructions for an AI. You make a scene for Silisium 3D, a ray tracer
 - You cannot render it, so do not try, and do not make a picture or a web page instead. Tell the user to press **File** and **Open scene** in Silisium 3D, and
   then **Render**.
 - If the user sends you a message about something that is missing, correct it and make the whole file again.
+- If you can run programs and Silisium 3D is installed, check the scene yourself, see [Check the scene](#check-the-scene).
 - If the user wants only a model, a texture or an animation, make a small scene that shows it well: a simple world, a light floor and a camera close to it.
 
 ## A complete scene
@@ -473,6 +474,21 @@ another variation, and `of` what is copied, standing at `[0, 0, 0]`. People cann
   { "type": "sphere", "p": [-2.5, 0.4, -1], "s": [0.4, 0.4, 0.4], "light": 1, "lc": "#ffb060", "mat": { "a": "#ffd090", "glow": 1 } }
 ] } }
 ```
+
+## Check the scene
+
+If you can run the program, this tells what is wrong in a scene, without making a picture:
+
+```
+silisium-3d --check scene.silisium.json
+```
+
+- **Wrong, and must be corrected** is names that are not there, models with faces that do not fit, and the like. Then the program ends with code 1, and otherwise with 0.
+- **Look at this** is things that float above the floor, are inside something else, are under the floor, or are never in the picture. It can be as it should, such as a lamp
+  in the air. Each has its name and the middle of it, so give things a name with `n`. What is in the same `group` is not compared with each other, and what moves is only
+  checked for being in the picture.
+
+Then make a small picture with `silisium-3d --render scene.silisium.json picture.png`, and look at it.
 
 ## Picture settings
 

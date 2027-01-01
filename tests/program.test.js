@@ -90,6 +90,16 @@ try {
   fs.writeFileSync(still, JSON.stringify({ silisium: 1, S: D.DEMO["Empty Scene"]() }));
   const no = spawnSync(cmd, [...first, "--sheet", still, path.join(dir, "no.png")], { encoding: "utf8", timeout: 100000 });
   assert(no.status == 1 && /no animation/.test(no.stderr), `a contact sheet without an animation gives ${no.status}: ${no.stderr}`);
+  // --check tells what is wrong, and only that which must be corrected gives an error
+  const checked = (text) => {
+    fs.writeFileSync(still, text);
+    return spawnSync(cmd, [...first, "--check", still], { encoding: "utf8", timeout: 100000 });
+  };
+  const ball = { type: "sphere", n: "Ball", p: [0, 3, 0] },
+    [up, bad, half] = [JSON.stringify({ S: { w: "Studio", o: [ball] } }), JSON.stringify({ S: { o: [{ ...ball, mat: "Cheese" }] } }), '{ "S": '].map(checked);
+  assert(up.status == 0 && /"Ball" at .* floats/.test(up.stdout), `a ball in the air gives ${up.status}: ${up.stdout}${up.stderr}`);
+  assert(bad.status == 1 && /no material "Cheese"/.test(bad.stdout), `a wrong material gives ${bad.status}: ${bad.stdout}${bad.stderr}`);
+  assert(half.status == 1 && /not complete JSON/.test(half.stderr), `half a file gives ${half.status}: ${half.stderr}`);
   console.log(`The program draws the same picture as the website (${off.toFixed(4)} apart) and makes videos.`);
 } finally {
   fs.rmSync(dir, { recursive: true });

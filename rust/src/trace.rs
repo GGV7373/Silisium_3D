@@ -238,6 +238,29 @@ impl<'a> Tracer<'a> {
         self.near = near;
         best
     }
+    /// How far away all the surfaces of shape i are along a ray, for check.rs
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub fn through(&mut self, i: usize, o: V3, d: V3) -> Vec<f64> {
+        let q = &self.w.scene.solids.o[i];
+        let on = |v: V3| {
+            let v = unturn(&q.r, v);
+            [v[0] / q.s[0], v[1] / q.s[1], v[2] / q.s[2]]
+        };
+        let (a, e) = (on(sub(o, q.p)), on(d));
+        let (mut out, mut far) = (Vec::new(), 0.0);
+        // no shape has more than some of them, and a model with that many is not worth more time
+        while out.len() < 64 {
+            let from = along(a, e, far);
+            let t = if q.shape == Shape::Mesh { self.w.meshes[q.mesh].hit(&mut self.stk, from, e, 1e9, false).map_or(1e9, |h| h.t) } else { loc(q.shape, from, e).0 };
+            if t >= 1e9 {
+                break;
+            }
+            far += t;
+            out.push(far);
+            far += E;
+        }
+        out
+    }
     // what a ray hits, how far away, and which way it faces
     fn hit(&mut self, o: V3, d: V3) -> (f64, What<'a>, V3) {
         let k = &self.w.scene;

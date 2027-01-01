@@ -1645,6 +1645,21 @@
         const bad = await open([{ type: "box", row: 5 }, { type: "box", row: { num: [2, 2], step: [1, 0, 0] } }, { type: "box", ring: { num: 3 } }, { type: "box", row: { num: 5000, step: [1, 0, 0] } }]);
         check(bad.length == 3 && S.o.length == 4, "a wrong row is not told: " + bad);
       }
+      // what looks like a mistake
+      {
+        const told = async (o, more) => troubles((await open(o, { w: "Studio", cam: { yaw: 0, pitch: 8, dist: 8, t: [0, 1, 0] }, ...more })).names),
+          table = { type: "box", n: "Table", p: [0, 0.5, 0], s: [1, 0.5, 0.6] },
+          dressed = { top: "tee", low: "long", shoe: "shoes" };
+        const good = await told([table, { type: "sphere", on: "Table", s: 0.1 }, { add: "Man", p: [2, 0, 0], who: dressed }, { add: "Woman", on: "Table", p: [0.4, 0, 0], who: dressed, wear: [{ on: "hat", type: "cyl", s: [0.1, 0.05, 0.1] }] }, { add: "House", p: [-3, 0, 2] }, { type: "fx", fx: "fire" in FX ? "fire" : "flames", p: [0, 3, 0] }]);
+        check(!good.length, "a good scene has faults: " + good);
+        const bad = await told([table, { type: "cyl", n: "Cup", p: [0.3, 1.4, 0], s: 0.1 }, { type: "sphere", n: "Coin", p: [-0.5, 0.6, 0], s: 0.1 }, { add: "Pine", p: [40, 0, 0] }, { type: "box", n: "Rock", p: [1, -3, 0] }, { add: "Man", p: [2, 0.5, 0] }]);
+        for (const t of [/^"Cup" at \[0.3, 1.4, 0\] floats 0.3 above "Table"/, /^"Coin".* completely inside "Table"/, /^"Pine".*outside the picture/, /^"Rock".*under the floor/, /^"Man".*floats 0.5 above the floor/]) check(bad.some((q) => t.test(q)), `${t} is not told: ` + bad);
+        check(!bad.some((t) => /^"Table"/.test(t)), "the table has faults: " + bad);
+        const row = await told([{ type: "box", n: "Lamp", p: [-2, 2, 0], s: 0.1, row: { num: 9, step: [0.5, 0, 0] } }]);
+        check(row.length == 4 && row[3].startsWith("6 more"), "a row is not told once: " + row);
+        check(!(await told([{ type: "box", p: [0, 2, 0] }], { w: "Color Fade" })).length, "something floats in empty space");
+        check(!(await told([{ type: "box", p: [30, 1, 0], move: [{ sec: 2, p: [0, 1, 0] }] }])).length, "what comes into the picture is told");
+      }
       // lamps that blink, alone and as a group
       {
         check(

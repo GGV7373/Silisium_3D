@@ -426,7 +426,7 @@ async function easy(S, out) {
         const { on, ...more } = o,
           stands = typeof on == "string",
           e = { o, on: stands ? on : null, a: partsOfOne(stands ? more : o) };
-        for (const n of new Set([o.n, o.group, o.add])) if (typeof n == "string") named.push({ n: n.toLowerCase(), a: e.a });
+        for (const n of new Set([o.add, o.group, o.n])) if (typeof n == "string") named.push({ n: n.toLowerCase(), a: e.a, as: n });
         return e;
       });
     for (const e of all) stand(e, all);
@@ -551,7 +551,11 @@ async function easy(S, out) {
   moments(S);
   await Promise.all(drawn);
   for (const [q, mat] of dyed) q.mat = cleanMat(mat);
-  return [...new Set(wrong)];
+  const told = [...new Set(wrong)],
+    // what each shape is called by whoever wrote the file, for troubles(). The outermost group comes last
+    calls = new Map(named.flatMap((q) => q.a.map((o) => [o, q.as])));
+  told.names = S.o.filter(usable).map((o) => calls.get(o));
+  return told;
 
   // The camera c with the place and distance where what has the names in c.look fills as much of the picture as c.fill, at
   // second s
@@ -627,6 +631,72 @@ async function easy(S, out) {
     }
     for (const [o, a] of hues) if (S.o.includes(o)) o.hue = Object.fromEntries(a.map((q) => [secOf(q.sec), hueOf(q)]));
   }
+}
+// What looks like a mistake in the scene S, though it can be meant: things that float, sit inside each other, are under the
+// floor or never in the picture. `names` has what each shape is called, as easy() gives them
+function troubles(names = []) {
+  const solid = S.o.filter((o) => o.type != "fx" && !isScat(o) && !isRope(o) && !o.off && drawn(o)),
+    things = units(solid),
+    // what draws a person has the id of one of the pieces, and no group
+    number = new Map(things.flatMap((n, i) => n.map((o) => [o.id, i]))),
+    K = comp({ ...S, o: solid }, false),
+    out = [],
+    many = new Map(), // how many times something like it has been said
+    at = (n) => midB(bnds(n)).map((v) => +v.toFixed(1)).join(", "),
+    name = (n) => `"${names[S.o.indexOf(n[0])] || n[0].gn || n[0].n || nameOf(n[0])}"`,
+    say = (i, what, t = what) => {
+      const k = name(things[i]) + what,
+        n = (many.get(k) || 0) + 1;
+      many.set(k, n);
+      // a row of them is told once
+      if (n < 4) out.push(`${name(things[i])} at [${at(things[i])}] ${t}`);
+      else if (n == 4) out.push(() => `${many.get(k) - 3} more called ${name(things[i])} have the same fault.`);
+    },
+    pointsOf = (o) => wpts(o, made(o)?.far || (o.type == "mesh" ? lines(o) : LN[o.type] || LN.box)).flat(),
+    // what moves is where it should be at some time, and that is not known here
+    moves = (n) => n.some((o) => (o.at && Object.keys(o.at).length > 1) || o.act);
+  if (!things.length) return out;
+  // the places of each thing that are farthest out along each axis
+  const ends = things.flatMap((n, i) =>
+      n.filter((o) => !o.worn).flatMap((o) => {
+        const p = pointsOf(o);
+        return [0, 1, 2].flatMap((k) => [p.reduce((a, b) => (b[k] < a[k] ? b : a)), p.reduce((a, b) => (b[k] > a[k] ? b : a))].map((q) => [i, k, ...q]));
+      }),
+    ),
+    found = onPage(() => askIn(RS, "check", [F64], [Uint32Array.from(K.o, (o) => number.get(o.id)), ends.flat()], [sceneOf(K), things.length]))[0],
+    floats = new Map(); // what touches each other floats together
+  things.forEach((n, i) => {
+    const [first, stands, gap, over, inside, of] = found.subarray(i * 6, i * 6 + 6),
+      [lo, hi] = bnds(n);
+    if (moves(n)) return;
+    if (hi[1] < 0 && !["none", "clear", "water"].includes(S.w.floor)) return say(i, "is under the floor.");
+    // a window or a picture can be half of its thickness in the wall
+    if (inside > 0.8 && !moves(things[of])) say(i, "in", `is ${inside > 0.98 ? "completely" : Math.round(inside * 100) + " %"} inside ${name(things[of])} at [${at(things[of])}].`);
+    if (stands || S.w.floor == "none" || n.every((o) => o.unseen) || ["Cloud", "Floating shapes"].includes(n[0].gn)) return;
+    const was = floats.get(first);
+    floats.set(first, { all: [...(was?.all || []), i], ...(!was || lo[1] < was.low ? { low: lo[1], i, gap, over } : { low: was.low, i: was.i, gap: was.gap, over: was.over }) });
+  });
+  for (const { all, i, gap, over } of floats.values())
+    if (!all.some((k) => moves(things[k])))
+      say(i, "up", `floats ${no(gap)} above ${over < 0 ? "the floor" : name(things[over])}${all.length > 1 ? `, together with ${all.length - 1} other things that it touches` : ""}.`);
+  // where the camera is during the video, or the only one
+  const long = filmLong(),
+    secs = long ? Array.from({ length: 25 }, (_, i) => (long * i) / 24) : [0],
+    [w, h] = wh(),
+    eyes = eyesAt(S.film?.cam, secs, S.cam).map((c) => cam(c, w / h)),
+    seen = new Set();
+  secs.forEach((s, k) => {
+    const now = long ? shapesAt(S.o, s) : S.o;
+    things.forEach((n, i) => {
+      if (seen.has(i)) return;
+      const p = n.flatMap((o) => wpts(now[S.o.indexOf(o)], LN.box).flat()).map((p) => proj(eyes[k], p)),
+        there = p.filter(Boolean);
+      // it is not there if all of it is behind the camera, or on the same side of the picture
+      if (there.length && ![0, 1].some((j) => there.every((q) => q[j] < -1) || there.every((q) => q[j] > 1))) seen.add(i);
+    });
+  });
+  things.forEach((n, i) => seen.has(i) || say(i, long ? "is never in the picture." : "is outside the picture."));
+  return out.map((t) => (typeof t == "string" ? t : t()));
 }
 // steps that are closer than this, in seconds, are the same one
 const SAME_TIME = 0.1;

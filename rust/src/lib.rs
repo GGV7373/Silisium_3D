@@ -9,6 +9,8 @@ mod bevel;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod build;
 mod camera;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod check;
 pub mod clothes;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod comp;

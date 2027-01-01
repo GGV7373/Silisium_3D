@@ -52,7 +52,7 @@ Every push to `main` runs the tests and publishes the site if they pass.
 | File               | What it does                                                          |
 | ------------------ | --------------------------------------------------------------------- |
 | `app/build.rs`     | Copies the page into the program                                      |
-| `app/src/main.rs`  | The window, `--render` and `--sheet`, and one window at a time        |
+| `app/src/main.rs`  | The window, `--render`, `--sheet` and `--check`, and one window at a time |
 | `app/src/draw.rs`  | Draws strips on all cores, with one copy of each model                |
 | `app/src/files.rs` | Opens and saves files, and remembers the recent ones                  |
 | `js/program.js`    | What the page does with them. `APP` is only there in the program      |
@@ -297,7 +297,7 @@ pages opened from a folder.
 | `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
 | `studio.js`     | The People tab: one person of the scene alone. The views use `eye()` and `sight()` for the camera and world, so the scene keeps its own |
 | `timeline.js`   | The timeline: a row of keys for the camera and for each thing that moves. Only the program has the button for it |
-| `program.js`    | What only the program does: drawing on all cores, files, `--render` and `--sheet` |
+| `program.js`    | What only the program does: drawing on all cores, files, `--render`, `--sheet` and `--check` |
 | `render.js`     | The Render button, and what is done to the finished picture through `post.rs`: bloom, lens flare, star glints, looks, retro filters, colors |
 | `film.js`       | Animations: asking `film.rs` where everything is at a second, playing it, making the video file, and `newFilm()` for older scenes |
 | `rope.js`       | Ropes and strings: the buttons and the panel, and gathering the shapes for `tied.rs`. They are made in the program only, and shown on the website too |
@@ -486,6 +486,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `film.rs`    | Where the camera and shapes are between their keys                         |
 | `tied.rs`    | The ends of ropes, the stamp, and where all is after the physics           |
 | `rope.rs`    | The physics of ropes and what hangs from them, and how a rope looks        |
+| `check.rs`   | What floats or sits inside something else, for `troubles()` in `ai.js`     |
 | `scatter.rs` | Where the copies of a scatter stand                                        |
 | `text.rs`    | Finds the edges of drawn letters and makes a model of them                 |
 | `detail.rs`  | Simpler models, and baking and packing normal maps                         |

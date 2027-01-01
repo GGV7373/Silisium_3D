@@ -77,6 +77,7 @@ for 60 shapes. It opens and renders every scene. The program has everything belo
 ```
 flatpak run --filesystem=home io.github.ggv7373.silisium3d --render scene.json picture.png
 flatpak run --filesystem=home io.github.ggv7373.silisium3d --sheet scene.json sheet.png     # 12 small pictures of its animation
+flatpak run --filesystem=home io.github.ggv7373.silisium3d --check scene.json               # tells what is wrong in it
 ```
 
 A short tutorial shows you each step the first time. Press **Help** to start it

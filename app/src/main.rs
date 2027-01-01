@@ -5,6 +5,7 @@
 //!     silisium-3d --render scene.json out.png   makes a picture with the settings in the scene, or
 //!                                               a video if the name ends with .webm
 //!     silisium-3d --sheet scene.json out.png    makes 12 small pictures of its animation in one
+//!     silisium-3d --check scene.json            tells what is wrong in the scene
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod draw;
 mod files;
@@ -19,21 +20,27 @@ use tauri::{
 };
 use tauri_plugin_opener::OpenerExt;
 
-/// Where the picture goes with --render or --sheet, and whether it is a contact sheet
-struct Output(Option<(PathBuf, bool)>);
+/// Where the picture goes, and which of --render, --sheet and --check it is. The last one makes no picture
+struct Output(Option<(PathBuf, String)>);
 
 #[tauri::command]
-fn rendering(out: State<'_, Output>) -> Option<(String, bool)> {
-    out.0.as_ref().map(|(p, sheet)| (p.to_string_lossy().into(), *sheet))
+fn rendering(out: State<'_, Output>) -> Option<(String, String)> {
+    out.0.as_ref().map(|(p, how)| (p.to_string_lossy().into(), how.clone()))
 }
 #[tauri::command]
 fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
-/// The end of --render: the picture, or a text about what went wrong
+/// The end of --render: the picture, or a text about what went wrong. For --check it is what was found
 #[tauri::command]
 fn rendered(q: Request<'_>, out: State<'_, Output>, app: AppHandle) {
     let Some((path, _)) = &out.0 else { return };
+    if let InvokeBody::Json(v) = q.body()
+        && let Some(said) = v["said"].as_str()
+    {
+        println!("{said}");
+        return app.exit(v["bad"].as_bool().unwrap_or(true).into());
+    }
     let done = match q.body() {
         InvokeBody::Raw(b) => std::fs::write(path, b).map_err(|e| e.to_string()),
         InvokeBody::Json(v) => Err(v["error"].as_str().unwrap_or("no picture").to_string()),
@@ -52,7 +59,13 @@ fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let folder = std::env::current_dir().unwrap_or_default();
     let mut out = None;
-    if let Some(how @ ("--render" | "--sheet")) = args.first().map(String::as_str) {
+    if let Some(how @ "--check") = args.first().map(String::as_str) {
+        if args.len() != 2 || paths(&args[1..], &folder).is_empty() {
+            eprintln!("Write: silisium-3d --check scene.json");
+            std::process::exit(2);
+        }
+        out = Some((PathBuf::new(), how.into()));
+    } else if let Some(how @ ("--render" | "--sheet")) = args.first().map(String::as_str) {
         let sheet = how == "--sheet";
         // a contact sheet is never a video
         let good = args.len() == 3 && !(sheet && args[2].to_lowercase().ends_with(".webm"));
@@ -60,7 +73,8 @@ fn main() {
             eprintln!("Write: silisium-3d {how} scene.json picture.png");
             std::process::exit(2);
         }
-        out = args.pop().map(|p| (folder.join(p), sheet));
+        let how = how.to_string();
+        out = args.pop().map(|p| (folder.join(p), how));
     }
     let quiet = out.is_some();
     let files = Files::default();

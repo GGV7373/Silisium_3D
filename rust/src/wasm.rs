@@ -5,7 +5,7 @@ use crate::{
     Floor, NormalMap, Picture, Store, Tracer, bevel,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    comp, cut, detail, draw,
+    check, comp, cut, detail, draw,
     edit::{self, Kind, Place, View},
     effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
@@ -1208,6 +1208,17 @@ extern "C" fn find(i: usize, floor: bool, x: f64, y: f64, z: f64, dx: f64, dy: f
     s.found = Tracer::new(&s.store.world(i), 0).find([x, y, z], [dx, dy, dz]);
     s.store.scene_mut(i).fl = was;
     s.found.as_ptr()
+}
+/// What floats and what is inside something in scene `i`, with n things: see troubles() in js/ai.js
+#[unsafe(no_mangle)]
+extern "C" fn check(i: usize, n: usize) -> *const [usize; 2] {
+    let s = state();
+    let (ends, thing) = (s.store.list::<f64>(), s.store.list::<u32>());
+    let ends: Vec<_> = ends.as_chunks::<5>().0.iter().map(|[a, k, x, y, z]| (*a as usize, *k as usize, [*x, *y, *z])).collect();
+    let thing: Vec<_> = thing.iter().map(|v| *v as usize).collect();
+    let found = check::check(&s.store.world(i), n, &thing, &ends);
+    let out = found.iter().flat_map(|q| [q.with as f64, q.stands.into(), q.gap, q.over.map_or(-1.0, |v| v as f64), q.inside, q.of as f64]).collect::<Vec<f64>>();
+    s.give([out.into()])
 }
 /// The color a ray gets in scene `i`, for the tests. Gives the place of red, green and blue
 #[unsafe(no_mangle)]

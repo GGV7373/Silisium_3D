@@ -411,7 +411,7 @@ pub fn dust(j: &Value) -> (String, Vec<f64>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::{Dust, Tracer, World};
     use serde_json::json;
@@ -438,6 +438,16 @@ mod tests {
         v
     }
     const PLAIN: [f64; 2] = [-1.0, -1.0]; // no logo and no paint
+    /// A scene with shapes that stand straight, from their middle and half their size
+    pub fn plain(shapes: &[(Shape, V3, V3)]) -> Scene {
+        let mut v = vec![vec![shapes.len() as f64]];
+        for (kind, p, s) in shapes {
+            let size = |k: usize| (7 + k, if k < 3 { p[k] } else { s[k - 3] });
+            v.extend([thing(*kind, 0.0, &[0, 1, 2, 3, 4, 5].map(size)), PLAIN.to_vec()]);
+        }
+        v.extend([vec![0.0], vec![0.0]]);
+        ready(false, &v, &[]).scene
+    }
     /// the same for tellLight()
     fn light(fx: bool, unseen: bool, size: V3, light: f64) -> Vec<f64> {
         let mut v = vec![fx as u8 as f64, 1.0, 0.0, 0.0];

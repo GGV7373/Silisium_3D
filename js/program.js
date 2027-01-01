@@ -236,8 +236,32 @@ async function showRecent() {
   );
   $("recenth").hidden = !$("recent").children.length;
 }
+// silisium-3d --check: tells what is wrong in the scene, and closes the program
+async function checkOnly() {
+  try {
+    const [path] = await APP.invoke("waiting"),
+      text = new TextDecoder().decode(await APP.invoke("read", { path }));
+    let j;
+    try {
+      j = JSON.parse(text);
+    } catch (e) {
+      throw "The file is not complete JSON. " + e.message;
+    }
+    const wrong = await openScene(j, baseOf(path)),
+      maybe = troubles(wrong.names),
+      list = (title, a) => (a.length ? [title, ...a.map((t) => "- " + t)] : []);
+    await APP.invoke("rendered", {
+      said: [...list("Wrong, and must be corrected:", wrong), ...list("Look at this. It can be as it should:", maybe), ...(wrong.length || maybe.length ? [] : ["Nothing is wrong."])].join("\n"),
+      bad: wrong.length > 0,
+    });
+  } catch (e) {
+    await APP.invoke("rendered", { error: String(e?.message || e) });
+  }
+}
 // silisium-3d --render and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
-async function renderOnly(path, sheet) {
+async function renderOnly(path, how) {
+  if (how == "--check") return checkOnly();
+  const sheet = how == "--sheet";
   try {
     await openWaiting();
     if (!PATHS.get(S.id)) throw $("stat").textContent;
