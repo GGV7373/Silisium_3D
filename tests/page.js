@@ -1138,6 +1138,26 @@
           return JSON.stringify(bad);
         })()`));
       for (const t of bad) check(false, t);
+      // docs/tutorial.md has to work there too
+      const stuck = web(`(() => {
+        const press = (id, t) => { const b = [...$(id).querySelectorAll("button")].find((b) => b.textContent.trim() == t); if (!b) throw Error("there is no button " + t); b.click(); },
+          field = (id, t) => { const l = [...$(id).querySelectorAll("label")].find((l) => l.textContent.trim() == t), i = l && (l.control || l.parentNode.querySelector("input, select")); if (!i) throw Error("there is no setting " + t); return i; },
+          on = (t) => { const i = field("ff", "Place on"), o = [...i.options].find((o) => o.textContent == t); if (!o) throw Error("cannot place on " + t); i.value = o.value; i.dispatchEvent(new Event("change", { bubbles: true })); };
+        try {
+          $("blank").click();
+          press("worlds", "Night Grid");
+          showSet("Basic");
+          press("add", "Podium"); press("add", "Sphere"); field("ff", "Width"); on("Podium 1");
+          press("mats", "Chrome");
+          press("add", "Column"); field("ff", "Sideways"); $("dup").click();
+          press("add", "Ring"); on("Sphere 1");
+          press("mats", "Neon"); field("ft", "Light");
+          $("render").click();
+          if (!$("rend").open) throw Error("the render window does not open");
+          $("rend").close();
+        } catch (e) { return e.message; }
+      })()`);
+      check(!stuck, "the tutorial does not work on the website: " + stuck);
       f.remove();
       log.push("The website has what it should.");
     }
