@@ -1455,6 +1455,22 @@
       const M = S.o[0].mat;
       check(M.tex == "image" && about(await pixel(M.src, 0.2), [255, 0, 0, 255], 9) && about(await pixel(M.src, 0.8), [0, 0, 255, 255], 9), "the SVG picture is wrong");
       check(M.logo.on == "top" && (await pixel(M.logo.src, 0.2))[3] == 255 && (await pixel(M.logo.src, 0.8))[3] == 0, "the logo is not clear where nothing is drawn");
+      // a sun with stripes, where the sky shows through, and a grid that does not fade away
+      {
+        check(!(await open([{ type: "box" }], { w: { use: "Neon Sunset", bars: 6.2 } })).length && S.w.bars == 6 && S.w.floor == "neon", "a striped sun is not understood");
+        check(clean({ o: [] }).w.bars == 0 && clean({ o: [], w: { bars: 99 } }).w.bars == 20, "an old scene gets stripes");
+        const up = (w) => {
+            const K = comp({ ...S, w: { ...S.w, ...w }, o: [] }, true), d = skyHere(K, 1024, 256, 512), a = [];
+            for (let y = 0; y < 256; y++) a.push([...d.slice((y * 1024 + 512) * 4, (y * 1024 + 512) * 4 + 3)]);
+            return a;
+          },
+          [sun, sky, planet] = [up({}), up({ planet: 0 }), up({ bars: 0 })],
+          same = sun.map((c, i) => about(c, sky[i], 1)),
+          size = planet.filter((c, i) => !about(c, sky[i], 1)).length;
+        let gaps = 0;
+        for (let i = 1; i < 256; i++) gaps += same[i - 1] && !same[i];
+        check(size > 20 && gaps >= 3 && gaps <= 7, `the sun has ${gaps} stripes of sky in ${size} lines`);
+      }
       // sharper ones, in the finished picture and the preview
       {
         const lines = "<svg viewBox='0 0 512 512'><rect width='512' height='512' fill='#fff'/><path d='" + Array.from({ length: 256 }, (_, i) => `M${i * 2 + 0.5} 0V512`).join("") + "' stroke='#000'/></svg>",

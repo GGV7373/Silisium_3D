@@ -503,6 +503,12 @@ impl<'a> Tracer<'a> {
                 let (a, c) = (part(u), part(v));
                 if min(a, 1.0 - a) < w || min(c, 1.0 - c) < w { 0.0 } else { 1.0 }
             }
+            Floor::Neon => {
+                // how much of what the eye sees here is line, so that it goes evenly all the way to the horizon
+                let w = min(0.03 + far * 0.0022, 0.3);
+                let wide = |i: usize| far * 0.0015 * (1.0 + d[i].abs() / max(d[1].abs(), 1e-4)) / k.ft;
+                (1.0 - lined(u, w, wide(0))) * (1.0 - lined(v, w, wide(2)))
+            }
             Floor::Water => {
                 let n1 = (self.noise(u * 1.6 + 3.0, v * 3.2) - 0.5) * e
                     + (self.noise(u * 4.0, v * 8.0 + 7.0) - 0.5) * e * 0.5;
@@ -572,7 +578,7 @@ impl<'a> Tracer<'a> {
         if matches!(k.fl, Floor::Sand | Floor::Grass | Floor::Snow | Floor::Street) {
             t = cl(t, 0.0, 1.0);
         }
-        if k.fl != Floor::Water {
+        if !matches!(k.fl, Floor::Water | Floor::Neon) {
             let q = (-far / 28.0).exp();
             t = t * q + 0.5 * (1.0 - q);
         }
@@ -752,6 +758,12 @@ impl<'a> Tracer<'a> {
         self.al = 1.0;
         self.air(o, d, far, dep == 0 && !k.bare);
     }
+}
+// How much of a piece `wide` around v is a line, when each whole number has one that is 2 * w wide
+fn lined(v: f64, w: f64, wide: f64) -> f64 {
+    let wide = max(wide, 1e-4);
+    let before = |v: f64| v.floor() * 2.0 * w + min(part(v), w) + max(part(v) - 1.0 + w, 0.0);
+    (before(v + wide * 0.5) - before(v - wide * 0.5)) / wide
 }
 struct Ground {
     n: V3,

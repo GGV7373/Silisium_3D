@@ -55,20 +55,24 @@ fill the picture. The picture is a third wider than it is high. If you leave out
 ## World
 
 `w` is a name: `Sunset`, `Tropical Sea`, `Night Grid`, `Green Moon`, `Marble Hall`, `Mars`, `Arctic`, `Lagoon`, `Desert`, `Meadow`,
-`Winter Night`, `Neon Street` or `Studio`. To change some of it, use `{ "use": "Meadow", "clouds": 0.2 }` with any of these:
+`Winter Night`, `Neon Street`, `Neon Sunset` or `Studio`. To change some of it, use `{ "use": "Meadow", "clouds": 0.2 }` with any of these:
 
 | Field                 | Meaning                                                                        |
 | --------------------- | ------------------------------------------------------------------------------ |
 | `sky`                 | `sunset`, `night`, `day`, `alien`, `studio`, `mars` or `arctic`                 |
-| `floor`               | `check`, `water`, `marble`, `grid`, `plain`, `sand`, `grass`, `snow`, `street`, `clear` (clear water) or `none` |
+| `floor`               | `check`, `water`, `marble`, `grid`, `plain`, `sand`, `grass`, `snow`, `street`, `clear` (clear water), `neon` (glowing lines all the way to the horizon) or `none` |
 | `fa`, `fb`            | The two colors of the floor                                                    |
 | `frefl`               | How much the floor reflects, 0 to 1                                            |
 | `clouds`, `mount`     | Clouds 0 to 1, and height of the mountains far away 0 to 1.5                   |
 | `stars`               | `true` or `false`                                                              |
 | `planet`, `pcol`      | Size of a planet in the sky 0 to 0.6, where 0 is none, and its color           |
+| `bars`, `ptop`        | Makes the planet a flat sun with so many stripes, 0 to 20, that goes from `pcol` at the bottom to `ptop` at the top |
+| `paz`, `palt`         | Direction of the planet or striped sun, -180 to 180, where 0 is straight ahead, and its height, 0 to 60 |
 | `saz`, `salt`         | Direction of the sun, -180 to 180, and its height, 3 to 88                     |
 | `soft`, `rays`        | Soft shadows and rays from the sun, 0 to 1                                     |
 | `haze`                | How fast things fade far away, 0 to 3                                          |
+
+An evening as in old video games: `"w": { "use": "Neon Sunset", "bars": 9, "ptop": "#ffe14a", "fa": "#20e0ff" }`.
 
 ## Shapes
 

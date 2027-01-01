@@ -322,6 +322,9 @@ the colors you had. Change the color at the **Top**, in the **Middle** and at th
 color of the **Sunlight** and the **Sun strength**. A dark sky gives less light on everything, so
 gunfire, lamps and neon stand out more.
 
+For a sun with stripes, as in old video games, choose the world **Neon Sunset**, or open **Planet** and turn up **Stripes, as a sun**. Its floor,
+**Neon grid**, has lines that go all the way to the horizon.
+
 ## Floors and rooms
 
 **Sand**, **Grass**, **Snow** and **Wet street** are under **World**, **Floor**. They get fitting

@@ -32,7 +32,7 @@ kinds!(Shape: Sphere, Box, Cyl, Cone, Pyr, Octa, Torus, Mesh);
 kinds!(Tex: Plain, Marble, Wood, Check, Stripes, Fade, Brick, Tiles, Rust, Carbon, Circuit, Weave, Denim,
     Knit, Granite, Clouds, Water, Fire, Lava, Image, Ground, Own);
 kinds!(Bump: None, Scratches, Bark, Scales, Folds);
-kinds!(Floor: Check, Water, Marble, Grid, Plain, Sand, Grass, Snow, Street, Clear, None);
+kinds!(Floor: Check, Water, Marble, Grid, Plain, Sand, Grass, Snow, Street, Clear, None, Neon);
 
 pub struct Logo {
     pub pic: usize,
@@ -124,7 +124,10 @@ pub struct Scene {
     pub pr: f64,
     pub pc: f64,
     pub ps: f64,
+    /// with stripes, the planet is a sun, with this color at the top
+    pub bars: f64,
     pub pcol: V3,
+    pub ptop: V3,
     pub sun: V3,
     pub amb: V3,
     pub sc: V3,
@@ -259,7 +262,9 @@ impl Scene {
             pr: r.n(),
             pc: r.n(),
             ps: r.n(),
+            bars: r.n(),
             pcol: r.all(),
+            ptop: r.all(),
             sun: r.all(),
             amb: r.all(),
             sc: r.all(),
@@ -372,8 +377,8 @@ impl Scene {
         w.whole(self.mt.len());
         w.all(&self.mt);
         w.all([self.p, self.r, self.u].as_flattened());
-        w.all(&[self.pr, self.pc, self.ps]);
-        w.all([self.pcol, self.sun, self.amb, self.sc, self.cloud, self.m1, self.m2].as_flattened());
+        w.all(&[self.pr, self.pc, self.ps, self.bars]);
+        w.all([self.pcol, self.ptop, self.sun, self.amb, self.sc, self.cloud, self.m1, self.m2].as_flattened());
         w.n(self.clouds);
         w.n(self.stars);
         w.all(&self.hz);

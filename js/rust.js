@@ -11,7 +11,7 @@ const RUST_LISTS = {
   shape: ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "mesh"],
   tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own"],
   bump: ["", "scratches", "bark", "scales", "folds"],
-  floor: ["check", "water", "marble", "grid", "plain", "sand", "grass", "snow", "street", "clear", "none"],
+  floor: ["check", "water", "marble", "grid", "plain", "sand", "grass", "snow", "street", "clear", "none", "neon"],
 };
 function newRust() {
   RM ||= new WebAssembly.Module(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)));
@@ -143,7 +143,7 @@ function sceneToRust(K, slot) {
   list(K.lamps, (q) => put(q.p, q.c, q.k));
   flat(K.lut, 3);
   flat(K.mt);
-  put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.pcol, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, K.hz);
+  put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.bars, K.pcol, K.ptop, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, K.hz);
   kind("floor", K.fl);
   put(K.fa, K.fb, K.fr, K.ft, K.deep, !!K.refl, !!K.shad, K.soft, K.haze, K.rays, !!K.bare);
   const d = new Float32Array(K.fx.reduce((n, B) => n + B.d.length, 0));
@@ -206,8 +206,8 @@ function sceneFromRust(v, kept, things) {
   K.lut = flat(3);
   K.mt = flat();
   for (const k of ["P", "R", "U"]) K[k] = a3();
-  for (const k of ["pr", "pc", "ps"]) K[k] = n();
-  for (const k of ["pcol", "sun", "amb", "sc", "cloud", "m1", "m2"]) K[k] = a3();
+  for (const k of ["pr", "pc", "ps", "bars"]) K[k] = n();
+  for (const k of ["pcol", "ptop", "sun", "amb", "sc", "cloud", "m1", "m2"]) K[k] = a3();
   K.clouds = n();
   K.stars = !!n();
   K.hz = a3();

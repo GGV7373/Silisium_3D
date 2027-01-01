@@ -192,6 +192,7 @@ const LIBRARY = {
     "snow": "Snow",
     "street": "Wet street",
     "clear": "Clear water",
+    "neon": "Neon grid",
     "none": "None"
   },
   "floorColors": {
@@ -199,7 +200,8 @@ const LIBRARY = {
     "grass": { "fa": "#6d9c3f", "fb": "#1f4a20", "frefl": 0 },
     "snow": { "fa": "#c9d8ec", "fb": "#f8faff", "frefl": 0.04 },
     "street": { "fa": "#4a4d57", "fb": "#14151b", "frefl": 0.6 },
-    "clear": { "fa": "#ecd9a6", "fb": "#16a0ae", "frefl": 0.5 }
+    "clear": { "fa": "#ecd9a6", "fb": "#16a0ae", "frefl": 0.5 },
+    "neon": { "fa": "#ff4fd8", "fb": "#14062c", "frefl": 0.2 }
   },
   "world": {
     "sky": "sunset",
@@ -215,6 +217,8 @@ const LIBRARY = {
     "paz": 23,
     "palt": 17,
     "pcol": "#8cd0dc",
+    "ptop": "#ffe14a",
+    "bars": 0,
     "saz": -132,
     "salt": 30,
     "floor": "check",
@@ -242,7 +246,8 @@ const LIBRARY = {
     "Meadow": { "sky": "day", "floor": "grass", "fa": "#6d9c3f", "fb": "#1f4a20", "frefl": 0, "planet": 0, "mount": 0.9, "stars": false },
     "Winter Night": { "sky": "night", "floor": "snow", "fa": "#c9d8ec", "fb": "#f8faff", "frefl": 0.04, "planet": 0.1, "paz": 20, "palt": 20, "pcol": "#e8e4d8", "mount": 1.2, "clouds": 0.3 },
     "Neon Street": { "sky": "night", "floor": "street", "fa": "#4a4d57", "fb": "#14151b", "frefl": 0.6, "planet": 0, "mount": 0, "clouds": 0.4 },
-    "Studio": { "sky": "studio", "floor": "check", "fa": "#d9d9de", "fb": "#15151a", "frefl": 0.4, "planet": 0, "mount": 0, "clouds": 0, "stars": false, "salt": 55 }
+    "Studio": { "sky": "studio", "floor": "check", "fa": "#d9d9de", "fb": "#15151a", "frefl": 0.4, "planet": 0, "mount": 0, "clouds": 0, "stars": false, "salt": 55 },
+    "Neon Sunset": { "sky": "own", "top": "#08031c", "mid": "#4a1470", "low": "#ff5a9a", "sunc": "#ffd0e8", "sunp": 0.9, "floor": "neon", "fa": "#ff4fd8", "fb": "#14062c", "frefl": 0.2, "ft": 1, "planet": 0.24, "paz": 0, "palt": 8, "pcol": "#ff3f8f", "ptop": "#ffe14a", "bars": 7, "mount": 0, "clouds": 0, "salt": 35 }
   }
 };
 const MODELS = {

@@ -245,6 +245,9 @@ async function renderOnly(path, sheet) {
     if (film && !S.film) throw "There is no animation in the scene.";
     if (/\.jpe?g$/i.test(path)) OUT.type = "image/jpeg";
     else if (/\.png$/i.test(path)) OUT.type = "image/png";
+    // the pictures in the materials load by themselves. One that is broken is not waited for
+    comp(S, true);
+    for (let i = 0; i < 200 && ([...IMGS.values()].some((q) => !q.d) || [...PICS.values()].some((q) => !q.px)); i++) await new Promise((r) => setTimeout(r, 50));
     await render(film && [], null, sheet);
     while (busy) await new Promise((r) => setTimeout(r, 50));
     if (!shown) throw $("stat").textContent;

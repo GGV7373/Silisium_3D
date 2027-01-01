@@ -30,7 +30,15 @@ impl World<'_> {
         let k = self.scene;
         let [x, y, z] = d;
         let mut c = k.lut[cl(((y + 0.05) / 1.05) * 256.0, 0.0, 256.0) as usize];
-        if k.pr > 0.01 && dot(d, k.p) > k.pc {
+        let planet = k.pr > 0.01 && dot(d, k.p) > k.pc;
+        if planet && k.bars > 0.0 {
+            // a flat sun that the sky shows through in stripes, which get wider further down
+            let y = dot(d, k.u) / k.ps;
+            let low = cl((0.15 - y) / 1.15, 0.0, 1.0);
+            if low == 0.0 || part(low * k.bars) > 0.15 + 0.45 * low {
+                c = mix(k.pcol, k.ptop, cl(y * 0.6 + 0.5, 0.0, 1.0));
+            }
+        } else if planet {
             let px = dot(d, k.r) / k.ps;
             let py = dot(d, k.u) / k.ps;
             let pz = max(1.0 - px * px - py * py, 0.0).sqrt();

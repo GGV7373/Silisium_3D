@@ -1159,7 +1159,9 @@ function worldUI(Q) {
   s(D, "Size", "planet", [0, 0.5, 0.01], [0, 0.6]);
   s(D, "Direction", "paz", [-180, 180, 1], [-360, 360]);
   s(D, "Height", "palt", [0, 60, 1]);
-  c(D, "Color", "pcol");
+  c(D, w.bars ? "Lower color" : "Color", "pcol");
+  s(D, "Stripes, as a sun", "bars", [0, 12, 1], [0, 20]);
+  if (w.bars) c(D, "Upper color", "ptop");
   D = sec(Q, "Sun");
   s(D, "Direction", "saz", [-180, 180, 1], [-360, 360]);
   s(D, "Height", "salt", [3, 88, 1]);

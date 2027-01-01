@@ -127,6 +127,10 @@ vec3 wat(vec3 c, float l) {
   float a = exp(-l * .22);
   return c * exp(-l * (1. - fb) * .5) * a + fb * (amb + sc * .5 * max(sun.y, 0.)) * (1. - a);
 }
+// see lined() in trace.rs
+vec2 lnb(vec2 v, float w) {
+  return floor(v) * 2. * w + min(fract(v), w) + max(fract(v) - 1. + w, 0.);
+}
 vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
   vec2 q = p.xz / ft;
   float t = 0.;
@@ -161,6 +165,11 @@ vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
     n = normalize(n - d * max(dot(d, n) + .02, 0.));
     gs = .9;
     rf = (.04 + .96 * pow(1. - abs(dot(d, n)), 5.)) * (.5 + .5 * fr);
+  } else if (fl == 11) {
+    float k = min(.03 + T * .0022, .3);
+    w = max(w, 1e-4);
+    vec2 a = (lnb(q + w * .5, k) - lnb(q - w * .5, k)) / w;
+    t = (1. - a.x) * (1. - a.y);
   } else if (fl > 5) {
     float nr = exp(-T / 8.), E = .35 / (1. + T * .05);
     if (fl == 6) {
@@ -190,7 +199,7 @@ vec3 flo(vec3 p, vec3 d, float T, vec2 w) {
     n = normalize(n);
     n = normalize(n - d * max(dot(d, n) + .02, 0.));
   }
-  if (fl != 1)
+  if (fl != 1 && fl != 11)
     t = mix(.5, t, exp(-T / 28.));
   vec3 lh, ll = lmp(p, n, d, gs, lh), c = mix(fa, fb, t) * (amb + sc * max(dot(n, sun), 0.) + ll);
   if (fl == 10) {
@@ -794,7 +803,7 @@ void main() {
     };
   const MG = new WeakMap(),
     IT = new WeakMap(),
-    FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street", "clear"],
+    FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street", "clear", "neon"],
     TI = Object.keys(TX),
     TT = Object.keys(TY),
     BK = Object.keys(BUMPS);
@@ -878,6 +887,8 @@ void main() {
           w.paz,
           w.palt,
           w.pcol,
+          w.bars,
+          w.ptop,
           w.floor == "none",
         ]);
       if (k != key) {

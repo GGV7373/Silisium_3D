@@ -160,7 +160,7 @@ impl Eye<'_> {
         let odd = y & 1 == 1;
         // the last line and pixel have nothing after them to compare with, and the thin
         // lines of a grid would get gaps
-        let skip = smart != 0.0 && self.t.w.scene.fl != crate::scene::Floor::Grid && (!odd || y < h - 1);
+        let skip = smart != 0.0 && !matches!(self.t.w.scene.fl, crate::scene::Floor::Grid | crate::scene::Floor::Neon) && (!odd || y < h - 1);
         if skip && odd {
             self.line(y - 1, cen);
             self.line(y + 1, cen);

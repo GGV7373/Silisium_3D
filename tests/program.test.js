@@ -60,6 +60,11 @@ try {
   for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) off += Math.abs(px[i * n + c] - right[i * 4 + c]);
   off /= w * h * 3;
   assert(off < 0.1, `the picture is not the one the website draws: ${off}`);
+  // a texture that is drawn in the file is there when the picture is made
+  const box = { type: "box", p: [0, 1, 0], s: [1, 1, 1], mat: { glow: 1, px: 512, svg: "<svg viewBox='0 0 2 2'><rect width='2' height='2' fill='#ff0000'/></svg>" } },
+    red = png(make({ name: "Red", cam: { yaw: 0, pitch: 0, dist: 4, t: [0, 1, 0] }, o: [box] }, plain, "red.png")),
+    mid = (120 * 320 + 160) * red.n;
+  assert(red.px[mid] > 200 && red.px[mid + 1] < 60, "the texture is not in the picture: " + red.px.subarray(mid, mid + 3));
   // shapes move, so every frame has a scene of its own
   S.cams = [0, 1].map((i) => ({ n: "Camera " + i, ...S.cam, yaw: S.cam.yaw + i * 20 }));
   const o = S.o.at(-1);
