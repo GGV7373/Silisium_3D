@@ -73,6 +73,7 @@
     for (const through of ["blinds", "window"]) cases["light through " + through] = [{ sky: "night" }, [...three(mat()), { ...spot, spot: { wide: 60, soft: 0.2, through } }]];
     cases["spotlight"] = [{ sky: "night" }, [...three(mat()), spot]];
     cases["oil"] = [{}, three(mat({ oil: 1, a: "#101014" }))];
+    for (const shine in SHINES) if (shine != "none") cases["shine " + shine] = [{}, three(mat({ shine, much: 1, tex: "lines", a: "#701818", b: "#d8a94a", refl: 0.1 }))];
     cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
     cases.haze = [{ haze: 3 }, three(mat())];
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
@@ -1307,7 +1308,7 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS, STYLES },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, SHINES, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS, STYLES },
         // those that only the panel can make
         not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);

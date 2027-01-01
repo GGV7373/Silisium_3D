@@ -97,7 +97,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Surfaces**
 
-- [ ] ⭐ **Shine that differs over a surface**: wet spots, fingerprints, worn edges and polished inlays (medium)
+- [x] ⭐ **Shine that differs over a surface**: wet spots, fingerprints, worn edges and polished inlays (medium)
 - [x] **Deco patterns**: fans, sunbursts, steps and thin gold lines (small)
 - [x] **Lacquered wood, brass, smoked glass, leather and carpet** as materials (small)
 - [ ] **Screens**: green or amber text, charts and a ticker that moves (medium)

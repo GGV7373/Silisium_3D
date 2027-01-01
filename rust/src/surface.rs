@@ -1,7 +1,7 @@
 //! Patterns, logos and bumps
 use crate::{
     PI, V3, World, cl, floor, len, max, min, mix, part,
-    scene::{Bump, Obj, Pic, Shape, Tex},
+    scene::{Bump, Obj, Pic, Shape, Shine, Tex},
     sky::{dice, fbm, noise},
     turn,
 };
@@ -132,6 +132,51 @@ impl World<'_> {
             }
         }
         ([0, 1, 2].map(|i| c[i] * (1.0 - sum[3]) + sum[i]), sum[3])
+    }
+    /// Where the shine of a shape is another, from 0 to 1. `c` is its color there, without paint and logos
+    pub(crate) fn spots(&self, at: &At, c: V3) -> f64 {
+        let m = &at.o.m;
+        let p = at.place();
+        let [x, y, z] = p;
+        let w = match m.shine {
+            Shine::None => return 0.0,
+            // puddles with soft edges
+            Shine::Wet => (self.fbm(x * 0.9 + z * 0.5 + 20.0, y * 0.9 - z * 0.7 + 20.0, 4) - 0.43) * 14.0,
+            Shine::Prints => {
+                // a finger in about half of the squares, turned and moved a little, and smears between them
+                let [u, v] = self.across(at, p).map(|v| v * 4.0);
+                let (i, j) = (floor(u), floor(v));
+                let (s, c) = (self.dice(i + 11, j + 23) * 3.0).sin_cos();
+                let (dx, dy) = (part(u) - 0.35 - 0.3 * self.dice(i + 31, j), part(v) - 0.35 - 0.3 * self.dice(i, j + 47));
+                let (a, b) = (dx * c + dy * s, dy * c - dx * s);
+                let lines = 0.5 + 0.5 * ((a * a + (b + 0.07) * (b + 0.07)).sqrt() * 130.0).sin();
+                let near = 1.0 - ((a / 0.17).powi(2) + (b / 0.26).powi(2)).sqrt();
+                let print = if self.dice(i + 5, j + 9) > 0.45 { cl(near * 5.0, 0.0, 1.0) * (0.35 + 0.65 * lines) } else { 0.0 };
+                let smear = (self.fbm(x * 1.6 + z * 0.8 + 50.0, y * 1.6 - z * 1.1 + 50.0, 4) - 0.5) * 3.0;
+                max(print, min(smear, 0.5))
+            }
+            Shine::Worn => {
+                // how far it is to the nearest edge
+                let d = [0, 1, 2].map(|i| (1.0 - at.l[i].abs()) * at.s[i]);
+                let edge = match at.o.shape {
+                    Shape::Sphere | Shape::Torus => 1e3,
+                    Shape::Cyl | Shape::Cone => {
+                        max((1.0 - (at.l[0] * at.l[0] + at.l[2] * at.l[2]).sqrt()) * min(at.s[0], at.s[2]), d[1])
+                    }
+                    // the side it is on is 0 away, so the next one counts
+                    _ => d[0] + d[1] + d[2] - min(min(d[0], d[1]), d[2]) - max(max(d[0], d[1]), d[2]),
+                };
+                let n = self.fbm(x * 5.0 + z * 3.0 + 20.0, y * 5.0 - z * 4.0 + 20.0, 4);
+                // and some spots where there is no edge
+                max((n * 0.11 - edge * m.k) * 25.0, (n - 0.66) * 12.0)
+            }
+            // where the pattern has color 2
+            Shine::Inlay => {
+                let d = [0, 1, 2].map(|i| m.b[i] - m.a[i]);
+                crate::dot([0, 1, 2].map(|i| c[i] - m.a[i]), d) / max(crate::dot(d, d), 1e-6)
+            }
+        };
+        cl(w, 0.0, 1.0) * m.much
     }
     /// The color of a thin film of oil or soap, which is not as thick everywhere. `face` is 1 where the eye looks straight
     /// at it, and the light goes a shorter way in it there than it does to the side

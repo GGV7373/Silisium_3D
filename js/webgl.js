@@ -285,7 +285,8 @@ uniform vec3 lgn;
 uniform vec2 lim;
 uniform mat3 M;
 uniform float rise;
-uniform int bk;
+uniform int bk, sk;
+uniform float mch;
 uniform float refl, blr, gla, glo, k, glw, flk, own, bnd, oil;
 uniform int tx, ty, mode;
 // see across() in surface.rs
@@ -443,6 +444,33 @@ vec3 tex() {
     t = thr(q);
   return mix(ca, cb, t);
 }
+// see spots() in surface.rs
+float spt(vec3 c) {
+  vec3 q = L * SZ * k;
+  float w;
+  if (sk == 1)
+    w = (fbm(q.x * .9 + q.z * .5 + 20., q.y * .9 - q.z * .7 + 20., 4) - .43) * 14.;
+  else if (sk == 2) {
+    vec2 u = acr(q) * 4.;
+    int i = int(floor(u.x)), j = int(floor(u.y));
+    float t = gg(i + 11, j + 23) * 3.;
+    vec2 f = fract(u) - .35 - .3 * vec2(gg(i + 31, j), gg(i, j + 47));
+    f = vec2(f.x * cos(t) + f.y * sin(t), f.y * cos(t) - f.x * sin(t));
+    float n = 1. - length(f / vec2(.17, .26));
+    w = gg(i + 5, j + 9) > .45 ? clamp(n * 5., 0., 1.) * (.35 + .65 * (.5 + .5 * sin(length(f + vec2(0, .07)) * 130.))) : 0.;
+    w = max(w, min((fbm(q.x * 1.6 + q.z * .8 + 50., q.y * 1.6 - q.z * 1.1 + 50., 4) - .5) * 3., .5));
+  } else if (sk == 3) {
+    vec3 d = (1. - abs(L)) * SZ;
+    float e = ty == 0 || ty == 6 ? 1e3
+              : ty == 2 || ty == 3
+                  ? max((1. - length(L.xz)) * min(SZ.x, SZ.z), d.y)
+                  : d.x + d.y + d.z - min(min(d.x, d.y), d.z) - max(max(d.x, d.y), d.z),
+          n = fbm(q.x * 5. + q.z * 3. + 20., q.y * 5. - q.z * 4. + 20., 4);
+    w = max((n * .11 - e * k) * 25., (n - .66) * 12.);
+  } else
+    w = dot(c - ca, cb - ca) / max(dot(cb - ca, cb - ca), 1e-6);
+  return clamp(w, 0., 1.) * mch;
+}
 // see film() in surface.rs
 vec3 flm(float c) {
   vec3 q = L * SZ * k;
@@ -527,11 +555,7 @@ void main() {
   }
   if (bk > 0)
     n = bmp(n, d, side);
-  float gs = glo * (1. - .6 * blr), sh = 90. / (1. + 8. * blr);
-  pw = sh;
-  vec3 lh, ll = lmp(W, n, d, gs, lh);
-  pw = 90.;
-  vec3 c = tex();
+  vec3 c = tex(), bar = c;
   // see stamp() in surface.rs. The picture is read here, since the size of a step on the
   // screen is only known outside an if
   float prt = 0.;
@@ -546,7 +570,30 @@ void main() {
     c = c * (1. - lg.a) + lg.rgb * (tx > 18 && tx < 22 ? 1. - .45 * thr(L * SZ * k) : 1.);
     prt = 1. - (1. - prt) * (1. - lg.a);
   }
-  float rfl = refl * (1. - .7 * prt), gls = gla * (1. - prt), ol = oil * (1. - prt);
+  float rfl = refl * (1. - .7 * prt), gls = gla * (1. - prt), ol = oil * (1. - prt), bl = blr, go = glo;
+  if (sk > 0) {
+    float w = spt(bar) * (1. - prt);
+    if (sk == 2) {
+      rfl *= 1. - .55 * w;
+      go *= 1. - .5 * w;
+      bl = mix(bl, max(bl, .5), w);
+      gls *= 1. - .25 * w;
+    } else {
+      rfl = mix(rfl, max(rfl, sk == 1 ? .3 : sk == 3 ? .35 : .6), w);
+      go = mix(go, max(go, sk == 3 ? .9 : 1.2), w);
+      if (sk == 1)
+        c *= 1. - .35 * w;
+      if (sk == 3) {
+        c = mix(c, vec3(.78, .76, .72), w);
+        gls *= 1. - w;
+      } else
+        bl *= 1. - w;
+    }
+  }
+  float gs = go * (1. - .6 * bl), sh = 90. / (1. + 8. * bl);
+  pw = sh;
+  vec3 lh, ll = lmp(W, n, d, gs, lh);
+  pw = 90.;
   vec3 fm = vec3(1);
   if (ol > 0.) {
     fm = flm(min(-dot(d, n), 1.));
@@ -564,7 +611,7 @@ void main() {
           : glw);
   vec3 rd = reflect(d, n);
   rd -= 2. * min(dot(rd, gn), 0.) * gn;
-  vec3 er = blr > 0. ? enb(W + n * .002, rd, blr) : env(W + n * .002, rd),
+  vec3 er = bl > 0. ? enb(W + n * .002, rd, bl) : env(W + n * .002, rd),
        eg = env(W, refract(d, n, min(1.08 / bnd, 1.)));
   float rf = rfl;
   if (gls > .02) {
@@ -863,7 +910,8 @@ void main() {
     FI = ["check", "water", "marble", "grid", "plain", "none", "sand", "grass", "snow", "street", "clear", "neon"],
     TI = Object.keys(TX),
     TT = Object.keys(TY),
-    BK = Object.keys(BUMPS);
+    BK = Object.keys(BUMPS),
+    SK = Object.keys(SHINES);
   let key = "",
     making = "", // the key of the sky that finest() works on
     sw = 0,
@@ -1066,6 +1114,8 @@ void main() {
           g.uniform1f(u.glw, M.glow);
           g.uniform1f(u.flk, M.flick);
           g.uniform1f(u.oil, M.oil);
+          g.uniform1i(u.sk, M.shine ? SK.indexOf(M.shine) : 0);
+          g.uniform1f(u.mch, M.much);
           g.uniform1f(u.bnd, M.bend);
           g.uniform1f(u.own, o.clear ? 0 : 1);
           const im = M.tex == "image",

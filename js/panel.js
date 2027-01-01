@@ -1040,7 +1040,7 @@ function materialUI(T, a, own) {
     prop(T, "Rock from", a, "rock", [0, 1, 0.01], [0, 1], 0.5);
     prop(T, "Snow from", a, "snow", [0, 1, 0.01], [0, 1], 0.8);
   }
-  if ((M.tex != "plain" && M.tex != "own") || (M.bump || "none") != "none") prop(T, "Density", a, "k", [0.2, 5, 0.05]);
+  if ((M.tex != "plain" && M.tex != "own") || (M.bump || "none") != "none" || (M.shine || "none") != "none") prop(T, "Density", a, "k", [0.2, 5, 0.05]);
   prop(T, "Reflection", a, "refl", [0, 1, 0.01], [0, 1]);
   prop(T, "Transparency", a, "glass", [0, 0.98, 0.01], [0, 1]);
   prop(T, "Gloss", a, "gloss", [0, 1.2, 0.05], [0, 2]);
@@ -1051,6 +1051,8 @@ function materialUI(T, a, own) {
   pick(D, "Bump", BUMPS, () => M.bump || "none", all("bump"));
   if (BUMPS[M.bump] && M.bump != "none") prop(D, "Bump height", a, "rise", [0, 1, 0.01], [0, 1], 0.5);
   slider(D, "Bend light", 1, 2.5, 0.01, () => M.bend || BEND, (v) => all("bend")(cl(v, 1, 3)));
+  pick(D, "Shine", SHINES, () => M.shine || "none", all("shine"));
+  if (SHINES[M.shine] && M.shine != "none") prop(D, "How much of it", a, "much", [0, 1, 0.05], [0, 1], 0.7);
   prop(D, "Oil and soap colors", a, "oil", [0, 1, 0.05], [0, 1]);
   prop(D, "Neon flicker", a, "flick", [0, 1, 0.05], [0, 1]);
   logoUI(T, a);

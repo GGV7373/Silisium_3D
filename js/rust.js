@@ -11,6 +11,7 @@ const RUST_LISTS = {
   shape: ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "mesh"],
   tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own", "fans", "burst", "steps", "lines"],
   bump: ["", "scratches", "bark", "scales", "folds"],
+  shine: ["", "wet", "prints", "worn", "inlay"],
   floor: ["check", "water", "marble", "grid", "plain", "sand", "grass", "snow", "street", "clear", "none", "neon"],
 };
 function newRust() {
@@ -125,6 +126,8 @@ function sceneToRust(K, slot) {
         kind("tex", m.tex);
         kind("bump", m.bump);
         put(m.a, m.b, m.c, m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise || 0, m.rock, m.snow, m.oil);
+        kind("shine", m.shine);
+        put(m.much);
         put(m.img ? pic(m.img, Math.sqrt(m.img.length / 4)) : -1);
         if (g) put(pic(g.px.d, LS), g.n, g.u, g.v);
         else put(-1);
@@ -177,7 +180,7 @@ function sceneFromRust(v, kept, things) {
       at++; // the pattern
       const m = {
           tex: M.tex, bump: n() ? M.bump : "", a: a3(), b: a3(), c: a3(),
-          refl: n(), glass: n(), gloss: n(), k: n(), glow: n(), flick: n(), bend: n(), blur: n(), rise: n(), rock: n(), snow: n(), oil: n(),
+          refl: n(), glass: n(), gloss: n(), k: n(), glow: n(), flick: n(), bend: n(), blur: n(), rise: n(), rock: n(), snow: n(), oil: n(), shine: n() ? M.shine : "", much: n(),
           img: thing(), logo: null, paint: null,
         },
         px = thing();

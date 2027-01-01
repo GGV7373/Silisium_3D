@@ -1605,6 +1605,27 @@ for (const sharp of [true, false]) {
   assert(Math.abs(under[0]) < 1e-9 && Math.abs(under[2] + 1 / Math.cos(Math.PI / 6)) < 1e-6, "the hole is not on the surface");
   assert.equal(D.holeAt([5, 3, 0, 0, -1, 0]), null, "a hole in the floor");
 }
+// shine that differs: some places on a box are another than without it, and not all. 0 of it changes nothing
+{
+  const at = (mat, half = 1) => {
+      const K = D.comp({ w: D.W0({ sky: "day", floor: "none" }), o: [D.O("box", [0, 0, 0], [half, half, half], { ...D.MATS.Plastic, a: "#803020", b: "#e0c060", refl: 0.1, ...mat })] });
+      return (x, y) => D.rgb(K, [x * half, y * half, -5], [0, 0, 1]);
+    },
+    places = Array.from({ length: 900 }, (_, i) => [((i % 30) + 0.5) / 15 - 1, (Math.floor(i / 30) + 0.5) / 15 - 1]),
+    changed = (mat, old = {}, where = () => true) => {
+      const [a, b] = [at({ ...old, ...mat }), at(old)],
+        all = places.filter((p) => where(...p));
+      return all.filter((p) => a(...p).some((v, i) => Math.abs(v - b(...p)[i]) > 0.02)).length / all.length;
+    },
+    edge = (x, y) => Math.max(Math.abs(x), Math.abs(y)) > 0.96;
+  for (const shine of ["wet", "prints", "worn", "inlay"]) {
+    const n = changed({ shine, much: 1 }, { tex: "stripes", ...(shine == "prints" ? { refl: 0.9 } : {}) });
+    assert(n > 0.04 && n < 0.9, `the shine ${shine} changes ${n}`);
+    assert.equal(changed({ shine, much: 0 }, { tex: "stripes" }), 0, `none of the shine ${shine} changes something`);
+  }
+  assert(changed({ shine: "worn", much: 1 }, {}, edge) > 0.6 && changed({ shine: "worn", much: 1 }, {}, (x, y) => !edge(x, y)) < 0.3, "the edges are not worn");
+  assert.equal(changed({ shine: "inlay", much: 1 }), 0, "one color has an inlay");
+}
 // oil: a white ball gets other colors, which change with the angle. 0 leaves it alone
 {
   const K = (oil) => D.comp({ w: D.W0({ shad: false, refl: false }), o: [D.O("box", [0, 1, 0], [1, 1, 1], { ...D.MATS.Plastic, a: "#ffffff", refl: 0, gloss: 0, glow: 1, oil })] }),
@@ -1674,6 +1695,7 @@ for (const sharp of [true, false]) {
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  assert.deepEqual([["wet", 9], ["worn"], ["none", 1], ["x", 1]].map(([shine, much]) => P.clean({ o: [{ type: "box", mat: { shine, much } }] }).o[0].mat).map((m) => [m.shine, m.much]), [["wet", 1], ["worn", 0.7], [undefined, undefined], [undefined, undefined]]);
   assert.deepEqual([0.4, 7, 0, undefined].map((oil) => P.clean({ o: [{ type: "box", mat: { oil } }] }).o[0].mat.oil), [0.4, 1, undefined, undefined]);
   assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
   assert.deepEqual((({ lc, reach }) => [lc, reach])(P.clean({ o: [{ type: "box", lc: "#0000ff", reach: 900 }] }).o[0]), ["#0000ff", 200]);

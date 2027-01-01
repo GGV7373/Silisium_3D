@@ -141,11 +141,28 @@ own, leave out `use`:
 | `blur`          | Blurry reflections, 0 to 1                                                              |
 | `oil`           | Colors of the rainbow that change with the angle, as on oil, soap and beetles, 0 to 1 |
 | `bump`, `rise`  | `none`, `scratches`, `bark`, `scales` or `folds`, and how high it is, 0 to 1            |
+| `shine`, `much` | Shine that is not the same everywhere: `none`, `wet`, `prints`, `worn` or `inlay`, and how much of it, 0 to 1, where 0.7 is normal |
 
 For the style of the 1920s, take a dark color and gold: `"mat": { "tex": "fans", "a": "#0e3b3a", "b": "#d8a94a", "gloss": 0.8, "refl": 0.12 }`. One fan is 1 unit
 wide, so use `k` 2 or 4 on small things, and sizes that fit a whole number of them.
 
 `oil` works on any material: `"mat": { "use": "Chrome", "oil": 0.5 }` is steel that has been hot, and `Oil` on a flat `cyl` is a puddle under a car.
+
+`shine` makes a thing look used, and works on any material:
+
+```json
+{ "silisium": 1, "S": { "name": "On the bar", "w": "Studio", "cam": { "look": ["Bar", "Box", "Glass", "Stone"], "fill": 1, "yaw": 20, "pitch": 28 }, "o": [
+  { "type": "box", "n": "Bar", "p": [0, 0.5, 0], "s": [1.6, 0.5, 0.7], "mat": { "tex": "lines", "k": 2, "a": "#0e3b3a", "b": "#d8a94a", "gloss": 0.5, "refl": 0.05, "shine": "inlay", "much": 1 } },
+  { "type": "cyl", "n": "Glass", "on": "Bar", "p": [0.9, 0, 0], "s": [0.2, 0.35, 0.2], "mat": { "use": "Glass", "shine": "prints", "much": 1, "k": 2 } },
+  { "type": "box", "n": "Box", "on": "Bar", "p": [-0.9, 0, 0], "s": [0.3, 0.25, 0.25], "ry": 25, "mat": { "a": "#2f5a78", "gloss": 0.4, "shine": "worn", "k": 2 } },
+  { "type": "sphere", "n": "Ball", "on": "Bar", "p": [0, 0, 0], "s": 0.35, "mat": { "use": "Chrome", "shine": "prints", "k": 2 } },
+  { "type": "cyl", "n": "Stone", "p": [0, 0.05, -1.5], "s": [1.3, 0.05, 0.6], "mat": { "a": "#7a7672", "gloss": 0.1, "shine": "wet", "much": 1, "k": 2 } }
+] } }
+```
+
+- `wet` is puddles on stone, asphalt and wood. `prints` is fingerprints and smears, and shows best on `Chrome`, `Glass` and dark things with `refl`. `worn` is bare metal where
+  paint has gone, along the edges of a `box`, `cyl`, `cone` or model, and a few spots. `inlay` polishes color `b` of the pattern, as brass in wood, and does nothing with `plain`.
+- `k` makes the spots smaller, also on a material without a pattern. On small things, use 2 to 4.
 
 ### Materials with a name
 

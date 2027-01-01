@@ -10,6 +10,7 @@ type Names = BTreeMap<String, String>;
 pub struct Library {
     pub patterns: Names,
     pub bumps: Names,
+    pub shines: Names,
     pub cloth: Vec<String>,
     pub one_color: Vec<String>,
     pub shapes: Names,
@@ -38,7 +39,7 @@ type Text = Option<String>;
 parts! {
     Material {
         tex: Text, a: Text, b: Text, refl: Num, glass: Num, gloss: Num, k: Num, glow: Num,
-        bend: Num, blur: Num, bump: Text, rise: Num, oil: Num,
+        bend: Num, blur: Num, bump: Text, rise: Num, oil: Num, shine: Text, much: Num,
     }
     Outline { n: String, h: f64, p: Vec<[f64; 2]> }
     Sky {

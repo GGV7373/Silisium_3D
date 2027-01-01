@@ -36,6 +36,13 @@ const LIBRARY = {
     "scales": "Scales",
     "folds": "Soft folds"
   },
+  "shines": {
+    "none": "The same everywhere",
+    "wet": "Wet spots",
+    "prints": "Fingerprints",
+    "worn": "Worn edges",
+    "inlay": "Polished color 2"
+  },
   "cloth": ["weave", "denim", "knit"],
   "oneColor": ["plain", "image", "own"],
   "shapes": {

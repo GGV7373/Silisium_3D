@@ -1,7 +1,7 @@
 //! What a ray hits, and the light there
 use crate::{
     E, PI, V3, World, along, cl, dot, len, max, min, mix, part, scale,
-    scene::{Bump, Floor, Shape, Solids},
+    scene::{Bump, Floor, Shape, Shine, Solids},
     sky::{fbm, noise},
     sub,
     surface::At,
@@ -638,7 +638,8 @@ impl<'a> Tracer<'a> {
                 fades = !at.o.clear;
                 wet = false;
                 let print;
-                (c, print) = self.w.stamp(at, self.w.tex(at, n[1]));
+                let bare = self.w.tex(at, n[1]);
+                (c, print) = self.w.stamp(at, bare);
                 // paint hides glass and most of a mirror
                 refl = m.refl * (1.0 - 0.7 * print);
                 gl = m.glass * (1.0 - print);
@@ -651,7 +652,30 @@ impl<'a> Tracer<'a> {
                 }
                 bend = m.bend;
                 blur = m.blur;
-                gs = m.gloss * (1.0 - 0.6 * blur);
+                let mut gloss = m.gloss;
+                if m.shine != Shine::None {
+                    let w = self.w.spots(at, bare) * (1.0 - print);
+                    let up = |v: f64, to: f64| v + (max(v, to) - v) * w;
+                    match m.shine {
+                        // dark and smooth, as under water
+                        Shine::Wet => {
+                            c = scale(c, 1.0 - 0.35 * w);
+                            (refl, gloss, blur) = (up(refl, 0.3), up(gloss, 1.2), blur * (1.0 - w));
+                        }
+                        Shine::Prints => {
+                            (refl, gloss, blur) = (refl * (1.0 - 0.55 * w), gloss * (1.0 - 0.5 * w), up(blur, 0.5));
+                            gl *= 1.0 - 0.25 * w;
+                        }
+                        // the metal below
+                        Shine::Worn => {
+                            c = mix(c, [0.78, 0.76, 0.72], w);
+                            (refl, gloss) = (up(refl, 0.35), up(gloss, 0.9));
+                            gl *= 1.0 - w;
+                        }
+                        _ => (refl, gloss, blur) = (up(refl, 0.6), up(gloss, 1.2), blur * (1.0 - w)),
+                    }
+                }
+                gs = gloss * (1.0 - 0.6 * blur);
                 if m.bump != Bump::None {
                     bumps = Some(self.w.bump(at));
                 }

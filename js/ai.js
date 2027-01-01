@@ -212,6 +212,7 @@ async function easy(S, out) {
   function material(m) {
     known(m, "tex", TX, "pattern");
     known(m, "bump", BUMPS, "bump");
+    known(m, "shine", SHINES, "shine");
     colors(m, ["a", "b", "c"]);
     if (m.svg != null) {
       m.tex = "image";
