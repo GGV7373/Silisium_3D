@@ -204,6 +204,18 @@ pub fn look(d: &mut [Pixel], kind: &str) {
         (0..3).for_each(|c| p[c] = to[c][p[c] as usize]);
     }
 }
+/// Colors the whole picture: `power` is from 0, as it was, to 1, where only the color c is left, in light and dark. Black
+/// stays black, and white gets the color
+pub fn tint(d: &mut [Pixel], c: V3, power: f64) {
+    let top = c[0].max(c[1]).max(c[2]);
+    // black has no color to give, so it takes the colors away
+    let c = if top > 0.0 { c.map(|v| v / top) } else { [1.0; 3] };
+    for p in d {
+        let v = [0, 1, 2].map(|i| p[i] as f64);
+        let light = 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2];
+        (0..3).for_each(|i| p[i] = byte(crate::mix(v, c.map(|k| k * light), power)[i]));
+    }
+}
 /// Scan lines, film grain or VHS on the finished picture. Everything is measured from the size of the picture. The noise
 /// only depends on the number of the frame in a video
 pub fn retro(d: &mut [Pixel], wide: usize, kind: &str, frame: f64) {
@@ -381,6 +393,23 @@ mod tests {
             100, 0,   0, 99,
         ];
         assert_eq!(highlights(hot.to_vec(), 4), [1.0, 3.0, 8.0, 1.0]);
+    }
+    #[test]
+    fn a_tint_keeps_black_and_how_solid_it_is() {
+        let old: [Pixel; 3] = [[0, 0, 0, 255], [255, 255, 255, 90], [200, 100, 50, 255]];
+        let after = |c, power| {
+            let mut d = old;
+            tint(&mut d, c, power);
+            d
+        };
+        assert_eq!(after([1.0, 0.0, 0.0], 0.0), old);
+        // a dark color gives the same as a bright one
+        let teal = after([0.0, 0.25, 0.5], 1.0);
+        assert_eq!(teal[..2], [[0, 0, 0, 255], [0, 128, 255, 90]]);
+        assert_eq!(after([0.0; 3], 1.0)[2], [124, 124, 124, 255]);
+        // half of it is in the middle
+        let half = after([0.0, 0.25, 0.5], 0.5)[2];
+        assert!((0..3).all(|i| (half[i] as f64 * 2.0 - old[2][i] as f64 - teal[2][i] as f64).abs() <= 2.0), "{half:?}");
     }
     #[test]
     fn fewer_colors_keeps_those_there_are() {

@@ -1246,6 +1246,20 @@
     $("back").click();
     check(!$("res") && !shown, "Back to scene does nothing");
     await wait(600); // the ray-traced preview
+    // the whole way from the settings to the pixels: a red tint leaves only red
+    const pixels = async (more) => {
+      const old = { ...OUT };
+      Object.assign(OUT, { bloom: 0, flare: 0, glint: 0, retro: "none", cols: 0 }, more);
+      render();
+      check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the render does not finish: " + JSON.stringify(more));
+      const x = el("canvas", { width: 320, height: 240 }).getContext("2d");
+      x.drawImage($("res"), 0, 0);
+      $("back").click();
+      OUT = old;
+      return x.getImageData(0, 0, 320, 240).data;
+    };
+    const tinted = await pixels({ tint: "#ff0000", tinted: 1 });
+    check(tinted.some((v, i) => i % 4 == 0 && v > 60) && tinted.every((v, i) => i % 4 == 0 || i % 4 == 3 || !v), "the tint is not in the picture");
     // a transparent picture
     Object.assign(OUT, { back: "clear", flare: 0 });
     // without workers the page draws the same itself

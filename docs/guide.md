@@ -736,6 +736,7 @@ file. **File type** is beside
 | Colors       | From 256 down to 4 colors chosen to fit the picture, or all of them      |
 | Background   | **Transparent** leaves out the sky and the floor, for a logo or a website. It is always saved as PNG |
 | Look         | Black and white, sepia, warm, cool or strong contrast. Can be combined with a retro filter |
+| Color tint   | Colors the whole picture, from 0, which is off, to 1, where only **Tint color** is left |
 | Bloom        | A halo around glowing and very bright things                             |
 | Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |
 | Star glints  | Small stars on the highlights of shiny shapes, such as chrome and gold   |
@@ -746,7 +747,7 @@ file. **File type** is beside
 | Reflections  | How many times light bounces. **Off** leaves out mirrors and glass. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Looks, bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
+Looks, the color tint, bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you

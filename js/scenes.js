@@ -66,6 +66,8 @@ let S,
     flare: 0, // circles from the sun and lamps
     glint: 0, // stars on shiny highlights
     look: "none", // the colors of the whole picture
+    tint: "#20b0c0", // a color over the whole picture
+    tinted: 0, // and how much of it, 0 to 1
     retro: "none", // old screen, film or video tape
     type: "image/png",
     fps: 24, // pictures for each second of a video
@@ -108,6 +110,9 @@ const cleanOut = (q) => {
     if (typeof q?.[k] == typeof r[k] && Object.hasOwn(OPT[k], q[k]))
       r[k] = q[k];
   if (typeof q?.sharp == "boolean") r.sharp = q.sharp;
+  // a color alone, as an AI may write it, is half strong
+  if (/^#[0-9a-f]{6}$/i.test(q?.tint)) [r.tint, r.tinted] = [q.tint, 0.5];
+  if (Number.isFinite(q?.tinted)) r.tinted = cl(q.tinted, 0, 1);
   return r;
 };
 const wh = () => OUT.size.split("x").map(Number);

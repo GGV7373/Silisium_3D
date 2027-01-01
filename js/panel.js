@@ -1297,6 +1297,15 @@ function panel() {
   }, true);
   outUI(Y, "Colors", "cols");
   some(Y, "Look", "look");
+  // the website shows it only for a scene that came with one
+  if (FULL || OUT.tinted) {
+    const set = (k) => (v) => {
+      OUT[k] = v;
+      store();
+    };
+    slider(Y, "Color tint", 0, 1, 0.05, () => OUT.tinted, set("tinted"));
+    color(Y, "Tint color", () => OUT.tint, set("tint"));
+  }
   some(Y, "Bloom", "bloom");
   some(Y, "Lens flare", "flare");
   some(Y, "Star glints", "glint");

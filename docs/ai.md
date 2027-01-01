@@ -370,6 +370,8 @@ Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size
 `480x640` (high). `bloom`, a halo around bright things, and `glint`, stars on highlights, are 0, 1 or 2. `look` is `none`, `bw`, `sepia`, `warm`, `cool` or
 `bold`. `cols` is the number of colors: 256, 64, 32, 16, 8, 4, or 0 for all.
 
+- `tint` is a color over the whole picture, and `tinted` how much of it, 0 to 1: `"OUT": { "tint": "#20b0c0", "tinted": 0.3 }`. 0.2 to 0.4 gives a mood, and with 1 no other color is left.
+
 ## How to do it
 
 Work in this order: choose the main thing and its real size, build it around `[0, 0, 0]` in a `group`, put it in the world, add two or three things that tell where it

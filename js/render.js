@@ -53,7 +53,7 @@ async function render(film, area) {
   fit();
   glc.className = "now off";
   const me = ++job,
-    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, retro } = OUT,
+    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, retro } = OUT,
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
@@ -188,6 +188,7 @@ async function render(film, area) {
     // the filters are for a whole screen, so they would show around the shapes
     if (bare) unmix(im.data);
     if (look != "none") addLook(im.data, look);
+    if (tinted) addTint(im.data, tint, tinted);
     if (!bare && retro != "none") addRetro(im, retro, f);
     if (area) {
       // bloom and retro filters are measured from the whole picture, but the colors are
@@ -383,6 +384,8 @@ function addGlints(im, hot, c, power) {
 }
 // Changes the colors of the finished picture, see `look` in OPT
 const addLook = (d, kind) => paintOn("looks", d, [kind]);
+// Colors the whole picture with #rrggbb, where power 1 leaves no other color
+const addTint = (d, color, power) => paintOn("tint", d, [], ...hex(color), power);
 // Scan lines, film grain or VHS. The noise only depends on the number of the frame in a video
 const addRetro = (im, kind, frame = 0) => paintOn("retro", im.data, [kind], im.width, frame);
 // leaves only n colors
