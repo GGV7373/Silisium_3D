@@ -626,6 +626,7 @@ $("back").onclick = () => {
 };
 const del = () => {
     if (!cur()) return;
+    if (edited()) return say(WHOLE);
     const D = selO();
     // copies that stood on it stay in the same area, but on the floor
     for (const o of S.o) {

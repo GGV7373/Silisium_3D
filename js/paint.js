@@ -80,6 +80,24 @@ function newPaint(P) {
   PAINT[k] = P;
   return k;
 }
+// The same paint for a model with another box around it: shape o had the size `s`, and its middle moves by d
+function fitPaint(o, s, d) {
+  const names = new Map(),
+    one = (k) => {
+      const P = PAINT[k];
+      if (!P) return k;
+      if (!names.has(k)) {
+        const { px } = paintAt(k),
+          q = { ...P, c: P.c.map((v, i) => (v * s[i] - d[i]) / o.s[i]), h: P.h.map((v, i) => (v * s[i]) / o.s[i]) },
+          to = newPaint(q);
+        keepCells(to, { key: to, px, n: q.n, c: q.c, h: q.h });
+        names.set(k, to);
+      }
+      return names.get(k);
+    },
+    fit = (q) => (q && typeof q == "object" ? { ...q, a: one(q.a), b: one(q.b) } : one(q));
+  for (const q of [o, ...Object.values(o.hue || {})]) if (q.paint) q.paint = fit(q.paint);
+}
 // what is not in the scene or in an undo step can go
 function dropPaint() {
   if (Object.keys(PAINT).length < 150) return;

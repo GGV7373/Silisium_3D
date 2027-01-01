@@ -274,6 +274,7 @@ pages opened from a folder.
 | `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
 | `scatter.js`    | Many copies as one object. `scatter.rs` finds where they stand |
 | `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
+| `edit.js`       | Selecting and moving points, edges and faces of one shape            |
 | `cut.js`        | Cutting shapes with each other, faces with shared points, and models with fewer triangles |
 | `detail.js`     | Simpler models far away, and normal maps, through `detail.rs` |
 | `webgl.js`      | The quick preview on the graphics card                               |
@@ -387,7 +388,10 @@ Models are loose triangles. To change one by hand, `facesOf()` in `cut.js` gives
 all the faces around it share. For other shapes `faces.rs` finds them: flat parts become one face, and the other triangles
 become squares two and two where that looks right. `wearFaces()` makes the shape a model with the faces you give it.
 Such a model keeps them in `faces`, one list that only Rust reads, see `Faces::pack()`. A model never changes, so make a new
-one for each change, and undo works as usual. The limit is 50,000 triangles. Nothing in the editor uses this yet.
+one for each change, and undo works as usual. The limit is 50,000 triangles.
+
+`edit.js` has the mouse, the drawing and the buttons for changing them, and `edit.rs` finds what is under the pointer and
+moves the points. While something is dragged, each step starts from how the shape was when the button was pressed.
 
 ### Textures on models
 
@@ -453,6 +457,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
+| `edit.rs`    | Selecting points, edges and faces in a view, and moving them, for `edit.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |

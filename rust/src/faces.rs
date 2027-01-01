@@ -8,7 +8,7 @@ use crate::{V3, along, cut::{cross, plane}, dot, len, sub};
 use std::collections::{HashMap, VecDeque};
 
 /// A point, by number, and its place in the picture
-type At = (usize, [f64; 2]);
+pub type At = (usize, [f64; 2]);
 #[derive(Default)]
 pub struct Faces {
     pub p: Vec<V3>,
@@ -58,16 +58,20 @@ impl Faces {
             *q = [0, 1, 2].map(|k| q[k] * by[k]);
         }
     }
-    /// Puts the box around them from -1 to 1, as wearTris() in cut.js does with the triangles. A point that no face
-    /// uses does not count
-    pub fn fit(&mut self) {
+    /// The middle of the box around them, and half its size. A point that no face uses does not count
+    pub fn frame(&self) -> [V3; 2] {
         let [lo, hi] = crate::bounds(self.f.iter().flatten().map(|c| &self.p[c.0]));
         let half = sub(hi, lo).map(|v| v / 2.0);
         let most = half.into_iter().fold(0.0, f64::max);
         let most = if most == 0.0 { 1.0 } else { most };
+        // flat models have a little thickness, see pack() in build.rs
+        [[0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0), half.map(|v| v.max(most * 0.004))]
+    }
+    /// Puts that box from -1 to 1, as wearTris() in cut.js does with the triangles
+    pub fn fit(&mut self) {
+        let [mid, half] = self.frame();
         for q in &mut self.p {
-            // flat models have a little thickness, see pack() in build.rs
-            *q = [0, 1, 2].map(|k| (q[k] - (lo[k] + hi[k]) / 2.0) / half[k].max(most * 0.004));
+            *q = [0, 1, 2].map(|k| (q[k] - mid[k]) / half[k]);
         }
     }
     /// The same in a mirror, left to right. Corner 0 stays first, so they are divided along the same lines
@@ -309,7 +313,7 @@ fn pairs(single: &[usize], tris: &[Tri], p: &[V3], beside: &impl Fn(usize, usize
     out
 }
 /// Which way a face looks, also if it is not quite flat
-fn way(f: &[V3]) -> V3 {
+pub fn way(f: &[V3]) -> V3 {
     let mut n = [0.0; 3];
     for k in 1..f.len() - 1 {
         n = along(n, cross(sub(f[k], f[0]), sub(f[k + 1], f[0])), 1.0);
@@ -318,7 +322,7 @@ fn way(f: &[V3]) -> V3 {
     n.map(|v| v / if l > 0.0 { l } else { 1.0 })
 }
 /// Divides a face in triangles, always two less than it has corners
-fn divide(f: &[V3]) -> Vec<[usize; 3]> {
+pub fn divide(f: &[V3]) -> Vec<[usize; 3]> {
     let n = way(f);
     // positive where the face turns the right way at b
     let turn = |a: usize, b: usize, c: usize| {

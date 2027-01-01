@@ -88,10 +88,19 @@ function addMesh(v, uv, src) {
   return id;
 }
 // an id that no model has yet
+// and that none has had, since bent shapes are kept by the id of their model
 function freeId() {
-  let i = 1;
-  while (MESH["m" + i]) i++;
-  return "m" + i;
+  do meshNo++;
+  while (MESH["m" + meshNo]);
+  return "m" + meshNo;
+}
+let meshNo = 0;
+// Every change by hand makes a new model, so those that are not in the scene or in an undo step can go
+function dropMeshes() {
+  const own = Object.keys(MESH).filter((k) => MESH[k].faces);
+  if (own.length < 150 && own.reduce((n, k) => n + MESH[k].n, 0) < 1e6) return;
+  const text = [...un, ...re, last, JSON.stringify(S), JSON.stringify([...ready.values()])].join();
+  for (const k of own) if (!text.includes('"' + k + '"')) delete MESH[k];
 }
 // The materials in the .mtl files among `files`, by name, as { s, skin }: the 7 numbers of a surface
 // and the texture, as in glb.js. Their pictures must be among `files` too; the names of the missing go in `lost`.

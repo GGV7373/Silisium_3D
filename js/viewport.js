@@ -58,6 +58,7 @@ function fit() {
 }
 const say = (t) => ($("stat").textContent = t);
 const say0 = () => {
+  if (edited()) return sayEdit();
   if (studio) return say("Drag to look around, and scroll to come closer. Pull the dots to pose the person.");
   const n = selO();
   say(
@@ -389,10 +390,11 @@ function ortho(v, pts) {
     x.lineWidth = 2 * d;
     L(0, p, "#d9452b", [w, p]);
   }
-  const n = new Set(selO());
+  const n = new Set(selO()),
+    ed = edited();
   for (const on of [0, 1])
     for (const o of pts.keys()) {
-      if (n.has(o) != !!on) continue;
+      if (n.has(o) != !!on || o == ed) continue;
       x.lineWidth = on ? 1.6 * d : d;
       x.strokeStyle = on ? "#ffe45c" : "#5fc4b8";
       x.beginPath();
@@ -427,10 +429,11 @@ function ortho(v, pts) {
     for (const p of spot) x.lineTo(...o2(v, p));
     x.stroke();
   }
-  const m = [...n];
-  if (m.length) {
-    const B = bnds(m),
-      p = o2(v, B[0]),
+  if (ed) drawEdit(x, v, ed);
+  const m = [...n],
+    B = ed ? editBox() : m.length && bnds(m);
+  if (B) {
+    const p = o2(v, B[0]),
       q = o2(v, B[1]);
     x.font = `600 ${13 * d}px "IBM Plex Sans",sans-serif`;
     const t = no(B[1][a] - B[0][a]) + " × " + no(B[1][b] - B[0][b]),
@@ -441,7 +444,7 @@ function ortho(v, pts) {
     x.fillRect(tx - 4, ty - 14 * d, tw + 8, 18 * d);
     x.fillStyle = "#ffe45c";
     x.fillText(t, tx, ty);
-    if (canSize(m)) {
+    if (ed ? edit.pts.length > 1 : canSize(m)) {
       x.fillStyle = "#ffe45c";
       for (const [i, j] of HN) {
         const X = (p[0] + q[0]) / 2 + (i * (q[0] - p[0])) / 2,
@@ -471,12 +474,19 @@ function handles(m) {
 const midB = ([lo, hi]) => lo.map((v, i) => (v + hi[i]) / 2),
   // the middle of the underside
   footOf = (B) => midB(B).with(1, B[0][1]);
+// where the arrows start: the middle of the shapes n, or of what is selected in the one that is edited. Null if nothing is
+const gripOf = (n) => {
+  const o = edited(),
+    B = o ? editBox() : bnds(n);
+  return B && midB(B);
+};
 // the arrows of the selection, in pixels on the page: start, tip and pixels per unit
 function arrows() {
   const n = selO();
   if (studio || brush || turning || !n.length || n.every((o) => pinned(o)) || !persp()) return [];
-  const m = midB(bnds(n)),
-    g = handles(m);
+  const m = gripOf(n);
+  if (!m) return [];
+  const g = handles(m);
   if (!g) return [];
   const { px, L } = g,
     a = px(m),
@@ -519,7 +529,7 @@ function arrowAt(e) {
 // around y and blue around z.
 let turning = false;
 // what the selection turns around
-const pivot = (n) => (n.length == 1 ? n[0].p.slice() : midB(bnds(n)));
+const pivot = (n) => (edited() || n.length > 1 ? gripOf(n) : n[0].p.slice());
 // where ring i around m is at angle a, in pixels, and if that is on the near side
 function ringAt(g, m, i, a) {
   const p = m.slice(),
@@ -535,7 +545,7 @@ function rings() {
   const n = selO();
   if (brush || !turning || !n.length || n.every((o) => pinned(o)) || !persp()) return [];
   const m = pivot(n),
-    g = handles(m);
+    g = m && handles(m);
   if (!g) return [];
   return [0, 1, 2].map((i) =>
     Array.from({ length: 97 }, (_, k) => ringAt(g, m, i, (k / 48) * PI)),
@@ -620,7 +630,8 @@ function overlay() {
   ox.clearRect(0, 0, w, h);
   if (shown || busy) return;
   const n = new Set(studio ? [] : selO()),
-    all = inView().filter((o) => !o.worn);
+    all = inView().filter((o) => !o.worn),
+    ed = edited();
   if (layout != "p") {
     const some = onlySel && n.size ? all.filter((o) => n.has(o)) : all,
       pts = new Map(some.map((o) => [o, isScat(o) ? copyBoxes(o, 1500) : worldLines(o)]));
@@ -674,7 +685,7 @@ function overlay() {
     }
   for (const o of all) {
     const on = n.has(o);
-    if ((!wire && !on) || boxed.has(o)) continue;
+    if ((!wire && !on) || boxed.has(o) || o == ed) continue;
     ox.lineWidth = on ? (w / (ov.clientWidth || w)) * 1.5 : 1;
     ox.strokeStyle = on ? "#ffe45c" : "#6fe0d2";
     for (const l of isScat(o) && !wire ? boxLines(bnd(o)) : wire ? worldLines(o) : wpts(o, !isBent(o) && !LN[o.type] ? LN.box : lines(o)))
@@ -689,6 +700,7 @@ function overlay() {
       line(round);
     }
   }
+  if (ed) drawEdit(ox, "p", ed);
   drawArrows();
   drawRings();
   drawRig();

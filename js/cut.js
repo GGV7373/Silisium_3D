@@ -7,6 +7,7 @@ const MAX_CUT = 30000, // triangles in both shapes together
 // not turned or moved yet. The model is placed so everything stays where it is.
 function wearTris(o, v, uv, src) {
   const id = addMesh(v, uv, src),
+    was = o.s,
     lo = [1e9, 1e9, 1e9],
     hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < v.length; i++) {
@@ -19,6 +20,7 @@ function wearTris(o, v, uv, src) {
   o.p = o.p.map((p, i) => p + R[i * 3] * c[0] + R[i * 3 + 1] * c[1] + R[i * 3 + 2] * c[2]);
   o.s = MESH[id].dim.map((d) => d * m);
   o.mesh = id;
+  fitPaint(o, was, c);
 }
 // The corners of shape o as 5 numbers each, seen from the place and turn of shape `eye`: x, y, z and the place in its picture
 function cornersOf(o, eye) {
@@ -89,11 +91,18 @@ function facesOf(o) {
 function wearFaces(o, q) {
   const [v, uv, faces] = askRust("face_tris", [F64, F64, Uint32Array], [q], ...o.s),
     src = uv.length ? MESH[o.mesh].pic.src : null;
+  // it still moves in a video, unless it bends there
+  const at = Object.values(o.at || {}).some((a) => a.twist || a.curve) ? null : o.at,
+    { p } = o,
+    back = flip3(rotOf(o));
   for (const s of MADE_BY) delete o[s];
   if (o.type != "mesh") o.n = TY[o.type];
   o.type = "mesh";
   wearTris(o, v, src && uv, src);
   MESH[o.mesh].faces = faces;
+  if (!at) return;
+  const d = turn3(back, sub3(o.p, p));
+  o.at = Object.fromEntries(Object.entries(at).map(([i, a]) => [i, { ...a, p: turn3(rotOf({ ...o, ...a }), d).map((v, k) => v + a.p[k]) }]));
 }
 // the faces of model M in a file, or nothing if they do not fit it
 function readFaces(text, M) {

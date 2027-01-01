@@ -14,6 +14,8 @@ mod cut;
 mod detail;
 mod dust;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod edit;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod effects;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod faces;

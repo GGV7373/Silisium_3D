@@ -631,6 +631,144 @@
       $("undo").click();
       check(S.o.length == 2 && S.o[0].type == "box", "undo does not bring the shapes back");
     }
+    // points, edges and faces
+    {
+      const near = (a, b, far = 0.02) => a.every((v, i) => Math.abs(v - b[i]) < far),
+        box = () => fresh([O("box", [0, 1, 0], [1, 1, 1], "Marble"), O("sphere", [4, 1, 0], [0.5, 0.5, 0.5], "Gold")]),
+        pull = (a, b, more) => {
+          point("pointerdown", a, more);
+          point("pointermove", mix3([...a, 0], [...b, 0], 0.5).slice(0, 2), more);
+          point("pointermove", b, more);
+          point("pointerup", b, more);
+        },
+        // the world places of what is selected
+        on = () => {
+          const a = editPlaces()[0];
+          return Array.from({ length: a.length / 3 }, (_, i) => Array.from(a.subarray(i * 3, i * 3 + 3)));
+        },
+        start = () => {
+          box();
+          sel = S.o[0].id;
+          panel();
+          press("Edit points, edges and faces", $("ff"));
+        };
+      if (turning) key("t");
+      start();
+      check(edited() == S.o[0] && S.o[0].type == "box" && !un.length, "editing changes the shape before anything is moved");
+      click(where([1, 2, -1]));
+      check(edit.on.size == 1 && near(on()[0], [1, 2, -1]), "a click does not select the corner");
+      click(where([-1, 2, -1]));
+      check(edit.on.size == 1 && near(on()[0], [-1, 2, -1]), "a click does not select another corner");
+      point("pointerdown", where([1, 2, -1]), { ctrlKey: true });
+      point("pointerup", where([1, 2, -1]), { ctrlKey: true });
+      check(edit.on.size == 2, "Ctrl and click does not select more");
+      // the green arrow lifts them
+      {
+        const { a, b } = arrows().find((q) => q.i == 1),
+          r = ov.getBoundingClientRect(),
+          at = [0, 1].map((i) => [r.left, r.top][i] + a[i] + (b[i] - a[i]) * 0.8);
+        pull(at, [at[0], at[1] - 40]);
+      }
+      const high = on().map((p) => p[1]);
+      check(S.o[0].type == "mesh" && high.length == 2 && high[0] > 2.1 && Math.abs(high[0] - high[1]) < 1e-3, "the arrow does not lift the points: " + high);
+      check(un.length == 1 && Object.keys(MESH).filter((k) => MESH[k].faces).length < 40, "a drag is not one step, or leaves models behind");
+      check(Math.abs(bnd(S.o[0])[0][1]) < 1e-3 && near(S.o[1].p, [4, 1, 0]), "something else moved");
+      $("undo").click();
+      check(S.o[0].type == "box" && edited() && edit.on.size == 2 && [-1, 1].every((x) => on().some((p) => near(p, [x, 2, -1]))), "undo does not bring the box back, or forgets the selection");
+      $("redo").click();
+      check(S.o[0].type == "mesh" && on()[0][1] > 2.1, "redo does not lift them again");
+      const kept = clean(copy(S)).o[0];
+      check(kept.mesh == S.o[0].mesh && usedMesh()[kept.mesh].f, "the faces are not saved");
+      key("Delete");
+      check(S.o.length == 2, "Delete takes the whole shape away while it is edited");
+      // the other kinds
+      start();
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      check(edit.on.size == 1 && on().length == 4 && on().every((p) => Math.abs(p[2] + 1) < 0.01), "a click does not select the front");
+      pull(where([0, 1, -1]), where([0.8, 1, -1]));
+      check(on().every((p) => p[0] > -0.9) && un.length == 1, "a face cannot be dragged");
+      $("undo").click();
+      slide($("ff"), "Width", 1);
+      check(Math.abs(editBox()[1][0] - 0.5) < 1e-3 && Math.abs(bnd(S.o[0])[1][0] - 1) < 1e-3, "the face does not get smaller");
+      commit();
+      key("t");
+      {
+        const r = ov.getBoundingClientRect(),
+          q = rings()[2].filter((q) => q.near && q.p),
+          [a, b] = [q[2], q[14]].map(({ p }) => [r.left + p[0], r.top + p[1]]);
+        pull(a, b);
+        check(on().some((p) => Math.abs(Math.abs(p[0]) - 0.5) > 0.05) && on().every((p) => Math.abs(p[2] + 1) < 1e-3), "a ring does not turn the face");
+      }
+      key("t");
+      press("Edges", $("ff"));
+      check(edit.on.size == 4, "the edges of the face are not selected");
+      press("None", $("ff"));
+      click(where([0, 2, -1]));
+      check(edit.on.size == 1 || edit.on.size == 0, "too many edges are selected");
+      press("All", $("ff"));
+      check(edit.on.size == 12, "All does not select the edges");
+      press("Opposite", $("ff"));
+      check(edit.on.size == 0, "Opposite does nothing");
+      // a box, where the back is hidden, and through the shape
+      start();
+      const [a, b] = [where([-1.6, 2.7, -1]), where([1.6, -0.4, -1])];
+      S.cam.pitch = 0;
+      pull(a, b, { ctrlKey: true });
+      const front = edit.on.size;
+      edit.through = true;
+      pull(a, b, { ctrlKey: true });
+      check(front == 4 && edit.on.size == 8 && !edit.rect, `a box selects ${front} and ${edit.on.size} points`);
+      check(!un.length, "selecting is an undo step");
+      // the side views: a click takes the nearest, and a drag moves it
+      press("Four views", $("vb"));
+      start();
+      OV.c = [0, 1, 0];
+      OV.s = 2.5;
+      touch();
+      await wait(60);
+      const flat = (x, y) => {
+        const r = OC.f.getBoundingClientRect(),
+          k = r.height / 2 / OV.s;
+        return [r.left + r.width / 2 + x * k, r.top + r.height / 2 - (y - 1) * k];
+      };
+      click(flat(1, 2));
+      check(edit.on.size == 1 && near(on()[0], [1, 2, -1]), "a click in the front view selects " + JSON.stringify(on()));
+      pull(flat(1, 2), flat(1.5, 2.5), { altKey: true });
+      check(near(on()[0], [1.5, 2.5, -1], 0.05), "a drag in the front view goes to " + JSON.stringify(on()) + [flat(1, 2), flat(1.5, 2.5)].join(" to "));
+      press("3D", $("vb"));
+      // paint and movement stay where they were
+      start();
+      const o = S.o[0];
+      Object.assign(o, { at: { 0: { p: [0, 1, 0], rx: 0, ry: 0, rz: 0 }, 1: { p: [3, 1, 0], rx: 0, ry: 90, rz: 0 } }, paint: newPaint({ ...blankPaint(o), z: packCells(blankPaint(o).px) }) });
+      const was = PAINT[o.paint];
+      click(where([1, 2, -1]));
+      editNudge(edited(), [1, 0, 0]);
+      const now = PAINT[S.o[0].paint],
+        side = (P, q) => q.p[0] + (P.c[0] - P.h[0]) * q.s[0];
+      check(S.o[0].p[0] == 0.5 && Math.abs(side(now, S.o[0]) - side(was, { p: [0], s: [1] })) < 1e-3, "the paint moves");
+      // turned 90 degrees, x points the other way along z
+      check(near(S.o[0].at[0].p, [0.5, 1, 0]) && near(S.o[0].at[1].p, [3, 1, -0.5]), "the movement is lost: " + JSON.stringify(S.o[0].at));
+      // the keyboard: Tab after a press in the picture, and Esc
+      box();
+      click(where([0, 1, -1]));
+      key("Tab");
+      check(edited() == S.o[0], "Tab does not start editing");
+      key("a", { ctrlKey: true });
+      check(edit.on.size == 8, "Ctrl+A does not select all points");
+      key("ArrowUp", { shiftKey: true });
+      check(Math.abs(bnd(S.o[0])[0][1] - 0.25) < 1e-3, "the arrow keys do not move the points");
+      key("Escape");
+      check(!edit && S.o.length == 2, "Esc does not stop editing");
+      key("Tab");
+      check(edited(), "Tab does not start it again");
+      select(S.o[1].id);
+      check(!edited(), "editing goes on with another shape");
+      $("undo").focus();
+      point("pointerdown", where([0, 1, -1]));
+      point("pointerup", where([0, 1, -1]));
+      if (edit) setEdit(false);
+    }
     // a scene that is too large for localStorage goes to IndexedDB, and back again
     two();
     S.junk = "x".repeat(12e6);

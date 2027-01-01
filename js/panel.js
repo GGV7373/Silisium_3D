@@ -1021,6 +1021,7 @@ function logoUI(T, a) {
 const matsOf = (o) => (isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
 // one shape
 function shapeUI(F, o, N) {
+  if (edited()) return editUI(F, o);
   const lo = () => bnd(o)[0][1],
     canRound = ["sphere", "cyl", "cone", "torus"].includes(o.type);
   if (o.g && solo)
@@ -1036,6 +1037,7 @@ function shapeUI(F, o, N) {
         },
       }),
     );
+  if (canEdit(o)) F.append(el("button", { textContent: "Edit points, edges and faces", style: "margin-top:12px", onclick: () => setEdit(true) }));
   if (o.type == "fx") {
     effectUI(F, o.fx);
     lightUI(F, N);
@@ -1306,6 +1308,7 @@ function ui() {
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.l == layout));
 }
 function select(i, add) {
+  if (edit && i != edit.id) edit = null;
   if ((multi || add) && i != null && sel != null && !solo) {
     const o = S.o.find((q) => q.id == i),
       was = selO().includes(o),

@@ -1,6 +1,7 @@
 "use strict";
 // ---------- history ----------
-let un = [],
+let temp = null, // the last model, if it is from the middle of a drag in edit.js
+  un = [],
   re = [],
   last = "",
   lastKey = "",
@@ -100,7 +101,9 @@ function commit() {
     re.length = 0; // step() may be holding this list
   }
   mark();
+  temp = null;
   dropPaint();
+  dropMeshes();
   store();
   ui();
 }

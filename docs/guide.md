@@ -125,6 +125,21 @@ one disappears and leaves its shape behind. The first one can be a group, such a
 work best if they are closed. After a cut the shape is a model, so its own settings, such as the
 rounding of a box, cannot be changed any more.
 
+**Points, edges and faces, in the app.** Click a shape and press Tab, or **Edit points, edges and faces** under
+**Shape**. In a group, press a piece under **Parts** first.
+
+1. Choose **Points**, **Edges** or **Faces**, and click one in the picture. Hold Ctrl and click for more.
+2. Drag one of the arrows, or drag what you selected. Press **Turn** for the rings.
+3. Press Esc or **Done** when you are finished.
+
+- **A box around many.** Hold Ctrl and drag, or press **Drag a box** first. In the 3D view you get only what you can see,
+  unless **Select through the shape** is on. The side views always select through the shape
+- **All**, **None** and **Opposite** change the whole selection. Ctrl+A and Ctrl+I do the same as **All** and **Opposite**
+- **Size.** Drag the yellow squares in the side views, or use the sliders under **Shape**
+
+When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
+more. **Undo** brings them back. Models can have up to 50,000 triangles here.
+
 **Fewer triangles.** Select a model and open **Simplify** at the bottom of **Shape**. Choose how much
 to keep and press **Simplify**. With **Keep the details in the light** on, the model also gets a
 normal map: light and reflections behave as if the small details were still there. The outline is
@@ -562,6 +577,9 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Esc                     | Stop rendering, or go back to the scene                 |
 | F                       | Center on the selection, or on the whole scene          |
 | T                       | Rings for turning, or arrows for moving                 |
+| Tab                     | Edit points, edges and faces, after a click in the picture. In the app |
+| Ctrl+A, Ctrl+I          | While you edit: select everything, or the opposite      |
+| B                       | While you edit: drag a box around what to select        |
 | H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
 | W A S D                 | Move the camera. Hold Shift to go faster                |

@@ -5,7 +5,9 @@ use crate::{
     Floor, NormalMap, Picture, Store, Tracer,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    cut, detail, draw, effects, faces::{self, Faces},
+    cut, detail, draw,
+    edit::{self, Kind, Place, View},
+    effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
     glb::Glb,
     land::{Land, Lands},
@@ -177,6 +179,83 @@ extern "C" fn face_flip() -> *const [usize; 2] {
     let s = state();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     q.flip();
+    s.give([q.pack(textured).into()])
+}
+impl State {
+    // the faces in the last room
+    fn faces(&mut self) -> Faces {
+        Faces::read(&self.store.list::<u32>()).expect("faces from here are never wrong").0
+    }
+    // where the model is, and before that how a view shows it
+    fn view(&mut self) -> View {
+        let at = Place::read(&self.store.list());
+        View::read(&self.store.list(), &at)
+    }
+}
+/// What edit.js draws: the two ends of each edge, how many corners each face has, and the point at each corner
+#[unsafe(no_mangle)]
+extern "C" fn face_look() -> *const [usize; 2] {
+    let s = state();
+    let q = s.faces();
+    let whole = |a: Vec<usize>| a.into_iter().map(|v| v as i32).collect::<Vec<i32>>();
+    s.give([
+        whole(edit::edges(&q).concat()).into(),
+        whole(q.f.iter().map(Vec::len).collect()).into(),
+        whole(q.f.iter().flatten().map(|c| c.0).collect()).into(),
+    ])
+}
+/// The pixel of every point, and what can be seen, or nothing for that with `through`. See seen() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_seen(through: bool) -> *const [usize; 2] {
+    let s = state();
+    let view = s.view();
+    let q = s.faces();
+    s.give([view.pixels(&q).into(), if through { Vec::new() } else { edit::seen(&q, &view) }.into()])
+}
+/// The one under the pointer, or -1. See pick() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_pick(kind: usize, x: f64, y: f64, near: f64, through: bool) -> *const [usize; 2] {
+    let s = state();
+    let only = s.store.list::<i32>();
+    let view = s.view();
+    let q = s.faces();
+    let i = edit::pick(&q, &view, Kind::from(kind), &only, [x, y], near, through);
+    s.give([vec![i.map_or(-1, |i| i as i32)].into()])
+}
+/// Those inside a box. See inside() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_box(kind: usize, x0: f64, y0: f64, x1: f64, y1: f64, through: bool) -> *const [usize; 2] {
+    let s = state();
+    let view = s.view();
+    let q = s.faces();
+    s.give([edit::inside(&q, &view, Kind::from(kind), [[x0, y0], [x1, y1]], through).into()])
+}
+/// The selection as another kind. See swap() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_swap(from: usize, to: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give([edit::swap(&q, Kind::from(from), Kind::from(to), &on).into()])
+}
+/// Where some points are in the world, and the box around them. See places() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_places() -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give(edit::places(&q, &on, &at).map(|a| a.concat().into()))
+}
+/// The faces after some points have moved. The last list is the rows, the middle and how far, see shift() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_move() -> *const [usize; 2] {
+    let s = state();
+    let by = s.store.list::<f64>();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    edit::shift(&mut q, &on, &at, &std::array::from_fn(|i| by[i]), [by[9], by[10], by[11]], [by[12], by[13], by[14]]);
     s.give([q.pack(textured).into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js

@@ -1,0 +1,360 @@
+//! Selecting and moving points, edges and faces with the mouse, see edit.js. The places are those in faces.rs
+use crate::{
+    V3, along, build, dot,
+    faces::{self, Faces},
+    len,
+    mesh::Mesh,
+    scale, sub,
+};
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    Point,
+    Edge,
+    Face,
+}
+impl Kind {
+    pub fn from(n: usize) -> Kind {
+        [Kind::Point, Kind::Edge, Kind::Face][n]
+    }
+}
+/// How a view shows the model: the pixel of place p is m * p, where the third number is how far away it is and divides
+/// the others. The eye is at e, or in that direction if the last number is 0
+pub struct View {
+    m: [[f64; 4]; 3],
+    e: V3,
+    near: bool,
+}
+/// Where a model is in the world, how it is turned and its size
+pub struct Place {
+    p: V3,
+    r: [f64; 9],
+    s: V3,
+}
+impl Place {
+    /// 15 numbers from placeOf() in edit.js
+    pub fn read(a: &[f64]) -> Place {
+        Place { p: [a[0], a[1], a[2]], r: std::array::from_fn(|i| a[3 + i]), s: [a[12], a[13], a[14]] }
+    }
+    /// A place on the model, in the world
+    fn world(&self, p: V3) -> V3 {
+        along(self.p, crate::turn(&self.r, [0, 1, 2].map(|k| p[k] * self.s[k])), 1.0)
+    }
+    /// A direction in the world, seen from the model
+    fn way_in(&self, d: V3) -> V3 {
+        let b = crate::unturn(&self.r, d);
+        [0, 1, 2].map(|k| b[k] / self.s[k])
+    }
+    fn model(&self, w: V3) -> V3 {
+        self.way_in(sub(w, self.p))
+    }
+}
+impl View {
+    /// Numbers from sightOf() in edit.js: how many pixels wide and tall the view is and which one it is. Number 0 is the
+    /// 3D view, with the camera: where it is, forward, right, up, and half the width and height 1 away. The others are top,
+    /// front and side, with the middle and half the height
+    pub fn read(a: &[f64], at: &Place) -> View {
+        let [w, h, kind] = [a[0], a[1], a[2]];
+        let v = |i: usize| [a[i], a[i + 1], a[i + 2]];
+        // the pixel of a place in the world, times how far away it is
+        let see = |p: V3| {
+            if kind == 0.0 {
+                let d = sub(p, v(3));
+                let far = dot(d, v(6));
+                [(dot(d, v(9)) / a[15] + far) * w / 2.0, (far - dot(d, v(12)) / a[16]) * h / 2.0, far]
+            } else {
+                let [x, y] = [[0, 2], [0, 1], [2, 1]][kind as usize - 1];
+                let k = h / 2.0 / a[6];
+                [w / 2.0 + (p[x] - a[3 + x]) * k, h / 2.0 - (p[y] - a[3 + y]) * k, 1.0]
+            }
+        };
+        let zero = see(at.world([0.0; 3]));
+        let side = [0, 1, 2].map(|k| sub(see(at.world(std::array::from_fn(|i| (i == k) as u8 as f64))), zero));
+        let e = match kind as usize {
+            0 => at.model(v(3)),
+            n => at.way_in([[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0]][n - 1]),
+        };
+        View { m: [0, 1, 2].map(|i| [side[0][i], side[1][i], side[2][i], zero[i]]), e, near: kind == 0.0 }
+    }
+    /// The pixel of every point, two numbers for each. NaN behind the eye
+    pub fn pixels(&self, q: &Faces) -> Vec<f64> {
+        q.p.iter().flat_map(|p| self.see(*p).map_or([f64::NAN; 2], |s| s.0)).collect()
+    }
+    // the pixel, and how far away it is. None behind the eye
+    fn see(&self, p: V3) -> Option<([f64; 2], f64)> {
+        let [x, y, w] = self.m.map(|r| dot([r[0], r[1], r[2]], p) + r[3]);
+        // without a place for the eye, what is further that way is nearer
+        (w > 0.05).then(|| ([x / w, y / w], if self.near { w } else { -dot(self.e, p) }))
+    }
+    fn to_eye(&self, p: V3) -> V3 {
+        if self.near { sub(self.e, p) } else { self.e }
+    }
+}
+/// The model as the ray tracer has it, to find out what hides what
+struct Solid {
+    i: Vec<i16>,
+    dim: V3,
+    built: build::Built,
+    frame: [V3; 2],
+}
+impl Solid {
+    fn new(q: &Faces) -> Option<Solid> {
+        let (i, dim, ..) = build::pack(&faces::triangles(q)[0], &[])?;
+        Some(Solid { built: build::build(&i, 1.0, dim), i, dim, frame: q.frame() })
+    }
+    /// Is there nothing between p and the eye?
+    fn open(&self, p: V3, view: &View) -> bool {
+        let Solid { i, dim, built: b, frame: [mid, half] } = self;
+        let mesh = Mesh { bb: &b.bb, nd: &b.nd, id2: &b.id2, i, n: &b.n, k: 1.0, dim: *dim, uv: &[], rest: &[], pic: None, cut: false, nm: None };
+        let fit = |v: V3| [0, 1, 2].map(|k| v[k] / half[k]);
+        let d = fit(view.to_eye(p));
+        let far = len(d);
+        let d = scale(d, 1.0 / far);
+        // a little away from the faces it is a part of
+        let from = along(fit(sub(p, *mid)), d, 2e-3);
+        mesh.hit(&mut [0; 128], from, d, if view.near { far } else { 1e9 }, true).is_none()
+    }
+}
+/// The sides of the faces, each of them once, in the order they are found
+pub fn edges(q: &Faces) -> Vec<[usize; 2]> {
+    let mut known = HashMap::new();
+    let mut out = Vec::new();
+    for f in &q.f {
+        for k in 0..f.len() {
+            let (a, b) = (f[k].0, f[(k + 1) % f.len()].0);
+            known.entry([a.min(b), a.max(b)]).or_insert_with(|| out.push([a, b]));
+        }
+    }
+    out
+}
+// the points of every one of a kind
+fn all(q: &Faces, kind: Kind) -> Vec<Vec<usize>> {
+    match kind {
+        Kind::Point => (0..q.p.len()).map(|i| vec![i]).collect(),
+        Kind::Edge => edges(q).iter().map(|e| e.to_vec()).collect(),
+        Kind::Face => q.f.iter().map(|f| f.iter().map(|c| c.0).collect()).collect(),
+    }
+}
+fn corners(q: &Faces, f: &[faces::At]) -> Vec<V3> {
+    f.iter().map(|c| q.p[c.0]).collect()
+}
+// a place on it that shows if it can be seen
+fn middle(q: &Faces, kind: Kind, one: &[usize]) -> V3 {
+    let p: Vec<V3> = one.iter().map(|i| q.p[*i]).collect();
+    let of = |k: &[usize]| scale(k.iter().fold([0.0; 3], |s, i| along(s, p[*i], 1.0)), 1.0 / k.len() as f64);
+    // the middle of a face that goes in can be outside it
+    if kind == Kind::Face { of(&faces::divide(&p)[0]) } else { of(&(0..p.len()).collect::<Vec<_>>()) }
+}
+/// Which points, edges and faces can be seen, in that order
+pub fn seen(q: &Faces, view: &View) -> Vec<u8> {
+    let sides = edges(q);
+    // a face shows its front where its eye is on that side
+    let front: Vec<bool> = q
+        .f
+        .iter()
+        .map(|f| {
+            let p = corners(q, f);
+            dot(faces::way(&p), view.to_eye(p[0])) > 0.0
+        })
+        .collect();
+    let (mut p, mut e): (Vec<bool>, Vec<bool>);
+    // shortcut: in large models, what is on the front of a hidden part shows too, since this is done for every picture
+    if let Some(s) = (q.p.len() + sides.len() < 6000).then(|| Solid::new(q)).flatten() {
+        p = q.p.iter().map(|p| s.open(*p, view)).collect();
+        e = sides.iter().map(|k| s.open(middle(q, Kind::Edge, k), view)).collect();
+    } else {
+        p = vec![false; q.p.len()];
+        for (f, _) in q.f.iter().zip(&front).filter(|q| *q.1) {
+            f.iter().for_each(|c| p[c.0] = true);
+        }
+        e = sides.iter().map(|[a, b]| p[*a] && p[*b]).collect();
+    }
+    p.append(&mut e);
+    p.into_iter().chain(front).map(u8::from).collect()
+}
+/// The nearest one of a kind under the pointer `at`, at most `near` pixels away. With `through` it may be hidden. Only
+/// looks at those in `only`, if there are any
+pub fn pick(q: &Faces, view: &View, kind: Kind, only: &[i32], at: [f64; 2], near: f64, through: bool) -> Option<usize> {
+    let count = match kind {
+        Kind::Point => q.p.len(),
+        Kind::Face => q.f.len(),
+        Kind::Edge => 0,
+    };
+    let sides = if kind == Kind::Edge { edges(q) } else { Vec::new() };
+    let mut may = vec![only.is_empty(); count.max(sides.len())];
+    for i in only {
+        if let Some(m) = may.get_mut(*i as usize) {
+            *m = true;
+        }
+    }
+    // for each: how many pixels away, how far from the eye, and the place to look at
+    let mut found: Vec<(f64, f64, usize, V3)> = Vec::new();
+    let away = |a: [f64; 2]| (a[0] - at[0]).hypot(a[1] - at[1]);
+    for i in (0..may.len()).filter(|i| may[*i]) {
+        match kind {
+            Kind::Point => {
+                if let Some((s, far)) = view.see(q.p[i]) {
+                    found.push((away(s), far, i, q.p[i]));
+                }
+            }
+            Kind::Edge => {
+                let [a, b] = sides[i].map(|k| q.p[k]);
+                let (Some((s, wa)), Some((t, wb))) = (view.see(a), view.see(b)) else { continue };
+                let d = [t[0] - s[0], t[1] - s[1]];
+                let l = d[0] * d[0] + d[1] * d[1];
+                let k = if l > 0.0 { crate::cl(((at[0] - s[0]) * d[0] + (at[1] - s[1]) * d[1]) / l, 0.0, 1.0) } else { 0.0 };
+                // the middle in the picture is not the middle of an edge that goes away from the eye
+                let on = if view.near { k * wa / (wb + k * (wa - wb)) } else { k };
+                found.push((away([s[0] + d[0] * k, s[1] + d[1] * k]), wa + (wb - wa) * on, i, crate::mix(a, b, on)));
+            }
+            Kind::Face => {
+                let p = corners(q, &q.f[i]);
+                for t in faces::divide(&p) {
+                    let [Some((a, x)), Some((b, y)), Some((c, z))] = t.map(|k| view.see(p[k])) else { continue };
+                    let turn = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+                    let size = turn(a, b, c);
+                    let w = [turn(b, c, at), turn(c, a, at), turn(a, b, at)].map(|v| v / size);
+                    if size.abs() > 1e-9 && w.iter().all(|v| *v >= 0.0) {
+                        let far = if view.near { 1.0 / (w[0] / x + w[1] / y + w[2] / z) } else { w[0] * x + w[1] * y + w[2] * z };
+                        found.push((0.0, far, i, p[t[0]]));
+                    }
+                }
+            }
+        }
+    }
+    found.retain(|f| f.0 <= near);
+    // those in the same place, such as the front and the back of a box from the side: the one in front
+    found.sort_by(|a, b| a.0.round().total_cmp(&b.0.round()).then(a.1.total_cmp(&b.1)));
+    if through || kind == Kind::Face || found.is_empty() {
+        return found.first().map(|f| f.2);
+    }
+    let solid = Solid::new(q)?;
+    found.iter().find(|f| solid.open(f.3, view)).map(|f| f.2)
+}
+/// Those of a kind that are all inside a box in the picture
+pub fn inside(q: &Faces, view: &View, kind: Kind, [a, b]: [[f64; 2]; 2], through: bool) -> Vec<i32> {
+    let on: Vec<bool> =
+        q.p.iter().map(|p| view.see(*p).is_some_and(|(s, _)| (0..2).all(|k| s[k] >= a[k].min(b[k]) && s[k] <= a[k].max(b[k])))).collect();
+    let solid = if through { None } else { Solid::new(q) };
+    all(q, kind)
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| o.iter().all(|i| on[*i]) && solid.as_ref().is_none_or(|s| s.open(middle(q, kind, o), view)))
+        .map(|(i, _)| i as i32)
+        .collect()
+}
+/// The selection as another kind: edges and faces are selected when all their points are
+pub fn swap(q: &Faces, from: Kind, to: Kind, on: &[i32]) -> Vec<i32> {
+    let was = all(q, from);
+    let mut p = vec![false; q.p.len()];
+    for i in on.iter().filter_map(|i| was.get(*i as usize)).flatten() {
+        p[*i] = true;
+    }
+    all(q, to).iter().enumerate().filter(|(_, o)| o.iter().all(|i| p[*i])).map(|(i, _)| i as i32).collect()
+}
+/// Where the points in `on` are in the world, and the two ends of the box around them
+pub fn places(q: &Faces, on: &[i32], at: &Place) -> [Vec<V3>; 2] {
+    let p: Vec<V3> = on.iter().filter_map(|i| q.p.get(*i as usize)).map(|p| at.world(*p)).collect();
+    let ends = if p.is_empty() { Vec::new() } else { crate::bounds(p.iter()).to_vec() };
+    [p, ends]
+}
+/// Turns or resizes the points in `on` with the rows in `by`, where `mid` in the world stays, and then moves them by d
+pub fn shift(q: &mut Faces, on: &[i32], at: &Place, by: &[f64; 9], mid: V3, d: V3) {
+    for i in on {
+        let Some(p) = q.p.get_mut(*i as usize) else { continue };
+        let w = crate::turn(by, sub(at.world(*p), mid));
+        *p = at.model([0, 1, 2].map(|k| mid[k] + w[k] + d[k]));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cube() -> Faces {
+        let p: Vec<f64> = crate::shapes::facing_out("box").iter().flat_map(|q| [q[0], q[1], q[2], 0.0, 0.0]).collect();
+        faces::faces(&p)
+    }
+    fn here() -> Place {
+        Place { p: [0.0; 3], r: crate::rot_of(0.0, 0.0, 0.0), s: [1.0; 3] }
+    }
+    /// from the front, 100 pixels for each unit, and the middle at 200, 200
+    fn flat() -> View {
+        View::read(&[400.0, 400.0, 2.0, 0.0, 0.0, 0.0, 2.0], &here())
+    }
+    /// the same way, but from a place 5 in front of the middle
+    fn deep() -> View {
+        let cam = [[0.0, 0.0, -5.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].concat();
+        View::read(&[&[400.0, 400.0, 0.0], &cam[..], &[1.0, 1.0]].concat(), &here())
+    }
+    #[test]
+    fn a_click_finds_what_is_in_front() {
+        let q = cube();
+        assert_eq!(edges(&q).len(), 12);
+        let corner = |v: &View, x: f64, y: f64, through: bool| pick(&q, v, Kind::Point, &[], [x, y], 10.0, through).map(|i| q.p[i]);
+        for through in [false, true] {
+            assert_eq!(corner(&flat(), 303.0, 97.0, through), Some([1.0, 1.0, -1.0]));
+        }
+        assert_eq!(corner(&flat(), 250.0, 97.0, true), None);
+        // at 4 away the front is 50 pixels for each unit, and at 6 away the back is 33
+        assert_eq!(corner(&deep(), 250.0, 150.0, false), Some([1.0, 1.0, -1.0]));
+        assert_eq!(corner(&deep(), 233.0, 167.0, false), None, "the back is hidden");
+        assert_eq!(corner(&deep(), 233.0, 167.0, true), Some([1.0, 1.0, 1.0]));
+        let side = |v: &View, x, y, only: &[i32]| pick(&q, v, Kind::Face, only, [x, y], 10.0, false);
+        let front = side(&deep(), 200.0, 200.0, &[]).unwrap();
+        assert!(q.f[front].iter().all(|c| q.p[c.0][2] == -1.0), "not the front");
+        assert_eq!(side(&flat(), 200.0, 200.0, &[]), Some(front));
+        assert_eq!(side(&flat(), 320.0, 200.0, &[]), None);
+        let other = side(&flat(), 200.0, 200.0, &(0..6).filter(|i| *i != front as i32).collect::<Vec<_>>()).unwrap();
+        assert!(q.f[other].iter().all(|c| q.p[c.0][2] == 1.0), "not the back");
+        let e = pick(&q, &deep(), Kind::Edge, &[], [200.0, 152.0], 10.0, false).unwrap();
+        assert!(edges(&q)[e].iter().all(|i| q.p[*i][1] == 1.0 && q.p[*i][2] == -1.0));
+    }
+    #[test]
+    fn what_can_be_seen() {
+        let q = cube();
+        let s = seen(&q, &deep());
+        assert_eq!(s.len(), 8 + 12 + 6);
+        let n = |r: std::ops::Range<usize>| s[r].iter().filter(|v| **v == 1).count();
+        assert_eq!([n(0..8), n(8..20), n(20..26)], [4, 4, 1]);
+    }
+    #[test]
+    fn a_box_and_other_kinds() {
+        let q = cube();
+        let right = [[250.0, 50.0], [350.0, 350.0]];
+        let n = |kind, through| inside(&q, &flat(), kind, right, through).len();
+        assert_eq!([n(Kind::Point, true), n(Kind::Edge, true), n(Kind::Face, true)], [4, 4, 1]);
+        assert_eq!([n(Kind::Point, false), n(Kind::Edge, false)], [2, 1]);
+        let face = inside(&q, &flat(), Kind::Face, right, true);
+        let p = swap(&q, Kind::Face, Kind::Point, &face);
+        assert!(p.len() == 4 && p.iter().all(|i| q.p[*i as usize][0] == 1.0));
+        assert_eq!(swap(&q, Kind::Point, Kind::Edge, &p).len(), 4);
+        assert_eq!(swap(&q, Kind::Point, Kind::Face, &p), face);
+        assert!(swap(&q, Kind::Point, Kind::Edge, &p[..1]).is_empty());
+        assert!(swap(&q, Kind::Point, Kind::Point, &[99, -1]).is_empty());
+    }
+    #[test]
+    fn points_move_in_the_world() {
+        let mut q = cube();
+        // turned a quarter around y, twice as wide as it is tall, and up in the air
+        let r = crate::rot_of(90.0, 0.0, 0.0);
+        let at = Place { p: [5.0, 3.0, 0.0], r, s: [2.0, 1.0, 1.0] };
+        let all: Vec<i32> = (0..8).collect();
+        let [was, ends] = places(&q, &all, &at);
+        // what was its width goes along z now
+        assert!(len(sub(ends[0], [4.0, 2.0, -2.0])) < 1e-9 && len(sub(ends[1], [6.0, 4.0, 2.0])) < 1e-9, "{ends:?}");
+        assert!(places(&q, &[], &at)[1].is_empty());
+        shift(&mut q, &[2, 99], &at, &crate::rot_of(0.0, 0.0, 0.0), [1.0, 2.0, 3.0], [0.5, -2.0, 1.0]);
+        for (i, (p, w)) in places(&q, &all, &at)[0].iter().zip(was).enumerate() {
+            let to = if i == 2 { along(w, [0.5, -2.0, 1.0], 1.0) } else { w };
+            assert!(len(sub(*p, to)) < 1e-9, "point {i}");
+        }
+        // all of it twice as tall, with the bottom where it is
+        let tall = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0];
+        let mut q = cube();
+        shift(&mut q, &all, &at, &tall, [0.0, 2.0, 0.0], [0.0; 3]);
+        let [_, ends] = places(&q, &all, &at);
+        assert!((ends[0][1] - 2.0).abs() < 1e-9 && (ends[1][1] - 6.0).abs() < 1e-9);
+    }
+}
