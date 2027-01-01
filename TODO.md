@@ -7,7 +7,6 @@
 Strict types, fewer mistakes and more speed. What goes where and in which order is in
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
-- [x] **The rest of `comp()` in Rust**, which rendering without a desktop needs (medium)
 - [ ] **What `comp()` is told by JavaScript, in Rust too**: open a scene file, load pictures, and ask for bent shapes, terrain, people and scatter. See step 7 in [the plan](docs/rust.md#the-steps) (large)
 
 ## The program
@@ -22,50 +21,62 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 ## Add for the app only
 
-- [ ] ⭐ **Add a 3d modeler in the app**, for making models from scratch, and for cutting, melting and simplifying. Users have asked for it. The parts are under [The modeler](#the-modeler) (large)
 - [ ] **Add clothes simple physics** to the app, for making clothes move realistically (large)
 - [ ] **Make a better renderer that is faster and has more settings** (large) 
 
-## The modeler
+## Better scenes and AI help
 
-Users have asked for general modelling tools: select points, edges and faces, extrude, loop cut and so on, to edit a
-single object. Cut, mirror, bend, twist, melt and simplify are there already, but they work on whole shapes.
+**Help the AI see and check its work**
 
-Faces with shared points are ready in `rust/src/faces.rs`, and all of this builds on them. Selecting and moving is in `rust/src/edit.rs` and `js/edit.js`, and
-tools such as Extrude and Loop cut are in `rust/src/tools.rs`.
+- [ ] ⭐ **Check a scene from the terminal**: `--check scene.json` lists what is wrong, and also finds things that float, sit inside each other or are outside the picture (medium)
+- [ ] ⭐ **Contact sheet of a video**: 12 small pictures in one file, to check the movement without a full render (small)
+- [ ] **`fov` in `docs/ai.md`**: it works already, but the guide does not mention it (small)
 
-**First, since the rest needs it**
+**Easier scene files**
 
-- [x] ⭐ **Edit one shape**: a button and the Tab key. Simple shapes become a model first, as they do after a cut (medium)
-- [x] ⭐ **Select points, edges and faces**: click, Ctrl and click, drag a box, all, none and the opposite (medium)
-- [x] ⭐ **Move, turn and resize** what is selected, with the arrows, rings and snapping that are there. Undo for each step (medium)
+- [ ] ⭐ **Put things on other things**: `"on": "Table"` or `"on": "Hill"`, so the height is found by itself (medium)
+- [ ] ⭐ **Aim the camera by name**: `"look": "Ship", "fill": 0.6`, instead of guessing `dist` and `t` (medium)
+- [ ] **Mirror and cuts in the scene file**, for windows, fences and machines (medium)
+- [ ] **Own materials by name**: written once and used many times (small)
 
-**What users asked for**
+**Animation**
 
-- [x] ⭐ **Extrude** faces (medium)
-- [x] ⭐ **Loop cut**, which also needs to slide into place (medium)
+- [ ] **Choose how a step moves**: soft, straight, drop, bounce or spring (small)
+- [ ] **Repeat**: `"again": true`, for wheels, waving and blinking lamps (small)
+- [ ] **Change size in a video** (medium)
+- [ ] **Wind in trees and grass**, also for what is scattered (large)
 
-**More of the same kind**
+**Looks**
 
-- [x] **Delete, and fill a hole** with a new face (small)
-- [x] **Inset**: a smaller face inside a face, for windows and panels (small)
-- [x] **Join points** that are in the same place or selected (small)
-- [x] **Select a loop**, everything connected, or more and less around it (small)
-- [x] **Bevel** edges, so they catch the light (large)
-- [x] **Knife**: draw a cut across faces (large)
-- [x] **Bridge** two holes or edges with new faces (medium)
-- [x] **Divide** faces into smaller ones, and **Smooth** the whole model with more faces (medium)
-- [x] **Soft move**: points nearby come along, less the farther away they are (small)
-- [x] **Mirror while you edit**, so both halves change (medium)
-- [x] **A surface for each face**: give the selected faces their own color or material (medium)
-- [x] **Sharp or soft edges** that you choose (small)
-- [x] **Turn faces around** that point the wrong way (small)
-- [x] **Sculpt** with a brush, as on the terrain: raise, lower, smooth (large)
-- [x] **Save a model as GLB or OBJ**, to use it in other programs (medium)
+- [ ] ⭐ **Color tint** over the whole picture, with a color and a strength (small)
+- [ ] **Sharper drawn textures**: 512 or 1024 instead of 256 (small)
+- [ ] **Bumps from a drawing**, for panels, rivets and seams (medium)
+- [ ] **Snow, dust or moss on top** of any shape, only where it faces up (medium)
+- [ ] **Waves and whitecaps** on the open sea (medium)
 
-**Decide first**: what happens to the texture, paint and normal map of a model that is edited, and how many triangles it can
-have. Imported models are only triangles. Most of them become squares again, but where they do not, a loop cut stops.
+**Ready objects**
+
+- [ ] **Nature**: bare tree, grass tuft, bush, rock and flowers (medium)
+- [ ] **Machine parts**: panel, pipe, vent, antenna, ladder and landing leg (medium)
+
+## Big models
+
+**Easier to make**
+
+- [ ] ⭐ **Own parts**: make `"Window"` once, then place it exactly with `"add": "Window"`. Stored once and drawn many times, as in Scatter, and each copy counts as one shape (large)
+- [ ] ⭐ **Rows, circles and grids**: `"row": { "num": 20, "step": [2, 0, 0] }`, for windows, columns, bolts and ribs (medium)
+- [ ] ⭐ **Models from outlines**: a flat drawing with a thickness, a pipe along a path, and a hull between several outlines. No lists of faces (medium)
+- [ ] **Build in several files**: a ship can use `engine.silisium.json`, so one part can be changed without writing all of it again (medium)
+- [ ] **Surface details**: fill a surface with small panels, pipes and vents, with a number for another variation (medium)
+- [ ] **Fasten parts to each other**: `"to": "Hull", "side": "top"` (medium)
+
+**Easier to render**
+
+- [ ] ⭐ **Store equal models once**: today each `model` in an AI file is stored by itself, also when two are the same (small)
+- [ ] ⭐ **Show the cost before a render**: shapes, triangles, memory and about how long it takes, and what costs the most (medium)
+- [ ] ⭐ **Continue a stopped video**: save the finished frames, so a crash does not cost the whole night (medium)
+- [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
+- [ ] **Render on the graphics card** (large)
 
 ## Mabye later, if there is time
-- [x] **Simple way for an AI to help you** with making models, textures, animations and scenes (large)
 - [ ] **Make use of folders and projects** in the app, for organizing models, textures, animations and scenes that you make you self (medium)
