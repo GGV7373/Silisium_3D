@@ -169,7 +169,7 @@ function comp(S, final) {
   const w = S.w,
     all = S.all || S.o, // `o` can be without what is hidden, but copies stand as in the render
     things = [],
-    solids = (a) => smoothPeople(a).filter((o) => o.type != "fx" && !isScat(o) && drawn(o)),
+    solids = (a) => smoothPeople(a).filter((o) => o.type != "fx" && !isScat(o) && drawn(o)).flatMap(surfacesOf),
     shapes = [solids(S.o)],
     more = [S.o.filter(shines)],
     sets = [],

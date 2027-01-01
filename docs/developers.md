@@ -399,6 +399,12 @@ to a model. A tool that gives points other numbers, or divides edges, must take 
 With a mirror, `Move` in `edit.rs` moves both sides. Tools get both sides of the selection from `withTwins()`, or go through `both()` in
 `tools.rs` if they make one thing of all they get, such as Bridge.
 
+Each face has a number for its surface: 0 is `mat` of the shape, and the others are in its list `mats`. The tools keep the number
+of a face and give it to the new faces beside it. To draw such a shape, `surfacesOf()` in `build.js` makes one shape of each surface, with
+the light of the whole model, and `comp()` gets those.
+
+The knife and the brushes are in `HANDS` in `edit.js`. While one is on, the mouse uses it instead of selecting.
+
 A new tool is a function in `tools.rs`, one in `wasm.rs` that `askRust()` can call, and an entry beside `EXTRUDE` and `LOOP` in
 `edit.js`. `useTool()` does the rest: the undo step, the selection, and doing it again when a setting changes.
 
@@ -469,6 +475,9 @@ keep a copy of their own, since the body and the file stay in it.
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
 | `edit.rs`    | Selecting points, edges and faces in a view or beside others, and moving them, for `edit.js` |
+| `bevel.rs`   | Cutting off edges, straight or round, for `edit.js` |
+| `knife.rs`   | Cutting faces along a line in the picture, for `edit.js` |
+| `sculpt.rs`  | Raising, lowering and evening out a model with a brush, for `edit.js` |
 | `tools.rs`   | Tools that give a model more faces, such as Extrude, Inset, Loop cut, Bridge, Divide and Smooth, filling holes and joining points, for `edit.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |

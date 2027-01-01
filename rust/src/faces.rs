@@ -9,28 +9,79 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// A point, by number, and its place in the picture
 pub type At = (usize, [f64; 2]);
+/// The corners of a face, and the number of its surface: 0 is that of the shape, and the others are its `mats`
+#[derive(Clone, Default, PartialEq)]
+#[cfg_attr(test, derive(Debug))]
+pub struct Face {
+    pub c: Vec<At>,
+    pub m: u8,
+}
+impl Face {
+    /// other corners, and the same surface
+    pub fn with(&self, c: Vec<At>) -> Face {
+        Face { c, m: self.m }
+    }
+}
+impl From<Vec<At>> for Face {
+    fn from(c: Vec<At>) -> Face {
+        Face { c, m: 0 }
+    }
+}
+impl FromIterator<At> for Face {
+    fn from_iter<T: IntoIterator<Item = At>>(c: T) -> Face {
+        c.into_iter().collect::<Vec<At>>().into()
+    }
+}
+impl std::ops::Deref for Face {
+    type Target = Vec<At>;
+    fn deref(&self) -> &Vec<At> {
+        &self.c
+    }
+}
+impl std::ops::DerefMut for Face {
+    fn deref_mut(&mut self) -> &mut Vec<At> {
+        &mut self.c
+    }
+}
+impl<'a> IntoIterator for &'a Face {
+    type Item = &'a At;
+    type IntoIter = std::slice::Iter<'a, At>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.c.iter()
+    }
+}
+impl<'a> IntoIterator for &'a mut Face {
+    type Item = &'a mut At;
+    type IntoIter = std::slice::IterMut<'a, At>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.c.iter_mut()
+    }
+}
 #[derive(Clone, Default)]
 pub struct Faces {
     pub p: Vec<V3>,
-    pub f: Vec<Vec<At>>,
+    pub f: Vec<Face>,
     /// edges that are chosen to be sharp, or soft if false. The lowest point comes first. Others depend on the angle. An
     /// edge that is gone can still be here, until pack()
     pub e: BTreeMap<[usize; 2], bool>,
 }
 impl Faces {
-    /// As one list: how many points and faces, 1 if there is a picture and 2 more if there are chosen edges, the points, how
-    /// many corners each face has, the point at each corner, the places in the picture, how many edges are chosen if there
-    /// are any, and two numbers for each of those: its points, where the first is doubled and has 1 more if it is sharp. Numbers with decimals are f32
+    /// As one list: how many points and faces, 1 if there is a picture, 2 more if there are chosen edges and 4 more if
+    /// faces have surfaces of their own, the points, how many corners each face has, the point at each corner, the places
+    /// in the picture, how many edges are chosen if there are any, and two numbers for each of those: its points, where
+    /// the first is doubled and has 1 more if it is sharp. Last the surface of each face, if they are not all 0. Numbers
+    /// with decimals are f32
     pub fn pack(&self, textured: bool) -> Vec<u32> {
         let corners = || self.f.iter().flatten();
         let real = |v: f64| (v as f32).to_bits();
+        let own = self.f.iter().any(|f| f.m > 0);
         let mut e: Vec<_> = self.e.iter().collect();
         if !e.is_empty() {
-            let side = |f: &Vec<At>, k: usize| (f[k].0, f[(k + 1) % f.len()].0);
+            let side = |f: &Face, k: usize| (f[k].0, f[(k + 1) % f.len()].0);
             let there: HashSet<[usize; 2]> = self.f.iter().flat_map(|f| (0..f.len()).map(move |k| side(f, k))).map(|(a, b)| [a.min(b), a.max(b)]).collect();
             e.retain(|e| there.contains(e.0));
         }
-        let mut out = vec![self.p.len() as u32, self.f.len() as u32, textured as u32 + if e.is_empty() { 0 } else { 2 }];
+        let mut out = vec![self.p.len() as u32, self.f.len() as u32, textured as u32 + if e.is_empty() { 0 } else { 2 } + if own { 4 } else { 0 }];
         out.extend(self.p.iter().flatten().map(|v| real(*v)));
         out.extend(self.f.iter().map(|f| f.len() as u32));
         out.extend(corners().map(|c| c.0 as u32));
@@ -41,6 +92,9 @@ impl Faces {
             out.push(e.len() as u32);
         }
         out.extend(e.into_iter().flat_map(|([a, b], sharp)| [(a * 2) as u32 + *sharp as u32, *b as u32]));
+        if own {
+            out.extend(self.f.iter().map(|f| f.m as u32));
+        }
         out
     }
     /// The faces in such a list, and if there is a picture. None if something is wrong, since it can come from any file
@@ -51,26 +105,35 @@ impl Faces {
         let (p, a) = a.split_at_checked((points as usize).checked_mul(3)?)?;
         let p: Vec<V3> = p.iter().map(real).collect::<Option<Vec<f64>>>()?.as_chunks().0.to_vec();
         let (many, a) = a.split_at_checked(many as usize)?;
-        if many.is_empty() || has > 3 || many.iter().any(|n| *n < 3) {
+        if many.is_empty() || has > 7 || many.iter().any(|n| *n < 3) {
             return None;
         }
         let corners = many.iter().try_fold(0usize, |s, n| s.checked_add(*n as usize))?;
         let (i, a) = a.split_at_checked(corners)?;
         let (uv, e) = a.split_at_checked(if textured == 1 { corners.checked_mul(2)? } else { 0 })?;
-        let (many_e, e) = if has > 1 { e.split_first().map(|(n, e)| (*n as usize, e))? } else { (0, e) };
+        let (e, own) = e.split_at_checked(e.len().checked_sub(if has & 4 > 0 { many.len() } else { 0 })?)?;
+        if own.iter().any(|m| *m > 255) {
+            return None;
+        }
+        let (many_e, e) = if has & 2 > 0 { e.split_first().map(|(n, e)| (*n as usize, e))? } else { (0, e) };
         let edges = e.as_chunks::<2>().0;
-        if i.iter().any(|i| *i >= points) || edges.len() != many_e || e.len() % 2 == 1 || edges.is_empty() == (has > 1) || edges.iter().any(|[a, b]| a / 2 >= *b || *b >= points) {
+        if i.iter().any(|i| *i >= points) || edges.len() != many_e || e.len() % 2 == 1 || edges.is_empty() == (has & 2 > 0) || edges.iter().any(|[a, b]| a / 2 >= *b || *b >= points) {
             return None;
         }
         let uv: Vec<f64> = uv.iter().map(real).collect::<Option<_>>()?;
         let mut at = i.iter().enumerate().map(|(k, i)| (*i as usize, uv.as_chunks().0.get(k).copied().unwrap_or_default()));
-        let f = many.iter().map(|n| at.by_ref().take(*n as usize).collect()).collect();
+        let mut f: Vec<Face> = many.iter().map(|n| at.by_ref().take(*n as usize).collect()).collect();
+        f.iter_mut().zip(own).for_each(|(f, m)| f.m = *m as u8);
         let e = edges.iter().map(|[a, b]| ([*a as usize / 2, *b as usize], a % 2 == 1)).collect();
         Some((Faces { p, f, e }, textured == 1))
     }
     /// How many triangles they become
     pub fn triangles(&self) -> usize {
         self.f.iter().map(|f| f.len() - 2).sum()
+    }
+    /// The surface of each of those triangles
+    pub fn owners(&self) -> Vec<u8> {
+        self.f.iter().flat_map(|f| std::iter::repeat_n(f.m, f.len() - 2)).collect()
     }
     pub fn resize(&mut self, by: V3) {
         for q in &mut self.p {
@@ -184,7 +247,7 @@ pub fn faces(v: &[f64]) -> Faces {
         }
         c.0 = at[c.0];
     }
-    out.f = flat;
+    out.f = flat.into_iter().map(Face::from).collect();
     out
 }
 /// The flat face around triangle `first`. It grows by one triangle at a time and never gets a hole, so around a window
@@ -445,6 +508,11 @@ pub fn facing(q: &Faces) -> Vec<Option<V3>> {
     }
     let corners = here.iter().enumerate().flat_map(|(i, p)| divide(p).into_iter().flatten().map(move |k| (i, k)));
     corners.map(|c| out.get(&c).copied()).collect()
+}
+
+/// What belongs to the triangles with surface m, in a list with `each` numbers for a triangle
+pub fn only<T: Copy>(all: &[T], each: usize, own: &[u8], m: usize) -> Vec<T> {
+    all.chunks_exact(each).zip(own).filter(|(_, o)| **o as usize == m).flat_map(|(t, _)| t).copied().collect()
 }
 
 #[cfg(test)]

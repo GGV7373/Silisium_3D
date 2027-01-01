@@ -4,13 +4,13 @@ use crate::{
     cut::cross,
     dot,
     edit::{self, Kind, Place},
-    faces::{self, At, Faces},
+    faces::{self, At, Face, Faces},
     len, scale, sub,
 };
 use std::collections::{HashMap, HashSet};
 
 // the faces with these numbers, each of them once
-fn those(q: &Faces, on: &[i32]) -> Vec<usize> {
+pub fn those(q: &Faces, on: &[i32]) -> Vec<usize> {
     let mut on: Vec<usize> = on.iter().map(|i| *i as usize).filter(|i| *i < q.f.len()).collect();
     on.sort();
     on.dedup();
@@ -27,7 +27,7 @@ pub fn extrude(q: &mut Faces, on: &[i32], at: &Place, far: f64, each: bool) {
     }
 }
 // the sides of a face, as the corners at the two ends
-fn sides(f: &[At]) -> impl Iterator<Item = (At, At)> + '_ {
+pub fn sides(f: &[At]) -> impl Iterator<Item = (At, At)> + '_ {
     (0..f.len()).map(|k| (f[k], f[(k + 1) % f.len()]))
 }
 /// The sides of the faces in `on` that no other of them has, and the face each one belongs to
@@ -63,7 +63,8 @@ fn apart(q: &mut Faces, on: &[usize], to: HashMap<usize, V3>, uv: impl Fn(usize,
     // an edge that is sharp is that at both ends
     let on = |k: &usize| twin.get(k).copied().unwrap_or(*k);
     let marks: Vec<_> = q.e.iter().map(|([a, b], sharp)| (key(on(a), on(b)), *sharp)).collect();
-    q.f.extend(border.into_iter().map(|(i, a, b)| vec![a, b, new(i, b), new(i, a)]));
+    let sides: Vec<Face> = border.into_iter().map(|(i, a, b)| q.f[i].with(vec![a, b, new(i, b), new(i, a)])).collect();
+    q.f.extend(sides);
     q.e.extend(marks);
 }
 fn pull(q: &mut Faces, on: &[usize], at: &Place, far: f64) {
@@ -88,11 +89,11 @@ fn pull(q: &mut Faces, on: &[usize], at: &Place, far: f64) {
     apart(q, on, to, |_, c| c.1);
 }
 // the corners of face i in the world
-fn world(q: &Faces, i: usize, at: &Place) -> Vec<V3> {
+pub fn world(q: &Faces, i: usize, at: &Place) -> Vec<V3> {
     q.f[i].iter().map(|c| at.world(q.p[c.0])).collect()
 }
 /// How to go 1 in all of these directions at once. `least` says how sharp a corner can be before it is less
-fn miter(a: &[V3], least: f64) -> V3 {
+pub fn miter(a: &[V3], least: f64) -> V3 {
     let sum = a.iter().fold([0.0; 3], |s, n| along(s, *n, 1.0));
     let l = len(sum);
     // opposite ways, so there is no way out
@@ -144,7 +145,7 @@ fn shrink(q: &mut Faces, on: &[usize], at: &Place, wide: f64) {
     apart(q, on, to, |i, c| maps[&i](c, places[&c.0]));
 }
 /// Tells what is at a place on face i in the picture, for a corner that moves there
-fn picture(q: &Faces, i: usize, at: &Place) -> impl Fn(At, V3) -> [f64; 2] + use<> {
+pub fn picture(q: &Faces, i: usize, at: &Place) -> impl Fn(At, V3) -> [f64; 2] + use<> {
     let p = world(q, i, at);
     let f = q.f[i].clone();
     let size = |t: &[usize; 3]| len(cross(sub(p[t[1]], p[t[0]]), sub(p[t[2]], p[t[0]])));
@@ -180,7 +181,7 @@ pub fn delete(q: &mut Faces, kind: Kind, on: &[i32]) {
     tidy(q);
 }
 /// Takes away the points that no face has any more, and gives the new numbers of the others
-fn tidy(q: &mut Faces) -> Vec<usize> {
+pub fn tidy(q: &mut Faces) -> Vec<usize> {
     let used: HashSet<usize> = q.f.iter().flatten().map(|c| c.0).collect();
     let mut to = vec![0; q.p.len()];
     let old = std::mem::take(&mut q.p);
@@ -246,10 +247,10 @@ pub fn join(q: &mut Faces, on: &[i32], at: &Place, near: Option<f64>) -> Vec<i32
     // where each new face is, by its points from the lowest one on
     let mut known: HashMap<Vec<usize>, Vec<usize>> = HashMap::new();
     let mut gone = HashSet::new();
-    for f in &q.f {
-        let f: Vec<At> = f.iter().map(|c| (to[c.0], c.1)).collect();
+    for face in &q.f {
+        let f: Vec<At> = face.iter().map(|c| (to[c.0], c.1)).collect();
         if !f.iter().any(|c| joined.contains(&c.0)) {
-            new.f.push(f);
+            new.f.push(face.with(f));
             continue;
         }
         // a face that meets itself in a point becomes one on each side of it
@@ -275,7 +276,7 @@ pub fn join(q: &mut Faces, on: &[i32], at: &Place, near: Option<f64>) -> Vec<i32
                 continue;
             }
             known.entry(from_low(i)).or_default().push(new.f.len());
-            new.f.push(f);
+            new.f.push(face.with(f));
         }
     }
     let mut i = 0;
@@ -332,11 +333,11 @@ pub fn fill(q: &mut Faces, on: &[i32]) -> Vec<i32> {
     let on: HashSet<usize> = on.iter().map(|i| *i as usize).collect();
     let first = q.f.len();
     let new = holes(q).into_iter().filter(|h| on.is_empty() || h.iter().any(|c| on.contains(&c.0)));
-    q.f.extend(new);
+    q.f.extend(new.map(Face::from));
     (first as i32..q.f.len() as i32).collect()
 }
 
-fn key(a: usize, b: usize) -> [usize; 2] {
+pub fn key(a: usize, b: usize) -> [usize; 2] {
     [a.min(b), a.max(b)]
 }
 /// Cuts across edge number `edge` and on through the faces with four corners on both sides of it, until it comes around
@@ -416,8 +417,9 @@ pub fn loop_cut(q: &mut Faces, edge: usize, many: usize, slide: f64) -> Vec<i32>
             let f = [near[i], near[i + 1], far[i + 1], far[i]];
             if ahead { f.to_vec() } else { vec![f[1], f[0], f[3], f[2]] }
         };
-        q.f[i] = strip(0);
-        q.f.extend((1..=many).map(strip));
+        let old = q.f[i].clone();
+        q.f[i] = old.with(strip(0));
+        q.f.extend((1..=many).map(|i| old.with(strip(i))));
     }
     // a face that was not cut gets the points too, or there would be a crack
     for f in &mut q.f {
@@ -425,7 +427,7 @@ pub fn loop_cut(q: &mut Faces, edge: usize, many: usize, slide: f64) -> Vec<i32>
         if !(0..n).any(|k| known.contains_key(&key(f[k].0, f[(k + 1) % n].0))) {
             continue;
         }
-        *f = (0..n)
+        f.c = (0..n)
             .flat_map(|k| {
                 let (a, b) = (f[k], f[(k + 1) % n]);
                 let mut side = vec![a];
@@ -451,19 +453,25 @@ pub fn turn_around(q: &mut Faces, on: &[i32]) {
         q.f[i][1..].reverse();
     }
 }
+/// Gives the faces in `on` surface number m
+pub fn give_surface(q: &mut Faces, on: &[i32], m: u8) {
+    for i in those(q, on) {
+        q.f[i].m = m;
+    }
+}
 /// Divides each face in `on` into one face with four corners for each corner it has. `smooth` is for the whole model,
 /// and rounds it too, as Catmull and Clark do. Gives the numbers of the new faces
 pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
     let on = if smooth { (0..q.f.len()).collect() } else { those(q, on) };
     let center = |q: &Faces, f: &[At]| scale(f.iter().fold([0.0; 3], |s, c| along(s, q.p[c.0], 1.0)), 1.0 / f.len() as f64);
-    let mut parts: Vec<Vec<At>> = Vec::new();
+    let mut parts: Vec<Face> = Vec::new();
     for i in &on {
         let f = &q.f[*i];
         let p: Vec<V3> = f.iter().map(|c| q.p[c.0]).collect();
         let (n, m) = (faces::way(&p), center(q, f));
         // where the middle does not see all of the sides, such as in an L, the triangles are divided instead
         if f.len() > 3 && (0..p.len()).any(|k| dot(cross(sub(p[k], m), sub(p[(k + 1) % p.len()], m)), n) <= 0.0) {
-            parts.extend(faces::divide(&p).into_iter().map(|t| t.map(|k| f[k]).to_vec()));
+            parts.extend(faces::divide(&p).into_iter().map(|t| f.with(t.map(|k| f[k]).to_vec())));
         } else {
             parts.push(f.clone());
         }
@@ -543,7 +551,7 @@ pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
     // a face that was not divided gets the points too, or there would be a crack
     for f in &mut q.f {
         if sides(f).any(|(a, b)| between(a, b).is_some()) {
-            *f = sides(f).flat_map(|(a, b)| [Some(a), between(a, b)]).flatten().collect();
+            f.c = sides(f).flat_map(|(a, b)| [Some(a), between(a, b)]).flatten().collect();
         }
     }
     let first = q.f.len();
@@ -552,7 +560,7 @@ pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
         let uv = [0, 1].map(|m| f.iter().map(|c| c.1[m]).sum::<f64>() / n as f64);
         q.f.extend((0..n).map(|k| {
             let (before, c, after) = (f[(k + n - 1) % n], f[k], f[(k + 1) % n]);
-            vec![c, between(c, after).unwrap(), (inside + i, uv), between(before, c).unwrap()]
+            f.with(vec![c, between(c, after).unwrap(), (inside + i, uv), between(before, c).unwrap()])
         }));
     }
     (first as i32..q.f.len() as i32).collect()
@@ -614,7 +622,7 @@ pub fn bridge(q: &mut Faces, kind: Kind, on: &[i32], at: &Place) -> Vec<i32> {
         })
         .collect();
     let many = new.len();
-    q.f.extend(new);
+    q.f.extend(new.into_iter().map(Face::from));
     if kind == Kind::Face {
         delete(q, kind, on);
     }
@@ -840,7 +848,7 @@ mod tests {
         assert_eq!(fill(&mut q, &[up]).len(), 0);
         // two holes that meet in a point: squares on a flat sheet, all but two that touch at a corner
         let p = (0..25).map(|i| [(i % 5) as f64, (i / 5) as f64, 0.0]).collect();
-        let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec()).collect();
+        let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec().into()).collect();
         let mut q = Faces { p, f, ..Default::default() };
         delete(&mut q, Kind::Face, &[5, 10]);
         let mut n: Vec<usize> = holes(&q).iter().map(Vec::len).collect();
@@ -932,7 +940,7 @@ mod tests {
         }
         // an L where the middle is outside, and the picture stays
         let p = [[0.0, 0.0], [9.0, 0.0], [9.0, 1.0], [1.0, 1.0], [1.0, 9.0], [0.0, 9.0]];
-        let mut q = Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: vec![p.iter().copied().enumerate().collect()], ..Default::default() };
+        let mut q = Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: vec![p.iter().copied().enumerate().collect::<Face>()], ..Default::default() };
         divide(&mut q, &[0], false);
         assert_eq!(q.f.len(), 12);
         for i in 0..q.f.len() {
@@ -1009,7 +1017,7 @@ mod tests {
         assert!(len(sub(q.p[i], [5.0 / 9.0; 3])) < 1e-9, "{:?}", q.p[i]);
         // an open sheet stays flat and keeps its border
         let p: Vec<V3> = (0..9).map(|i| [(i % 3) as f64, (i / 3) as f64, 0.0]).collect();
-        let f = [0, 1, 3, 4].map(|k| [k, k + 1, k + 4, k + 3].map(|k| (k, [0.0; 2])).to_vec()).to_vec();
+        let f = [0, 1, 3, 4].map(|k| [k, k + 1, k + 4, k + 3].map(|k| (k, [0.0; 2])).to_vec().into()).to_vec();
         let mut q = Faces { p, f, ..Default::default() };
         divide(&mut q, &[], true);
         assert!(q.p.iter().all(|p| p[2] == 0.0) && len(sub(q.p[1], [1.0, 0.0, 0.0])) < 1e-9 && len(sub(q.p[4], [1.0, 1.0, 0.0])) < 1e-9);
@@ -1113,7 +1121,7 @@ mod tests {
         // two sheets beside each other: an edge of each, and then rows with 2 and 1
         let sheet = || {
             let p = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 3], [2, 3], [0, 4], [2, 4]].map(|[x, y]| [x as f64, y as f64, 0.0]).to_vec();
-            let f = [[0, 1, 4, 3], [1, 2, 5, 4], [6, 7, 9, 8]].map(|f| f.map(|k| (k, [0.0; 2])).to_vec()).to_vec();
+            let f = [[0, 1, 4, 3], [1, 2, 5, 4], [6, 7, 9, 8]].map(|f| f.map(|k| (k, [0.0; 2])).to_vec().into()).to_vec();
             Faces { p, f, ..Default::default() }
         };
         for (low, many) in [(vec![[3, 4]], 1), (vec![[3, 4], [4, 5]], 2)] {
@@ -1206,7 +1214,7 @@ mod tests {
         // two squares beside each other, with the picture over both
         let p = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0]];
         let f = [[0, 1, 4, 3], [1, 2, 5, 4]].map(|f: [usize; 4]| f.map(|i| (i, p[i])).to_vec());
-        let sheet = || Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: f.to_vec(), ..Default::default() };
+        let sheet = || Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: f.iter().cloned().map(Face::from).collect(), ..Default::default() };
         for (e, many) in [(0, 3), (1, 4), (3, 4)] {
             for slide in [0.0, 0.6] {
                 let mut q = sheet();
@@ -1219,7 +1227,7 @@ mod tests {
         }
         // a band that is turned over once
         let p = (0..5).flat_map(|i| [[i as f64, 0.0, 0.0], [i as f64, 1.0, 0.0]]).collect();
-        let f = (0..5).map(|i| (if i < 4 { [i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1] } else { [8, 1, 0, 9] }).map(|k| (k, [0.0; 2])).to_vec()).collect();
+        let f = (0..5).map(|i| (if i < 4 { [i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1] } else { [8, 1, 0, 9] }).map(|k| (k, [0.0; 2])).to_vec().into()).collect();
         let mut q = Faces { p, f, ..Default::default() };
         let on = loop_cut(&mut q, 3, 2, 0.0);
         assert_eq!((q.p.len(), q.f.len(), on.len()), (20, 15, 10));

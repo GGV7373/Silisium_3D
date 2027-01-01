@@ -2,7 +2,7 @@
 //!
 //! Every worker has a memory of its own with one thread, so nothing else can touch it.
 use crate::{
-    Floor, NormalMap, Picture, Store, Tracer,
+    Floor, NormalMap, Picture, Store, Tracer, bevel,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
     comp, cut, detail, draw,
@@ -10,10 +10,11 @@ use crate::{
     effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
     glb::Glb,
+    knife,
     land::{Land, Lands},
     melt, paint,
     people::{Body, People, Stand, Who},
-    post, prepare::Tree,
+    post, prepare::Tree, sculpt,
     save::{Part, Save},
     scatter,
     shapes::{self, Asked, Shape},
@@ -191,6 +192,86 @@ extern "C" fn face_light(x: f64, y: f64, z: f64) -> *const [usize; 2] {
     }
     s.give([n.into()])
 }
+/// The number of the surface of each face, see `mats` in js/files.js
+#[unsafe(no_mangle)]
+extern "C" fn face_surfaces() -> *const [usize; 2] {
+    let s = state();
+    let q = s.faces();
+    s.give([q.f.iter().map(|f| f.m as i32).collect::<Vec<i32>>().into()])
+}
+/// Gives the faces in the list surface number m
+#[unsafe(no_mangle)]
+extern "C" fn face_surface(m: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::give_surface(&mut q, &on, m as u8);
+    s.give([q.pack(textured).into()])
+}
+/// The triangles of a model that have surface number m, as a model that stands in the same place. See surfacesOf() in
+/// build.js. A bent one also tells which triangles its own are pieces of. Light goes evenly from one part to the next, since the corners face the same way as in the whole model
+#[unsafe(no_mangle)]
+extern "C" fn face_part(m: usize, k: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let from = s.store.list::<i32>();
+    let q = s.faces();
+    let uv = s.store.list::<f32>();
+    let n = s.store.list::<i16>();
+    let i = s.store.list::<i16>();
+    let mut own = q.owners();
+    if !from.is_empty() {
+        own = from.iter().map(|t| own[*t as usize]).collect();
+    }
+    let i = faces::only(&i, 9, &own, m);
+    let mut b = build::build(&i, k, [x, y, z]);
+    b.n = faces::only(&n, 9, &own, m);
+    s.give(model(b).into_iter().chain([i.into(), faces::only(&uv, 6, &own, m).into()]))
+}
+/// Cuts edges off. Without the last list if there is nothing to cut. See bevel() in bevel.rs. There are fewer faces
+/// across if there would be more than `most` triangles
+#[unsafe(no_mangle)]
+extern "C" fn face_bevel(wide: f64, many: usize, most: usize) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let all = (1..=many).rev().map(|n| {
+        let mut q = q.clone();
+        let new = bevel::bevel(&mut q, &on, &at, wide, n);
+        (q, new)
+    });
+    let (q, new) = all.into_iter().find(|a| a.0.triangles() <= most).unwrap_or((q.clone(), Vec::new()));
+    s.give([q.pack(textured).into(), new.into()])
+}
+/// Cuts along a line in the picture, and gives the new edges. See knife() in knife.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_knife(x0: f64, y0: f64, x1: f64, y1: f64, through: bool, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let view = s.view();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let new = knife::knife(&mut q, &view, [[x0, y0], [x1, y1]], through, axis(mirror));
+    s.give([q.pack(textured).into(), new.into()])
+}
+/// The place in the world that is under a pixel, or nothing
+#[unsafe(no_mangle)]
+extern "C" fn face_touch(x: f64, y: f64) -> *const [usize; 2] {
+    let s = state();
+    let at = s.store.list::<f64>();
+    let at = Place::read(&at);
+    let view = View::read(&s.store.list(), &at);
+    let q = s.faces();
+    s.give([sculpt::touch(&q, &view, [x, y]).map_or(Vec::new(), |p| at.world(p).to_vec()).into()])
+}
+/// One touch of the brush at a place in the world, and how many points it reached. See sculpt() in sculpt.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_sculpt(x: f64, y: f64, z: f64, size: f64, force: f64, smooth: bool, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let to = at.model([x, y, z]);
+    let near = sculpt::sculpt(&mut q, &at, &sculpt::Brush { to, size, force, smooth, mirror: axis(mirror) });
+    s.give([q.pack(textured).into(), vec![near as i32].into()])
+}
 /// Makes the edges in the list sharp (1), soft (2) or as they are by themselves (0). See mark_edges() in tools.rs
 #[unsafe(no_mangle)]
 extern "C" fn face_mark(how: usize) -> *const [usize; 2] {
@@ -229,7 +310,7 @@ extern "C" fn face_look() -> *const [usize; 2] {
     let marks = edit::edges(&q).iter().map(|[a, b]| q.e.get(&[*a.min(b), *a.max(b)]).map_or(0, |sharp| 2 - *sharp as i32)).collect::<Vec<i32>>();
     s.give([
         whole(edit::edges(&q).concat()).into(),
-        whole(q.f.iter().map(Vec::len).collect()).into(),
+        whole(q.f.iter().map(|f| f.len()).collect()).into(),
         whole(q.f.iter().flatten().map(|c| c.0).collect()).into(),
         whole(tools::holes(&q).iter().flatten().map(|c| c.0).collect()).into(),
         marks.into(),
@@ -459,11 +540,17 @@ fn with_shape(s: &mut State, [rx, rz, twist, curve]: [f64; 4], f: impl FnOnce(&A
     let lists = f(&a, &mut s.lands, s.store.dice());
     s.give(lists);
 }
-/// A shape as a model
+/// A shape as a model, and for a bent one which triangle each of its own is a piece of
 #[unsafe(no_mangle)]
 extern "C" fn shape(rx: f64, rz: f64, twist: f64, curve: f64) -> *const [usize; 2] {
     let s = state();
-    with_shape(s, [rx, rz, twist, curve], |a, lands, g| shape_lists(a.made(lands, g)));
+    with_shape(s, [rx, rz, twist, curve], |a, lands, g| {
+        let mut q = a.made(lands, g);
+        let from = std::mem::take(&mut q.from);
+        let mut out = shape_lists(q);
+        out.push(from.into());
+        out
+    });
     s.places.as_ptr()
 }
 /// A shape as lines: how many points each has, and then all the points. Lines that JavaScript has are the triangles
@@ -761,23 +848,24 @@ impl State {
         (Part { name: look["n"].as_str().unwrap_or("Shape").into(), look }, at)
     }
 }
-/// Adds a shape to the GLB file, from its triangles, their places in the picture, and its faces or nothing. False if its numbers are not finite
+/// Adds a shape to the GLB file, from its triangles, their places in the picture, and its faces or nothing. With `own`
+/// that is only the faces with the surface `m`. False if its numbers are not finite
 #[unsafe(no_mangle)]
-extern "C" fn save_part() -> bool {
+extern "C" fn save_part(own: bool, m: usize) -> bool {
     let s = state();
     let (part, at) = s.part();
     let q = Faces::read(&s.store.list::<u32>()).map(|q| q.0);
     let uv = s.store.list::<f32>();
     let p = s.store.list::<f64>();
-    s.save.add(part, p.as_chunks().0, &uv, q.as_ref(), &at).is_some()
+    s.save.add(part, p.as_chunks().0, &uv, q.as_ref(), &at, own.then_some(m)).is_some()
 }
 /// Adds a shape to the OBJ file, from its faces
 #[unsafe(no_mangle)]
-extern "C" fn save_faces() -> bool {
+extern "C" fn save_faces(own: bool, m: usize) -> bool {
     let s = state();
     let (part, at) = s.part();
     let q = s.faces();
-    s.save.add_faces(part, &q, &at).is_some()
+    s.save.add_faces(part, &q, &at, own.then_some(m)).is_some()
 }
 /// The GLB file. The last room has the name and the kinds of the pictures, and each picture has a room before it
 #[unsafe(no_mangle)]

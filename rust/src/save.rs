@@ -8,6 +8,7 @@ use crate::{
     faces::{self, Faces},
     glb::to_lin,
     len, scale, sub,
+    tools::tidy,
 };
 use serde_json::{Map, Value, json};
 use std::{collections::HashMap, fmt::Write};
@@ -88,20 +89,22 @@ fn in_world(q: &Faces, at: &Place) -> Faces {
     q
 }
 impl Save {
-    /// Adds the triangles `p` of a shape at all these places. They must have a size
-    pub fn add(&mut self, part: Part, p: &[V3], uv: &[f32], q: Option<&Faces>, at: &[Place]) -> Option<()> {
+    /// Adds the triangles `p` of a shape at all these places. They must have a size. With `own` only those with that
+    /// surface, but the light is as in the whole shape
+    pub fn add(&mut self, part: Part, p: &[V3], uv: &[f32], q: Option<&Faces>, at: &[Place], own: Option<usize>) -> Option<()> {
         let kind = part.look["around"].as_str();
         let k = part.look["k"].as_f64().unwrap_or(1.0);
         let uv: Vec<[f64; 2]> = match kind {
             Some(kind) => p.as_chunks::<3>().0.iter().flat_map(|t| picture(kind, t, k)).collect(),
             None => uv.as_chunks::<2>().0.iter().map(|q| q.map(f64::from)).collect(),
         };
+        let owners = q.map(Faces::owners).unwrap_or_default();
         let (mut corners, mut ids) = (Vec::new(), Vec::new());
         for at in at {
             let v: Vec<V3> = p.iter().map(|p| at.world(*p)).collect();
             let n = ways(&v, q.map(|q| in_world(q, at)).as_ref())?;
             let mut known = HashMap::new();
-            for t in 0..v.len() / 3 {
+            for t in (0..v.len() / 3).filter(|t| own.is_none_or(|m| owners.get(*t) == Some(&(m as u8)))) {
                 for i in [0, 2, 1].map(|k| t * 3 + k) {
                     let c = (v[i], n[i], uv.get(i).map_or([0.0; 2], |q| q.map(|v| v as f32)));
                     let key = (c.0.map(|v| (v as f32).to_bits()), c.1.map(f32::to_bits), c.2.map(f32::to_bits));
@@ -118,9 +121,10 @@ impl Save {
         Some(())
     }
     /// Adds a shape as faces at all these places
-    pub fn add_faces(&mut self, part: Part, q: &Faces, at: &[Place]) -> Option<()> {
+    pub fn add_faces(&mut self, part: Part, q: &Faces, at: &[Place], own: Option<usize>) -> Option<()> {
         let mut out = Faces::default();
         let mut looks = Vec::new();
+        let mine = |f: &faces::Face| own.is_none_or(|m| f.m as usize == m);
         for at in at {
             let first = out.p.len();
             let p: Vec<V3> = q.p.iter().map(|p| at.world(*p)).collect();
@@ -129,16 +133,19 @@ impl Save {
             let v: Vec<V3> = here.iter().zip(&cut).flat_map(|(f, t)| t.iter().flatten().map(|k| f[*k])).collect();
             let n = ways(&v, Some(&in_world(q, at)))?;
             let mut n = n.iter();
-            for (f, t) in here.iter().zip(&cut) {
+            for ((f, t), face) in here.iter().zip(&cut).zip(&q.f) {
                 let mut look = vec![[0.0, 1.0, 0.0]; f.len()];
                 for k in t.iter().flatten() {
                     look[*k] = *n.next().unwrap();
                 }
-                looks.push(look);
+                if mine(face) {
+                    looks.push(look);
+                }
             }
             out.p.extend(p);
-            out.f.extend(q.f.iter().map(|f| f.iter().map(|c| (c.0 + first, c.1)).collect()));
+            out.f.extend(q.f.iter().filter(|f| mine(f)).map(|f| f.iter().map(|c| (c.0 + first, c.1)).collect()));
         }
+        tidy(&mut out);
         if !out.f.is_empty() {
             self.faced.push((part, out, looks));
         }
@@ -334,8 +341,8 @@ mod tests {
         let mut s = Save::default();
         let red = json!({ "a": "#ff0000", "refl": 0.37, "glass": 0.5, "gloss": 0.8, "glow": 0.0, "bend": 1.5 });
         let at = [place([5.0, 3.0, -2.0], [2.0, 1.0, 3.0]), place([9.0, 3.0, -2.0], [0.5; 3])];
-        s.add(part("box \"1\"", red.clone()), &of("box"), &[], None, &at).unwrap();
-        s.add(part("ball", json!({ "a": "#00ff00", "gloss": 0.5, "glow": 1.0 })), &of("sphere"), &[], None, &at[..1]).unwrap();
+        s.add(part("box \"1\"", red.clone()), &of("box"), &[], None, &at, None).unwrap();
+        s.add(part("ball", json!({ "a": "#00ff00", "gloss": 0.5, "glow": 1.0 })), &of("sphere"), &[], None, &at[..1], None).unwrap();
         let b = s.glb("two", &[]);
         assert_eq!(b.len() % 4, 0);
         assert_eq!(u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize, b.len());
@@ -360,18 +367,18 @@ mod tests {
         let mut q = faces::faces(&of("box").iter().flat_map(|q| [q[0], q[1], q[2], 0.0, 0.0]).collect::<Vec<f64>>());
         q.e = (0..8).flat_map(|a| (a + 1..8).map(move |b| ([a, b], false))).collect();
         let p = faces::triangles(&q)[0].clone();
-        s.add(part("soft", red.clone()), p.as_chunks().0, &[], Some(&q), &at[..1]).unwrap();
+        s.add(part("soft", red.clone()), p.as_chunks().0, &[], Some(&q), &at[..1], None).unwrap();
         assert_eq!(s.solid[2].1.len(), 8);
         // numbers that are not finite are not a model
-        assert!(s.add(part("x", red), &[[f64::NAN; 3]; 3], &[], None, &at).is_none());
+        assert!(s.add(part("x", red), &[[f64::NAN; 3]; 3], &[], None, &at, None).is_none());
     }
     #[test]
     fn an_obj_file_keeps_its_faces() {
         let box_ = |kind: &str| faces::faces(&of(kind).iter().flat_map(|q| [q[0], q[1], q[2], 0.0, 0.0]).collect::<Vec<f64>>());
         let mut s = Save::default();
         let at = [place([5.0, 3.0, -2.0], [2.0, 1.0, 3.0])];
-        s.add_faces(part("a\nb", json!({ "a": "#ff8000" })), &box_("box"), &at).unwrap();
-        s.add_faces(part("lid", json!({ "a": "#0000ff" })), &box_("cyl"), &at).unwrap();
+        s.add_faces(part("a\nb", json!({ "a": "#ff8000" })), &box_("box"), &at, None).unwrap();
+        s.add_faces(part("lid", json!({ "a": "#0000ff" })), &box_("cyl"), &at, None).unwrap();
         let text = s.obj();
         let count = |k: &str| text.lines().filter(|l| l.starts_with(k)).count();
         assert_eq!((count("v "), count("f "), count("o ")), (8 + 128, 6 + 66, 2));
@@ -409,5 +416,26 @@ mod tests {
                 assert!(q[1].abs() > 0.9 * len(q) || wide < 0.5, "{kind}: {u:?}");
             }
         }
+    }
+    #[test]
+    fn surfaces_are_parts() {
+        let p = of("box");
+        let mut q = faces::faces(&p.iter().flat_map(|q| [q[0], q[1], q[2], 0.0, 0.0]).collect::<Vec<f64>>());
+        q.f[2].m = 1;
+        let v = faces::triangles(&q)[0].clone();
+        let at = [place([0.0; 3], [1.0; 3])];
+        let mut s = Save::default();
+        for (m, c) in [(0, "#ff0000"), (1, "#0000ff")] {
+            s.add(part("box", json!({ "a": c })), v.as_chunks().0, &[], Some(&q), &at, Some(m)).unwrap();
+            s.add_faces(part("box", json!({ "a": c })), &q, &at, Some(m)).unwrap();
+        }
+        assert_eq!(s.solid.iter().map(|p| p.2.len() / 3).collect::<Vec<_>>(), [10, 2]);
+        assert_eq!(s.faced.iter().map(|p| (p.1.p.len(), p.1.f.len(), p.2.len())).collect::<Vec<_>>(), [(8, 5, 5), (4, 1, 1)]);
+        // and the numbers are kept in the list
+        let again = Faces::read(&q.pack(false)).unwrap().0;
+        assert!(again.f == q.f);
+        let mut bad = q.pack(false);
+        *bad.last_mut().unwrap() = 256;
+        assert!(Faces::read(&bad).is_none() && Faces::read(&bad[..bad.len() - 1]).is_none());
     }
 }

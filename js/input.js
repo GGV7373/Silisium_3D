@@ -352,6 +352,14 @@ view.addEventListener("pointerdown", (e) => {
     if (v == "p") mode = e.button == 2 ? "look" : "slide";
     return;
   }
+  if (ed && edit.hand) {
+    const m = handStart(ed, e, v);
+    if (m) {
+      mode = m;
+      mv = m == "sculpt"; // so letting go makes an undo step
+      return;
+    }
+  }
   if (placing) return; // a click places, and a drag moves the view
   if (ed && (edit.boxing || e.ctrlKey || e.metaKey)) {
     mode = "box";
@@ -434,8 +442,21 @@ view.addEventListener("pointermove", (e) => {
     brushAt = v && brushHit(e, v);
     return overlay();
   }
+  if (sculpting() && (!pt.size || mode == "sculpt")) {
+    const ed = edited(),
+      v = pt.size ? pane : paneOf(e);
+    if (ed) {
+      const was = edit.tip;
+      if (v) handAt(ed, e, v);
+      else edit.tip = null;
+      // beside the shape a stroke waits where it was
+      if (pt.size && !edit.tip) edit.tip = was;
+    }
+    if (!pt.size) return overlay();
+  }
   if (!pt.has(e.pointerId)) return;
   pt.set(e.pointerId, e);
+  if (mode == "sculpt") return;
   if (mode == "brush") {
     brushAt = brushHit(e, pane) || brushAt;
     return;
@@ -469,6 +490,10 @@ view.addEventListener("pointermove", (e) => {
   sy = e.clientY;
   guide = [];
   const free = e.altKey;
+  if (mode == "knife") {
+    edit?.line?.splice(2, 2, ...pixelOf(e, pane));
+    return overlay();
+  }
   if (mode == "box") {
     edit?.rect?.splice(2, 2, ...pixelOf(e, pane));
     return overlay();
@@ -637,7 +662,7 @@ view.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!pt.delete(e.pointerId)) return;
   guide = [];
-  if (!busy && !mv && !e.button && !["zoom", "axis", "brush", "rig"].includes(mode) && e.type == "pointerup") {
+  if (!busy && !mv && !e.button && !["zoom", "axis", "brush", "rig", "knife", "sculpt"].includes(mode) && e.type == "pointerup") {
     if (placing) {
       placeAt(e, pane);
       endPlace(true);
@@ -645,6 +670,11 @@ const up = (e) => {
     else select(at(e, pane), e.ctrlKey || e.metaKey);
   }
   const m = mode;
+  if (m == "knife" && edited() && edit.line) {
+    if (mv && e.type == "pointerup") knifeCut(pane);
+    edit.line = null;
+    overlay();
+  }
   if (m == "box" && edited() && edit.rect) {
     if (mv && e.type == "pointerup") editRect(edited(), pane, e.ctrlKey || e.metaKey || multi);
     edit.rect = null;
@@ -658,7 +688,7 @@ const up = (e) => {
   } else mode = "zoom";
   if (mv) {
     commit();
-    if (["move", "size", "axis", "spin", "brush", "rig"].includes(m)) panel();
+    if (["move", "size", "axis", "spin", "brush", "rig", "sculpt"].includes(m)) panel();
     else $("secCamera")?.sync?.();
     touch();
   }
@@ -712,6 +742,7 @@ addEventListener("keydown", (e) => {
   if (k == "escape" && shoot) return holeB.click();
   if (k == "escape" && brush) return setBrush();
   const ed = edited();
+  if (k == "escape" && ed && edit.hand) return setHand();
   if (k == "escape" && ed) return setEdit(false);
   // elsewhere Tab goes to the next button, as on every page
   if (k == "tab" && plain && !e.shiftKey && FULL && inPicture && !busy && !studio && sel != null) {

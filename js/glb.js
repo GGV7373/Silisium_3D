@@ -195,6 +195,13 @@ function standing(n) {
     return smoothPeople(o.scat.of.filter((q) => q.type != "fx")).map((q) => ({ o: q, at: Array.from({ length: L.n }, (_, i) => placeOf(copyAt(L, i, q))) }));
   });
 }
+// The same once for each of its surfaces. Rust finds the faces by the number m. A bent model has no faces, so its parts
+// are shapes of their own
+const surfacesApart = (q) => {
+  const a = surfacesOn(q.o);
+  if (!a) return [q];
+  return made(q.o) ? surfacesOf(q.o).map((o) => ({ o: { ...o, n: o.n || TY.mesh }, at: q.at })) : a.map((m) => ({ ...q, m }));
+};
 // The shapes n as the bytes of a file, where `kind` is "glb" or "obj"
 async function modelFile(name, n, kind) {
   if (n.some((o) => o.limb) && !hasBody()) await loadBody();
@@ -204,10 +211,10 @@ async function modelFile(name, n, kind) {
     pics = new Map();
   if (!many) throw Error("There is nothing to save there.");
   if (many > WEB_TRI) throw Error("That is " + many.toLocaleString("en") + " triangles. The limit for a file is " + WEB_TRI.toLocaleString("en") + ", so use Simplify or fewer copies.");
-  for (const { o, at } of all) {
+  for (const { o, at, m } of all.flatMap(surfacesApart)) {
     const bent = made(o),
       D = bent || (o.type == "mesh" && MESH[o.mesh]),
-      M = o.mat,
+      M = matAt(o, m),
       own = M.tex == "own" && D?.uv && D.pic,
       src = own ? own.src : M.tex == "image" && M.src,
       look = { n: o.n || TY[o.type] || "Part", a: M.a, refl: M.refl, glass: M.glass, gloss: M.gloss, glow: M.glow, bend: M.bend || BEND, k: M.k };
@@ -223,7 +230,7 @@ async function modelFile(name, n, kind) {
         ? [F64.from(D ? D.P : baseTris(o)), own ? Float32Array.from(D.uv) : new Float32Array(0), (!bent && D?.faces) || new Uint32Array(0)]
         : [(!bent && D?.faces) || askRust("faces", [Uint32Array], [cornersOf(o, o)], false, ...o.s)[0]];
     for (const a of [...lists, at.flat(), JSON.stringify(look)]) putIn(R, a);
-    if (!R[kind == "glb" ? "save_part" : "save_faces"]()) throw Error("One of the shapes contains invalid numbers.");
+    if (!R[kind == "glb" ? "save_part" : "save_faces"](m != null, m || 0)) throw Error("One of the shapes contains invalid numbers.");
   }
   if (kind == "obj") return askIn(R, "save_obj", [Uint8Array], [], [])[0];
   const files = await Promise.all([...pics.keys()].map(plainPicture));
@@ -234,7 +241,7 @@ async function saveModel(name, n, kind) {
   say("Making " + name + "." + kind + " …");
   await new Promise((r) => setTimeout(r, 30));
   try {
-    const mats = n.flatMap(matsOf),
+    const mats = n.flatMap(allMats),
       lost = n.some((o) => o.paint) || mats.some((M) => M.logo || (M.bump || "none") != "none" || !["plain", "own", "image"].includes(M.tex)),
       b = await modelFile(name, n, kind);
     // the program asks where to put it, and then it can be cancelled

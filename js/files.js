@@ -253,6 +253,8 @@ function cleanShape(o, i) {
     ...cleanWorn(o.worn),
     ...(o.type == "mesh" ? cleanGlb(o.glb) : {}),
     mat: cleanMat(o.mat || {}),
+    // for faces that have a surface of their own
+    ...(o.type == "mesh" && Array.isArray(o.mats) && o.mats.length ? { mats: o.mats.slice(0, 255).map((m) => cleanMat(m || {})) } : {}),
   };
 }
 // where a model came from, so its pose can be changed

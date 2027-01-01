@@ -2,7 +2,8 @@
 // ---------- changing points, edges and faces ----------
 // While `edit` is on, the mouse selects parts of one shape and moves them. rust/src/edit.rs finds what is under the
 // pointer and moves the points. The shape is not changed before something moves, and then it becomes a model.
-// { id, scene, kind: a place in ELEMENTS, on: what is selected, pts: the points of that, q: the faces, key: what they were made
+// { id, scene, hand: what the mouse does instead of selecting, a key in HANDS, line: where the knife goes, tip: where the brush
+// is, kind: a place in ELEMENTS, on: what is selected, pts: the points of that, q: the faces, key: what they were made
 // from, look: what to draw, seen: what is not hidden, through, boxing: the next drag is a box, rect: that box,
 // marks: what was selected in the models so far, by their key, pushed: the last tool that was used }
 let edit = null;
@@ -21,7 +22,7 @@ function edited() {
     edit.key = key;
     edit.seen = null;
     const [e, n, i, open, marks] = askRust("face_look", [Int32Array, Int32Array, Int32Array, Int32Array, Int32Array], [edit.q]);
-    edit.look = { N: edit.q[0], e, n, i, open, marks }; // the first number in the faces is how many points there are
+    edit.look = { N: edit.q[0], e, n, i, open, marks, own: surfacesIn(edit.q) }; // the first number in the faces is how many points there are
     // another number of points or faces is another model. After Undo it has the selection it had then
     if (was && (was.N != edit.q[0] || was.n.length != n.length)) {
       const old = edit.marks.get(key);
@@ -37,6 +38,7 @@ function edited() {
 function setEdit(on = !edit) {
   if (busy) return;
   edit = null;
+  view.classList.remove("brush");
   if (on) {
     if (shown) leave();
     const o = cur();
@@ -84,6 +86,8 @@ function chosen(a) {
   sayEdit();
 }
 function setKind(k) {
+  edit.hand = null;
+  view.classList.remove("brush");
   const [a] = askRust("face_swap", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, k);
   edit.kind = k;
   chosen(a);
@@ -246,6 +250,7 @@ const PUSH = { far: 0.5, each: false },
   RIM = { wide: 0.25, each: false },
   MEET = { near: 0.1 },
   GRID = { times: 1 },
+  SLANT = { wide: 0.1, many: 1 },
   ROUND = { times: 1 },
   EXTRUDE = {
     kind: 2,
@@ -254,6 +259,10 @@ const PUSH = { far: 0.5, each: false },
   INSET = {
     kind: 2,
     make: (on) => RIM.wide && ((q, place) => [...askRust("face_inset", [Uint32Array], [q, withTwins(q, 2, on), place], RIM.wide, RIM.each), on]),
+  },
+  BEVEL = {
+    kind: 2,
+    make: (on) => SLANT.wide && ((q, place) => askRust("face_bevel", [Uint32Array, Int32Array], [q, withTwins(q, 1, on), place], SLANT.wide, SLANT.many, MAX_FACED)),
   },
   DELETE = { make: (on) => (q) => [...askRust("face_delete", [Uint32Array], [q, withTwins(q, edit.kind, on)], edit.kind), []] },
   FILL = { kind: 2, make: (on) => (q) => askRust("face_fill", [Uint32Array, Int32Array], [q, withTwins(q, 0, on)]) },
@@ -296,6 +305,7 @@ function again() {
         return q;
       }),
   );
+  tool.after?.(start.o);
   edited();
   edit.kind = tool.kind ?? edit.kind;
   choose(now);
@@ -326,6 +336,148 @@ function inset() {
   // they have no border if they are the whole of a closed shape
   if (INSET.make(on)(edit.q, placeOf(edited()))[0][1] == edit.q[1]) return say("All of the shape is selected, so there is nothing to make a rim beside. Select fewer faces.");
   useTool(INSET, on, "The faces are smaller now, with a rim around them. Change how wide it is under Shape, or press Extrude.");
+}
+// cuts the selected edges off
+function bevel() {
+  const on = asKind(1);
+  if (!on.length) return say("Select one or more edges first. Press Edges, and click one in the picture.");
+  SLANT.wide ||= 0.1;
+  if (!BEVEL.make(on)(edit.q, placeOf(edited()))[1].length) return say(edit.look.n.length * 2 > MAX_FACED ? TOO_MANY : "An edge needs a face on both sides. Fill the holes first, or select other edges.");
+  useTool(BEVEL, on, "The edges are cut off. Change how wide and how round under Shape.");
+}
+// ---------- surfaces of faces ----------
+// are there selected faces that can have a surface?
+const chosenFaces = () => !!edited() && edit.kind == 2 && edit.on.size > 0,
+  chosenSurfaces = () => [...new Set(Array.from(edit.on, (i) => edit.look.own[i]))];
+// gives the selected faces the material M, or what they have now, and no other faces get it too
+function ownSurface(M) {
+  const o = edited(),
+    on = Int32Array.from(edit.on),
+    used = new Set(edit.look.own),
+    // a number that no face has
+    m = Array.from({ length: 255 }, (_, i) => i + 1).find((i) => !used.has(i)),
+    was = matAt(o, chosenSurfaces()[0]);
+  if (!m) return say("This shape has 255 surfaces already, which is the limit.");
+  const mat = copy(M || was);
+  useTool(
+    {
+      kind: 2,
+      make: (on) => (q) => [...askRust("face_surface", [Uint32Array], [q, withTwins(q, 2, on)], m), on],
+      after: (o) => (o.mats = Array.from({ length: Math.max(m, o.mats?.length || 0) }, (_, i) => (i == m - 1 ? copy(mat) : o.mats?.[i] || copy(o.mat)))),
+    },
+    on,
+    M ? "The selected faces have that surface now." : "The selected faces have a surface of their own. Change it here, or press a ready-made one.",
+  );
+}
+const SAME_SURFACE = { kind: 2, make: (on) => (q) => [...askRust("face_surface", [Uint32Array], [q, withTwins(q, 2, on)], 0), on] };
+// What the Texture tab shows for the selected faces. False if it shows the whole shape
+function faceSurfaceUI(T, o) {
+  if (!chosenFaces()) return false;
+  const on = chosenSurfaces(),
+    many = edit.on.size > 1,
+    own = !on.includes(0);
+  T.append(h2(many ? "The selected faces" : "The selected face"));
+  const others = own && edit.look.own.some((m, i) => on.includes(m) && !edit.on.has(i));
+  if (!own || others) toolButton(T, "Give " + (many ? "them their" : "it its") + " own surface", "Then you can change it, and the rest stays as it is", () => ownSurface());
+  if (on.some(Boolean))
+    toolButton(T, "Same as the rest", "Use the surface of the whole shape again", () => useTool(SAME_SURFACE, Int32Array.from(edit.on), "They look like the rest of the shape again."));
+  T.append(
+    el("p", {
+      textContent: !own
+        ? "You can also press a ready-made surface, and only what you selected gets it. The settings below are for the whole shape."
+        : others
+          ? "Other faces have this surface too, and change along with it."
+          : "These settings are only for what you selected.",
+    }),
+  );
+  if (own) materialUI(T, on.map((m) => matAt(o, m)), !!MESH[o.mesh]?.pic);
+  return own;
+}
+// ---------- the knife and the brush ----------
+// What the mouse can do instead of selecting: the button, and what to say
+const HANDS = {
+    knife: ["Knife", "Drag a line across the faces you want to cut. It must go all the way across them. Press Esc to stop."],
+    raise: ["Raise", "Hold the mouse button down on the shape to pull it out. Press Esc to stop."],
+    lower: ["Lower", "Hold the mouse button down on the shape to push it in. Press Esc to stop."],
+    smooth: ["Even out", "Drag over the shape to make it softer. Press Esc to stop."],
+  },
+  CLAY = { size: 0.6, force: 0.5 }; // kept while the page is open
+const sculpting = () => !!edit?.hand && edit.hand != "knife";
+function setHand(k) {
+  edit.hand = k && edit.hand != k ? k : null;
+  edit.boxing = false;
+  edit.tip = null;
+  view.classList.toggle("brush", !!edit.hand);
+  panel();
+  overlay();
+  edit.hand ? say(HANDS[k][1]) : sayEdit();
+}
+// The mouse button went down at e in view v. Gives the mode for input.js, or nothing if the mouse should do what it does else
+function handStart(o, e, v) {
+  if (edit.hand == "knife") {
+    const p = pixelOf(e, v);
+    edit.line = [...p, ...p];
+    return "knife";
+  }
+  handAt(o, e, v);
+  if (!edit.tip) return;
+  commit();
+  let was = performance.now();
+  if (!sculptDab(0.03)) {
+    say("There are no points under the brush. Press Divide or Smooth first, or make the brush larger.");
+    return "knife"; // the drag does nothing
+  }
+  requestAnimationFrame(function go(t) {
+    if (mode != "sculpt" || !sculpting()) return;
+    // it goes on while the button is down, also when the mouse stands still
+    sculptDab(cl((t - was) / 1000, 0.005, 0.1));
+    was = t;
+    requestAnimationFrame(go);
+  });
+  return "sculpt";
+}
+// the brush is over pixel e of view v now
+function handAt(o, e, v) {
+  const at = pixelOf(e, v),
+    [p] = askRust("face_touch", [F64], [edit.q, ...sightOf(v, o)], ...at);
+  edit.tip = p.length ? { v, at, p } : null;
+}
+// Works for `sec` seconds where the brush is. Gives how many points it reached
+function sculptDab(sec) {
+  const o = edited();
+  if (!o || !edit.tip) return 0;
+  const { v, at } = edit.tip,
+    // the shape has changed since the last time
+    [p] = askRust("face_touch", [F64], [edit.q, ...sightOf(v, o)], ...at);
+  if (!p.length) return 0;
+  edit.tip.p = p;
+  const soft = edit.hand == "smooth",
+    force = soft ? Math.min(CLAY.force * sec * 20, 1) : (edit.hand == "lower" ? -1 : 1) * CLAY.force * sec * (0.3 + CLAY.size) * 1.5,
+    [q, [near]] = askRust("face_sculpt", [Uint32Array, Int32Array], [edit.q, placeOf(o)], ...p, CLAY.size, force, soft, mirrorAxis());
+  if (near) {
+    editWith({ o, was: copy(o) }, () => q);
+    edited();
+    touch();
+  }
+  return near;
+}
+// cuts along the line that was drawn
+function knifeCut(v) {
+  const o = edited(),
+    sight = sightOf(v, o),
+    line = edit.line,
+    tool = { kind: 1, make: () => (q) => askRust("face_knife", [Uint32Array, Int32Array], [q, ...sight], ...line, edit.through, mirrorAxis()) };
+  if (!tool.make()(edit.q)[1].length) return say("No face was cut. The line must go all the way across a face, from one edge to another.");
+  useTool(tool, Int32Array.from(edit.on), "Cut. Draw another line, or press Esc to stop.");
+}
+function handUI(F, row, button) {
+  F.append(h2("Knife"));
+  row(button(HANDS.knife[0], () => setHand("knife"), edit.hand == "knife"));
+  F.append(h2("Sculpt"));
+  row(...["raise", "lower", "smooth"].map((k) => button(HANDS[k][0], () => setHand(k), edit.hand == k)));
+  if (!sculpting()) return;
+  slider(F, "Brush size", 0.1, 4, 0.05, () => CLAY.size, (v) => (CLAY.size = cl(v, 0.02, 40)));
+  slider(F, "Brush strength", 0.05, 1, 0.05, () => CLAY.force, (v) => (CLAY.force = cl(v, 0.01, 2)));
 }
 // takes away what is selected, and the faces around it
 function deletePart() {
@@ -430,6 +582,15 @@ function insetUI(F) {
   }
   toolButton(F, was ? "Inset again" : "Inset", "Make the faces smaller, with a rim around them (I)", inset);
 }
+function bevelUI(F) {
+  const was = isPushed(BEVEL);
+  F.append(h2("Bevel"));
+  if (was) {
+    slider(F, "How wide", 0, 1, 0.01, () => SLANT.wide, (v) => setting(BEVEL, SLANT, "wide")(Math.max(v, 0)));
+    slider(F, "How round", 1, 8, 1, () => SLANT.many, (v) => setting(BEVEL, SLANT, "many")(Math.round(cl(v, 1, 16))));
+  }
+  toolButton(F, was ? "Bevel again" : "Bevel", "Cut the edges off, so they catch the light (V)", bevel);
+}
 function divideUI(F) {
   const times = (tool, q) => isPushed(tool) && slider(F, "How many times", 1, 4, 1, () => q.times, (v) => setting(tool, q, "times")(Math.round(cl(v, 1, 6))));
   F.append(h2("More faces"));
@@ -518,7 +679,8 @@ function drawEdit(x, v, o) {
       }
     }
   });
-  if (kind == 0)
+  // many of them would hide the shape
+  if (kind == 0 && !sculpting())
     both((ok) => {
       for (const bright of [0, 1, 2]) {
         const r = bright ? 4 : N > 2000 ? 1.5 : 3;
@@ -534,6 +696,28 @@ function drawEdit(x, v, o) {
     x.lineWidth = 1.5;
     x.setLineDash([6, 4]);
     x.strokeRect(a, b, c - a, d - b);
+  }
+  if (edit.hand == "knife" && edit.line && pane == v) {
+    const [a, b, c, d] = edit.line;
+    for (const [s, w] of [[dark, 4], ["#ff5c7a", 2]]) {
+      x.strokeStyle = s;
+      x.lineWidth = w;
+      x.beginPath();
+      x.moveTo(a, b);
+      x.lineTo(c, d);
+      x.stroke();
+    }
+  }
+  if (sculpting() && edit.tip?.v == v) {
+    const c = cc(),
+      r = CLAY.size * (v == "p" ? at.clientHeight / 2 / c.v / Math.max(dot3(sub3(Array.from(edit.tip.p), c.e), c.f), 0.1) : ppu(v));
+    for (const [s, w] of [[dark, 3.5], ["#ffe45c", 1.5]]) {
+      x.strokeStyle = s;
+      x.lineWidth = w;
+      x.beginPath();
+      x.arc(...edit.tip.at, r, 0, PI * 2);
+      x.stroke();
+    }
   }
   x.restore();
 }
@@ -580,7 +764,14 @@ function editUI(F, o) {
   if (edit.kind == 2 && edit.on.size) {
     extrudeUI(F);
     insetUI(F);
+    F.append(h2("Surface"));
+    toolButton(F, "Surface for these faces", "Give them another color or material than the rest", () => {
+      tab = "tex";
+      panel();
+    });
   }
+  if ((edit.kind && edit.on.size) || isPushed(BEVEL)) bevelUI(F);
+  handUI(F, row, button);
   divideUI(F);
   if (edit.kind == 1 && edit.on.size) {
     loopUI(F);
@@ -624,6 +815,8 @@ function editUI(F, o) {
 }
 function boxNext() {
   edit.boxing = !edit.boxing;
+  edit.hand = null;
+  view.classList.remove("brush");
   panel();
   say(edit.boxing ? "Drag a box in the picture around what you want to select." : "No box.");
 }
@@ -635,6 +828,8 @@ function editKeys(e, k) {
   else if (!ctrl && !e.altKey && k == "b") boxNext();
   else if (!ctrl && !e.altKey && k == "x") extrude();
   else if (!ctrl && !e.altKey && k == "c") loopCut();
+  else if (!ctrl && !e.altKey && k == "v") bevel();
+  else if (!ctrl && !e.altKey && k == "k") setHand("knife");
   else if (!ctrl && !e.altKey && k == "l") widen(0);
   else if (!ctrl && !e.altKey && k == "j") joinPoints();
   else if (k == "delete" || k == "backspace") deletePart();

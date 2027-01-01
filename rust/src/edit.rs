@@ -83,29 +83,40 @@ impl View {
         q.p.iter().flat_map(|p| self.see(*p).map_or([f64::NAN; 2], |s| s.0)).collect()
     }
     // the pixel, and how far away it is. None behind the eye
-    fn see(&self, p: V3) -> Option<([f64; 2], f64)> {
+    pub fn see(&self, p: V3) -> Option<([f64; 2], f64)> {
         let [x, y, w] = self.m.map(|r| dot([r[0], r[1], r[2]], p) + r[3]);
         // without a place for the eye, what is further that way is nearer
         (w > 0.05).then(|| ([x / w, y / w], if self.near { w } else { -dot(self.e, p) }))
+    }
+    /// How far away p is where that makes it smaller, and else 1
+    pub fn depth(&self, p: V3) -> f64 {
+        let r = self.m[2];
+        dot([r[0], r[1], r[2]], p) + r[3]
+    }
+    /// The same view of the model in a mirror
+    pub fn across(&self, axis: usize) -> View {
+        let mut m = self.m;
+        m.iter_mut().for_each(|r| r[axis] = -r[axis]);
+        View { m, e: across(self.e, axis), near: self.near }
     }
     fn to_eye(&self, p: V3) -> V3 {
         if self.near { sub(self.e, p) } else { self.e }
     }
 }
 /// The model as the ray tracer has it, to find out what hides what
-struct Solid {
+pub struct Solid {
     i: Vec<i16>,
     dim: V3,
     built: build::Built,
     frame: [V3; 2],
 }
 impl Solid {
-    fn new(q: &Faces) -> Option<Solid> {
+    pub fn new(q: &Faces) -> Option<Solid> {
         let (i, dim, ..) = build::pack(&faces::triangles(q)[0], &[])?;
         Some(Solid { built: build::build(&i, 1.0, dim), i, dim, frame: q.frame() })
     }
     /// Is there nothing between p and the eye?
-    fn open(&self, p: V3, view: &View) -> bool {
+    pub fn open(&self, p: V3, view: &View) -> bool {
         let Solid { i, dim, built: b, frame: [mid, half] } = self;
         let mesh = Mesh { bb: &b.bb, nd: &b.nd, id2: &b.id2, i, n: &b.n, k: 1.0, dim: *dim, uv: &[], rest: &[], pic: None, cut: false, nm: None };
         let fit = |v: V3| [0, 1, 2].map(|k| v[k] / half[k]);
@@ -147,18 +158,19 @@ fn middle(q: &Faces, kind: Kind, one: &[usize]) -> V3 {
     // the middle of a face that goes in can be outside it
     if kind == Kind::Face { of(&faces::divide(&p)[0]) } else { of(&(0..p.len()).collect::<Vec<_>>()) }
 }
+/// Which faces show their front
+pub fn fronts(q: &Faces, view: &View) -> Vec<bool> {
+    // that is where the eye is on that side
+    let front = |f: &faces::Face| {
+        let p = corners(q, f);
+        dot(faces::way(&p), view.to_eye(p[0])) > 0.0
+    };
+    q.f.iter().map(front).collect()
+}
 /// Which points, edges and faces can be seen, in that order
 pub fn seen(q: &Faces, view: &View) -> Vec<u8> {
     let sides = edges(q);
-    // a face shows its front where its eye is on that side
-    let front: Vec<bool> = q
-        .f
-        .iter()
-        .map(|f| {
-            let p = corners(q, f);
-            dot(faces::way(&p), view.to_eye(p[0])) > 0.0
-        })
-        .collect();
+    let front = fronts(q, view);
     let (mut p, mut e): (Vec<bool>, Vec<bool>);
     // shortcut: in large models, what is on the front of a hidden part shows too, since this is done for every picture
     if let Some(s) = (q.p.len() + sides.len() < 6000).then(|| Solid::new(q)).flatten() {
@@ -177,6 +189,10 @@ pub fn seen(q: &Faces, view: &View) -> Vec<u8> {
 /// The nearest one of a kind under the pointer `at`, at most `near` pixels away. With `through` it may be hidden. Only
 /// looks at those in `only`, if there are any
 pub fn pick(q: &Faces, view: &View, kind: Kind, only: &[i32], at: [f64; 2], near: f64, through: bool) -> Option<usize> {
+    pick_at(q, view, kind, only, at, near, through).map(|f| f.0)
+}
+/// The same, and the place on it that is under the pointer
+pub fn pick_at(q: &Faces, view: &View, kind: Kind, only: &[i32], at: [f64; 2], near: f64, through: bool) -> Option<(usize, V3)> {
     let count = match kind {
         Kind::Point => q.p.len(),
         Kind::Face => q.f.len(),
@@ -218,7 +234,9 @@ pub fn pick(q: &Faces, view: &View, kind: Kind, only: &[i32], at: [f64; 2], near
                     let w = [turn(b, c, at), turn(c, a, at), turn(a, b, at)].map(|v| v / size);
                     if size.abs() > 1e-9 && w.iter().all(|v| *v >= 0.0) {
                         let far = if view.near { 1.0 / (w[0] / x + w[1] / y + w[2] / z) } else { w[0] * x + w[1] * y + w[2] * z };
-                        found.push((0.0, far, i, p[t[0]]));
+                        // what is far away is smaller in the picture
+                        let on = if view.near { [w[0] / x * far, w[1] / y * far, w[2] / z * far] } else { w };
+                        found.push((0.0, far, i, (0..3).fold([0.0; 3], |s, m| along(s, p[t[m]], on[m]))));
                     }
                 }
             }
@@ -228,10 +246,10 @@ pub fn pick(q: &Faces, view: &View, kind: Kind, only: &[i32], at: [f64; 2], near
     // those in the same place, such as the front and the back of a box from the side: the one in front
     found.sort_by(|a, b| a.0.round().total_cmp(&b.0.round()).then(a.1.total_cmp(&b.1)));
     if through || kind == Kind::Face || found.is_empty() {
-        return found.first().map(|f| f.2);
+        return found.first().map(|f| (f.2, f.3));
     }
     let solid = Solid::new(q)?;
-    found.iter().find(|f| solid.open(f.3, view)).map(|f| f.2)
+    found.iter().find(|f| solid.open(f.3, view)).map(|f| (f.2, f.3))
 }
 /// Those of a kind that are all inside a box in the picture
 pub fn inside(q: &Faces, view: &View, kind: Kind, [a, b]: [[f64; 2]; 2], through: bool) -> Vec<i32> {
@@ -461,7 +479,7 @@ fn across(mut p: V3, axis: usize) -> V3 {
     p
 }
 /// For each point the one on the other side of the middle, which is itself in the middle
-fn twins(all: &[V3], axis: usize) -> Vec<Option<usize>> {
+pub fn twins(all: &[V3], axis: usize) -> Vec<Option<usize>> {
     let cell = |p: V3| p.map(|v| (v / SAME / 2.0).floor() as i64);
     let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
     for (i, p) in all.iter().enumerate() {
@@ -612,7 +630,7 @@ mod tests {
     // a flat sheet of 4 by 4 squares
     fn sheet() -> Faces {
         let p = (0..25).map(|i| [(i % 5) as f64, (i / 5) as f64, 0.0]).collect();
-        let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec()).collect();
+        let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec().into()).collect();
         Faces { p, f, ..Default::default() }
     }
     fn edge(q: &Faces, a: V3, b: V3) -> i32 {

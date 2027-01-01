@@ -5,6 +5,8 @@
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
 #[cfg(any(test, target_arch = "wasm32"))]
+mod bevel;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod build;
 mod camera;
 pub mod clothes;
@@ -25,6 +27,8 @@ pub mod figure;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod glb;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod knife;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod land;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod library;
@@ -43,6 +47,8 @@ mod save;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod scatter;
 mod scene;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod sculpt;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod shapes;
 mod sky;

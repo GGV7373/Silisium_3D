@@ -964,6 +964,108 @@
       check(counts() == "16,14" && !edit.look.open.length, "the holes are not filled: " + counts());
       choose($("ff"), "Mirror", "off");
       check(!edit.twins.size && !edit.twinFaces.size, "the mirror is still on");
+      {
+        // bevel: the edges around the top, and then round
+        start();
+        setKind(2);
+        const top6 = [...Array(6).keys()].find((i) => (chosen([i]), on().every((p) => p[1] > 1.9)));
+        chosen([top6]);
+        key("v");
+        check(counts() == "12,10" && edit.on.size == 4 && !edit.look.open.length && un.length == 1, "Bevel gives " + counts());
+        slide($("ff"), "How round", 3);
+        check(counts() == "20,18" && edit.on.size == 12 && !edit.look.open.length, "a round bevel gives " + counts());
+        slide($("ff"), "How wide", 50);
+        check(!edit.look.open.length && editBox()[1][1] < 2.01, "a wide bevel goes wrong");
+        commit();
+        while (un.length) $("undo").click();
+        check(S.o[0].type == "box", "undo does not bring the box back after Bevel");
+        // the knife: across the front only, not far enough, and through the shape
+        const cutAt = (x, y0, y1) => pull(where([x, y0, -1]), where([x, y1, -1]));
+        start();
+        S.cam.pitch = 0;
+        key("k");
+        check(edit.hand == "knife", "K does not take the knife");
+        cutAt(0.3, 2.4, 1);
+        check(S.o[0].type == "box" && !un.length, "half a cut changes the box");
+        cutAt(0.3, 2.4, -0.3);
+        check(counts() == "10,7" && edit.kind == 1 && edit.on.size == 1 && un.length == 1 && on().every((p) => Math.abs(p[0] - 0.3) < 0.02), "the knife gives " + counts());
+        cutAt(-0.3, 2.4, -0.3);
+        check(counts() == "12,8" && un.length == 2, "a second cut gives " + counts());
+        key("Escape");
+        check(edited() && !edit.hand, "Esc does not put the knife away first");
+        start();
+        S.cam.pitch = 0;
+        MIRROR.way = "x";
+        key("k");
+        cutAt(0.3, 2.4, -0.3);
+        check(counts() == "12,8" && edit.on.size == 2, "the knife in a mirror gives " + counts());
+        MIRROR.way = "off";
+        setHand();
+        // a surface for the top, which is saved, follows the tools and goes into the files
+        start();
+        chosen([]);
+        setKind(2);
+        chosen([top6]);
+        const red = { ...copy(S.o[0].mat), tex: "plain", a: "#ff0000" },
+          looks = () => comp(S).o.filter((o) => o.id == S.o[0].id).map((o) => o.mesh.n + ":" + o.m.a.map((v) => +v.toFixed(2)).join()),
+          plain = S.o[0].mat.a;
+        wear(red);
+        check(S.o[0].mat.a == plain && S.o[0].mats.length == 1 && S.o[0].mats[0].a == "#ff0000" && un.length == 1, "the face has no surface of its own");
+        check(looks().length == 2 && looks()[0].startsWith("10:") && looks()[1].startsWith("2:") && looks()[0].slice(3) != looks()[1].slice(2), "the surfaces are not drawn: " + looks().join(" "));
+        key("x");
+        check(looks()[1].startsWith("10:") && edit.look.own.filter(Boolean).length == 5, "the sides of an extruded face look different: " + looks().join(" "));
+        tab = "tex";
+        panel();
+        check([...$("ft").querySelectorAll("button")].some((b) => b.textContent == "Same as the rest"), "the Texture tab does not show the face");
+        slide($("ft"), "Reflection", 0.77);
+        check(S.o[0].mats[0].refl == 0.77 && S.o[0].mat.refl != 0.77, "the Texture tab changes the whole shape");
+        commit();
+        {
+          const text = JSON.parse(sceneText()),
+            old = MESH[S.o[0].mesh];
+          meshes(text.mesh, text.S, text.paint);
+          const q = cleanShape(text.S.o[0]);
+          check(q.mats[0].refl == 0.77 && MESH[q.mesh] != old && MESH[q.mesh].faces.join() == old.faces.join(), "a surface is not saved");
+          const obj = new TextDecoder().decode(await modelFile("x", [S.o[0]], "obj")),
+            glb = new TextDecoder("latin1").decode(await modelFile("x", [S.o[0]], "glb"));
+          check(obj.match(/^o /gm).length == 2 && /^v \S+ \S+ \S+ 1 0 0$/m.test(obj) && (glb.match(/baseColorFactor/g) || []).length == 2, "the files have only one surface");
+          S.o[0].twist = 40;
+          check(looks().length == 2, "a twisted shape loses its surfaces: " + looks().join(" "));
+          S.o[0].twist = 0;
+        }
+        press("Same as the rest", $("ft"));
+        check(looks().length == 2 && edit.look.own.filter(Boolean).length == 4, "one face does not go back");
+        pickAll();
+        press("Same as the rest", $("ft"));
+        check(looks().length == 1 && !S.o[0].mats, "the surfaces are still there");
+        tab = "form";
+        panel();
+        // sculpting: a hill on a box with many faces, and one step back
+        start();
+        press("Raise", $("ff"));
+        click(where([0.3, 1.3, -1]));
+        check(!un.length && /no points/i.test($("stat").textContent), "a brush without points says nothing");
+        setHand();
+        setKind(2);
+        pickAll();
+        press("Divide", $("ff"));
+        slide($("ff"), "How many times", 4);
+        commit();
+        const flat6 = un.length,
+          nose = () => bnd(S.o[0])[0][2];
+        press("Raise", $("ff"));
+        CLAY.size = 0.5;
+        click(where([0.1, 1.2, -1]));
+        const high = nose();
+        check(high < -1.01 && un.length == flat6 + 1, "the brush does not raise anything: " + high);
+        press("Even out", $("ff"));
+        click(where([0.1, 1.2, high]));
+        check(nose() > high, "the brush does not make it softer");
+        press("Lower", $("ff"));
+        check(edit.hand == "lower" && Object.keys(MESH).length < 400, "too many models are kept");
+        setHand();
+        while (un.length) $("undo").click();
+      }
       // a tunnel: a smaller face in the front and the back, and a bridge between them
       start();
       setKind(2);

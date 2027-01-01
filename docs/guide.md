@@ -183,6 +183,23 @@ sharp edge and goes evenly over a soft one, and the shape itself stays the same.
 the faces meet at a clear angle. **Smooth** does not round edges that you have made sharp, so a box with a sharp top gets a flat lid. Your
 choices go away if you bend, cut or simplify the model.
 
+**Bevel.** Real things have no perfectly sharp edges, and a small cut along them catches the light. Select one or more edges and press
+**Bevel**, or V. With faces selected it takes all the edges of them. **How wide** sets the cut, and **How round** gives it more
+faces, so the edge becomes round. It stops before the cuts meet. Edges around a hole stay as they are.
+
+**Knife.** Press **Knife**, or K, and drag a line in the picture. Every face you can see that the line goes all the way across is cut in two,
+and the new edges are selected. A line that passes close to a corner goes through it. Turn on **Select through the shape** to
+cut what is behind too. The knife stays on until you press Esc, and the right mouse button turns the view.
+
+**A surface for each face.** Press **Faces**, select some, and press a ready-made surface under **Texture**. Only those faces get it. Or press
+**Give them their own surface** there and set the color, reflection and the rest yourself. **Same as the rest** takes it away again. New
+faces look like the ones they come from. Outside **Edit**, the surface settings change all of the shape except
+those faces. Their surfaces go away if you cut, melt or simplify the model, but not if you bend it.
+
+**Sculpt.** Press **Raise**, **Lower** or **Even out** under **Sculpt**, and hold the mouse button down on the shape. **Brush size** and
+**Brush strength** work as on the terrain. The brush moves points that are there already, so press **Divide** or **Smooth** a few
+times first. It works with **Mirror** too, for faces and animals. Press Esc to stop.
+
 **Turn around** makes the selected faces look the other way, for models where some of them are inside out.
 
 When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
@@ -642,6 +659,8 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | B                       | While you edit: drag a box around what to select        |
 | C                       | While you edit: cut all the way around, across the selected edge |
 | I                       | While you edit: a rim inside the selected faces         |
+| K                       | While you edit: the knife, to draw a cut                |
+| V                       | While you edit: cut the selected edges off (bevel)      |
 | X                       | While you edit: extrude the selected faces              |
 | H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |

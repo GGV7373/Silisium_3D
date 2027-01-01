@@ -1022,6 +1022,7 @@ function logoUI(T, a) {
   );
 }
 // the materials of shape o, which are those of what is copied for a scatter
+// those of its own faces are not among them, so they stay when the rest of the shape changes
 const matsOf = (o) => (isScat(o) ? o.scat.of.filter((q) => q.type != "fx").map((q) => q.mat) : [o.mat]);
 // one shape
 function shapeUI(F, o, N) {
@@ -1210,7 +1211,7 @@ function panel() {
   if (o) {
     if (N.length == 1) shapeUI(F, o, N);
     if (!solid) T.append(el("p", { textContent: "Effects have their own colors in the Shape tab." }));
-    else materialUI(T, [...matsOf(solid), ...N.flatMap(matsOf)], N.some((q) => q.mesh && MESH[q.mesh].pic));
+    else if (!faceSurfaceUI(T, o)) materialUI(T, [...matsOf(solid), ...N.flatMap(matsOf)], N.some((q) => q.mesh && MESH[q.mesh].pic));
     if ((solid || N.length > 1) && !N.some(isScat)) {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
@@ -1332,6 +1333,8 @@ function select(i, add) {
   overlay();
   if (!shown && !busy) say0();
 }
+// all of them
+const allMats = (o) => (isScat(o) ? o.scat.of : [o]).filter((q) => q.type != "fx").flatMap((q) => [q.mat, ...(q.mats || [])]);
 const ball = (mat) => [O("sphere", [0, 1, 0], [1, 1, 1], mat)];
 // small ray-traced picture for the material, world and scene buttons
 function thumb(W, H, w, o, c) {
@@ -1344,6 +1347,7 @@ function wear(M) {
   if (!cur()) return say("Select a shape first.");
   if (selO().every((q) => q.type == "fx"))
     return say("Effects have their own colors in the Shape tab.");
+  if (chosenFaces()) return ownSurface(M);
   // a logo stays when the cloth under it changes
   for (const q of selO())
     for (const t of isScat(q) ? q.scat.of : [q]) t.mat = { ...(t.mat.logo && { logo: t.mat.logo }), ...copy(M) };
@@ -1394,7 +1398,7 @@ $("matsave").onclick = () => {
   const a = myMats(),
     old = a.findIndex((q) => q.n == n);
   if (old >= 0 && !confirm("Replace " + n + " in My materials?")) return;
-  a.splice(old < 0 ? a.length : old, 1, { n, m: copy(o.mat) });
+  a.splice(old < 0 ? a.length : old, 1, { n, m: copy(chosenFaces() ? matAt(o, chosenSurfaces()[0]) : o.mat) });
   if (!storeMats(a)) return;
   $("matn").value = "";
   say(n + " is saved. Find it under My materials in every scene.");

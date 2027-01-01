@@ -20,6 +20,7 @@ function wearTris(o, v, uv, src) {
   o.p = o.p.map((p, i) => p + R[i * 3] * c[0] + R[i * 3 + 1] * c[1] + R[i * 3 + 2] * c[2]);
   o.s = MESH[id].dim.map((d) => d * m);
   o.mesh = id;
+  delete o.mats; // other triangles do not know whose face they are
   fitPaint(o, was, c);
 }
 // The corners of shape o as 5 numbers each, seen from the place and turn of shape `eye`: x, y, z and the place in its picture
@@ -98,7 +99,10 @@ function wearFaces(o, q) {
   for (const s of MADE_BY) delete o[s];
   if (o.type != "mesh") o.n = TY[o.type];
   o.type = "mesh";
+  const { mats } = o;
   wearTris(o, v, src && uv, src);
+  // 4 is for faces with surfaces of their own, see Faces::pack()
+  if (mats && faces[2] & 4) o.mats = mats;
   MESH[o.mesh].faces = faces;
   lightFaces(MESH[o.mesh]);
   if (!at) return;
