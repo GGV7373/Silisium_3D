@@ -388,6 +388,11 @@ function addFlare(im, c, power, onlySun) {
     const at = proj(c, L.p),
       top = Math.max(...L.c);
     if (!at || top <= 0) continue;
+    // a spotlight that shines another way
+    if (L.tan) {
+      const [x, y, z] = [0, 1, 2].map((k) => L.p.reduce((s, v, i) => s + (v - c.e[i]) * L.r[i * 3 + k], 0));
+      if (y <= 0 || Math.hypot(x, z) > y * L.tan) continue;
+    }
     // several rays, so it fades when the light goes behind something in a video
     let see = 0;
     for (let i = 0; i < 9; i++) {

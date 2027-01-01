@@ -36,6 +36,9 @@ struct Shining {
     tex: Tex,
     a: V3,
     b: V3,
+    /// for a spotlight, how many degrees wide it is and how soft the edge is
+    wide: f64,
+    soft: f64,
 }
 pub struct Ready {
     /// The sets have no places yet, since whoever asks has those
@@ -217,6 +220,8 @@ fn shining(r: &mut Read, list: usize) -> Vec<Shining> {
             tex: Tex::read(r),
             a: color(r).unwrap_or_default(),
             b: color(r).unwrap_or_default(),
+            wide: number(r),
+            soft: number(r),
         })
         .collect()
 }
@@ -231,7 +236,7 @@ fn lamp(q: &Shining, one: &[Tex]) -> Lamp {
         q.a
     });
     let reach = if q.reach == 0.0 { REACH } else { q.reach };
-    Lamp { p: q.p, c: c.map(|v| v * q.light * 4.0), k: (REACH / reach).powi(2) }
+    Lamp { p: q.p, c: c.map(|v| v * q.light * 4.0), k: (REACH / reach).powi(2), r: q.r, tan: (q.wide * PI / 360.0).tan(), soft: q.soft }
 }
 /// The colors of a sky: from low to high with their heights, the light from it and from the sun, and the clouds and
 /// mountains
@@ -397,6 +402,8 @@ pub fn dust(j: &Value) -> (String, Vec<f64>) {
     for l in list(j, "lamps") {
         v.extend([three(&l["p"]), three(&l["c"])].as_flattened());
         v.push(num(l, "k"));
+        v.extend((0..9).map(|i| l["r"][i].as_f64().unwrap_or(0.0)));
+        v.extend([num(l, "tan"), num(l, "soft")]);
     }
     (name, v)
 }
@@ -433,7 +440,7 @@ mod tests {
     fn light(fx: bool, unseen: bool, size: V3, light: f64) -> Vec<f64> {
         let mut v = vec![fx as u8 as f64, 1.0, 0.0, 0.0];
         v.extend(size);
-        v.extend([0.0, 0.0, 0.0, light, NO, unseen as u8 as f64, NO, Tex::Marble as u8 as f64, 0xff0000 as f64, 0x00ff80 as f64]);
+        v.extend([0.0, 0.0, 0.0, light, NO, unseen as u8 as f64, NO, Tex::Marble as u8 as f64, 0xff0000 as f64, 0x00ff80 as f64, NO, NO]);
         v
     }
     #[test]
@@ -455,6 +462,20 @@ mod tests {
             let m = &q.scene.solids.o[0].m;
             assert_eq!([m.refl, m.k, m.bend, m.rock, m.snow], [0.0, 1.0, 1.35, 0.5, 0.8]);
         }
+    }
+    #[test]
+    fn a_spotlight_shines_one_way() {
+        let mut lamp = Lamp { p: [0.0; 3], c: [1.0; 3], k: 1.0, r: rot_of(0.0, 0.0, 0.0), tan: 0.0, soft: 0.0 };
+        assert_eq!(lamp.aimed([0.0, -1.0, 0.0]), 1.0, "a usual lamp does not shine up");
+        // 90 degrees wide. The direction goes to the lamp
+        lamp.tan = 1.0;
+        let to = |lamp: &Lamp, a: f64| lamp.aimed([(a * PI / 180.0).sin(), (a * PI / 180.0).cos(), 0.0]);
+        assert_eq!([0.0, 43.0, 46.0, 90.0, 180.0].map(|a| to(&lamp, a)), [1.0, 1.0, 0.0, 0.0, 0.0]);
+        lamp.soft = 0.5;
+        assert!(to(&lamp, 20.0) == 1.0 && to(&lamp, 46.0) == 0.0 && (0.3..0.7).contains(&to(&lamp, 37.0)));
+        // turned on its side, the light goes along x
+        lamp.r = rot_of(0.0, 0.0, 90.0);
+        assert_eq!((lamp.aimed([-1.0, 0.0, 0.0]), lamp.aimed([0.0, 1.0, 0.0])), (1.0, 0.0));
     }
     #[test]
     fn copies_shine_and_stand_where_they_should() {

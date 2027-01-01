@@ -85,6 +85,11 @@ const cleanMat = (M) => ({
   ...(FINER_PX.includes(M.px) ? { px: M.px } : {}),
   ...cleanLogo(M.logo),
 });
+// a lamp that shines down in its own rotation, `wide` degrees. It can be just the number in a file that is written by hand
+const cleanSpot = (q) => {
+  const wide = typeof q == "object" ? q?.wide : q;
+  return wide > 0 ? { spot: { wide: num(wide, 2, 170, 50), soft: num(q.soft, 0, 1, 0.3) } } : {};
+};
 const MAX_CAMS = 100, // saved cameras in a scene
   MAX_KEYS = 1000, // of one shape in an animation
   MAX_LONG = 3600, // seconds in an animation
@@ -255,6 +260,7 @@ function cleanShape(o, i) {
     light: num(o.light, 0, 16, 0),
     ...(hx6(o.lc) ? { lc: o.lc } : {}),
     ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
+    ...cleanSpot(o.spot),
     ...cleanAt(o.at),
     ...cleanPaint(o.paint),
     ...cleanHue(o.hue),

@@ -160,7 +160,7 @@ function tellLight(v, o) {
     fx = o.type == "fx",
     m = fx ? o.fx : o.mat;
   v.push(fx ? 1 : 0, p[0], p[1], p[2], s[0], s[1], s[2], o.ry, o.rx, o.rz, o.light, o.reach, o.unseen ? 1 : 0);
-  v.push(colorNo(o.lc), placeIn("tex", m.tex), colorNo(m.a), colorNo(m.b));
+  v.push(colorNo(o.lc), placeIn("tex", m.tex), colorNo(m.a), colorNo(m.b), o.spot?.wide, o.spot?.soft);
 }
 // is there something to draw? The model of a shape can be gone
 const drawn = (o) => o.type != "mesh" || !!MESH[o.mesh],

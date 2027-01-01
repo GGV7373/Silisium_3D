@@ -68,6 +68,8 @@
     cases.mirror = [{ refl: true, frefl: 0 }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Chrome")]];
     cases["blurry mirror with no floor"] = [{ refl: true, floor: "none" }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Brushed steel")]];
     cases.glow = [{ sky: "night" }, three(mat({ glow: 0.8 }))];
+    const spot = { ...O("sphere", [0.5, 4, -2], [0.1, 0.1, 0.1], "Neon"), light: 4, lc: "#ffe0a0", reach: 40, spot: { wide: 40, soft: 0.4 }, rx: 30, rz: 8 };
+    cases["spotlight"] = [{ sky: "night" }, [...three(mat()), spot]];
     cases["oil"] = [{}, three(mat({ oil: 1, a: "#101014" }))];
     cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
     cases.haze = [{ haze: 3 }, three(mat())];
@@ -1549,6 +1551,31 @@
         check(Math.abs(flight(S.film, 10)[10].dist - 12.5) < 0.1, "the camera does not drop: " + flight(S.film, 10)[10].dist);
         check(S.o.every((o) => shapesAt([o], 2)[0].p.every((v, i) => Math.abs(v - shapesAt([o], 3.5)[0].p[i]) < 0.02)), "something is not there in time");
         check((await open([{ type: "box", move: [{ sec: 1, how: "fly" }] }])).some((w) => w.includes("fly")), "a wrong how is not told");
+      }
+      // a spotlight that points at something, and dust that flies there
+      {
+        check(
+          !(await open([
+            { type: "cyl", p: [3, 4, 0], light: 2, spot: 30, to: [0, 1, 0] },
+            { group: "Stand", p: [5, 0, 0], ry: 90, of: [{ type: "cyl", p: [0, 3, 0], light: 2, spot: { wide: 500, soft: 0 }, to: [0, 0, 3] }] },
+            { type: "sphere", light: 2 },
+          ])).length,
+          "a spotlight is not understood",
+        );
+        const [a, b, c] = S.o,
+          down = (o) => { const R = rotOf(o); return [-R[1], -R[4], -R[7]]; };
+        check(a.spot.wide == 30 && a.spot.soft == 0.3 && b.spot.wide == 170 && b.spot.soft == 0 && !c.spot, "the spotlight has other settings");
+        check(about(down(a), [-Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01), "the spotlight points at " + down(a));
+        check(about(down(b), [Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01), "a spotlight in a group points at " + down(b));
+        check((await open([{ type: "box", light: 1, spot: 30, to: "x" }])).length == 1, "a wrong place to point at is not told");
+        const made = (light) => comp({ ...S, o: [{ ...a, light, reach: 100 }], w: W0({ floor: "plain", fa: "#202020", refl: false }) }, true),
+          [on, off] = [made(2), made(0)],
+          // how much the lamp adds on the floor at x, seen from above
+          floor = (x) => {
+            const [p, q] = [on, off].map((K) => drawHere({ K, W: 1, H: 1, cs: [cam({ yaw: 0, pitch: 80, dist: 2, t: [x, 0, 0], fov: 0.01 }, 1)], MD: 1, aa: 1 }, 0, 1).data[1]);
+            return p - q;
+          };
+        check(floor(-1) > 20 && floor(3) == 0 && floor(8) == 0, `the lamp adds ${[floor(-1), floor(3), floor(8)]} in and beside its light`);
       }
       // lamps that blink, alone and as a group
       {

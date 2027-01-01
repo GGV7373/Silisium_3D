@@ -11,6 +11,7 @@
 //   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
 //   "how": "bounce"                    in such a step, how it gets there, see HOWS in film.js
+//   "spot": 40, "to": [0, 1, 0]        a spotlight so many degrees wide, and the place it shines at
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
 //   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
@@ -399,6 +400,13 @@ async function easy(S) {
         o.mat = material(using(o.mat, mats, "material"));
       }
       colors(o, ["lc"]);
+      // points at a place, with the side that suits it
+      if (o.to != null) {
+        const d = v3(o.to, -200, 200, 0).map((v, i) => v - v3(o.p, -200, 200, 0)[i]);
+        if (Array.isArray(o.to) && Math.hypot(...d) > 1e-6) Object.assign(o, aimAngles(d, FX[o.fx?.k]?.aim || "bottom"));
+        else wrong.push('"to" needs a place such as [0, 1, 0], and not the one where the shape is.');
+        delete o.to;
+      }
       for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
       let way;
       if (own) {

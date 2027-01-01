@@ -149,7 +149,7 @@ function pickShape(F, l, n, f, floor) {
 let aimSide = null; // the last chosen side, or null for one that suits the shape
 function aimUI(F, n) {
   const side = () =>
-      aimSide || FX[n[0].fx?.k]?.aim || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top");
+      aimSide || FX[n[0].fx?.k]?.aim || (n[0].spot && "bottom") || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top");
   pick(F, "Point with", SIDES, side, (v) => (aimSide = v), true);
   pickShape(F, "Aim at", n, (B, name) => {
     const s = side();
@@ -893,6 +893,23 @@ function lightUI(h, N) {
       for (const o of N) o.lc = v;
     });
 }
+// a lamp that shines only one way. The website shows it only for one that does already
+function spotUI(h, N) {
+  const on = N.filter((o) => o.spot);
+  if (!on.length && !IN_APP) return;
+  check(h, "Spotlight", () => on.length > 0, (v) => {
+    for (const o of N)
+      if (v) Object.assign(o, cleanSpot(50));
+      else delete o.spot;
+    panel();
+    if (v && !N.some((o) => o.light > 0)) say("Raise Light too, or there is nothing to see.");
+  });
+  if (!on.length) return;
+  const q = on.map((o) => o.spot);
+  prop(h, "Width, in degrees", q, "wide", [5, 150, 1], [2, 170]);
+  prop(h, "Soft edge", q, "soft", [0, 1, 0.05], [0, 1]);
+  h.append(el("p", { textContent: "It shines from its underside. Turn it, or press Aim at in the Shape tab." }));
+}
 // lamps that go on and off in a video. The website shows it only for one that does already
 function blinkUI(h, N) {
   const on = N.filter((o) => o.blink);
@@ -1081,6 +1098,7 @@ function shapeUI(F, o, N) {
   if (o.type == "fx") {
     effectUI(F, o.fx);
     lightUI(F, N);
+    spotUI(F, N);
     blinkUI(F, N);
     keepUI(F, N);
   }
@@ -1259,6 +1277,7 @@ function panel() {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
       lightUI(L, N);
+      spotUI(L, N);
       blinkUI(L, N);
       if (solid)
         check(L, "Invisible in the render", () => !!solid.unseen, (v) => {

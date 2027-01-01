@@ -1,6 +1,9 @@
 //! The particles of effects. js/effects.js has their names, icons, colors and sizes.
 //! ADD AN EFFECT: write a function here, add it to make(), and add an entry to FX in js/effects.js.
-use crate::{PI, V3, cl, mix, scale};
+use crate::{
+    PI, V3, cl, mix, scale,
+    scene::{Lamp, Read},
+};
 use std::cell::Cell;
 
 /// Numbers per particle: x, y, z, radius, red, green, blue, strength, kind
@@ -13,11 +16,6 @@ const HARD: f64 = 2.0;
 const BUBBLE: f64 = 3.0;
 const WHITE: V3 = [1.0; 3];
 
-struct Lamp {
-    p: V3,
-    c: V3,
-    k: f64,
-}
 /// Where the effect is, how it is lit, and the particles so far
 struct Add {
     p: V3,
@@ -41,6 +39,8 @@ impl Add {
                 // fades like in trace(); half, since a cloud catches light from all sides
                 let q: f64 = (0..3).map(|k| (lamp.p[k] - p[k]).powi(2)).sum();
                 let f = (1.0 / (1.0 + q * lamp.k) - 0.0025).max(0.0) * 0.5;
+                let away = if q == 0.0 { 1.0 } else { q.sqrt() };
+                let f = f * lamp.aimed([0, 1, 2].map(|k| (lamp.p[k] - p[k]) / away));
                 for k in 0..3 {
                     l[k] += lamp.c[k] * f;
                 }
@@ -1287,7 +1287,7 @@ pub fn particles(name: &str, v: &[f64]) -> Vec<Particle> {
         s,
         r: v[6..15].try_into().unwrap(),
         light: three(15),
-        lamps: v[31..].chunks_exact(7).map(|l| Lamp { p: [l[0], l[1], l[2]], c: [l[3], l[4], l[5]], k: l[6] }).collect(),
+        lamps: v[31..].chunks_exact(Lamp::N).map(|l| Lamp::read(&mut Read::new(l))).collect(),
         size: (s[0] * s[1] * s[2]).cbrt() * v[24],
         strength: v[25],
         out: Vec::new(),

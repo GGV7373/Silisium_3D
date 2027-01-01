@@ -108,10 +108,37 @@ pub struct Set {
     pub tree: Tree,
     pub kit: Solids,
 }
+#[derive(Clone)]
 pub struct Lamp {
     pub p: V3,
     pub c: V3,
     pub k: f64,
+    /// A spotlight shines down in its own rotation. `tan` is how wide the circle of light is one unit away, from its
+    /// middle, or 0 for a lamp that shines in every direction. `soft` is how much of it is a soft edge
+    pub r: [f64; 9],
+    pub tan: f64,
+    pub soft: f64,
+}
+impl Lamp {
+    /// How many numbers read() takes
+    pub const N: usize = 18;
+    pub fn read(r: &mut Read) -> Lamp {
+        Lamp { p: r.all(), c: r.all(), k: r.n(), r: r.all(), tan: r.n(), soft: r.n() }
+    }
+    /// How much of its light goes to a place, 0 to 1. `to` is the direction from there to the lamp. aimed() in webgl.js is
+    /// the same
+    pub fn aimed(&self, to: V3) -> f64 {
+        if self.tan == 0.0 {
+            return 1.0;
+        }
+        let [x, y, z] = crate::unturn(&self.r, to);
+        if y < 1e-6 {
+            return 0.0;
+        }
+        let far = (x * x + z * z).sqrt() / y / self.tan;
+        let t = crate::cl((1.0 - far) / self.soft.max(0.02), 0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
 }
 /// `K` in the JavaScript code. The names are the same
 pub struct Scene {
@@ -258,7 +285,7 @@ impl Scene {
                 tree: r.tree(),
                 kit: r.solids(),
             }),
-            lamps: r.list(|r| Lamp { p: r.all(), c: r.all(), k: r.n() }),
+            lamps: r.list(Lamp::read),
             lut: r.list(|r| r.all()),
             mt: r.list(|r| r.n()),
             p: r.all(),
@@ -377,6 +404,8 @@ impl Scene {
         for l in &self.lamps {
             w.all([l.p, l.c].as_flattened());
             w.n(l.k);
+            w.all(&l.r);
+            w.all(&[l.tan, l.soft]);
         }
         w.whole(self.lut.len());
         w.all(self.lut.as_flattened());

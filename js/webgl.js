@@ -65,6 +65,8 @@ uniform float fr, ft, ro, far, dp;
 uniform int fl, lnum;
 uniform vec3 lpos[${LAMPS}], lcol[${LAMPS}];
 uniform float lk[${LAMPS}];
+uniform mat3 lrot[${LAMPS}];
+uniform vec2 lcone[${LAMPS}];
 out vec4 O;
 float gg(int a, int b) {
   return texelFetch(uG, ivec2(a & 255, b & 255), 0).r;
@@ -102,6 +104,13 @@ float ck(vec2 q, vec2 w) {
   vec2 i = 2. * (abs(fract((q - .5 * w) * .5) - .5) - abs(fract((q + .5 * w) * .5) - .5)) / w;
   return .5 - .5 * i.x * i.y;
 }
+// how much of the light of spotlight i goes to a place, in direction v from there. See aimed() in scene.rs
+float aimed(int i, vec3 v) {
+  if (lcone[i].x == 0.)
+    return 1.;
+  vec3 l = lrot[i] * v;
+  return l.y < 1e-6 ? 0. : smoothstep(0., 1., (1. - length(l.xz) / l.y / lcone[i].x) / max(lcone[i].y, .02));
+}
 // light from lamps at p, without shadows; h gets the highlights. See trace() in trace.rs
 vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
   vec3 s = vec3(0);
@@ -113,6 +122,7 @@ vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
     float l = dot(n, v);
     if (l <= 0.)
       continue;
+    a *= aimed(i, v);
     s += lcol[i] * l * a;
     h += lcol[i] * a * gs * pow(max(dot(n, normalize(v - d)), 0.), pw);
   }
@@ -961,6 +971,11 @@ void main() {
         v("lcol[0]", lcol);
         u["lk[0]"] && g.uniform1fv(u["lk[0]"], K.lamps.length ? K.lamps.map((l) => l.k) : [1]);
         g.uniform1i(u.lnum, K.lamps.length);
+        if (u["lcone[0]"] && K.lamps.length) {
+          // the rows become columns, which turns the other way
+          g.uniformMatrix3fv(u["lrot[0]"], false, K.lamps.flatMap((l) => l.r));
+          g.uniform2fv(u["lcone[0]"], K.lamps.flatMap((l) => [l.tan, l.soft]));
+        }
         g.uniform2f(u.hv, cm.h, cm.v);
         g.uniform1f(u.fr, K.fr);
         g.uniform1f(u.ft, K.ft);

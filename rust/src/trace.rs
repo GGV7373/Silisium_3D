@@ -688,6 +688,7 @@ impl<'a> Tracer<'a> {
             let a = a.map(|v| v / away);
             let nl = dot(n, a);
             let f = 1.0 / (1.0 + q * lamp.k) - 0.0025; // 0 where the reach ends
+            let f = f * lamp.aimed(a);
             if nl <= 0.0 || f <= 0.0 {
                 continue;
             }

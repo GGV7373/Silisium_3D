@@ -178,6 +178,10 @@ Draw your own texture as SVG, in `svg`. It is made into a picture of 256 × 256 
 Any shape can be a lamp: give it `"light"` from 0 to 16, where 1.5 is a normal lamp, and a `mat` with `glow` 1. `lc` is the color of the
 light and `reach` how far it shines, 1 to 200. Use 8 lamps at most. The sky gives light too, also at night.
 
+A lamp with `spot` shines only one way, in a circle of light so many degrees wide, 2 to 170: `{ "type": "cyl", "p": [2, 4, -2], "s": [0.15, 0.2, 0.15], "light": 4, "reach": 40, "lc": "#ffe0b0", "spot": 35, "to": [0, 1, 0] }`.
+`to` is the place it shines at, and without it the light goes straight down. In a `group`, `to` is from the middle of the group, as `p` is. `"spot": { "wide": 35, "soft": 0.1 }` has a sharp edge, and 1 is very soft.
+Use a higher `light` than for a usual lamp, 3 to 6, and a dark world, such as `Studio` or `Neon Street`. `"unseen": true` hides the lamp itself in the finished picture.
+
 In a video, a lamp can have `blink`: `onoff` is on and off once a second, `pulse` goes slowly up and down, and `broken` flickers now and then as an old tube. `fast` is 0.1 to 10,
 where 1 is normal: `{ "type": "cyl", "p": [0, 3, 0], "s": [0.05, 1, 0.05], "rz": 90, "light": 2, "mat": "Neon", "blink": "broken", "fast": 1.5 }`. A `group` with `blink` blinks as one, and
 its parts that do not glow stay as they are.
@@ -399,7 +403,7 @@ Smoke from a cigar, a candle that went out, or a cup: `{ "type": "fx", "fx": "cu
 which is 1.5 high, `p` is 0.75 above what smokes. It is seen best in front of something dark.
 
 A beam through a window in a dark room, with dust that floats in it: `{ "type": "fx", "fx": "motes", "p": [0, 1.8, 0], "rz": 30 }`. It comes from the top of its box, and `rz` 30
-lets it come from the left. It does not light up anything, so put a lamp where it ends.
+lets it come from the left. It does not light up anything, so put a lamp where it ends, or use a lamp with `spot` at the top of it.
 
 A street after a parade, or a trading floor: `{ "type": "fx", "fx": "papers", "p": [0, 1.7, 0], "s": [5, 1.7, 4] }`. The sheets stay as large in a larger box.
 
