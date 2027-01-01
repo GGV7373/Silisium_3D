@@ -150,6 +150,13 @@ const basic = [
   ...Object.keys(PARTS)
     .filter((n) => !isSmall(n) && !PARTS[n].air && onWeb("parts", n))
     .map(partB),
+  // they are made in the program only
+  ...(FULL
+    ? [
+      ib("Rope", '<path d="M9 3c6 3 6 6 0 9s-6 6 0 9M13 3c6 3 6 6 0 9s-6 6 0 9M10 21v4h4v-4"/>', () => addRope(ROPE)),
+      ib("String", '<path d="M3 5q11 16 22 0M14 13v5"/><circle cx="14" cy="21" r="3"/>', () => addRope(STRING)),
+      ]
+    : []),
   ib("Text", '<path d="M5 9V4h18v5M14 4v19M10 23h8"/>', () => {
     if (busy) return;
     $("word").showModal();
@@ -574,19 +581,22 @@ document.querySelectorAll("#tabs button").forEach(
 $("undo").onclick = () => step(un, re);
 $("redo").onclick = () => step(re, un);
 // the button opens the picture settings, or stops a render that is running
-let film = false;
+let film = null; // from which second to which, if the window is for a video
+function filmText() {
+  if (!film) return;
+  const n = Math.floor((film[1] - film[0]) * OUT.fps + 1e-6) + 1;
+  $("rendp").textContent = `${n} pictures, ${+(film[1] - film[0]).toFixed(1)} seconds. Each one takes as long as a render, so try Tiny size or a short part first.`;
+}
 const askRender = (video) => {
   if (busy) return render();
   showPeople(false);
   endPart();
-  film = !!video;
+  film = video ? [0, filmLong()] : null;
   $("partb").hidden = film || !FULL;
-  const n = film && filmCams().length;
-  panel(); // a video has a setting more
+  panel(); // a video has more settings
   $("rendh").textContent = film ? "Make the video" : "Make the picture";
-  $("rendp").textContent = film
-    ? `${n} frames, ${+(n / FPS).toFixed(1)} seconds. Each frame takes as long as a picture, so try Tiny size first.`
-    : "Choose how it should look, or just press Start render.";
+  $("rendp").textContent = "Choose how it should look, or just press Start render.";
+  filmText();
   $("rend").showModal();
 };
 $("render").onclick = () => askRender();

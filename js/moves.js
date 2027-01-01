@@ -253,7 +253,7 @@ function cleanAct(q) {
 }
 // a movement from a file or the browser, or undefined if it is broken
 function cleanMove(q) {
-  const keys = (Array.isArray(q?.keys) ? q.keys : []).slice(0, MAX_CAMS).map((k) => ({
+  const keys = (Array.isArray(q?.keys) ? q.keys : []).slice(0, MAX_KEYS).map((k) => ({
     s: num(k?.s, 0, 6000, 0),
     p: [0, 1].map((i) => num(k?.p?.[i], -500, 500, 0)),
     h: num(k?.h, -50, 50, 0),
@@ -269,8 +269,7 @@ function cleanMove(q) {
 // the movement a person has on the timeline, or undefined
 function moveOf(hips, n) {
   const a = limbsOf(hips),
-    T = filmTimes(),
-    stops = [...new Set(a.flatMap((o) => Object.keys(o.at || {}).map(Number)))].filter((i) => i < T.length).sort((p, q) => p - q);
+    stops = [...new Set(a.flatMap((o) => secsOf(o.at)))].sort((p, q) => p - q);
   if (stops.length < 2) return;
   const B = bodyOf(hips.who),
     f = sizeOf(hips, B),
@@ -280,10 +279,10 @@ function moveOf(hips, n) {
       const q = anglesOf(R);
       return [q.rx, q.ry, q.rz].map((v) => round(v, 10));
     },
-    poses = stops.map((i) => {
-      const now = placesAt(a, T[i], T),
+    poses = stops.map((s) => {
+      const now = placesAt(a, s),
         by = byPiece(now);
-      return { s: T[i], low: lowest(now), ...poseOf(B, f, (k) => by.get(k)) };
+      return { s, low: lowest(now), ...poseOf(B, f, (k) => by.get(k)) };
     }),
     first = poses[0],
     back = flip3(headOf(first.R));
@@ -320,10 +319,10 @@ function keepMove(m) {
 }
 // puts everyone where their movements have them at the second that is shown. The shapes stay the same ones
 function actNow() {
-  const now = shapesAt(S.o, when, filmTimes());
+  const now = shapesAt(S.o, when);
   S.o.forEach((o, i) => now[i] != o && Object.assign(o, now[i]));
 }
-// Starts movement k for a person, or `own`, and makes a video if there is none
+// Starts movement k for a person, or `own`, and makes an animation if there is none
 function startAct(hips, k, own) {
   if (!k) {
     delete hips.act;
@@ -334,26 +333,18 @@ function startAct(hips, k, own) {
     tall = hipsHigh(B) * sizeOf(hips, B),
     R = headOf(rotOf(hips)),
     { fast = 1, go = true } = hips.act || {},
-    video = S.cams.length > 1;
-  hips.act = { k, fast, go, t: S.cams.length ? when : 0, h: 0, ...(own ? { own: copy(own), u: 0, loop: goesRound(own), ...(video && when ? { from: when } : {}) } : {}) };
+    video = !!S.film;
+  hips.act = { k, fast, go, t: video ? when : 0, h: 0, ...(own ? { own: copy(own), u: 0, loop: goesRound(own), ...(video && when ? { from: when } : {}) } : {}) };
   // it may start with the body leaning
   if (own && !moves(hips)) Object.assign(hips, anglesOf(mul3(R, ownAt(own, false, 0).R)));
   if (!video) {
-    if (!S.cams.length) {
-      when = 0;
-      addMoment(0, S.cam);
-    }
     const long = own ? cl(own.keys.at(-1).s / fast, 1, 60) : 4,
-      end = S.cams.length,
-      c = copy(S.cam),
       [x, z] = !go || moves(hips) ? [0, 0] : own ? own.keys.at(-1).p : [0, -(ACTS[k].go || 0) * long],
       way = turn3(R, [x * tall, 0, z * tall]);
-    S.cams[0].gap = long;
-    // the camera goes along
-    c.t = c.t.map((v, i) => v + way[i]);
-    addMoment(long, c);
+    S.film = { long, cam: {} };
     when = 0;
-    S.cams[end].n = "Camera 2";
+    // the camera goes along
+    if (Math.hypot(...way) > 0.1) S.film.cam = { 0: copy(S.cam), [secOf(long)]: { ...copy(S.cam), t: S.cam.t.map((v, i) => v + way[i]) } };
   }
   actNow();
 }

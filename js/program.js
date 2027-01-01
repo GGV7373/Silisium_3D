@@ -242,10 +242,10 @@ async function renderOnly(path) {
     await openWaiting();
     if (!PATHS.get(S.id)) throw $("stat").textContent;
     const film = /\.webm$/i.test(path);
-    if (film && S.cams.length < 2) throw "A video needs at least two saved cameras in the scene.";
+    if (film && !S.film) throw "There is no animation in the scene.";
     if (/\.jpe?g$/i.test(path)) OUT.type = "image/jpeg";
     else if (/\.png$/i.test(path)) OUT.type = "image/png";
-    await render(film);
+    await render(film && []);
     while (busy) await new Promise((r) => setTimeout(r, 50));
     if (!shown) throw $("stat").textContent;
     // crewRender() goes on without the program if that fails, and then nobody would find out

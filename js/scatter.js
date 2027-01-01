@@ -159,7 +159,11 @@ function newScat(n, on) {
 // copies of the shapes n, moved so that c is in the middle, without what belongs to the scene
 const kitFrom = (n, c) =>
   copy(n).map(({ id, l, off, g, at, glb, ...q }) => ({ ...q, id: 0, p: q.p.map((v, k) => v - c[k]) }));
-// new ids for the shapes that scatters in `a` stand on, where `ids` is a Map from old to new
+// new ids for the shapes that scatters in `a` stand on and ropes are tied to, where `ids` is a Map from old to new
 function remapOn(a, ids) {
-  for (const o of a) if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i) ?? i);
+  for (const o of a) {
+    if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i) ?? i);
+    if (isRope(o)) for (const e of [o.rope.a, o.rope.b]) if (e.on) e.on = ids.get(e.on) ?? e.on;
+  }
+  remapHung(a);
 }

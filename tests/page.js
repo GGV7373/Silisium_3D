@@ -61,7 +61,7 @@
     for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)
-      if (!["mesh", "fx", "land", "scat", "melt"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+      if (!["mesh", "fx", "land", "scat", "melt", "rope"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
     cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
     // the preview has no shapes in its reflections, so the floor must not mirror the ball
@@ -1283,7 +1283,7 @@
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
         lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES },
         // those that only the panel can make
-        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "plain", "bust", "hips"];
+        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
       const blocks = [...AI_GUIDE.matchAll(/```json\n(.*?)```/gs)].map((m) => m[1]);
       check(blocks.length > 2, "no scenes in docs/ai.md");
@@ -1293,7 +1293,7 @@
         check($("stat").textContent == "Opened ai.silisium.json.", "a scene in docs/ai.md is wrong: " + $("stat").textContent);
         // where a wheel touches the ground, it stands still
         if (S.name == "Cart on the road") {
-          const at = (s) => shapesAt(S.o, s, filmTimes()).find((o) => o.type == "cyl"),
+          const at = (s) => shapesAt(S.o, s).find((o) => o.type == "cyl"),
             [A, B] = [at(3.5), at(3.502)],
             low = turn3(flip3(rotOf(A)), [0, -0.45, 0]),
             ground = (o) => turn3(rotOf(o), low).map((v, i) => v + o.p[i]),
@@ -1301,8 +1301,10 @@
           check(slip < 0.1 && Math.abs(rotOf(A)[1]) + Math.abs(rotOf(A)[4]) < 0.01, "the wheels in docs/ai.md do not roll: " + slip);
         }
         if (S.name == "Door, ball and planet") {
-          // at the worst places, halfway between moments
-          const far = filmTimes().slice(1).map((s, i) => Math.hypot(...sub3(shapesAt(S.o, (s + filmTimes()[i]) / 2, filmTimes()).find((o) => o.gn == "Planet").p, [2.6, 1.6, 0])));
+          // at the worst places, halfway between two keys
+          const T = secsOf(S.o.find((o) => o.gn == "Planet").at),
+            far = T.slice(1).map((s, i) => Math.hypot(...sub3(shapesAt(S.o, (s + T[i]) / 2).find((o) => o.gn == "Planet").p, [2.6, 1.6, 0])));
+          check(T.length > 5, "the planet has no keys: " + T);
           check(far.every((d) => Math.abs(d - 1.1) < 0.02), "the planet does not go in a circle: " + far);
         }
         check(S.name == JSON.parse(b).S.name && S.o.length > 1 && S.o.every((o) => o.p.every(Number.isFinite)), "wrong scene from docs/ai.md");
@@ -1334,6 +1336,20 @@
       const kept = JSON.parse(sceneText());
       kept.S.o.push({ group: "Two", p: [5, 0, 0], of: [{ ...kept.S.o[0] }, { type: "model", points: P, faces: F.slice(1), round: 1 }] });
       check(!(await openScene(kept, "test")).length && S.o.length == 3 && S.o.every((o) => MESH[o.mesh]) && new Set(S.o.map((o) => o.mesh)).size == 2, "models in a file and new ones are mixed up");
+      // a shape in a group may leave out the angles it does not need
+      check(!(await open([{ group: "Cup", of: [{ type: "torus", p: [0, 1, 0], rx: 90 }, { type: "box", p: [1, 1, 0], rz: 30 }] }])).length, "a group is not understood");
+      check(Math.abs(S.o[0].rx - 90) < 0.01 && Math.abs(S.o[1].rz - 30) < 0.01, "shapes in a group lose their angles " + S.o.map((o) => [o.rx, o.ry, o.rz]));
+      // the button for ropes hangs up what is selected
+      await open([{ type: "box", p: [0, 4, 0], s: [1, 0.1, 1] }, { type: "sphere", p: [0, 1, 0], s: [0.3, 0.3, 0.3] }]);
+      select(S.o[1].id);
+      addRope(ROPE);
+      check(S.o.length == 3 && S.o[1].hung && cur() == S.o[2] && /Second end/.test($("ff").textContent), "the rope is not tied: " + $("stat").textContent);
+      select(S.o[1].id);
+      check(/Hangs from a rope/.test($("ff").textContent), "what hangs has no settings for it");
+      showSwing(null, [2, 0]);
+      check(await until(() => Math.abs(S.o[1].p[0]) > 0.1, 4000), "it does not swing");
+      stopFlight();
+      check(about(S.o[1].p, [0, 1, 0]), "it is not back after the swing " + S.o[1].p);
       // poses and clothes of its own
       {
         const w = { top: "long", low: "long", shoe: "shoes" },
@@ -1364,13 +1380,13 @@
         const there = drawnAt();
         await openScene(JSON.parse(sceneText()), "test");
         check(JSON.stringify(there.map((p) => p.map((v) => v.toFixed(3)))) == JSON.stringify(drawnAt().map((p) => p.map((v) => v.toFixed(3)))), "the clothes are somewhere else after saving");
-        S.o = shapesAt(S.o, 2, filmTimes());
+        S.o = shapesAt(S.o, 2);
         check(Math.abs(drawnAt()[0][0] - there[0][0] - 3) < 0.05, "the clothes do not follow");
       }
       // somebody who changes pose on the way
       {
         const w = { top: "long", low: "long", shoe: "shoes" },
-          at = (s, k) => shapesAt(S.o, s, filmTimes()).find((o) => o.limb?.k == k),
+          at = (s, k) => shapesAt(S.o, s).find((o) => o.limb?.k == k),
           down = (s, k) => turn3(rotOf(at(s, k)), [0, -1, 0]),
           // how far apart two pieces are where they meet
           gap = (s, k) => {
@@ -1388,7 +1404,7 @@
         for (const s of [0.5, 1.3, 1.5, 1.8, 2.5])
           for (const k of ["shin.l", "hand.r", "head"]) check(gap(s, k) < 0.01, `${k} comes loose after ${s} seconds: ${gap(s, k)}`);
         for (let s = 0; s <= 3; s += 0.1) {
-          const low = lowest(shapesAt(S.o, s, filmTimes()).filter((o) => o.limb));
+          const low = lowest(shapesAt(S.o, s).filter((o) => o.limb));
           check(Math.abs(low) < 0.025, `the feet are ${low} over the floor after ${s} seconds`);
         }
         const bad = await open([{ add: "Man", act: "walk", move: [{ sec: 1, pose: "Sit" }] }, { add: "Pine", move: [{ sec: 1, pose: "Sit" }] }, { add: "Man", move: [{ sec: 1, pose: "Fly" }] }]);
@@ -1414,8 +1430,8 @@
         )).length,
         "an animation is not understood",
       );
-      const end = filmTimes().at(-1),
-        then = (s) => shapesAt(S.o, s, filmTimes());
+      const end = filmLong(),
+        then = (s) => shapesAt(S.o, s);
       check(Math.abs(end - 5) < 0.01, "the video is not 5 seconds: " + end);
       check(about(then(0)[0].p, [0, 2, 5]) && about(then(1)[0].p, [1, 2, 5], 0.1) && about(then(2)[0].p, [2, 2, 5]) && about(then(5)[0].p, [2, 2, 5]), "the group does not move right " + then(1)[0].p);
       check(about(then(0)[1].p, [2, 0, 5]) && about(then(2)[1].p, [4, 0, 5]), "the wheel does not follow " + then(2)[1].p);
@@ -1424,7 +1440,7 @@
       check(Math.abs(turned - 4 * Math.PI) < 0.1, "the wheel turns " + turned / 2 / Math.PI + " times");
       check(Math.abs(hex(then(2)[2].mat.a)[0] - 0.5) < 0.05 || then(2)[2].mat.a == "#808080", "the color does not change " + then(2)[2].mat.a);
       check(then(3).find((o) => o.who).p[2] < then(0).find((o) => o.who).p[2] - 5, "nobody runs");
-      const round = filmCams().map((c) => c.yaw);
+      const round = flight(S.film, FPS).map((c) => c.yaw);
       check(Math.abs(Math.abs(round.at(-1) - round[0]) - 360) < 1, "the camera does not go around: " + round.at(-1));
       // a new movement in a scene that has a video keeps what moved already
       const before = copy(S.o[0].at),
@@ -1529,16 +1545,16 @@
       // on the timeline all the joints are kept, and then another age changes them all
       S.cams = [];
       commit();
+      delete S.film;
+      when = 0;
       showTime(true);
-      press("Add moment", $("time"));
-      press("Add moment", $("time"));
-      $("timerec").click();
+      goTo(2);
       posePerson(personIn(S.o), relOf(POSES.Cheer), true);
       commit();
-      check(S.o.every((o) => o.at?.[0] && o.at[1]), "not all the joints are recorded");
+      check(S.o.every((o) => o.at?.[0] && o.at[2]), "not all the joints are recorded");
       changePerson(personIn(S.o), { age: 70 });
       commit();
-      check(S.cams.length == 2 && S.o.every((o) => Object.keys(o.at).length == 2 && near(o.at[1].p, o.p)), "another age breaks the movement");
+      check(!S.cams.length && S.o.every((o) => Object.keys(o.at).length == 2 && near(o.at[2].p, o.p)), "another age breaks the movement");
       // a ready movement
       startAct(S.o[0], "walk");
       check(S.o[0].act && S.o[0].act.k == "walk", "the movement does not start");
@@ -1556,7 +1572,7 @@
         startAct(a[0], "own", m);
         const walk = hips.act;
         delete hips.act; // walking moves the arms too
-        const end = shapesAt(S.o, filmTimes().at(-1), filmTimes()),
+        const end = shapesAt(S.o, filmLong()),
           turns = (g, w) => {
             const by = new Map(end.filter((o) => o.g == g).map((o) => [o.limb.k, o])),
               B = bodyOf(w);
@@ -1631,17 +1647,15 @@
         }
         // a ball that gets greener and greener, and is painted on the way
         {
-          const was = [S.o, S.cams, when],
+          const was = [S.o, S.film, when],
             ball = O("sphere", [0, 1, 0], [1, 1, 1], fullMat({ a: "#000000" }));
           ball.id = nid++;
           S.o = [ball];
           toLayer(S.o);
-          S.cams = [];
-          mark();
-          for (const _ of [0, 1]) addMoment(9, S.cam);
+          delete S.film;
           mark();
           recording = true;
-          when = filmTimes()[1];
+          when = 2;
           S.o[0].mat.a = "#00ff00";
           stroke = { paint: new Map() };
           brush = { tool: "paint" };
@@ -1650,16 +1664,15 @@
           stroke = brush = null;
           commit();
           recording = false;
-          const T = filmTimes(),
-            [q] = shapesAt(S.o, T[1] / 2, T),
+          const [q] = shapesAt(S.o, 1),
             solid = (o) => paintAt(o.paint)?.px.reduce((s, v) => Math.max(s, v), 0) || 0;
           check(q.mat.a == "#008000", "the color is not on the way: " + q.mat.a);
-          check(solid(shapesAt(S.o, 0, T)[0]) == 0 && Math.abs(solid(q) * 2 - solid(S.o[0])) < 4 && solid(S.o[0]) > 60, "the paint does not come little by little");
+          check(solid(shapesAt(S.o, 0)[0]) == 0 && Math.abs(solid(q) * 2 - solid(S.o[0])) < 4 && solid(S.o[0]) > 60, "the paint does not come little by little");
           const back = clean(JSON.parse(JSON.stringify(S))).o[0];
           check(JSON.stringify(back.hue) == JSON.stringify(S.o[0].hue), "changing colors are not saved");
-          dropCam(0);
-          check(Object.keys(S.o[0].hue).join() == "0", "the colors do not follow the moments");
-          [S.o, S.cams, when] = was;
+          dropKey(rowsOf()[1], 2);
+          check(!S.o[0].hue && S.o[0].mat.a == "#000000", "the color does not go back without its key");
+          [S.o, S.film, when] = was;
           mark();
         }
         // the person is kept as a model, and comes back whole
@@ -1723,63 +1736,127 @@
         settle();
       }
     }
-    // a video where a shape moves with the camera
+    {
+    // an animation where a shape moves with the camera
     two();
-    S.cams = [0, 1].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));
+    S.film = { long: 1, cam: { 0: copy(S.cam), 1: { ...copy(S.cam), yaw: S.cam.yaw + 10 } } };
     sel = S.o[1].id;
-    panel();
-    const low = stance(S.o[1]);
-    S.o[1].p[1] = 4;
-    S.o[1].at = { 0: low, 1: stance(S.o[1]) };
+    const low = stance(S.o[1]),
+      yaw = S.cam.yaw;
+    S.o[1].at = { 0: low, 1: { ...low, p: low.p.with(1, 4) } };
     commit();
     panel();
-    press("Show", $("fw"));
-    check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.o[0].p[1] == 1, "Show does not put the shape in its place");
-    Object.assign(OUT, { back: "world", leg: 1, aa: 1, bloom: 0, glint: 0, flare: 1, retro: "none", deep: 1 });
+    Object.assign(OUT, { back: "world", fps: 24, aa: 1, bloom: 0, glint: 0, flare: 1, retro: "none", deep: 1 });
     playFlight();
     await wait(500);
-    check(S.o[1].p[1] > 1.1 && S.cam.yaw > 0, "the shape does not move in the preview");
+    check(S.o[1].p[1] > 1.1 && S.cam.yaw > yaw, "the shape does not move in the preview");
     stopFlight();
-    check(Math.abs(S.o[1].p[1] - 1) < 1e-6, "the shape does not go back after the preview");
-    // the timeline: what is moved while it records is kept at that moment
+    check(Math.abs(S.o[1].p[1] - 1) < 1e-6 && S.cam.yaw == yaw, "the shape does not go back after the preview");
+    // saved cameras are only views, and can become a flight
+    S.cams = [0, 1, 2].map((i) => ({ n: "Cam " + (i + 1), ...copy(S.cam), yaw: i * 10 }));
+    check(Object.keys(flyOver(S.cams).cam).join() == "0,3,6" && flyOver(S.cams).long == 6, "no flight through the saved cameras");
+    // the timeline: what is moved gets a key of its own, and the camera gets none
     two();
     S.cams = [];
+    delete S.film;
+    when = 0;
     commit();
     showTime(true);
-    press("Add moment", $("time"));
-    press("Add moment", $("time"));
-    check(S.cams.length == 2 && when == 1, "no two moments: " + when);
-    $("timerec").click();
     const [still, goes] = S.o.map((o) => o.id),
-      it = () => S.o.find((o) => o.id == goes);
+      it = () => S.o.find((o) => o.id == goes),
+      keys = () => secsOf(it().at).join(),
+      second = (s) => {
+        $("timeat").value = s;
+        $("timeat").oninput();
+        $("timeat").onchange();
+      },
+      lane = () => $("rows").querySelector(`[data-row="o${goes}"] .lane`);
     sel = goes;
+    it().p[1] = 1.5;
+    commit();
+    check(!it().at && !S.film, "what is moved at the start gets a key");
+    it().p[1] = 1;
+    commit();
+    second(4);
     it().p[1] = 4;
     commit();
-    check(it().at?.[0]?.p[1] == 1 && it().at[1]?.p[1] == 4, "the movement is not recorded: " + JSON.stringify(it().at));
-    $("timeat").value = 0.5;
-    $("timeat").oninput();
-    $("timeat").onchange();
+    check(keys() == "0,4" && it().at[0].p[1] == 1 && it().at[4].p[1] == 4, "the movement is not recorded: " + JSON.stringify(it().at));
+    check(!S.cams.length && !Object.keys(S.film.cam).length, "a movement makes cameras");
+    check(!S.o.find((o) => o.id == still).at, "a shape that was not moved is recorded");
+    check($("rows").children.length == 2 && lane().querySelectorAll(".key").length == 2, "the timeline does not show the keys");
+    second(2);
     check(Math.abs(it().p[1] - 2.5) < 1e-6, "the slider does not move the shape: " + it().p[1]);
-    // between two moments it makes a new one, and the last one keeps its time
     it().p[0] += 2;
     commit();
-    check(S.cams.length == 3 && filmTimes().join() == "0,0.5,1" && it().at[2]?.p[1] == 4 && it().at[1], "no new moment: " + JSON.stringify([filmTimes(), it().at]));
-    check(!S.o.find((o) => o.id == still).at, "a shape that was not moved is recorded");
-    const kept = JSON.parse(JSON.stringify(clean(S)));
-    check(kept.cams[0].gap == 0.5 && kept.o.find((o) => o.at), "the times are not saved");
+    check(keys() == "0,2,4" && it().at[4].p[1] == 4, "no key between the others: " + keys());
+    const kept = JSON.parse(JSON.stringify(clean(JSON.parse(JSON.stringify(S)))));
+    check(kept.film.long == 5 && Object.keys(kept.o.find((o) => o.at).at).join() == "0,2,4", "the animation is not saved");
     $("undo").click();
-    check(S.cams.length == 2 && !it().at[2] && Math.abs(it().p[1] - 2.5) < 1e-6, "undo leaves the moment: " + JSON.stringify([it().at, it().p, when]));
+    check(keys() == "0,4" && Math.abs(it().p[1] - 2.5) < 1e-6, "undo leaves the key: " + keys() + " " + it().p);
     $("redo").click();
-    check(S.cams.length == 3, "redo does not bring the moment back");
-    press("Delete moment", $("time"));
-    check(S.cams.length == 2 && filmTimes()[1] == 1 && it().at[1]?.p[1] == 4, "the moment is not deleted: " + JSON.stringify([filmTimes(), it().at]));
+    check(keys() == "0,2,4", "redo does not bring the key back");
+    // dragged to another second, with the mouse and with the keyboard
+    {
+      const b = lane().querySelectorAll(".key")[1],
+        far = lane().clientWidth / 5,
+        x = b.getBoundingClientRect().x + 12,
+        drag = (type, x) => b.dispatchEvent(new PointerEvent(type, { clientX: x, bubbles: true, pointerId: 1, button: type == "pointermove" ? -1 : 0 }));
+      b.setPointerCapture = () => {};
+      drag("pointerdown", x);
+      drag("pointermove", x + far);
+      drag("pointerup", x + far);
+      b.click();
+      check(keys() == "0,3,4" && when == 3, "the key is not dragged: " + keys() + " at " + when);
+      const c = lane().querySelectorAll(".key")[1];
+      check(c.getAttribute("aria-pressed") == "true", "the key is not chosen after it is dragged");
+      c.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+      check(keys() == "0,2.9,4" && S.o.length == 2, "the arrow keys do not move the key: " + keys());
+    }
+    press("Delete key", $("time"));
+    check(keys() == "0,4", "the key is not deleted: " + keys());
+    // the camera has a row too, and stays free until it gets a key
+    second(4);
+    const from = S.cam.yaw;
+    S.cam.yaw = from + 40;
+    press("Use this view", $("time"));
+    check(secsOf(S.film.cam).join() == "0,4" && S.film.cam[0].yaw == from && S.film.cam[4].yaw == from + 40, "the camera has no keys: " + JSON.stringify(S.film.cam));
+    second(0);
+    check(Math.abs(S.cam.yaw - from) < 1e-6, "the camera does not go back");
+    // it waits until this second
+    sel = still;
+    panel();
+    second(1);
+    press("Add key", $("time"));
+    second(2);
+    S.o.find((o) => o.id == still).p[0] -= 1;
+    commit();
+    check(secsOf(S.o.find((o) => o.id == still).at).join() == "0,1,2", "a key that waits is not added");
+    // without recording only what moves already gets keys
+    $("timerec").click();
+    const more = O("box", [5, 1, 0], [1, 1, 1], "Gold");
+    insert([more]);
+    second(3);
+    S.o.at(-1).p[1] = 3;
+    it().p[2] = 1;
+    commit();
+    check(!S.o.at(-1).at && keys() == "0,3,4", "Record changes is not followed: " + keys());
+    $("timelong").value = 2;
+    $("timelong").onchange();
+    check(S.film.long == 2 && when == 2 && keys() == "0,3,4", "the length does not change");
     showTime(false);
     check(!recording, "it still records");
-    render(true);
+    // a part of it as a video
+    askRender(true);
+    check(film.join() == "0,2" && /^49 pictures/.test($("rendp").textContent), "the window for videos is wrong: " + $("rendp").textContent);
+    film[0] = 1;
+    filmText();
+    check(/^25 pictures, 1 seconds/.test($("rendp").textContent), "a part is not shorter: " + $("rendp").textContent);
+    $("go").click();
     if (await until(() => !busy, 60000) && $("res")?.tagName == "VIDEO") {
-      check(await until(() => $("res").duration > 0.9), "the video is empty");
+      check(await until(() => $("res").duration > 0.9 && $("res").duration < 1.3), "the video has the wrong length: " + $("res").duration);
       $("back").click();
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
+    }
     log.push("Buttons, mouse, keyboard, panel and render checked.");
     check(newer("v1.10", "1.9.3") && newer("v2.0", "1.2.0") && !newer("v1.2", "1.2.0") && !newer("v1.1", "1.2.0") && $("new").hidden, "wrong about which version is new");
     // ---------- the folder models/ ----------

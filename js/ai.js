@@ -13,6 +13,7 @@
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
 // Changes scene S, and gives a list of what was wrong, in words that the AI can use to correct it
 async function easy(S) {
+  newFilm(S);
   const wrong = [],
     names = (list) => Object.keys(list).join(", "),
     // the name as it is written in the list, whether it has large or small letters
@@ -74,7 +75,8 @@ async function easy(S) {
     return good.sort((p, q) => p.sec - q.sec);
   }
   const still = (q) => {
-    const at = { p: q.p, R: rotOf(q) };
+    // an angle that is left out is 0, or all of them would be lost
+    const at = { p: q.p, R: rotOf({ rx: num(q.rx, -360, 360, 0), ry: num(q.ry, -360, 360, 0), rz: num(q.rz, -360, 360, 0) }) };
     return { secs: [], at: () => at };
   };
   // Puts the shapes a, made around 0, 0, 0, where o says, and lets them move as o does
@@ -170,7 +172,7 @@ async function easy(S) {
         const n = Math.max(0, secs.findLastIndex((v) => v <= s)),
           [A, B] = [keys[n].b, (keys[n + 1] || keys[n]).b],
           t = A == B ? 0 : (s - secs[n]) / (secs[n + 1] - secs[n]),
-          b = placesAt(body.map((q, i) => ({ ...q, at: { 0: stance(A[i]), 1: stance(A[i]), 2: stance(B[i]), 3: stance(B[i]) } })), t, [-1, 0, 1, 2]).map((q) => ({ ...q, p: [...q.p] }));
+          b = placesAt(body.map((q, i) => ({ ...q, at: { 0: stance(A[i]), 1: stance(A[i]), 2: stance(B[i]), 3: stance(B[i]) } })), t + 1).map((q) => ({ ...q, p: [...q.p] }));
         if (low.has(n)) move(b, 0, -lowest(b), 0);
         made.set(s, b);
         return b;
@@ -344,72 +346,63 @@ async function easy(S) {
   for (const [q, mat] of dyed) q.mat = cleanMat(mat);
   return [...new Set(wrong)];
 
-  // Makes a video of all that moves. A moment is a saved camera, and shapes have their places there, see film.js
+  // Makes an animation of all that moves, see film.js. S.way is the camera as it was written, see newFilm()
   function moments(S) {
-    const has = Array.isArray(S.film) && S.film.length,
+    const had = S.film,
       moving = S.o.filter((o) => ways.has(o) || hues.has(o));
     if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is copied with "scat" or melted together cannot move.');
-    if (!has && !moving.length && !(S.long > 0) && !S.o.some((o) => o.act && !S.cams?.length)) return;
-    // a scene from the program can have moments already
-    const old = (Array.isArray(S.cams) ? S.cams : []).slice(0, MAX_CAMS).map((c) => ({ ...c, ...cleanCam(c) })),
-      T = timesOf(old, OUT.leg);
-    let was = has ? { ...S.cam } : 0;
-    let film = has ? inTime(S.film, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec })) : old.map((c, i) => ({ ...c, sec: T[i] }));
-    film = film.filter((c, i) => !i || c.sec - film[i - 1].sec >= SAME_TIME);
-    if (film.length) S.cam ||= cleanCam(film[0]);
-    else film = [{ ...cleanCam(S.cam), sec: 0 }];
-    // the camera also takes the shortest way around
-    film = between(film, (a, b) => Math.abs(b.yaw - a.yaw) / 90).map((s) => {
-      const i = film.findLastIndex((c) => c.sec <= s),
-        [a, b] = [film[i], film[i + 1]];
-      if (!b || s == a.sec) return a;
-      const t = (s - a.sec) / (b.sec - a.sec),
-        mid = (p, q) => p + (q - p) * t;
-      return { ...a, ...Object.fromEntries(["yaw", "pitch", "dist", "fov", "lens"].map((k) => [k, mid(a[k], b[k])])), focus: a.focus || b.focus ? mid(a.focus || a.dist, b.focus || b.dist) : 0, t: a.t.map((v, k) => mid(v, b.t[k])), sec: s };
-    });
-    const all = [0, ...T, ...film.map((c) => c.sec), ...moving.flatMap((o) => [...(ways.get(o)?.secs || []), ...(hues.get(o) || []).map((q) => q.sec)])],
-      end = Math.max(num(S.long, 0, 3600, 0), ...all) || 4;
-    all.push(end);
-    for (let s = 60; s < end; s += 60) all.push(s); // the longest there can be between two
-    let secs = all.sort((a, b) => a - b).reduce((a, s) => (a.length && s - a.at(-1) < SAME_TIME ? a : [...a, s]), []);
-    if (secs.length > MAX_CAMS) {
-      wrong.push(`The video needs ${secs.length} moments, and there is room for ${MAX_CAMS}. Use fewer steps, let things happen at the same seconds, and turn things fewer times around.`);
-      secs = secs.slice(0, MAX_CAMS);
+    if (!had && !S.way && !moving.length && !(S.long > 0) && !S.o.some((o) => o.act)) return;
+    const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
+    if (S.way?.length) {
+      let was = { ...S.cam };
+      let film = inTime(S.way, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec }));
+      film = film.filter((c, i) => !i || c.sec - film[i - 1].sec >= SAME_TIME);
+      if (film.length) S.cam ||= cleanCam(film[0]);
+      for (const k in keys) delete keys[k];
+      // the camera also takes the shortest way around
+      for (const s of between(film, (a, b) => Math.abs(b.yaw - a.yaw) / 90)) {
+        const i = film.findLastIndex((c) => c.sec <= s),
+          [a, b] = [film[i], film[i + 1]],
+          t = b ? (s - a.sec) / (b.sec - a.sec) : 0,
+          mid = (p, q) => p + (q - p) * t,
+          c = !t ? a : { ...a, ...Object.fromEntries(["yaw", "pitch", "dist", "fov", "lens"].map((k) => [k, mid(a[k], b[k])])), focus: a.focus || b.focus ? mid(a.focus || a.dist, b.focus || b.dist) : 0, t: a.t.map((v, k) => mid(v, b.t[k])) };
+        keys[secOf(s)] = cleanCam(c);
+      }
     }
-    const near = (s) => secs.reduce((n, v, i) => (Math.abs(v - s) < Math.abs(secs[n] - s) ? i : n), 0),
-      path = film.length > 1 && pathOf(film.map((c, i) => ({ ...c, gap: film[i + 1] ? film[i + 1].sec - c.sec : 0 })), 1),
-      camAt = (s) => {
-        const c = film.find((c) => Math.abs(c.sec - s) < SAME_TIME) || (path ? path(s - film[0].sec) : film[0]);
-        return { ...cleanCam(c), focus: Math.abs((c.focus || 0) - c.dist) < 1e-6 ? 0 : c.focus || 0 };
-      };
-    S.cams = secs.map((s, i) => ({ n: old[T.indexOf(s)]?.n ?? "Camera " + (i + 1), ...camAt(s), ...(i + 1 < secs.length ? { gap: +(secs[i + 1] - s).toFixed(3) } : {}) }));
-    for (const o of S.o)
-      for (const k of ["at", "hue"])
-        if (o[k] && old.length) o[k] = Object.fromEntries(Object.entries(o[k]).flatMap(([i, q]) => (T[i] == null ? [] : [[near(T[i]), q]])));
-    // pieces of a group move as one, so they need their places at the same moments
+    // those that are almost at the same second are one
+    const apart = (a) => [...new Set(a)].sort((p, q) => p - q).reduce((a, s) => (a.length && s - a.at(-1) < SAME_TIME ? a : [...a, s]), []),
+      enough = (a) => {
+        if (a.length > MAX_KEYS) wrong.push(`Something moves in ${a.length} steps, and there is room for ${MAX_KEYS}. Use fewer steps, and turn things fewer times around.`);
+        return a.slice(0, MAX_KEYS).map(secOf);
+      },
+      ends = [...secsOf(keys), ...moving.flatMap((o) => [...(ways.get(o)?.secs || []), ...(hues.get(o) || []).map((q) => q.sec)])];
+    S.film = { long: Math.max(num(S.long, 0, MAX_LONG, 0), had?.long || 0, ...ends) || 4, cam: keys };
+    delete S.way;
+    delete S.long;
+    // pieces of a group move as one, so they need their places at the same seconds
     const together = Object.groupBy(moving.filter((o) => ways.has(o)), (o) => (o.g ? "g" + o.g : "o" + S.o.indexOf(o)));
     for (const a of Object.values(together)) {
-      const stops = [...new Set(a.flatMap((o) => ways.get(o).secs).map(near))];
+      const stops = enough(apart([0, ...a.flatMap((o) => ways.get(o).secs)]));
       for (const o of a[0].g ? S.o.filter((o) => o.g == a[0].g && !o.worn) : a) {
         const way = ways.get(o) || still({ ...o, p: [...o.p] }),
           at = (s) => {
             const { p, R } = way.at(s);
             return { p, ...anglesOf(R) };
           };
-        o.at = Object.fromEntries(stops.map((i) => [i, { ...at(secs[i]), twist: o.twist || 0, curve: o.curve || 0 }]));
+        o.at = Object.fromEntries(stops.map((s) => [s, { ...at(s), twist: o.twist || 0, curve: o.curve || 0 }]));
         Object.assign(o, at(0));
       }
     }
-    for (const [o, a] of hues) if (S.o.includes(o)) o.hue = Object.fromEntries(a.map((q) => [near(q.sec), hueOf(q)]));
+    for (const [o, a] of hues) if (S.o.includes(o)) o.hue = Object.fromEntries(a.map((q) => [secOf(q.sec), hueOf(q)]));
   }
 }
-// seconds that are closer than this are the same moment
+// steps that are closer than this, in seconds, are the same one
 const SAME_TIME = 0.1;
 // the seconds of the steps a, with more between two where parts(one, next) is more than 1
 const between = (a, parts) =>
   a.flatMap((q, i) => {
     const b = a[i + 1],
-      // no closer than two moments can be
+      // no closer than two steps can be
       n = b ? Math.max(1, Math.min(Math.ceil(parts(q, b)), Math.floor((b.sec - q.sec) / SAME_TIME / 1.01))) : 1;
     return Array.from({ length: n }, (_, j) => (j ? q.sec + ((b.sec - q.sec) * j) / n : q.sec));
   });

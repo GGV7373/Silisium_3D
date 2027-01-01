@@ -166,7 +166,9 @@ function at(e, v) {
   const n = selO(),
     // what the side views do not show cannot be pressed either
     r = aimRay(e, v, v != "p" && onlySel && n.length ? canPick().filter((o) => n.includes(o)) : canPick());
-  findHit(...r);
+  const near = findHit(...r) ? hT : Infinity,
+    rope = ropeNear(e, v, near);
+  if (rope != null) return rope;
   if (hI < 0) return hitFx(...r, hT);
   return limbAt(S.o.find((o) => o.id == hO.id), [0, 1, 2].map((i) => r[i] + r[i + 3] * hT))?.id ?? hO.id;
 }
@@ -316,6 +318,7 @@ const put = (d) => {
 view.addEventListener("pointerdown", (e) => {
   if (busy || shown) return;
   const v = paneOf(e);
+  if (v && tying && !e.button && !pt.size) return tieAt(e, v);
   if (!v || (shoot && !placing && !e.button && !pt.size && shootAt(e, v))) return;
   view.setPointerCapture(e.pointerId);
   pt.set(e.pointerId, e);
@@ -682,6 +685,7 @@ const up = (e) => {
   }
   paintEnd();
   stroke = null;
+  const dropped = mv && ["move", "axis", "spin"].includes(m) && pt.size == 0 ? droppedNow(dr?.n) : null;
   if (!pt.size) {
     mode = "";
     dr = null;
@@ -691,6 +695,7 @@ const up = (e) => {
     if (["move", "size", "axis", "spin", "brush", "rig", "sculpt"].includes(m)) panel();
     else $("secCamera")?.sync?.();
     touch();
+    if (dropped) showSwing(dropped, [0, 0]);
   }
 };
 view.addEventListener("pointerup", up);
@@ -739,6 +744,7 @@ addEventListener("keydown", (e) => {
   }
   if (k == "escape" && busy) return render();
   if (k == "escape" && shown) return $("back").click();
+  if (k == "escape" && tying) return (tying = null), say("The rope is as before.");
   if (k == "escape" && shoot) return holeB.click();
   if (k == "escape" && brush) return setBrush();
   const ed = edited();

@@ -105,19 +105,19 @@ function dropPaint() {
   for (const k in PAINT) if (!text.includes('"' + k + '"')) delete PAINT[k];
 }
 // ---------- colors that change in a video ----------
-// `hue` on a shape has its colors at some of the moments, by their number, like `at` for places
+// `hue` on a shape has its colors at some seconds, like `at` for places
 const HUES = ["a", "b", "c", "refl", "glass", "gloss", "glow"],
   hueOf = (o) => ({ ...Object.fromEntries(HUES.filter((k) => o.mat[k] != null).map((k) => [k, o.mat[k]])), ...(o.paint ? { paint: o.paint } : {}) }),
   hasHue = (o) => !!o.hue && Object.keys(o.hue).length > 0;
-// the shapes n with the colors they have after s seconds, where moment i is at T[i]
-function huesAt(n, s, T) {
+// the shapes n with the colors they have after s seconds
+function huesAt(n, s) {
   if (!n.some(hasHue)) return n;
   return n.map((o) => {
-    const at = hasHue(o) ? Object.keys(o.hue).map(Number).filter((i) => i < T.length).sort((a, b) => a - b) : [];
+    const at = secsOf(o.hue);
     if (!at.length) return o;
-    const j = Math.max(0, at.findLastIndex((i) => T[i] <= s + 1e-6)),
+    const j = Math.max(0, at.findLastIndex((t) => t <= s + 1e-6)),
       [i0, i1] = [at[j], at[Math.min(j + 1, at.length - 1)]],
-      t = i1 > i0 ? Math.round(cl((s - T[i0]) / (T[i1] - T[i0]), 0, 1) * 1000) / 1000 : 0,
+      t = i1 > i0 ? Math.round(cl((s - i0) / (i1 - i0), 0, 1) * 1000) / 1000 : 0,
       [A, B] = [o.hue[i0], o.hue[i1]],
       mat = { ...o.mat };
     for (const k of HUES)

@@ -84,6 +84,8 @@ const cleanMat = (M) => ({
   ...cleanLogo(M.logo),
 });
 const MAX_CAMS = 100, // saved cameras in a scene
+  MAX_KEYS = 1000, // of one shape in an animation
+  MAX_LONG = 3600, // seconds in an animation
   MAX_LAYERS = 50,
   MAX_SHAPES = 1000;
 // false, with a message, if n more shapes would be lost the next time the scene is opened
@@ -156,8 +158,8 @@ function clean(q) {
     cams: (Array.isArray(q.cams) ? q.cams : []).slice(0, MAX_CAMS).map((v) => ({
       n: String(v?.n ?? "Camera").slice(0, 30),
       ...cleanCam(v),
-      ...(v?.gap ? { gap: num(v.gap, 0.1, 60, 3) } : {}), // seconds to the next one
     })),
+    ...(q.film?.long > 0 ? { film: { long: secOf(num(q.film.long, 0.1, MAX_LONG, LONG)), cam: cleanKeys(q.film.cam, (c) => c && typeof c == "object" && cleanCam(c)) } } : {}),
     layers: cleanLayers(q.layers),
     ...(Number.isInteger(q.lay) ? { lay: q.lay } : {}),
     o: cleanShapes(q.o, MAX_SHAPES),
@@ -176,7 +178,10 @@ function cleanShapes(a, most) {
     ids = new Map(n.map((o, i) => [o.id, i + 1])),
     out = n.map(cleanShape);
   // what scatters stand on has new ids now
-  for (const o of out) if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i)).filter(Boolean);
+  for (const o of out) {
+    if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i)).filter(Boolean);
+    if (isRope(o)) for (const k of ["a", "b"]) if (o.rope[k].on && !(o.rope[k].on = ids.get(o.rope[k].on))) o.rope[k] = o.rope[k].load ? { free: true } : {};
+  }
   return out;
 }
 const cleanScat = (t) => ({
@@ -226,6 +231,7 @@ function cleanShape(o, i) {
     ...(o.type == "scat" ? { scat: cleanScat(o.scat) } : {}),
     ...(o.type == "melt" ? { melt: cleanMelt(o.melt) } : {}),
     ...(o.type == "turn" ? { turn: cleanTurn(o.turn) } : {}),
+    ...(o.type == "rope" ? { rope: cleanRope(o.rope) } : cleanHung(o.hung)),
     ...(Number.isInteger(o.g) && o.g > 0
       ? {
           g: o.g,
@@ -275,16 +281,24 @@ function cleanGlb(q) {
     },
   };
 }
-// where a shape stands at each saved camera
-function cleanAt(at) {
+// what something is like at some seconds of an animation. f gives it without mistakes, or nothing if it cannot be used
+function cleanKeys(keys, f) {
   const out = {};
-  for (let i = 0; i < MAX_CAMS; i++) {
-    const q = Object.hasOwn(Object(at), i) && at[i];
-    if (!q || !Array.isArray(q.p)) continue;
-    out[i] = { p: v3(q.p, -200, 200, 0) };
-    for (const k of ["rx", "ry", "rz", "curve"]) out[i][k] = num(q[k], -360, 360, 0);
-    out[i].twist = num(q.twist, -1080, 1080, 0);
+  for (const [s, q] of Object.entries(Object(keys)).slice(0, MAX_KEYS)) {
+    const good = s !== "" && +s >= 0 && +s <= MAX_LONG && f(q);
+    if (good) out[secOf(+s)] = good;
   }
+  return out;
+}
+// where a shape is
+function cleanAt(at) {
+  const out = cleanKeys(at, (q) => {
+    if (!Array.isArray(q?.p)) return;
+    const r = { p: v3(q.p, -200, 200, 0) };
+    for (const k of ["rx", "ry", "rz", "curve"]) r[k] = num(q[k], -360, 360, 0);
+    r.twist = num(q.twist, -1080, 1080, 0);
+    return r;
+  });
   return Object.keys(out).length ? { at: out } : {};
 }
 // the names are already those in PAINT, see paints()
@@ -296,14 +310,13 @@ function cleanPaint(q) {
   }
   return one(q) ? { paint: q } : {};
 }
-// its colors at some of the moments
+// its colors
 function cleanHue(h) {
-  const out = {};
-  for (let i = 0; i < MAX_CAMS; i++) {
-    const q = Object.hasOwn(Object(h), i) && h[i];
-    if (!q || typeof q != "object") continue;
-    out[i] = { a: hx6(q.a, "#cccccc"), b: hx6(q.b, "#444444"), ...(q.c ? { c: hx6(q.c, "#f4f8ff") } : {}), refl: num(q.refl, 0, 1, 0), glass: num(q.glass, 0, 1, 0), gloss: num(q.gloss, 0, 2, 0.5), glow: num(q.glow, 0, 1, 0), ...cleanPaint(q.paint) };
-  }
+  const out = cleanKeys(
+    h,
+    (q) =>
+      q && typeof q == "object" && { a: hx6(q.a, "#cccccc"), b: hx6(q.b, "#444444"), ...(q.c ? { c: hx6(q.c, "#f4f8ff") } : {}), refl: num(q.refl, 0, 1, 0), glass: num(q.glass, 0, 1, 0), gloss: num(q.gloss, 0, 2, 0.5), glow: num(q.glow, 0, 1, 0), ...cleanPaint(q.paint) },
+  );
   return Object.keys(out).length ? { hue: out } : {};
 }
 function cleanTurn(t) {
@@ -362,7 +375,7 @@ function addScene(q, name) {
   for (const o of a) {
     ids.set(o.id, nid);
     o.id = nid++;
-    delete o.at; // that scene had other cameras
+    delete o.at; // that scene had an animation of its own
     delete o.hue;
     if (o.g) o.g += G;
   }
@@ -460,8 +473,8 @@ async function openScene(j, name) {
   if (j.S.o.some((o) => o?.add != null)) await loadBody();
   // before easy(), which makes models that are not in the file
   meshes(j.mesh, j.S, j.paint);
-  const filmed = !!j.S.cams,
-    wrong = await easy(j.S),
+  newFilm(j.S, j.OUT?.leg);
+  const wrong = await easy(j.S),
     aimed = !!j.S.cam;
   if (busy) throw Error("Wait until the render is finished.");
   if ($("addto").checked) {
@@ -475,8 +488,6 @@ async function openScene(j, name) {
   if (!aimed) {
     sel = null;
     center();
-    // neither had the moments that easy() made
-    if (!filmed) for (const c of S.cams) Object.assign(c, copy(S.cam));
   }
   settle();
   say("Opened " + name + (j.OUT ? " with its render settings." : "."));

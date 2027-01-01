@@ -433,12 +433,15 @@ function poseUI(F, n) {
   );
 }
 function moveUI(F, n) {
-  if (!FULL || !n.some((o) => o.at)) return;
+  if (!FULL || !n.some((o) => o.at || o.hue)) return;
   F.append(
     el("button", {
-      textContent: "Stand still in the video",
+      textContent: "Stand still in the animation",
       onclick() {
-        for (const o of n) delete o.at;
+        for (const o of n) {
+          delete o.at;
+          delete o.hue;
+        }
         commit();
         panel();
         say("It does not move any more.");
@@ -896,7 +899,7 @@ const outUI = (h, l, k, opt = OPT[k], keep = true) =>
     OUT[k] = typeof OUT[k] == "number" ? +v : v;
     fit();
     store();
-    if (timeOn) goTo(when);
+    filmText();
   }, keep);
 // saved cameras: a name, a button to go there and one to delete
 function viewsUI(D) {
@@ -905,8 +908,8 @@ function viewsUI(D) {
     panel();
   };
   D.append(h2("Saved cameras"));
-  // they are the same as the moments, which have their own buttons
-  if (timeOn) return D.append(el("p", { textContent: "Every moment on the timeline is a saved camera. Press Animate to close the timeline and see them here." }));
+  // the camera of the animation has a button of its own there
+  if (timeOn) return D.append(el("p", { textContent: "They are views to come back to. Press Animate to close the timeline and see them." }));
   S.cams.forEach((v, i) => {
     const n = el("input", { type: "text", value: v.n, maxLength: 30 });
     n.setAttribute("aria-label", "Name of camera " + (i + 1));
@@ -918,12 +921,8 @@ function viewsUI(D) {
         textContent: "Show",
         onclick() {
           if (busy) return;
-          if (timeOn) return goTo(filmTimes()[i]);
-          const { n, gap, ...c } = copy(v),
-            T = filmTimes();
+          const { n, ...c } = copy(v);
           S.cam = c;
-          // shapes that move go to their place at this camera
-          S.o = shapesAt(S.o, T[i], T);
           done();
           touch();
           say(n + " is the camera now.");
@@ -932,7 +931,7 @@ function viewsUI(D) {
       del = el("button", {
         textContent: "Delete",
         onclick() {
-          dropCam(i);
+          S.cams.splice(i, 1);
           done();
           say(v.n + " deleted. Undo brings it back.");
         },
@@ -953,11 +952,30 @@ function viewsUI(D) {
       },
     }),
   );
-  if (IN_APP) return D.append(el("p", { textContent: "To make a video, press Animate at the top." }));
+  const many = S.cams.length > 1;
+  if (IN_APP) {
+    D.append(el("p", { textContent: "These are views to come back to. To make a video, press Animate at the top." }));
+    if (many)
+      D.append(
+        el("button", {
+          textContent: "Fly through these cameras",
+          onclick() {
+            if (busy) return;
+            const { long, cam } = flyOver(S.cams);
+            S.film = { long: Math.max(long, filmLong()), cam };
+            commit();
+            when = 0;
+            showTime(true);
+            say("The camera flies from one to the next. Drag the keys in its row to change when it gets there.");
+          },
+        }),
+      );
+    return;
+  }
   // the website has no timeline
-  D.append(h2("Camera flight"));
-  if (S.cams.length < 2) return D.append(el("p", { textContent: "Save two cameras or more to fly from one to the next." }));
-  D.append(el("button", { textContent: "Preview flight", onclick: () => playFlight() }), el("p", { className: "more", textContent: "Videos are in the app" }));
+  D.append(h2("Animation"));
+  if (!S.film && !many) return D.append(el("p", { textContent: "Save two cameras or more to fly from one to the next." }));
+  D.append(el("button", { textContent: S.film ? "Play animation" : "Preview flight", onclick: () => playFlight(0, S.film || flyOver(S.cams)) }), el("p", { className: "more", textContent: "Videos are in the app" }));
 }
 // `a` has the materials to change, and shows the first one. `own` is true if a selected
 // model has a texture of its own
@@ -1049,6 +1067,8 @@ function shapeUI(F, o, N) {
     keepUI(F, N);
   }
   if (o.type == "scat") return scatUI(F, o);
+  if (o.type == "rope") return ropeUI(F, o);
+  hungUI(F, N);
   if (o.type == "land") landUI(F, o);
   if (o.type == "melt") meltUI(F, o);
   if (o.type == "turn") turnUI(F, o);
@@ -1185,7 +1205,10 @@ function panel() {
         : nameOf(N[0]);
   $("flay").replaceChildren();
   layerUI($("flay"), N);
-  if (N.length > 1) groupUI(F, N);
+  if (N.length > 1) {
+    hungUI(F, N);
+    groupUI(F, N);
+  }
   if (N.length && N.every((q) => q.type == "fx"))
     F.append(
       el("button", {
@@ -1257,7 +1280,14 @@ function panel() {
   outUI(Y, "Shape", "size", OPT.size, false);
   const px = Object.fromEntries(Object.entries(OPT.scale).map(([k, t]) => [k, t + ", " + wh().map((v) => v * k).join(" × ")]));
   outUI(Y, "Size", "scale", px);
-  if (film) outUI(Y, "Motion blur", "move");
+  if (film) {
+    // which part of the animation it is
+    const long = filmLong();
+    slider(Y, "From second", 0, long, 0.1, () => film[0], (v) => ((film[0] = cl(v, 0, film[1])), filmText()));
+    slider(Y, "To second", 0, long, 0.1, () => film[1], (v) => ((film[1] = cl(v, film[0], long)), filmText()));
+    outUI(Y, "Pictures each second", "fps");
+    outUI(Y, "Motion blur", "move");
+  }
   Y.append(h2("Style"));
   const some = (h, l, k) => hasChoice(k) && outUI(h, l, k);
   some(Y, "Background", "back");

@@ -9,16 +9,17 @@ use crate::{
     edit::{self, Kind, Place, View},
     effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
+    film,
     glb::Glb,
     knife,
     land::{Land, Lands},
     melt, paint,
     people::{Body, People, Stand, Who},
-    post, prepare::Tree, rope, sculpt,
+    post, prepare::Tree, sculpt,
     save::{Part, Save},
     scatter,
     shapes::{self, Asked, Shape},
-    text, tools,
+    text, tied::{self, How, Knots}, tools,
     tris::{self, Pixels, Tris},
     written,
 };
@@ -138,12 +139,46 @@ extern "C" fn melt(x: f64, y: f64, z: f64, fine: f64) -> *const [usize; 2] {
     let a = s.store.list();
     s.give(melt::melt(&a, [x, y, z], fine).map(List::from))
 }
-/// How ropes and what hangs from them are in each picture, see js/rope.js
+/// How ropes and what hangs from them are in each picture, see Knots::hang() and askHang() in js/rope.js
 #[unsafe(no_mangle)]
-extern "C" fn hang(frames: usize, each: f64, rest: bool, calm: f64, x: f64, z: f64) -> *const [usize; 2] {
+extern "C" fn hang(frames: usize, each: f64, rest: bool, calm: f64, x: f64, z: f64, fresh: bool) -> *const [usize; 2] {
     let s = state();
-    let [held, v] = [0, 1].map(|_| s.store.list::<f64>());
-    s.give([rope::hang(&v, held.as_chunks().0, frames, each, rest, calm, [x, 0.0, z]).into()])
+    let [moved, who, v] = [0, 1, 2].map(|_| s.store.list::<f64>());
+    let how = How { each, rest, calm, push: [x, 0.0, z], fresh };
+    s.give([Knots::read(&v).hang(&who, &moved, frames, how).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn rope_stamp() -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([Knots::read(&v).stamp().into()])
+}
+/// A new rope from one place to another
+#[unsafe(no_mangle)]
+extern "C" fn rope_first(length: f64, r: f64) -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([tied::first([v[0], v[1], v[2]], [v[3], v[4], v[5]], length, r).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn rope_near(most: f64) -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([vec![tied::near(v.as_chunks().0, most)].into()])
+}
+/// The camera at some seconds of an animation, see eyesAt() in js/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_eyes() -> *const [usize; 2] {
+    let s = state();
+    let [at, v, t] = [0, 1, 2].map(|_| s.store.list::<f64>());
+    s.give([film::eyes(&t, v.as_chunks().0, &at).into_flattened().into()])
+}
+/// Where the shapes are at second s, see placesAt() in js/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_places(at: f64) -> *const [usize; 2] {
+    let s = state();
+    let v = s.store.list::<f64>();
+    s.give([film::places(&v, at).into_flattened().into()])
 }
 #[unsafe(no_mangle)]
 extern "C" fn cut(most: f64) -> *const [usize; 2] {

@@ -4,10 +4,16 @@
 const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
-const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "history"];
+const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "rope", "history"];
+// a part of a file, when the rest of it needs the page
+function cutOut(f, a, b) {
+  const t = fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8");
+  assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);
+  return t.slice(t.indexOf(a), t.indexOf(b));
+}
 const src = files
   .map((f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"))
-  .join("\n");
+  .join("\n") + cutOut("files", "const num =", "// Puts the shapes of scene q");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
   src +
@@ -17,7 +23,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -63,7 +69,7 @@ Object.keys(D.TX).forEach((t, i) =>
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
-  .filter((t) => !["fx", "scat", "melt"].includes(t))
+  .filter((t) => !["fx", "scat", "melt", "rope"].includes(t))
   .forEach((t, i) => {
     const q = D.O(t, [i * 1.2 - 4, 1.8, 3], [0.5, 0.5, 0.5], "Chrome", 20, 10);
     if (t == "mesh") q.mesh = mesh;
@@ -279,8 +285,9 @@ const seen = (K, c) => {
 // camera flight: passes every saved camera, never goes past them, and turns the short way
 {
   const cams = [{ yaw: 170, dist: 5 }, { yaw: -170, dist: 9 }, { yaw: -150, dist: 9, t: [4, 1, 0] }, { yaw: 100, dist: 3, focus: 7 }].map(D.CAM),
-    a = D.flight(cams, 10);
+    a = D.flight({ long: 3, cam: { ...cams } }, 10);
   assert.equal(a.length, 31);
+  assert.deepEqual(D.flight({ long: 3, cam: { ...cams } }, 10, 1, 2), a.slice(10, 21), "a part is not the same");
   cams.forEach((c, i) => {
     const f = a[i * 10];
     assert(Math.abs(Math.sin(((f.yaw - c.yaw) * Math.PI) / 360)) < 1e-9, "wrong turn");
@@ -291,15 +298,26 @@ const seen = (K, c) => {
   assert(a.slice(1).every((f, i) => Math.abs(f.yaw - a[i].yaw) < 20), "turns the long way");
   assert(a[1].yaw - a[0].yaw < a[5].yaw - a[4].yaw, "does not start gently");
 }
-// cameras with their own time to the next one
+// an older scene, where every moment was a saved camera, gets keys at the same seconds
 {
-  const cams = [{ dist: 5, gap: 0.5 }, { dist: 9 }, { dist: 3 }].map((c) => ({ ...D.CAM(c), gap: c.gap })),
-    a = D.flight(cams, 10, 2);
+  const o = { ...D.O("box", [0, 0, 0], [1, 1, 1], D.MATS.Neon) },
+    look = (a) => ({ a, b: "#000000", refl: 0, glass: 0, gloss: 0, glow: 0 }),
+    old = () => structuredClone({
+      cams: [{ n: "Camera 1", dist: 5, gap: 0.5 }, { n: "From above", dist: 9 }, { n: "Camera 3", dist: 3 }].map((c) => ({ ...D.CAM(), ...c })),
+      o: [{ ...o, at: { 0: D.stance(o), 1: { ...D.stance(o), p: [4, 0, 0] }, 7: D.stance(o) }, hue: { 0: look("#000000"), 2: look("#ffffff") } }, o],
+    }),
+    S = D.clean(D.newFilm(old(), 2)),
+    a = D.flight(S.film, 10);
   assert.equal(a.length, 26);
   for (const [f, d] of [[0, 5], [5, 9], [25, 3]]) assert(Math.abs(a[f].dist - d) < 1e-9, "a camera comes at the wrong time");
-  const o = { ...D.O("box", [0, 0, 0], [1, 1, 1], D.MATS.Neon) };
-  o.at = { 0: D.stance(o), 1: { ...D.stance(o), p: [4, 0, 0] } };
-  assert.equal(D.shapesAt([o], 0.5, [0, 0.5, 2.5])[0].p[0], 4);
+  assert.deepEqual([Object.keys(S.o[0].at), Object.keys(S.o[0].hue), S.o[1].at], [["0", "0.5"], ["0", "2.5"], undefined]);
+  assert.equal(D.shapesAt(S.o, 0.5, 2.5)[0].p[0], 4);
+  assert.equal(D.shapesAt(S.o, 1.25, 2.5)[0].mat.a, "#808080");
+  assert.deepEqual(S.cams.map((c) => c.n), ["From above"], "the list is as long as before");
+  assert.deepEqual(D.clean(structuredClone(S)), S, "it is changed again when it is opened again");
+  // views that somebody saved, where nothing moves, all stay
+  assert.equal(D.newFilm({ cams: [{ n: "Camera 1" }, { n: "Camera 2" }], o: [o] }).cams.length, 2);
+  assert(!D.newFilm({ cams: [{ n: "Camera 1" }], o: [] }).film);
 }
 // people: every choice gives whole bodies, and arms and legs keep their length while they move
 {
@@ -345,8 +363,8 @@ const seen = (K, c) => {
     const a = D.person(D.PEOPLE.Woman, 1, "x"),
       low = (l) => Math.min(...l.filter((o) => o.limb.k.startsWith("foot")).map((o) => o.p[1]));
     a[0].act = { k, fast: 1, t: 0, h: 0, go: true };
-    const far = D.shapesAt(a, 2, []),
-      steps = [0.3, 1.1, 2].reduce((l, s) => D.shapesAt(l, s, []), a);
+    const far = D.shapesAt(a, 2, 0),
+      steps = [0.3, 1.1, 2].reduce((l, s) => D.shapesAt(l, s, 0), a);
     far.forEach((o, i) => assert(o.p.every((v, c) => Math.abs(v - steps[i].p[c]) < 1e-6), k + " depends on the way there"));
     assert.equal(far[0].p[2] < a[0].p[2] - 1, !!D.ACTS[k].go, k + " goes the wrong way");
     if (k == "walk") assert(low(far) < low(a) + 0.12, "walking in the air");
@@ -364,7 +382,7 @@ const seen = (K, c) => {
       return Math.hypot(...at(p, p.limb.j.map((v, k) => v * p.s[k])).map((v, k) => v - at(q, q.limb.j.map((v, m) => v * q.s[m]))[k]));
     };
     for (const s of [0, 0.3, 0.5, 0.8, 1]) {
-      const now = D.shapesAt(a, s, [0, 1]);
+      const now = D.shapesAt(a, s, 1);
       for (const [x, y] of [["arm.l", "fore.l"], ["fore.r", "hand.r"], ["thigh.l", "shin.l"]])
         assert(Math.abs(long(now, x, y) - long(a, x, y)) < 1e-6, `${n}: ${x} changes length at ${s}`);
       if (s == 1) now.forEach((o, i) => assert(o.p.every((v, k) => Math.abs(v - up[i].p[k]) < 1e-6), n + " does not get to the pose"));
@@ -373,25 +391,26 @@ const seen = (K, c) => {
 }
 // motion blur: soft edges while the camera turns, off by default, and workers can do it
 {
-  const cams = [0, 60].map((yaw) => D.CAM({ yaw, pitch: 0, dist: 6, t: [0, 1, 0] })),
+  const f1 = (cams) => ({ long: 1, cam: { ...cams } }),
+    cams = [0, 60].map((yaw) => D.CAM({ yaw, pitch: 0, dist: 6, t: [0, 1, 0] })),
     K = D.comp({
       w: D.W0({ floor: "none", shad: false, clouds: 0, planet: 0, mount: 0, stars: false }),
       o: [D.O("box", [0, 1, 6], [1, 9, 1], { ...D.MATS.Neon, a: "#000000", glow: 1, refl: 0, gloss: 0 })],
     }),
     line = (move, f = 12) => {
-      const c = D.filmShots(cams, 1, move, 1)[f];
+      const c = D.filmShots(f1(cams), 24, move, 1)[f];
       return seen(K, c);
     },
     // pixels between the dark box and the bright sky
     soft = (a) => a.filter((v) => v > 0.1 && v < 1.5).length;
   assert.equal(D.OUT.move, 0);
-  assert.equal(D.filmShots(cams, 1, 0, 1).length, 25);
-  assert(D.filmShots(cams, 1, 0, 1).every((c) => !c.to), "blur when it is off");
-  assert(D.filmShots([cams[0], cams[0]], 1, 100, 1).every((c) => !c.to), "standing still must not blur");
+  assert.equal(D.filmShots(f1(cams), 24, 0, 1).length, 25);
+  assert(D.filmShots(f1(cams), 24, 0, 1).every((c) => !c.to), "blur when it is off");
+  assert(D.filmShots(f1([cams[0], cams[0]]), 24, 100, 1).every((c) => !c.to), "standing still must not blur");
   assert.equal(soft(line(0)), 0);
   assert(soft(line(50)) > 2 && soft(line(100)) > soft(line(50)), "no motion blur");
   assert.deepEqual(line(100), line(100), "must look the same every time");
-  const cs = D.filmShots(cams, 1, 100, W / H).slice(12, 13),
+  const cs = D.filmShots(f1(cams), 24, 100, W / H).slice(12, 13),
     job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, cs, sharp: true, aa: 2 };
   let got;
   const send = worker((m) => (got = m.d));
@@ -616,7 +635,7 @@ const seen = (K, c) => {
 }
 // bent, twisted and terrain models are closed, face outward and stay inside their radius
 {
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t)))
     for (const [twist, curve] of [[0, 0], [200, 0], [0, 70], [-120, -90]]) {
       const o = Object.assign(D.O(type, [0, 0, 0], [0.5, 1, 0.4], "Gold"), { twist, curve }),
         M = D.made(o),
@@ -982,7 +1001,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   const w = D.W0({ floor: "none" }),
     // a crooked model with nothing the same on both sides
     odd = D.addMesh([-1, -1, 0, 1, -0.6, 0.2, 0.3, 1, -0.4, -1, -1, 0, 0.3, 1, -0.4, -0.2, 0.1, 0.9]);
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt", "rope"].includes(t)))
     for (const bent of [{}, { twist: 70, curve: 50 }]) {
       const o = { ...D.O(type, [2, 1, 0.5], [0.8, 1.1, 0.5], "Marble", 35, 20), rz: 15, ...bent, ...(type == "mesh" ? { mesh: odd } : {}) },
         K = D.comp({ w, o: [o] });
@@ -1058,7 +1077,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   put(a[1], 0, [2, 0, 0], 0);
   put(a[0], 2, [2, 10, 0], 180);
   put(a[1], 2, [0, 10, 0], 180);
-  const at = (u) => D.shapesAt([...a, still], u, [0, 1, 2]),
+  const at = (u) => D.shapesAt([...a, still], u, 2),
     near = (p, q, text) => assert(p.every((v, i) => Math.abs(v - q[i]) < 1e-6), `${text}: ${p}, not ${q}`);
   near(at(0)[0].p, [0, 0, 0], "start");
   near(at(2)[0].p, [2, 10, 0], "end");
@@ -1085,7 +1104,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     o.twist = 90;
     o.at[1] = D.stance(o);
   }
-  const frame = (u) => D.comp({ w: D.W0(), o: D.shapesAt(crowd, u, [0, 1]) }),
+  const frame = (u) => D.comp({ w: D.W0(), o: D.shapesAt(crowd, u, 1) }),
     meshes = [...new Set(frame(0).o.map((o) => o.mesh))],
     cs = [0, 1, 2].map(() => D.cam(D.CAM(), W / H)),
     job = { G: D.G, MD: 2, W, H, cs, sharp: true, aa: 2 };
@@ -1173,7 +1192,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   // side by side, with a side in common, nothing happens
   assert.equal(D.cutShape(flat, [put("box", [2, 0, 0], [1, 1, 1])]), flat);
   // what is cut away and what is left are the whole, for all shapes, turned
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt"].includes(t))) {
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t))) {
     const by = put(type, [1.7, 2.6, 2.5], [0.7, 0.8, 0.6], 50),
       left = D.cutShape(box, [by]);
     assert.equal(left.type, "mesh");
@@ -1273,7 +1292,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       return Array.from(v, (_, i) => o.p[i % 3] + [0, 1, 2].reduce((s, m) => s + R[(i % 3) * 3 + m] * v[i - (i % 3) + m], 0));
     },
     near = (a, b, far, name) => assert(a.length == b.length && a.every((v, i) => Math.abs(v - b[i]) < far), name);
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t)))
     for (const twist of [0, 50]) {
       const o = Object.assign(D.O(type, [1, 2, 3], [0.5, 1, 0.4], "Gold", 30, 10), { twist }),
         name = `${type}, twist ${twist}`,
@@ -1565,7 +1584,6 @@ for (const sharp of [true, false]) {
     },
     P = new Function(
       src +
-        cut("files", "const num =", "// Puts the shapes of scene q") +
         "let dr = null;\n" +
         cut("input", "const put = (d)", 'view.addEventListener("pointerdown"') +
         "const FULL = true, timeOn = false, recording = false, ui = () => {}, panel = ui, touch = ui, say = ui, localStorage = { setItem() {} };" +
@@ -1618,8 +1636,8 @@ for (const sharp of [true, false]) {
     assert.deepEqual(b.turn, { p: [[0.5, -1.5], [0, 1], [1.5, 0]], smooth: false });
     assert(c.turn.p.length > 2 && !("edge" in d) && !("turn" in d));
   }
-  // places at the cameras
-  assert.deepEqual(P.clean({ o: [{ type: "box", at: { 1: { p: [1, 999, "x"], ry: 40 }, 177: { p: [1, 1, 1] }, 2: 5 } }] }).o[0].at, {
+  // places at some seconds
+  assert.deepEqual(P.clean({ o: [{ type: "box", at: { 1: { p: [1, 999, "x"], ry: 40 }, 99999: { p: [1, 1, 1] }, x: { p: [1, 1, 1] }, 2: 5 } }] }).o[0].at, {
     1: { p: [1, 200, 0], rx: 0, ry: 40, rz: 0, twist: 0, curve: 0 },
   });
   assert(!("at" in P.clean({ o: [{ type: "box", at: "no" }] }).o[0]));

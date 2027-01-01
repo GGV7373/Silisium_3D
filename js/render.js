@@ -38,7 +38,7 @@ function stopRender(why) {
   touch();
   say(why);
 }
-// `film` makes a video through the saved cameras instead of one picture. `area` draws only
+// `film` makes a video of the animation instead of one picture, or of a part of it: [from, to] in seconds. `area` draws only
 // a part: its left, top, right and bottom edge, from 0 to 1.
 async function render(film, area) {
   if (busy) return stopRender("Render cancelled.");
@@ -57,7 +57,9 @@ async function render(film, area) {
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
-    cs = film ? filmShots(S.cams, OUT.leg, OUT.move, W / H) : [cam(S.cam, W / H)],
+    fps = OUT.fps,
+    [from, to] = film ? [film[0] ?? 0, film[1] ?? filmLong()] : [],
+    cs = film ? filmShots(S.film, fps, OUT.move, W / H, from, to, S.cam) : [cam(S.cam, W / H)],
     [X0, Y0, X1, Y1] = (area || [0, 0, 1, 1]).map((v, i) =>
       (i < 2 ? Math.floor : Math.ceil)(v * (i % 2 ? H : W)),
     ),
@@ -71,13 +73,12 @@ async function render(film, area) {
   // twice as far away as what the camera looks at
   if (smart) for (const c of cs) c.smart = c.focus * 2;
   // the scene of frame f, if shapes move
-  const moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o)),
-    T = filmTimes();
+  const moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o) || isRope(o));
   let sceneNow = -1;
   const setScene = (f) => {
     if (!moving || sceneNow == f) return;
     sceneNow = f;
-    K = comp({ ...S, o: shapesAt(S.o, f / FPS, T) }, true);
+    K = comp({ ...S, o: shapesAt(S.o, from + f / fps) }, true);
   };
   K = comp(S, true);
   setScene(0);
@@ -105,7 +106,7 @@ async function render(film, area) {
   if (film) {
     say("Starting the video.");
     try {
-      const m = await encoder(z.width, z.height, (e) => {
+      const m = await encoder(z.width, z.height, fps, (e) => {
         if (me == job) stopRender("The video could not be made. " + e.message);
       });
       if (me != job) return m.stop();

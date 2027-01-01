@@ -68,7 +68,7 @@ let S,
     look: "none", // the colors of the whole picture
     retro: "none", // old screen, film or video tape
     type: "image/png",
-    leg: 3, // seconds from one saved camera to the next in a video
+    fps: 24, // pictures for each second of a video
     move: 0, // motion blur in a video: how much of each frame the shutter is open, in %
   };
 const OUT0 = { ...OUT }; // the standard values, since OUT itself changes
@@ -97,7 +97,7 @@ const OPT = {
   glint: { 0: "Off", 1: "Soft", 2: "Strong" },
   look: { none: "Normal", bw: "Black and white", sepia: "Sepia, like an old photo", warm: "Warm", cool: "Cool", bold: "Strong contrast" },
   retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
-  leg: { 1: "1 second", 2: "2 seconds", 3: "3 seconds", 5: "5 seconds", 10: "10 seconds" },
+  fps: { 12: "12, like a drawn film", 24: "24, like in the cinema", 30: "30", 60: "60, very smooth" },
   move: { 0: "Off", 50: "Standard", 100: "Strong" },
   type: { "image/png": "PNG, best quality", "image/jpeg": "JPEG, small file" },
 };

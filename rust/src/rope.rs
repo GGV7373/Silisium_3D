@@ -1,12 +1,12 @@
 //! Ropes and strings, and what hangs from them. js/rope.js calls this.
 //!
 //! A rope is a chain of points with a fixed distance between them. What hangs is a stiff body with a weight, which can turn.
-//! All the distances are solved together in every step, so a thin string holds a heavy thing without being pulled out.
-use crate::{PI, V3, along, cl, dot, len, mix, scale, sub, turn, unturn};
+//! Everything is solved together in every step, so a thin string holds a heavy thing without being pulled out.
+use crate::{PI, Told, V3, along, cl, dot, len, mix, scale, sub, turn, unturn};
 
 const PULL: f64 = 9.81;
 /// the longest step in time, in seconds
-const STEP: f64 = 1.0 / 96.0;
+const STEP: f64 = 1.0 / 192.0;
 
 fn cross(a: V3, b: V3) -> V3 {
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -23,6 +23,9 @@ struct Thing {
     /// its middle, and where that was before this step
     p: V3,
     was: V3,
+    /// where it would go if nothing held it
+    to: V3,
+    q_to: [f64; 4],
     v: V3,
     /// 1 / its weight, and 1 / how hard it is to turn around each of its own axes. Points do not turn
     light: f64,
@@ -42,17 +45,17 @@ impl Thing {
     fn new(p: V3, weight: f64) -> Thing {
         let q = [0.0, 0.0, 0.0, 1.0];
         Thing {
-            p, was: p, v: [0.0; 3], light: 1.0 / weight, spin: [0.0; 3], q, q_was: q, r: rotation(q), w: [0.0; 3],
+            p, was: p, to: p, q_to: q, v: [0.0; 3], light: 1.0 / weight, spin: [0.0; 3], q, q_was: q, r: rotation(q), w: [0.0; 3],
             sail: 0.0, feet: vec![[0.0; 3]], floor: f64::NEG_INFINITY,
         }
     }
-    /// how much a push with this turning force turns it
-    fn turned(&self, t: V3) -> V3 {
-        if self.spin == [0.0; 3] {
-            return [0.0; 3];
-        }
-        let a = unturn(&self.r, t);
-        turn(&self.r, [0, 1, 2].map(|k| a[k] * self.spin[k]))
+    fn turns(&self) -> bool {
+        self.spin[0] > 0.0
+    }
+    /// how hard it is to turn around a line of the world: that times d
+    fn hard(&self, d: V3) -> V3 {
+        let a = unturn(&self.r, d);
+        turn(&self.r, [0, 1, 2].map(|k| a[k] / self.spin[k]))
     }
     fn rotate(&mut self, d: V3) {
         if d == [0.0; 3] {
@@ -64,22 +67,25 @@ impl Thing {
         self.q = q.map(|v| v / l);
         self.r = rotation(self.q);
     }
-    /// moves it by a push at the place `at`, from its middle
-    fn push(&mut self, at: V3, f: V3) {
-        self.p = along(self.p, f, self.light);
-        self.rotate(self.turned(cross(at, f)));
-    }
-    /// how easily it is moved along n at that place
-    fn ease(&self, at: V3, n: V3) -> f64 {
-        let t = cross(at, n);
-        self.light + dot(t, self.turned(t))
-    }
     fn energy(&self) -> f64 {
-        let w = unturn(&self.r, self.w);
-        (dot(self.v, self.v) + (0..3).filter(|k| self.spin[*k] > 0.0).map(|k| w[k] * w[k] * self.light / self.spin[k]).sum::<f64>()) / self.light
+        dot(self.v, self.v) / self.light + if self.turns() { dot(self.w, self.hard(self.w)) } else { 0.0 }
+    }
+    /// how far it is from where it would go if nothing held it: moved, and turned
+    fn off(&self) -> [V3; 2] {
+        [sub(self.p, self.to), if self.turns() { between(self.q_to, self.q) } else { [0.0; 3] }]
     }
 }
-fn rotation([x, y, z, w]: [f64; 4]) -> [f64; 9] {
+/// the turn from a to b, as a line that is as long as the angle
+fn between([i, j, k, l]: [f64; 4], [x, y, z, w]: [f64; 4]) -> V3 {
+    let d = [x * l - w * i - y * k + z * j, y * l - w * j - z * i + x * k, z * l - w * k - x * j + y * i];
+    let c = w * l + x * i + y * j + z * k;
+    let s = len(d);
+    if s < 1e-12 {
+        return [0.0; 3];
+    }
+    scale(d, 2.0 * s.atan2(c.abs()) / s * if c < 0.0 { -1.0 } else { 1.0 })
+}
+pub fn rotation([x, y, z, w]: [f64; 4]) -> [f64; 9] {
     [
         1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w),
         2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w),
@@ -92,25 +98,15 @@ enum At {
     Held(usize),
     On(usize, V3),
 }
-/// Two points that stay this far from each other. `soft` is how much one newton pulls them apart
+/// Two points that stay this far from each other. `hard` is the newtons it takes to pull them one meter apart
 struct Link {
     a: At,
     b: At,
     far: f64,
-    soft: f64,
+    hard: f64,
 }
 
 // ---------- the ropes and bodies as js/rope.js tells about them ----------
-/// Reads numbers one by one
-struct Told<'a>(std::slice::Iter<'a, f64>);
-impl Told<'_> {
-    fn n(&mut self) -> f64 {
-        *self.0.next().expect("rope.js gives all the numbers")
-    }
-    fn v3(&mut self) -> V3 {
-        [self.n(), self.n(), self.n()]
-    }
-}
 /// The end of a rope
 #[derive(Clone, Copy)]
 enum End {
@@ -129,6 +125,8 @@ struct Ropes {
     /// the group each thing belongs to. Nothing in one group can reach another
     group: Vec<usize>,
     held: Vec<V3>,
+    /// where the numbers of each thing start in the equations
+    at: Vec<usize>,
     wind: f64,
     time: f64,
 }
@@ -265,8 +263,8 @@ impl Ropes {
                 things.push(t);
             }
             // the newtons that would make it twice as long
-            let hard = 1e6 * 5e-5f64.powf(cl(q.soft, 0.0, 1.0));
-            links.extend(points[r].windows(2).map(|w| Link { a: w[0], b: w[1], far: seg, soft: seg / hard }));
+            let hard = 1e7 * 5e-6f64.powf(cl(q.soft, 0.0, 1.0));
+            links.extend(points[r].windows(2).map(|w| Link { a: w[0], b: w[1], far: seg, hard: hard / seg }));
         }
         let mut group: Vec<usize> = (0..things.len()).collect();
         fn top(g: &mut [usize], mut i: usize) -> usize {
@@ -283,7 +281,10 @@ impl Ropes {
             }
         }
         let group = (0..things.len()).map(|i| top(&mut group, i)).collect();
-        Ropes { things, bodies, links, points, group, held: held.to_vec(), wind, time: 0.0 }
+        // the bodies go last, since they have to do with the points at the ends of several ropes
+        let dots = 3 * (things.len() - bodies);
+        let at = (0..things.len()).map(|i| if i < bodies { dots + 6 * i } else { 3 * (i - bodies) }).collect();
+        Ropes { things, bodies, links, points, group, held: held.to_vec(), at, wind, time: 0.0 }
     }
     fn place(&self, a: At) -> V3 {
         match a {
@@ -310,141 +311,180 @@ impl Ropes {
             a.w = scale(a.w, keep);
             a.p = along(a.p, a.v, h);
             a.rotate(scale(a.w, h));
+            a.to = a.p;
+            a.q_to = a.q;
         }
-        let mut pulled = vec![0.0; self.links.len()];
-        for _ in 0..4 {
-            let off = self.hold(h, &mut pulled);
-            let hit = self.stand();
-            if off < 1e-7 && !hit {
+        let mut cost = self.cost(h);
+        for _ in 0..30 {
+            let d = self.better(h);
+            let far = d.iter().fold(0.0, |a: f64, v| a.max(v.abs()));
+            // half as far until it helps
+            let old: Vec<_> = self.things.iter().map(|t| (t.p, t.q, t.r)).collect();
+            let mut part = (1.0 / far).min(1.0);
+            let mut now = cost;
+            for _ in 0..12 {
+                for ((t, at), (p, q, r)) in self.things.iter_mut().zip(&self.at).zip(&old) {
+                    (t.p, t.q, t.r) = (*p, *q, *r);
+                    t.p = along(t.p, [d[*at], d[at + 1], d[at + 2]], part);
+                    if t.turns() {
+                        t.rotate([d[at + 3], d[at + 4], d[at + 5]].map(|v| v * part));
+                    }
+                }
+                now = self.cost(h);
+                if now <= cost {
+                    break;
+                }
+                part /= 2.0;
+            }
+            cost = now;
+            if far < 1e-7 {
                 break;
             }
         }
         for a in &mut self.things {
             a.v = scale(sub(a.p, a.was), 1.0 / h);
-            let ([x, y, z, w], [i, j, k, l]) = (a.q, a.q_was);
-            // the turn from before to now
-            let d = [x * l - w * i - y * k + z * j, y * l - w * j - z * i + x * k, z * l - w * k - x * j + y * i];
-            let side = if w * l + x * i + y * j + z * k < 0.0 { -2.0 } else { 2.0 };
-            a.w = scale(d, side / h);
+            a.w = scale(between(a.q_was, a.q), 1.0 / h);
+            // what touches the floor does not slide far
+            if a.feet.iter().any(|f| a.p[1] + turn(&a.r, *f)[1] < a.floor + 1e-4) {
+                let slow = (-12.0 * h).exp();
+                a.v = [a.v[0] * slow, a.v[1], a.v[2] * slow];
+                a.w = scale(a.w, slow);
+            }
         }
     }
-    /// Makes all the links as long as they should be, and gives how wrong the worst one was. This is Newton's method:
-    /// how much each link must pull is found from how all of them change when one of them pulls
-    fn hold(&mut self, h: f64, pulled: &mut [f64]) -> f64 {
-        let n = self.links.len();
-        // what each link pulls in: the thing, the place on it, and the way
-        let mut pulls: Vec<[Option<(usize, V3, V3)>; 2]> = Vec::with_capacity(n);
-        let mut on: Vec<Vec<(usize, usize)>> = vec![Vec::new(); self.things.len()];
-        let mut need = Vec::with_capacity(n);
-        let mut worst: f64 = 0.0;
-        for (i, l) in self.links.iter().enumerate() {
+    /// How hard the floor is for a thing. It sinks about a millimeter at most
+    fn ground(t: &Thing) -> f64 {
+        1e4 / t.light
+    }
+    /// What the step should make as small as it can: how far things are from where they would go by themselves, and how
+    /// much the links are pulled out and the floor is pressed down
+    fn cost(&self, h: f64) -> f64 {
+        let mut all = 0.0;
+        for t in &self.things {
+            let [d, w] = t.off();
+            all += (dot(d, d) / t.light + if t.turns() { dot(w, t.hard(w)) } else { 0.0 }) / (h * h);
+            for f in &t.feet {
+                all += Self::ground(t) * (t.floor - t.p[1] - turn(&t.r, *f)[1]).max(0.0).powi(2);
+            }
+        }
+        all + self.links.iter().map(|l| l.hard * (len(sub(self.place(l.a), self.place(l.b))) - l.far).powi(2)).sum::<f64>()
+    }
+    /// The way that makes the cost smaller: Newton's method, with what would make it unstable left out
+    fn better(&self, h: f64) -> Vec<f64> {
+        let size = self.things.len() * 3 + self.bodies * 3;
+        let many = |t: usize| if self.things[t].turns() { 6 } else { 3 };
+        // each row only has numbers from the first thing it has to do with
+        let mut from: Vec<usize> = vec![0; size];
+        for (t, at) in self.at.iter().enumerate() {
+            from[*at..at + many(t)].fill(*at);
+        }
+        for l in &self.links {
+            if let (At::On(a, _), At::On(b, _)) = (l.a, l.b) {
+                let (low, high) = if self.at[a] < self.at[b] { (a, b) } else { (b, a) };
+                for v in &mut from[self.at[high]..self.at[high] + many(high)] {
+                    *v = (*v).min(self.at[low]);
+                }
+            }
+        }
+        let mut rows: Vec<Vec<f64>> = (0..size).map(|i| vec![0.0; i - from[i] + 1]).collect();
+        let mut need = vec![0.0; size];
+        // how a push along axis k at the place `arm` moves and turns a thing
+        let ways = |t: usize, arm: V3| -> [[f64; 6]; 3] {
+            std::array::from_fn(|k| {
+                let mut e = [0.0; 3];
+                e[k] = 1.0;
+                let w = if self.things[t].turns() { cross(arm, e) } else { [0.0; 3] };
+                [e[0], e[1], e[2], w[0], w[1], w[2]]
+            })
+        };
+        let add = |rows: &mut Vec<Vec<f64>>, a: (usize, &[[f64; 6]; 3]), b: (usize, &[[f64; 6]; 3]), m: &[V3; 3], f: f64| {
+            for i in 0..many(a.0) {
+                for j in 0..many(b.0) {
+                    let (y, x) = (self.at[a.0] + i, self.at[b.0] + j);
+                    if x <= y {
+                        rows[y][x - from[y]] += f * (0..3).map(|p| (0..3).map(|q| a.1[p][i] * m[p][q] * b.1[q][j]).sum::<f64>()).sum::<f64>();
+                    }
+                }
+            }
+        };
+        for (i, t) in self.things.iter().enumerate() {
+            let at = self.at[i];
+            let m = 1.0 / (t.light * h * h);
+            let [d, w] = t.off();
+            for k in 0..3 {
+                rows[at + k][at + k - from[at + k]] += m;
+                need[at + k] -= m * d[k];
+            }
+            if t.turns() {
+                let f = t.hard(w);
+                for k in 0..3 {
+                    let mut e = [0.0; 3];
+                    e[k] = 1.0 / (h * h);
+                    let c = t.hard(e);
+                    need[at + 3 + k] -= f[k] / (h * h);
+                    for j in 0..=k {
+                        rows[at + 3 + k][at + 3 + j - from[at + 3 + k]] += c[j];
+                    }
+                }
+            }
+            for f in &t.feet {
+                let arm = turn(&t.r, *f);
+                let deep = t.floor - t.p[1] - arm[1];
+                if deep > 0.0 {
+                    let (hard, w) = (Self::ground(t), ways(i, arm));
+                    for k in 0..many(i) {
+                        need[at + k] += hard * deep * w[1][k];
+                    }
+                    add(&mut rows, (i, &w), (i, &w), &[[0.0; 3], [0.0, 1.0, 0.0], [0.0; 3]], hard);
+                }
+            }
+        }
+        for l in &self.links {
             let (a, b) = (self.place(l.a), self.place(l.b));
             let d = sub(a, b);
-            let way = unit(d);
-            let soft = l.soft / (h * h);
-            let off = len(d) - l.far + soft * pulled[i];
-            worst = worst.max(off.abs());
-            need.push(-off);
-            let at = |e: At, p: V3, n: V3| match e {
+            let (way, far) = (unit(d), len(d).max(1e-9));
+            let pull = l.hard * (far - l.far);
+            // a tight link is also hard to push sideways
+            let side = (pull / far).max(0.0);
+            let m: [V3; 3] = std::array::from_fn(|i| {
+                std::array::from_fn(|j| (l.hard - side) * way[i] * way[j] + if i == j { side } else { 0.0 })
+            });
+            let on = |e: At, p: V3| match e {
                 At::Held(_) => None,
-                At::On(t, _) => Some((t, sub(p, self.things[t].p), n)),
+                At::On(t, _) => Some((t, ways(t, sub(p, self.things[t].p)))),
             };
-            let q = [at(l.a, a, way), at(l.b, b, scale(way, -1.0))];
-            for (k, e) in q.iter().enumerate() {
-                if let Some((t, ..)) = e {
-                    on[*t].push((i, k));
+            let ends = [(on(l.a, a), 1.0), (on(l.b, b), -1.0)];
+            for (e, s) in &ends {
+                let Some((t, w)) = e else { continue };
+                for k in 0..many(*t) {
+                    need[self.at[*t] + k] -= s * pull * (0..3).map(|p| way[p] * w[p][k]).sum::<f64>();
+                }
+                for (o, z) in &ends {
+                    if let Some((u, x)) = o {
+                        add(&mut rows, (*t, w), (*u, x), &m, s * z);
+                    }
                 }
             }
-            pulls.push(q);
-        }
-        // each row only has numbers from the first link it shares something with
-        let mut from: Vec<usize> = (0..n).collect();
-        for a in on.iter().filter(|a| !a.is_empty()) {
-            let low = a[0].0;
-            for (i, _) in a {
-                from[*i] = from[*i].min(low);
-            }
-        }
-        let mut rows: Vec<Vec<f64>> = (0..n).map(|i| vec![0.0; i - from[i] + 1]).collect();
-        for (t, a) in on.iter().enumerate() {
-            let t = &self.things[t];
-            for (x, &(i, k)) in a.iter().enumerate() {
-                let (_, at, way) = pulls[i][k].unwrap();
-                let (m, w) = (scale(way, t.light), t.turned(cross(at, way)));
-                for &(j, k) in &a[..=x] {
-                    let (_, at2, way2) = pulls[j][k].unwrap();
-                    let v = dot(m, way2) + dot(w, cross(at2, way2));
-                    // a link with both ends on the same thing counts both ways
-                    rows[i][j - from[i]] += if i == j && k != a[x].1 { 2.0 * v } else { v };
-                }
-            }
-        }
-        for (i, l) in self.links.iter().enumerate() {
-            let d = rows[i].last_mut().unwrap();
-            *d += l.soft / (h * h) + 1e-9 * *d + 1e-12;
         }
         // Cholesky
-        for i in 0..n {
+        for i in 0..size {
             for j in from[i]..=i {
                 let start = from[i].max(from[j]);
                 let (a, b) = (&rows[i][start - from[i]..j - from[i]], &rows[j][start - from[j]..j - from[j]]);
                 let v = rows[i][j - from[i]] - a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
-                rows[i][j - from[i]] = if i == j { v.max(1e-14).sqrt() } else { v / rows[j][j - from[j]] };
+                rows[i][j - from[i]] = if i == j { v.max(1e-12).sqrt() } else { v / rows[j][j - from[j]] };
             }
-            let (own, before) = (rows[i].last().unwrap(), &rows[i][..i - from[i]]);
+            let (own, before) = (rows[i][i - from[i]], &rows[i][..i - from[i]]);
             need[i] = (need[i] - before.iter().zip(&need[from[i]..i]).map(|(a, b)| a * b).sum::<f64>()) / own;
         }
-        for i in (0..n).rev() {
-            need[i] /= rows[i].last().unwrap();
+        for i in (0..size).rev() {
+            need[i] /= rows[i][i - from[i]];
             let v = need[i];
             for j in from[i]..i {
                 need[j] -= rows[i][j - from[i]] * v;
             }
         }
-        // all the pushes on a thing together, and then it moves once
-        let mut sum = vec![([0.0; 3], [0.0; 3]); self.things.len()];
-        for (i, q) in pulls.iter().enumerate() {
-            pulled[i] += need[i];
-            for (t, at, way) in q.iter().flatten() {
-                let f = scale(*way, need[i]);
-                sum[*t].0 = along(sum[*t].0, f, 1.0);
-                sum[*t].1 = along(sum[*t].1, cross(*at, f), 1.0);
-            }
-        }
-        for (t, (f, w)) in self.things.iter_mut().zip(sum) {
-            t.p = along(t.p, f, t.light);
-            let w = t.turned(w);
-            // a quarter turn at once would end anywhere
-            t.rotate(scale(w, (0.5 / len(w).max(1e-9)).min(1.0)));
-        }
-        worst
-    }
-    /// Lifts what is below the floor, and lets it drag along it. True if something was
-    fn stand(&mut self) -> bool {
-        let mut hit = false;
-        for t in &mut self.things {
-            for i in 0..t.feet.len() {
-                let foot = t.feet[i];
-                let at = turn(&t.r, foot);
-                let deep = t.floor - t.p[1] - at[1];
-                if deep <= 1e-9 {
-                    continue;
-                }
-                hit = true;
-                let f = deep / t.ease(at, [0.0, 1.0, 0.0]);
-                t.push(at, [0.0, f, 0.0]);
-                let at = turn(&t.r, foot);
-                let old = along(t.was, turn(&rotation(t.q_was), foot), 1.0);
-                let mut slid = sub(along(t.p, at, 1.0), old);
-                slid[1] = 0.0;
-                let far = len(slid);
-                if far > 1e-9 {
-                    let way = scale(slid, -1.0 / far);
-                    t.push(at, scale(way, (far / t.ease(at, way)).min(0.5 * f)));
-                }
-            }
-        }
-        hit
+        need
     }
 
     // ---------- many steps ----------
@@ -454,8 +494,16 @@ impl Ropes {
         let n = self.things.len();
         let mut before = vec![0.0; n];
         let mut quiet = 0;
-        for _ in 0..1500 {
+        for i in 0..1500 {
             self.step(1.0 / 60.0, 0.5, false);
+            // ropes that were pulled out at first must not shoot things away
+            if i < 8 {
+                for t in &mut self.things {
+                    t.v = [0.0; 3];
+                    t.w = [0.0; 3];
+                }
+                continue;
+            }
             let mut now = vec![0.0; n];
             let mut fast: f64 = 0.0;
             for (i, t) in self.things.iter().enumerate() {

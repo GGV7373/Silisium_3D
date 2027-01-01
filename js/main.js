@@ -21,7 +21,7 @@ async function start() {
   }
   try {
     if (s) meshes(s.mesh, s.S, s.paint);
-    load(s?.S?.o ? clean(s.S) : DEMO["Chrome Ball"]());
+    load(s?.S?.o ? clean(newFilm(s.S, s.OUT?.leg)) : DEMO["Chrome Ball"]());
   } catch {
     load(DEMO["Chrome Ball"]());
   }

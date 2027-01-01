@@ -25,6 +25,8 @@ mod effects;
 mod faces;
 pub mod figure;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod film;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod glb;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod knife;
@@ -58,6 +60,8 @@ mod store;
 mod surface;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod text;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod tied;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod tools;
 mod trace;
@@ -165,6 +169,28 @@ fn rot_of(ry: f64, rx: f64, rz: f64) -> [f64; 9] {
         sa * sc + ca * sb * cc,
         ca * cb,
     ]
+}
+/// Reads numbers one by one
+#[cfg(any(test, target_arch = "wasm32"))]
+struct Told<'a>(std::slice::Iter<'a, f64>);
+#[cfg(any(test, target_arch = "wasm32"))]
+impl Told<'_> {
+    fn n(&mut self) -> f64 {
+        *self.0.next().expect("the page gives all the numbers")
+    }
+    fn v3(&mut self) -> V3 {
+        [self.n(), self.n(), self.n()]
+    }
+}
+/// The angles ry, rx and rz of a rotation, in degrees, as anglesOf() in comp.js
+#[cfg(any(test, target_arch = "wasm32"))]
+fn angles_of(r: &[f64; 9]) -> [f64; 3] {
+    let rx = cl(-r[5], -1.0, 1.0).asin();
+    // straight up or down, turn and roll are the same
+    let flat = rx.cos().abs() < 1e-6;
+    let ry = if flat { (-r[6]).atan2(r[0]) } else { r[2].atan2(r[8]) };
+    let rz = if flat { 0.0 } else { r[3].atan2(r[4]) };
+    [ry, rx, rz].map(|v| v * 180.0 / PI)
 }
 /// Rotation a times rotation b
 fn times(a: &[f64; 9], b: &[f64; 9]) -> [f64; 9] {

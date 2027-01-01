@@ -82,6 +82,7 @@ function touch() {
   stopCrew();
   job++;
   fast = requestAnimationFrame(() => {
+    tidyRopes();
     overlay();
     $("nogl").hidden = !noGL;
     $("nogl").textContent = "The view is coarse while you move, since the browser does not use the graphics card. " + noGL;
@@ -342,7 +343,7 @@ const o2 = (v, p) => {
   ];
 };
 const canSize = (n) =>
-    n.length == 1 && !isBent(n[0]) && !isScat(n[0]) && !n[0].land?.h && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
+    n.length == 1 && !isBent(n[0]) && !isRope(n[0]) && !isScat(n[0]) && !n[0].land?.h && !n[0].rx && !n[0].rz && n[0].ry % 90 == 0,
   HN = [
     [-1, -1],
     [0, -1],

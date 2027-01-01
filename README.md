@@ -151,7 +151,7 @@ This is the whole program. The website has less.
 - **Looks** for the whole picture: black and white, sepia, warm, cool and strong contrast
 - **Retro filters** for the finished picture: scan lines, film grain and VHS tape
 - **Saved cameras**, so you can switch between several shots of one scene
-- **Camera flight**: a video that flies from one saved camera to the next, with motion blur if you like
+- **Animations**: every shape and the camera have keys of their own on the timeline, and a video can have motion blur if you like
 - **Haze** in the World tab makes far shapes fade like the floor does, as much as you like
 - Ready-made worlds, with adjustable sky, planet, sun, floor and camera
 - Ray-traced shadows with sharp or soft edges, reflections and refraction, drawn on all processor cores

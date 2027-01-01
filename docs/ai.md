@@ -332,7 +332,7 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
   and 3.4 meters a second for a grown-up, unless they have `move`.
 - `film` is the camera at some seconds, with the same fields as `cam`. Leave it out for a camera that stands still.
 - `long` is how many seconds the video is. Without it, it ends at the last step. 5 to 12 seconds is good.
-- There can be 100 different moments, and each eighth of a turn needs one, or each 15 degrees for what turns around something else than its middle. Let things happen at the same seconds.
+- Each thing has steps of its own, so they do not have to happen at the same seconds. One thing can have 1,000, and each eighth of a turn needs one, or each 15 degrees for what turns around something else than its middle.
 - Effects such as smoke and fire move by themselves. What is copied with `scat` cannot move.
 
 Tell the user to press **Animate** in the app to see it, and then **Make video**.
@@ -503,8 +503,9 @@ only on the first and the last. For something soft, such as a fish, a stone or a
 ## If you get a scene to change
 
 The user can send you a scene from the program. It has the same fields, and some more that the program made. Keep those you do not know.
-`g` is the number of a group and `gn` its name, and all the shapes with the same number belong together. `cams` are the moments of a video, and `at` in a
-shape is where it is at each of them. To make something new move, use `move` as above. You do not have to change `cams` for that.
+`g` is the number of a group and `gn` its name, and all the shapes with the same number belong together. `film` is the
+animation: `long` is its seconds, and `cam` has the camera at some of them. `at` in a shape is where it is at some seconds, and `hue` its colors. To make something
+new move, use `move` as above. You do not have to change `film` for that.
 
 ## Before you answer
 

@@ -25,6 +25,7 @@ const BUILT = {
   dome: { set: () => 0, numbers: () => [] },
   rbox: { set: (o) => o.edge ?? EDGE_W, numbers: (e) => [e] },
   turn: { set: (o) => o.turn || TURN(), numbers: (t) => [t.smooth ? 1 : 0, ...t.p.flat()] },
+  rope: { set: (o) => ropeSet(o), numbers: (t) => [t.r, t.lay ? 1 : 0, ...t.l] },
 };
 // Makes an outline fill its box again after a change, and gives the shape o the size and
 // place that keep it looking the same.
@@ -73,7 +74,7 @@ function shapeLines(o, own) {
 }
 const MAX_BEND = 10000; // triangles in a model that can be bent, so the sliders stay quick
 const canBend = (o) =>
-  o.type != "fx" && o.type != "scat" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
+  o.type != "fx" && o.type != "scat" && o.type != "rope" && (o.type != "mesh" || (!!MESH[o.mesh] && MESH[o.mesh].n <= MAX_BEND));
 const isBent = (o) => !!(o.twist || o.curve) && canBend(o);
 // ponytail: only the 200 models used last are kept. A scene with more different bent
 // shapes than that makes them all again at every change, so raise it if that is slow.
@@ -189,6 +190,10 @@ function mirrored(n, k, at) {
       o.limb.j[0] *= -1;
     }
     if (o.melt) o.melt.of = mirrored(o.melt.of, 0, 0);
+    if (o.rope) {
+      if (o.rope.line) o.rope.line = o.rope.line.map((v, i) => (i % 3 ? v : -v));
+      for (const e of [o.rope.a, o.rope.b]) if (e.on && !n.some((q) => q.id == e.on && q.type == "rope")) e.at[0] *= -1;
+    }
     delete o.glb; // the file has it the other way around
     return o;
   });

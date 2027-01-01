@@ -225,6 +225,23 @@ the outside and down again on the inside. Turn off **Soft curves** for straight 
 **Tube, half ball and round box.** **Wall** sets how thick a tube is, and **Rounding** how round
 the edges of a box are.
 
+**Ropes and strings, in the app.** They hang, bend and swing by themselves. Select something and press under **Basic**:
+
+- **One thing**, then **Rope** or **String**: it hangs from what is above it, such as a ceiling or a branch, or from the air
+- **Two things**: if one is right above the other, the lower one hangs from the upper one. Otherwise the rope hangs between them
+- **A rope and one thing**: the thing hangs from the rope, like clothes on a line
+- **The same thing again**: it gets one more rope. Two ropes and a board make a swing
+- **Nothing**: a loose rope
+
+Drag what hangs and let go to see it swing, or press **Show it swing** under **Shape**. Select the rope to change **Length**,
+**Thickness** and **Stretch**. Under each end, **Tie it in the picture** lets you click the exact place, and **Let it loose** and
+**Hold it here** do what they say. Select what hangs to set its **Weight**: a heavy thing pulls a line further down. Use
+**Hold it still** to stop it from hanging.
+
+In a video, things swing when what they are tied to moves, and **Wind in videos** makes them blow. What a rope holds does not need
+keys on the timeline. To move the end of a rope in a video, tie it to a shape and move that. Ropes stop at the floor, but go
+straight through other shapes.
+
 **Scatter.** Select a rock, a tree or anything else, open **Scatter** at the bottom of
 **Shape**, and choose what to cover under **Scatter over**. All the copies are one object that is
 selected right away, and you can change it whenever you like:
@@ -485,30 +502,34 @@ settings**, set **Smooth edges** to **Extra smooth**.
 nothing in front of it. Choose **only from the sun** if many lamps make too many circles. The sun is often behind you, so change its **Direction** under
 **World > Sun** until it is in the picture.
 
-**The timeline, in the app.** The [animation tutorial](animate.md) shows it step by step, with pictures. Press **Animate** at the top, next to **Render**. A video is made of moments, and
-between them everything moves by itself:
+**The timeline, in the app.** The [animation tutorial](animate.md) shows it step by step, with pictures. Press **Animate** at the top, next to
+**Render**. The camera and each thing that moves have a row of their own. The small squares in a row are keys: how it is at that second.
 
-1. Place everything as it should be at the start and press **Add moment**.
-2. Press **Add moment** again. It comes at the end, and you can change **Seconds to the next** on the one before.
-3. Turn on **Record changes**, and move or turn shapes. They go there from where they were at the moment before.
-4. Drag the slider to any time, and press **Play** to see it. Move something between two moments, and a new
-   moment is made there.
-5. Move the camera and press **Use this view** to change where it is at a moment.
+1. Place everything as it should be at the start, and type how many seconds it should take beside **Length**.
+2. Drag the slider to another second, and move or turn a shape. It gets a key there, and goes there from where it was before.
+3. Drag a key to another second to make that thing quicker or slower. Nothing else changes. The arrow keys do the same.
+4. Look from another side and press **Use this view** to give the camera a key. Without any, it stands still.
+5. Press **Play** to see it.
 
-A red number means that the selected shape has a place at that moment. Turn **Record changes** off
-before you change the scene without making it a part of the video. Press **Make video** when you are happy
-with it. Every moment is also a saved camera, so they are in the list under **World > Camera** when the timeline is closed.
-**Stand still in the video**, under **Shape**, takes the movement away from what you selected.
-A shape cannot change size on the way, and motion blur only follows the camera. The website shows and renders these scenes too, but does not have the timeline.
+Press a key to go there, and **Delete key** to take it away. **Add key** keeps what is selected as it is, so it waits until that second. Turn
+**Record changes** off before you change the scene without making it a part of the animation. What moves already still gets keys.
+**Stand still in the animation**, under **Shape**, takes the movement away from what you selected.
+A shape cannot change size on the way. The website plays these scenes too, but does not have the timeline.
+
+**Make video** opens a window where you choose which seconds to draw, how many pictures there are in each second, and **Motion blur**, which only
+follows the camera. Try a short part in **Tiny** size first.
+
+Saved cameras, under **World > Camera**, are only views to come back to. Older scenes had one for every step of an animation. When you open such a scene, the steps
+become keys, and only the cameras you gave a name stay in the list.
 
 ### Change colors in a video
 
 Colors can change on the way, in the app. Something can get greener and greener, or go from red to blue:
 
-1. Press **Animate**, and **Add moment** twice.
-2. Turn on **Record changes** and go to the last moment.
+1. Press **Animate**.
+2. Drag the slider to a later second.
 3. Select the shape, open **Texture** and choose another color. Shine, glass and glow can change too.
-4. Or press **Paint** and paint on it there. The paint comes little by little from the moment before.
+4. Or press **Paint** and paint on it there. The paint comes little by little from the key before.
 
 Press **Play** to see it.
 
@@ -530,20 +551,19 @@ press **Group** to keep them together.
 
 **A camera flight, in the app.**
 
-1. Look around until you like the view. Press **Animate** at the top, and then **Add moment**.
-2. Move the camera and press **Add moment** again. Two are enough, but you can have up to 100.
-3. Press **Play** to see it. **Seconds to the next** sets how long it takes from one moment to the next.
+1. Look around until you like the view, and press **Animate** at the top.
+2. Drag the slider to another second, move the camera and press **Use this view**. Do it again for as many views as you like.
+3. Press **Play** to see it. Drag the keys of the camera to change when it gets there.
 4. Press **Make video**, choose **Tiny** size for a first try and press **Start render**.
 5. Press **Save video**. You get a `.webm` file, which plays in browsers and most video players.
 
-On the website, save the cameras under **World > Camera** and press **Preview flight** to see it there.
+Do you have saved cameras already? Press **Fly through these cameras** under **World > Camera**. On the website, save the cameras under **World > Camera** and press **Preview flight** to see it there.
 
 Set **Motion blur** in the window that **Make video** opens to **Standard** for the soft movement of a real film camera. **Strong**
 smears twice as far. It only shows in the finished video, not in the preview, and a fast
 flight can take about six times as long to render. Fast movement blurs the most, and pictures are never affected.
 
-The flight goes through the cameras in the order they are listed. There are 24 frames for each
-second, and each one takes about as long as a picture. The status line shows how much time is left. You can use
+There are 24 pictures for each second unless you choose something else, and each one takes about as long as a render. The status line shows how much time is left. You can use
 other tabs meanwhile, but keep the page open.
 
 **An old game look.** Press **Render** and set **Detail** to **Chunky pixels** and **Colors** to

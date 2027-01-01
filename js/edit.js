@@ -9,7 +9,7 @@
 let edit = null;
 const ELEMENTS = ["Points", "Edges", "Faces"],
   SAME3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const canEdit = (o) => FULL && !!o && o.type != "fx" && !isScat(o) && !o.limb && !o.worn;
+const canEdit = (o) => FULL && !!o && o.type != "fx" && !isRope(o) && !isScat(o) && !o.limb && !o.worn;
 // The shape that is being changed, or null. Also finds out if it has changed since the last time, such as by Undo
 function edited() {
   if (!edit) return null;

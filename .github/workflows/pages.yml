@@ -26,7 +26,7 @@ jobs:
       - name: Test
         run: |
           for f in js/*.js; do node --check "$f"; done
-          for f in tests/{data,glb,workers,docs,browser}.test.js; do node "$f"; done
+          for f in tests/{data,glb,workers,rope,docs,browser}.test.js; do node "$f"; done
           cargo test --manifest-path rust/Cargo.toml
       - name: Collect the website
         run: |

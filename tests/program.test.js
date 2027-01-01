@@ -64,6 +64,7 @@ try {
   S.cams = [0, 1].map((i) => ({ n: "Camera " + i, ...S.cam, yaw: S.cam.yaw + i * 20 }));
   const o = S.o.at(-1);
   o.at = { 0: { p: o.p }, 1: { p: [o.p[0], o.p[1] + 1, o.p[2]] } };
+  // an older scene, with a saved camera for every moment
   const film = make(S, { ...plain, leg: 1 }, "a.webm");
   assert(film.length > 10000 && film.readUInt32BE(0) == 0x1a45dfa3, "no video");
   console.log(`The program draws the same picture as the website (${off.toFixed(4)} apart) and makes videos.`);

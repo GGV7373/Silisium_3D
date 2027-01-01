@@ -348,5 +348,5 @@ function paintUI(T, n) {
         },
       }),
     );
-  else D.append(el("p", { textContent: "To change colors or paint in a video: press Animate and Add moment, turn on Record changes, go to another time and paint or choose a color there." }));
+  else D.append(el("p", { textContent: "To change colors or paint in a video: press Animate, go to another second and paint or choose a color there." }));
 }
