@@ -979,6 +979,66 @@
       point("pointerup", where([0, 1, -1]));
       if (edit) setEdit(false);
     }
+    // files for other programs, and back again
+    {
+      const c = el("canvas", { width: 4, height: 4 }),
+        x = c.getContext("2d"),
+        keep = save,
+        files = [];
+      x.fillStyle = "#00ff00";
+      x.fillRect(0, 0, 4, 2);
+      fresh([O("box", [3, 1, 2], [1, 1, 1], "Plastic"), O("sphere", [6, 1, 2], [1, 1, 1], "Plastic")]);
+      // see-through at the bottom, in a format that not all programs read
+      const webp = c.toDataURL("image/webp"),
+        id = addMesh([0, 0, 0, 0, 1, 0, 1, 0, 0], [0, 1, 0, 0, 1, 1], webp),
+        leaf = O("mesh", [0, 1, 0], MESH[id].dim.slice(), "Plastic");
+      Object.assign(leaf, { mesh: id, n: "Leaf" });
+      Object.assign(leaf.mat, { tex: "own", a: "#ffffff" });
+      S.o.push(leaf);
+      Object.assign(S.o[0].mat, { tex: "image", src: c.toDataURL("image/png") });
+      Object.assign(S.o[1].mat, { tex: "plain", a: "#ff0000", glass: 0.5, refl: 0.3, gloss: 0.8, glow: 0 });
+      check(await until(() => MESH[id].pic.px), "the texture is not read");
+      sel = S.o[0].id;
+      ms.clear();
+      for (const o of S.o) ms.add(o.id);
+      panel();
+      save = (name, b) => files.push([name, b]);
+      const click = (t) => [...$("ff").querySelectorAll("button")].find((b) => b.textContent == t).click();
+      $("filen").value = "my: model";
+      click("Save as GLB");
+      check(await until(() => files.length == 1), "no GLB: " + $("stat").textContent);
+      check(files[0][0] == "my model.glb", "the file is called " + files[0][0]);
+      const back = await readGLB(await files[0][1].arrayBuffer(), "x");
+      check(back.length == 3 && back.filter((o) => o.mat.tex == "own").length == 2, "the GLB has " + back.length + " parts");
+      const ball = back.find((o) => o.mat.tex == "plain").mat;
+      check(ball.a == "#ff0000" && ball.glass == 0.5 && ball.refl == 0.3 && ball.gloss == 0.8, "the surface is now " + JSON.stringify(ball));
+      const tri = back.find((o) => MESH[o.mesh].n == 1);
+      check(tri && /webp/.test(MESH[tri.mesh].pic.src) && Math.abs(tri.s[0] / tri.s[1] - 1) < 1e-3, "the holes in the leaf are gone");
+      // a scatter has all its copies, and a shape changed by hand its faces
+      fresh([O("box", [0, 1, 0], [1, 1, 1], "Plastic")]);
+      setEdit(true);
+      setKind(2);
+      chosen([0]);
+      divideFaces();
+      setEdit(false);
+      const scat = newScat([S.o[0]], null);
+      scat.scat.num = 5;
+      const n = spread(scat).n,
+        text = async (a) => new TextDecoder().decode(await modelFile("x", a, "obj")),
+        lines = (t, k) => t.split("\n").filter((l) => l.startsWith(k)).length,
+        one = await text([S.o[0]]);
+      check(lines(one, "f ") == 9 && lines(one, "v ") == 13, "the OBJ has " + lines(one, "f ") + " faces");
+      check(readOBJ(one).n == 22, "the OBJ cannot be read: " + readOBJ(one).n);
+      check(n > 1 && lines(await text([scat]), "f ") == 9 * n, "not all the copies are in the file");
+      check(openGLB((await modelFile("x", [scat], "glb")).buffer) && !S.o[0].off, "a scatter cannot be saved as GLB");
+      // a person is the body that is drawn, not the pieces. Triangles without a size do not come back
+      await loadBody();
+      fresh(person(PEOPLE.Woman, 1, "Woman"));
+      const drawn = smoothPeople(S.o),
+        body = openGLB((await modelFile("x", S.o, "glb")).buffer);
+      check(drawn.length && drawn[0] != S.o[0] && glbTriangles(body, {}).n / drawn.reduce((s, o) => s + trisIn(o), 0) > 0.999, `a person is not saved as drawn: ${drawn.length} of ${S.o.length} shapes, ${glbTriangles(body, {}).n} of ${drawn.reduce((s, o) => s + trisIn(o), 0)} triangles`);
+      save = keep;
+    }
     // a scene that is too large for localStorage goes to IndexedDB, and back again
     two();
     S.junk = "x".repeat(12e6);

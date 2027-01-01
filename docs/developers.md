@@ -266,7 +266,7 @@ pages opened from a folder.
 | `effects.js`    | The names, icons and colors of the particle effects. `effects.rs` makes the particles |
 | `scenes.js`     | Gives the lists in the library their names, builds the objects and scenes from `models/`, and has the scene `S` and the image settings `OUT` |
 | `mesh.js`       | Models, and reading OBJ and STL files with `tris.rs` |
-| `glb.js`        | Reading GLB files with `glb.rs`, and their pictures |
+| `glb.js`        | Reading GLB files with `glb.rs`, and their pictures. Saving GLB and OBJ files with `save.rs` |
 | `pose.js`       | The window that asks which pose to import                            |
 | `comp.js`       | `comp()` prepares the scene for drawing: it gathers the pictures and models, and `comp.rs` does the rest. Also aiming and the camera |
 | `land.js`       | Terrain: the names and colors of the kinds, and painting on top of them. `land.rs` makes the shape |
@@ -457,6 +457,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `clothes.rs` | Fits clothes to a body and ties them to it                                 |
 | `tris.rs`    | Triangles from a file, sorted into parts, and reading OBJ and STL          |
 | `glb.rs`     | Reads GLB files, with poses, bones and shape keys                          |
+| `save.rs`    | Writes GLB and OBJ files for other programs                                |
 | `paint.rs`   | Packs the cells of paint, and mixes two paintings in a video, for `paint.js` |
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |

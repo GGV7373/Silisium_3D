@@ -14,6 +14,7 @@ use crate::{
     melt, paint,
     people::{Body, People, Stand, Who},
     post, prepare::Tree,
+    save::{Part, Save},
     scatter,
     shapes::{self, Asked, Shape},
     text, tools,
@@ -57,6 +58,8 @@ struct State {
     /// a file that is imported, and its triangles
     file: Option<Glb>,
     tris: Tris,
+    /// a file that is made for another program
+    save: Save,
     /// people, and the clothes of their own by number
     people: Option<People>,
     tied: HashMap<u32, Tied>,
@@ -709,6 +712,50 @@ extern "C" fn holes() -> *const [usize; 2] {
     let s = state();
     let yes = tris::has_holes(&s.store.list());
     s.give([vec![yes as u8].into()])
+}
+
+// ---------- files for other programs: saveModel() in js/glb.js ----------
+impl State {
+    /// A shape to save from 2 rooms: where it stands, 15 numbers for each copy of it, and its name and material
+    fn part(&mut self) -> (Part, Vec<Place>) {
+        let look = told(self);
+        let at = self.store.list::<f64>().as_chunks::<15>().0.iter().map(|a| Place::read(a)).collect();
+        (Part { name: look["n"].as_str().unwrap_or("Shape").into(), look }, at)
+    }
+}
+/// Adds a shape to the GLB file, from its triangles and their places in the picture. False if its numbers are not finite
+#[unsafe(no_mangle)]
+extern "C" fn save_part() -> bool {
+    let s = state();
+    let (part, at) = s.part();
+    let uv = s.store.list::<f32>();
+    let p = s.store.list::<f64>();
+    s.save.add(part, p.as_chunks().0, &uv, &at).is_some()
+}
+/// Adds a shape to the OBJ file, from its faces
+#[unsafe(no_mangle)]
+extern "C" fn save_faces() -> bool {
+    let s = state();
+    let (part, at) = s.part();
+    let q = s.faces();
+    s.save.add_faces(part, &q, &at).is_some()
+}
+/// The GLB file. The last room has the name and the kinds of the pictures, and each picture has a room before it
+#[unsafe(no_mangle)]
+extern "C" fn save_glb() -> *const [usize; 2] {
+    let s = state();
+    let t = told(s);
+    let kinds = t["pics"].as_array().cloned().unwrap_or_default();
+    let mut pics: Vec<(String, Vec<u8>)> = kinds.iter().rev().map(|k| (k.as_str().unwrap_or("").into(), s.store.list())).collect();
+    pics.reverse();
+    let b = s.save.glb(t["n"].as_str().unwrap_or("Model"), &pics);
+    s.give([b.into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn save_obj() -> *const [usize; 2] {
+    let s = state();
+    let t = s.save.obj();
+    s.give([t.into_bytes().into()])
 }
 
 // ---------- people: js/people.js, js/figure.js and js/clothes.js ----------

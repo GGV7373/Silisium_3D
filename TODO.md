@@ -61,7 +61,7 @@ tools such as Extrude and Loop cut are in `rust/src/tools.rs`.
 - [ ] **Sharp or soft edges** that you choose. It is automatic today (small)
 - [x] **Turn faces around** that point the wrong way (small)
 - [ ] **Sculpt** with a brush, as on the terrain: raise, lower, smooth (large)
-- [ ] **Save a model as GLB or OBJ**, to use it in other programs (medium)
+- [x] **Save a model as GLB or OBJ**, to use it in other programs (medium)
 
 **Decide first**: what happens to the texture, paint and normal map of a model that is edited, and how many triangles it can
 have. Imported models are only triangles. Most of them become squares again, but where they do not, a loop cut stops.

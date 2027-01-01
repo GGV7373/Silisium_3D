@@ -580,6 +580,18 @@ In the app, **My models** under the picture is your own library, for every scene
 Press a model to add it, and **×** to delete it. Its places in a video are not saved. The library is kept on this computer only, so to move
 something to another one, use **Save scene**.
 
+### Use a model in other programs
+
+In the app, select anything you made, open **Save for other programs** at the bottom of **Shape**, and give the file a name.
+
+- **Save as GLB** is for Blender, game engines and most 3D viewers. It keeps colors, shine, glass, glow, images and the textures that came with a model
+- **Save as OBJ** keeps the faces with four or more corners, which is best for going on with the modelling somewhere else. It has one color for
+  each part, and no textures
+
+Patterns such as wood and marble, bumps, paint and logos are not in the files, only the color of the shape. Effects, lamps and movement are not
+there either. A scatter becomes ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
+triangles.
+
 ## Saving your work
 
 The browser remembers the scene by itself, on this computer and in this browser only.

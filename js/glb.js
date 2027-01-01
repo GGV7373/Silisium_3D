@@ -174,3 +174,74 @@ async function readGLB(buf, name, choose, fit) {
       : e;
   }
 }
+// ---------- saving shapes for other programs ----------
+// rust/src/save.rs writes the file. Patterns, bumps, paint and logos are worked out while the picture is drawn, so
+// they are not in it.
+// the picture at `src` as { type, bytes } that every program can read
+async function plainPicture(src) {
+  const [, type, text] = /^data:(image\/(?:jpeg|png));base64,(.*)$/s.exec(src) || [];
+  if (type) return { type, bytes: un64(text) };
+  const px = await pixelsOf(src);
+  if (!px) throw Error("A picture on the model could not be read.");
+  const c = el("canvas", { width: px.width, height: px.height });
+  c.getContext("2d").putImageData(px, 0, 0);
+  return { type: "image/png", bytes: un64(c.toDataURL("image/png").split(",")[1]) };
+}
+// The shapes n as they are drawn, each with all the places it has: { o, at }. A scatter has many
+function standing(n) {
+  return smoothPeople(n.filter((o) => o.type != "fx")).flatMap((o) => {
+    if (!isScat(o)) return [{ o, at: [placeOf(o)] }];
+    const L = spread(o);
+    return smoothPeople(o.scat.of.filter((q) => q.type != "fx")).map((q) => ({ o: q, at: Array.from({ length: L.n }, (_, i) => placeOf(copyAt(L, i, q))) }));
+  });
+}
+// The shapes n as the bytes of a file, where `kind` is "glb" or "obj"
+async function modelFile(name, n, kind) {
+  if (n.some((o) => o.limb) && !hasBody()) await loadBody();
+  const all = standing(n).filter(({ at }) => at.length),
+    many = all.reduce((s, { o, at }) => s + trisIn(o) * at.length, 0),
+    R = newRust(),
+    pics = new Map();
+  if (!many) throw Error("There is nothing to save there.");
+  if (many > WEB_TRI) throw Error("That is " + many.toLocaleString("en") + " triangles. The limit for a file is " + WEB_TRI.toLocaleString("en") + ", so use Simplify or fewer copies.");
+  for (const { o, at } of all) {
+    const bent = made(o),
+      D = bent || (o.type == "mesh" && MESH[o.mesh]),
+      M = o.mat,
+      own = M.tex == "own" && D?.uv && D.pic,
+      src = own ? own.src : M.tex == "image" && M.src,
+      look = { n: o.n || TY[o.type] || "Part", a: M.a, refl: M.refl, glass: M.glass, gloss: M.gloss, glow: M.glow, bend: M.bend || BEND, k: M.k };
+    if (src && kind == "glb") {
+      if (!pics.has(src)) pics.set(src, pics.size);
+      look.pic = pics.get(src);
+      look.holes = !!own && !!own.px?.cut;
+      // an image has no places of its own on the shape
+      if (!own) look.around = bent ? "model" : o.type;
+    }
+    const lists =
+      kind == "glb"
+        ? [F64.from(D ? D.P : baseTris(o)), own ? Float32Array.from(D.uv) : new Float32Array(0)]
+        : [(!bent && D?.faces) || askRust("faces", [Uint32Array], [cornersOf(o, o)], false, ...o.s)[0]];
+    for (const a of [...lists, at.flat(), JSON.stringify(look)]) putIn(R, a);
+    if (!R[kind == "glb" ? "save_part" : "save_faces"]()) throw Error("One of the shapes contains invalid numbers.");
+  }
+  if (kind == "obj") return askIn(R, "save_obj", [Uint8Array], [], [])[0];
+  const files = await Promise.all([...pics.keys()].map(plainPicture));
+  return askIn(R, "save_glb", [Uint8Array], [...files.map((f) => f.bytes), JSON.stringify({ n: name, pics: files.map((f) => f.type) })], [])[0];
+}
+async function saveModel(name, n, kind) {
+  name = name.replace(/[^\p{L}\p{N} ._-]/gu, "").trim() || "model";
+  say("Making " + name + "." + kind + " …");
+  await new Promise((r) => setTimeout(r, 30));
+  try {
+    const mats = n.flatMap(matsOf),
+      lost = n.some((o) => o.paint) || mats.some((M) => M.logo || (M.bump || "none") != "none" || !["plain", "own", "image"].includes(M.tex)),
+      b = await modelFile(name, n, kind);
+    // the program asks where to put it, and then it can be cancelled
+    if ((await save(name + "." + kind, new Blob([b]))) === null) return;
+    const note = [kind == "obj" ? "It has the shape and one color for each part. Use GLB for textures and shine." : lost && "Patterns, bumps, paint and logos are not in the file, only the color of the shape."].filter(Boolean);
+    if (note.length) say($("stat").textContent + " " + note);
+  } catch (e) {
+    say(e instanceof WebAssembly.RuntimeError ? "The model is too large to save." : e.message);
+  }
+}

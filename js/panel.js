@@ -717,6 +717,10 @@ function toolsUI(F, n) {
   moveUI(F, n);
   if (!FULL || n.every((o) => o.type == "fx")) return;
   wearUI(F, n);
+  const E = sec(F, "Export", "Save for other programs"),
+    file = el("input", { type: "text", id: "filen", maxLength: 60, value: (n.length > 1 && n[0].gn) || n[0].n || nameOf(n[0]) });
+  field(E, "File name", file);
+  for (const k of ["glb", "obj"]) E.append(el("button", { textContent: "Save as " + k.toUpperCase(), onclick: () => busy || saveModel(file.value, n, k) }));
   const D = sec(F, "Keep", "Save to My models"),
     name = el("input", { type: "text", id: "modeln", maxLength: 30, value: (n.length > 1 && n[0].gn) || nameOf(n[0]) });
   field(D, "Name", name);
