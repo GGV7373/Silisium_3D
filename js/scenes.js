@@ -119,7 +119,27 @@ const STYLES = {
   },
   // what a look decides, so that one does not leave something behind for the next
   STYLED = ["cols", "bloom", "glint", "look", "tint", "tinted", "corners", "edges", "retro"],
-  styleOut = (name) => ({ ...Object.fromEntries(STYLED.map((k) => [k, OUT0[k]])), ...STYLES[name].out });
+  styleOut = (name) => ({ ...Object.fromEntries(STYLED.map((k) => [k, OUT0[k]])), ...STYLES[name].out }),
+  hasAll = (q, part) => Object.entries(part).every(([k, v]) => q[k] === v),
+  // the look whose light the world has, if it has one
+  litBy = () => Object.keys(STYLES).find((n) => n != "None" && hasAll(S.w, STYLES[n].w));
+// The look that is on, or nothing if the settings are some other mix
+function lookNow() {
+  const n = Object.keys(STYLES).find((n) => hasAll(OUT, styleOut(n)));
+  return n == "None" && litBy() ? undefined : n;
+}
+let unlit = null; // the light the world had before it got that of a look, and the id of that scene
+// Turns look n on. "None" gives the world its own light back, or the standard one if that is not known
+function wearLook(n) {
+  const old = litBy();
+  if (!old) unlit = { id: S.id, w: { ...S.w } };
+  Object.assign(OUT, styleOut(n));
+  if (n != "None") Object.assign(S.w, STYLES[n].w);
+  else if (old) {
+    const w = unlit?.id == S.id ? unlit.w : W0();
+    for (const k in STYLES[old].w) S.w[k] = w[k];
+  }
+}
 // keeps the valid settings from an earlier visit
 const cleanOut = (q) => {
   const r = { ...OUT0, ...(Object.hasOwn(STYLES, q?.use) ? styleOut(q.use) : {}) };

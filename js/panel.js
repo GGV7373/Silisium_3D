@@ -1386,14 +1386,16 @@ function panel() {
     outUI(Y, "Motion blur", "move");
   }
   Y.append(h2("Style"));
-  if (FULL)
-    pick(Y, "Ready look", { "": "Choose look …", ...Object.fromEntries(Object.keys(STYLES).map((k) => [k, k])) }, () => "", (v) => {
+  if (FULL) {
+    const now = lookNow();
+    // "My own" is only there when the settings are not those of a look
+    pick(Y, "Ready look", { ...(now ? {} : { "": "My own" }), ...Object.fromEntries(Object.keys(STYLES).map((k) => [k, k == "None" ? "Normal" : k])) }, () => now || "", (v) => {
       if (!v) return;
-      Object.assign(OUT, styleOut(v));
-      Object.assign(S.w, STYLES[v].w);
+      wearLook(v);
       store();
-      say(v == "None" ? "The look is gone. The light of the world stays." : "The look is " + v + ". Ctrl+Z gives the old light back.");
+      say(v == "None" ? "The picture is normal again." : "The look is " + v + ". Choose Normal to take it away.");
     });
+  }
   const some = (h, l, k) => hasChoice(k) && outUI(h, l, k);
   some(Y, "Background", "back");
   pick(Y, "Detail", { 1: "Sharp", "": "Chunky pixels" }, () => (OUT.sharp ? "1" : ""), (v) => {

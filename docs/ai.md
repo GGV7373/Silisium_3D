@@ -54,6 +54,7 @@ With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave ou
 
 - `lens`: 0 to 1, how blurry the background is. 0 is sharp.
 - `focus`: the distance to what is sharp. 0 is `t`.
+- `dist` is 1.5 to 50. To come closer to something small, use a lower `fov`. To see something very large, use a higher one.
 - `fov`: how wide the camera sees, 0.2 to 3, where 1 is normal. 2 is a wide lens, for a small room or a dramatic street. 0.5 is a long lens, which brings
   things far away closer together. Half the `fov` makes everything twice as large, so double `dist` to keep the same size:
   `"cam": { "yaw": 20, "pitch": 4, "dist": 14, "fov": 0.5, "t": [0, 1, 0] }`. In `film` it zooms: `[{ "sec": 0, "fov": 1 }, { "sec": 4, "fov": 0.5 }]`.
@@ -71,6 +72,8 @@ With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave ou
 | `floor`               | `check`, `water`, `marble`, `grid`, `plain`, `sand`, `grass`, `snow`, `street`, `clear` (clear water), `neon` (glowing lines all the way to the horizon) or `none` |
 | `fa`, `fb`            | The two colors of the floor                                                    |
 | `frefl`               | How much the floor reflects, 0 to 1                                            |
+| `ft`                  | How large the tiles or the pattern of the floor are, 0.3 to 4, where about 1 is normal |
+| `deep`                | How deep the water is on the floor `clear`, 0.1 to 20                          |
 | `clouds`, `mount`     | Clouds 0 to 1, and height of the mountains far away 0 to 1.5                   |
 | `city`                | A city all the way around, far away: how high the houses are, 0 to 1.5. 0 is none. The windows are lit under a dark sky |
 | `stars`               | `true` or `false`                                                              |
@@ -80,6 +83,9 @@ With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave ou
 | `saz`, `salt`         | Direction of the sun, -180 to 180, and its height, 3 to 88                     |
 | `soft`, `rays`        | Soft shadows and rays from the sun, 0 to 1                                     |
 | `haze`                | How fast things fade far away, 0 to 3                                          |
+
+A new `floor` keeps the colors of the world, so give it `fa` and `fb` too, or the sand is green. These fit: `sand` `#e3c48f` and `#b48a55`, `grass` `#6d9c3f` and `#1f4a20`,
+`snow` `#c9d8ec` and `#f8faff`, `street` `#4a4d57` and `#14151b` with `frefl` 0.6, `clear` `#ecd9a6` and `#16a0ae` with `frefl` 0.5, `neon` `#ff4fd8` and `#14062c`.
 
 A city at night behind the scene: `"w": { "use": "Neon Street", "city": 0.8 }`. It stands in front of the mountains, and is highest in some directions, so try another `yaw` for the camera.
 
@@ -116,9 +122,11 @@ Every shape can also have `twist` and `curve`, which twist and bend it in degree
 ] } }
 ```
 
-- In `turn`, `p` has up to 24 points from the bottom to the top: `[distance from the middle 0 to 1, height -1 to 1]`.
+- In `turn`, `p` has up to 24 points from the bottom to the top: `[distance from the middle 0 to 1, height -1 to 1]`. `"smooth": false` gives sharp corners
+  between them, and without it the line is soft.
 - In `land`, `k` is `hills`, `mountains`, `dunes`, `island`, `canyon` or `flat`. `v` is a number that gives another variation, `n` the number of
   hills, 0.5 to 12, and `r` how rough it is, 0 to 1. The colors in `mat` are `a` low down, `b` on slopes and `c` on the tops.
+  `rock` and `snow` are how high up, 0 to 1, rock and the color `c` start. With `snow` 1 there is none of `c`.
   You cannot know how high the ground is at one point, so give the terrain a name and use `on` for what stands there.
 
 ## Materials
@@ -138,6 +146,8 @@ own, leave out `use`:
 | `gloss`         | Shine, 0 to 2                                                                           |
 | `glass`         | How much you see through it, 0 to 1                                                     |
 | `glow`          | How much it glows, 0 to 1. It does not light up other things, see `light`               |
+| `flick`         | How much of the glow is dark, 0 to 1, as in a broken neon sign. It stands still. For a lamp that goes on and off, see `blink` |
+| `bend`          | How much glass bends what is behind it, 1 to 3: none 1, water 1.33, glass 1.5, crystal 2.2 |
 | `blur`          | Blurry reflections, 0 to 1                                                              |
 | `oil`           | Colors of the rainbow that change with the angle, as on oil, soap and beetles, 0 to 1 |
 | `bump`, `rise`  | `none`, `scratches`, `bark`, `scales` or `folds`, and how high it is, 0 to 1            |
@@ -577,10 +587,15 @@ lets it come from the left. It does not light up anything, so put a lamp where i
 
 A street after a parade, or a trading floor: `{ "type": "fx", "fx": "papers", "p": [0, 1.7, 0], "s": [5, 1.7, 4] }`. The sheets stay as large in a larger box.
 
+To change an effect, write `fx` as an object, where `k` is its name. Then it must have `s` too:
+`{ "type": "fx", "p": [0, 1.5, 0], "s": [0.7, 1.5, 0.7], "fx": { "k": "smoke", "a": "#303030", "b": "#707070", "n": 1.5 } }`. `a` and `b` are its colors, `n` how much there is of it,
+0.1 to 4, `r` how large the dots are, 0.1 to 4, `s` how strong it is, 0 to 4, and `v` another variation, 1 to 999. 1 is normal, and what you leave out is as usual.
+
 ## Many copies
 
 For a forest or a field of stones, use one `scat`. `p` and `s` are the area, `num` how many, `size` how large, `vary` how much they differ, 0 to 1, `v`
 another variation, and `of` what is copied, standing at `[0, 0, 0]`. People cannot be copied like this.
+`num` is up to 4,000, and all of them count as one shape. `"lean": true` tilts them with the ground, which is good for stones but not for trees.
 
 ```json
 { "silisium": 1, "S": { "name": "Forest", "w": "Winter Night", "cam": { "yaw": -10, "pitch": 6, "dist": 7, "t": [0, 1.5, 1] }, "o": [
@@ -611,14 +626,17 @@ Then make a small picture with `silisium-3d --render scene.silisium.json picture
 
 ## Picture settings
 
-Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size` is `640x480`, `640x360` (wide), `640x274` (cinema), `512x512` or
-`480x640` (high). `bloom`, a halo around bright things, and `glint`, stars on highlights, are 0, 1 or 2. `look` is `none`, `bw`, `sepia`, `warm`, `cool` or
+Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size` is `640x480`, `640x360` (wide), `640x274` (cinema), `512x512`,
+`480x640` (high) or `390x844` (phone). It is the form of the picture, and `scale` makes it larger: 1, 2, 3, 4 or 6, where 2 is normal, so `640x480` becomes 1280 × 960. `bloom`, a halo around bright things, and `glint`, stars on highlights, are 0, 1 or 2. `look` is `none`, `bw`, `sepia`, `warm`, `cool` or
 `bold`. `cols` is the number of colors: 256, 64, 32, 16, 8, 4, or 0 for all.
 
 - `use` is a ready look, where light, color, grain and bloom fit together: `"OUT": { "use": "Tape machine" }`. `Corporate 1989` is clean and blue with stars on what shines, `Tape machine` is a
   warm old video, `After hours` is dark and cold with a low sun and strong halos, and `None` is no look. What you write beside it, or in `w`, goes before it: `{ "use": "After hours", "bloom": 1 }`.
 - `tint` is a color over the whole picture, and `tinted` how much of it, 0 to 1: `"OUT": { "tint": "#20b0c0", "tinted": 0.3 }`. 0.2 to 0.4 gives a mood, and with 1 no other color is left.
 - `corners` makes the corners dark, and `edges` lets red and blue come apart towards them, as in an old lens. Both are 0, 1 or 2: `"OUT": { "corners": 1, "edges": 1 }`.
+- `retro` is `none`, `scan` (the lines of an old screen), `grain` (film grain) or `vhs` (a worn video tape).
+- `flare` is circles from the sun and lamps that are in the picture: 0, 1 or 2, and 3 or 4 for the same from the sun only.
+- In a video, `fps` is 12, 24, 30 or 60 pictures a second, and `move` blurs what moves: 0, 50 or 100.
 
 ## How to do it
 
@@ -768,6 +786,6 @@ new move, use `move` as above. You do not have to change `film` for that.
 2. Is `s` half the size, and not the whole size?
 3. Is the most important thing near `t`, and nothing large between it and the camera?
 4. Are things in front of each other in a good way: something near, the main thing, and something far away?
-5. Are there at most 1,000 shapes? A ready object is 5 to 40, and a person about 16.
+5. Are there at most 1,000 shapes? A ready object is 1 to 40, a person about 16, and a copy of one of your `parts` is 1.
 6. Does every number in `faces` have a point, counted from 0?
 7. Is it one JSON object, with all brackets closed? If you can run code, check that it can be read as JSON.

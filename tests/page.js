@@ -1744,8 +1744,17 @@
           OUT.size = "512x512";
           choose("After hours");
           check(OUT.bloom == 2 && OUT.size == "512x512" && S.w.salt == 8, "the menu does not set the look");
+          check(menu().value == "After hours", "the menu does not show the look");
+          choose("Tape machine");
           choose("None");
           check(STYLED.every((k) => OUT[k] === OUT0[k]) && OUT.size == "512x512", "a look leaves something behind");
+          check(JSON.stringify(S.w) == before, "Normal does not give the old light back");
+          check(menu().value == "None" && menu().selectedOptions[0].textContent == "Normal", "the menu does not show Normal");
+          OUT.bloom = 1;
+          panel();
+          check(menu().value == "", "the menu shows a look that was changed");
+          commit();
+          choose("After hours");
           commit();
           step(un, re);
           check(JSON.stringify(S.w) == before, "the old light does not come back");
