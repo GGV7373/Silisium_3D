@@ -16,7 +16,7 @@ use crate::{
     post, prepare::{self, Around, Tree},
     scatter,
     shapes::{self, Asked, Shape},
-    text,
+    text, tools,
     tris::{self, Pixels, Tris},
 };
 use std::{collections::HashMap, ptr::addr_of_mut, sync::atomic::AtomicBool};
@@ -256,6 +256,16 @@ extern "C" fn face_move() -> *const [usize; 2] {
     let on = s.store.list::<i32>();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     edit::shift(&mut q, &on, &at, &std::array::from_fn(|i| by[i]), [by[9], by[10], by[11]], [by[12], by[13], by[14]]);
+    s.give([q.pack(textured).into()])
+}
+/// Pulls out the faces in the list. See extrude() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_extrude(far: f64, each: bool) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::extrude(&mut q, &on, &at, far, each);
     s.give([q.pack(textured).into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js

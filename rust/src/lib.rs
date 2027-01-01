@@ -46,6 +46,8 @@ mod store;
 mod surface;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod text;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod tools;
 mod trace;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod tris;

@@ -3,7 +3,8 @@
 // While `edit` is on, the mouse selects parts of one shape and moves them. rust/src/edit.rs finds what is under the
 // pointer and moves the points. The shape is not changed before something moves, and then it becomes a model.
 // { id, scene, kind: a place in ELEMENTS, on: what is selected, pts: the points of that, q: the faces, key: what they were made
-// from, look: what to draw, seen: what is not hidden, through, boxing: the next drag is a box, rect: that box }
+// from, look: what to draw, seen: what is not hidden, through, boxing: the next drag is a box, rect: that box,
+// marks: what was selected in the models so far, by their key, pushed: the last Extrude }
 let edit = null;
 const ELEMENTS = ["Points", "Edges", "Faces"],
   SAME3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -21,8 +22,12 @@ function edited() {
     edit.seen = null;
     const [e, n, i] = askRust("face_look", [Int32Array, Int32Array, Int32Array], [edit.q]);
     edit.look = { N: edit.q[0], e, n, i }; // the first number in the faces is how many points there are
-    // another number of points or faces is another model
-    if (was && (was.N != edit.q[0] || was.n.length != n.length)) choose([]);
+    // another number of points or faces is another model. After Undo it has the selection it had then
+    if (was && (was.N != edit.q[0] || was.n.length != n.length)) {
+      const old = edit.marks.get(key);
+      if (old) edit.kind = old.kind;
+      choose(old ? old.on : []);
+    } else keepMark();
   }
   return o;
 }
@@ -36,7 +41,7 @@ function setEdit(on = !edit) {
     if (selO().length > 1) return say("Select one shape first. In a group, press a piece under Parts.");
     if (!canEdit(o)) return say("Select a shape first. Effects, people, clothes and scattered copies cannot be edited.");
     if (brush) setBrush();
-    edit = { id: o.id, scene: S.id, kind: 0, on: new Set(), pts: new Int32Array(0), through: false };
+    edit = { id: o.id, scene: S.id, kind: 0, on: new Set(), pts: new Int32Array(0), through: false, marks: new Map() };
     try {
       edited();
     } catch (e) {
@@ -55,10 +60,17 @@ const sayEdit = () =>
       ? `${edit.on.size} ${(edit.on.size > 1 ? ELEMENTS[edit.kind] : ELEMENTS[edit.kind].slice(0, -1)).toLowerCase()} selected. Drag an arrow or the selection to move it. Press Esc when you are done.`
       : "Click a point, edge or face. Hold Ctrl and click for more, or hold Ctrl and drag a box around them.",
   );
+function keepMark() {
+  const { marks, key, kind, on } = edit;
+  marks.set(key, { kind, on });
+  // a drag makes many
+  if (marks.size > 500) marks.delete(marks.keys().next().value);
+}
 // selects these, by their numbers
 function choose(a) {
   edit.on = new Set(a);
   [edit.pts] = askRust("face_swap", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, 0);
+  keepMark();
 }
 function chosen(a) {
   choose(a);
@@ -123,13 +135,18 @@ function editRect(o, v, add) {
 const editStart = () => ({ o: edited(), was: copy(cur()), q: edit.q, pts: edit.pts });
 // Turns or resizes the points with the rows in `by`, where m in the world stays, and then moves them by d. Without `by`
 // everything goes back
-function editBy({ o, was, q, pts }, by, m = [0, 0, 0], d = [0, 0, 0]) {
+function editBy(start, by, m = [0, 0, 0], d = [0, 0, 0]) {
+  const { q, pts } = start;
+  editWith(start, by && ((place) => askRust("face_move", [Uint32Array], [q, pts, place, [...by, ...m, ...d]])[0]));
+}
+// gives the shape the faces that `make` gives for its place in the world, or puts everything back
+function editWith({ o, was }, make) {
   const old = temp;
   for (const k in o) delete o[k];
   Object.assign(o, copy(was));
   temp = null;
-  if (by) {
-    wearFaces(o, askRust("face_move", [Uint32Array], [q, pts, placeOf(o), [...by, ...m, ...d]])[0]);
+  if (make) {
+    wearFaces(o, make(placeOf(o)));
     temp = o.mesh;
   }
   // or there would be a model for every step
@@ -146,6 +163,47 @@ function editNudge(o, d) {
   commit();
   editShift(editStart(), d, editBox());
   change();
+}
+// ---------- extrude ----------
+const PUSH = { far: 0.5, each: false }; // kept while the page is open
+// Pulls the selected faces out. How far can be changed until something else is done, and then it starts over from `start`
+function extrude() {
+  const o = edited(),
+    faces = edit.kind == 2 ? Int32Array.from(edit.on) : askRust("face_swap", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, 2)[0];
+  if (!faces.length) return say("Select one or more faces first. Press Faces, and click one in the picture.");
+  commit();
+  if (!PUSH.far) PUSH.far = 0.5;
+  edit.pushed = { start: { ...editStart(), o }, faces };
+  pushOut();
+  commit();
+  panel();
+  touch();
+  say("Extruded. Change how far under Shape, or drag the arrows.");
+}
+function pushOut() {
+  const { start, faces } = edit.pushed,
+    { far, each } = PUSH;
+  editWith(start, far && ((place) => askRust("face_extrude", [Uint32Array], [start.q, faces, place], far, each)[0]));
+  edited();
+  edit.kind = 2;
+  choose(faces);
+  edit.pushed.key = edit.key;
+}
+// is that still the last thing that was done?
+const isPushed = () => !!edited() && edit.pushed?.key == edit.key && edit.pushed.start.o == cur();
+function extrudeUI(F) {
+  F.append(h2("Extrude"));
+  const again = (k) => (v) => {
+    if (!isPushed()) return panel();
+    PUSH[k] = v;
+    pushOut();
+  };
+  if (isPushed()) {
+    slider(F, "How far", -2, 4, 0.05, () => PUSH.far, again("far"));
+    if (edit.pushed.faces.length > 1) check(F, "Each face by itself", () => PUSH.each, again("each"));
+  }
+  const b = el("button", { textContent: isPushed() ? "Extrude again" : "Extrude", title: "Pull the faces out (X)", onclick: () => busy || extrude() });
+  F.append(b);
 }
 // ---------- what it looks like ----------
 // draws the points, edges and faces of o on the canvas x of view v
@@ -247,6 +305,7 @@ function editUI(F, o) {
     button("Drag a box", boxNext, !!edit.boxing),
   );
   check(F, "Select through the shape", () => edit.through, (v) => (edit.through = v));
+  if (edit.kind == 2 && edit.on.size) extrudeUI(F);
   if (edit.pts.length) {
     const box = editBox,
       mid = (i) => midB(box())[i],
@@ -281,6 +340,7 @@ function editKeys(e, k) {
   if (ctrl && k == "a") pickAll();
   else if (ctrl && k == "i") pickOther();
   else if (!ctrl && !e.altKey && k == "b") boxNext();
+  else if (!ctrl && !e.altKey && k == "x") extrude();
   else if (k == "delete" || k == "backspace") say(WHOLE);
   else return false;
   e.preventDefault();

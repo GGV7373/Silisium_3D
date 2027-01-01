@@ -710,6 +710,50 @@
       check(edit.on.size == 12, "All does not select the edges");
       press("Opposite", $("ff"));
       check(edit.on.size == 0, "Opposite does nothing");
+      // extrude: the front comes out, further with the slider, and Undo knows what was selected
+      start();
+      key("x");
+      check(S.o[0].type == "box" && !un.length, "nothing is extruded without a face");
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      const face = [...edit.on];
+      press("Extrude", $("ff"));
+      const out = (z) => on().length == 4 && on().every((p) => Math.abs(p[2] - z) < 1e-3),
+        counts = () => [...edit.q.subarray(0, 2)].join();
+      check(out(-1.5) && counts() == "12,10" && un.length == 1, "Extrude does not pull the face out: " + counts());
+      slide($("ff"), "How far", 1);
+      check(out(-2) && counts() == "12,10" && Math.abs(bnd(S.o[0])[1][2] - 1) < 1e-3, "How far starts from the wrong place");
+      slide($("ff"), "How far", 0);
+      check(S.o[0].type == "box" && counts() == "8,6", "extruding by 0 leaves faces behind");
+      slide($("ff"), "How far", -0.5);
+      check(out(-0.5) && Math.abs(bnd(S.o[0])[0][2] + 1) < 1e-3, "Extrude does not go in");
+      commit();
+      press("Extrude again", $("ff"));
+      check(out(-0.01) || out(0), "it does not go further in: " + JSON.stringify(on()));
+      check(counts() == "16,14", "Extrude again gives " + counts());
+      $("undo").click();
+      check(counts() == "12,10" && out(-0.5) && edit.on.size == 1, "undo forgets the selected face");
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box" && edit.kind == 2 && [...edit.on].join() == face.join(), "undo does not go back to the box");
+      click(where([0, 1, -1]));
+      key("x");
+      editNudge(edited(), [0.25, 0, 0]);
+      panel();
+      check(![...$("ff").querySelectorAll("label")].some((l) => l.textContent == "How far"), "How far is there after something else");
+      // two faces together and apart
+      start();
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      edit.through = true;
+      const two6 = [...edit.on, [...Array(6).keys()].find((i) => !edit.on.has(i) && (chosen([i]), on().every((p) => p[1] > 1.9)))];
+      chosen(two6);
+      PUSH.far = 0.5;
+      key("x");
+      check(counts() == "14,12", "two faces do not stay together: " + counts());
+      const apart = [...$("ff").querySelectorAll("label")].find((l) => l.textContent == "Each face by itself");
+      apart.click();
+      check(counts() == "16,14", "two faces do not come apart: " + counts());
+      PUSH.each = false;
       // a box, where the back is hidden, and through the shape
       start();
       const [a, b] = [where([-1.6, 2.7, -1]), where([1.6, -0.4, -1])];

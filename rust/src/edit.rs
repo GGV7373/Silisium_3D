@@ -38,7 +38,7 @@ impl Place {
         Place { p: [a[0], a[1], a[2]], r: std::array::from_fn(|i| a[3 + i]), s: [a[12], a[13], a[14]] }
     }
     /// A place on the model, in the world
-    fn world(&self, p: V3) -> V3 {
+    pub fn world(&self, p: V3) -> V3 {
         along(self.p, crate::turn(&self.r, [0, 1, 2].map(|k| p[k] * self.s[k])), 1.0)
     }
     /// A direction in the world, seen from the model
@@ -46,7 +46,8 @@ impl Place {
         let b = crate::unturn(&self.r, d);
         [0, 1, 2].map(|k| b[k] / self.s[k])
     }
-    fn model(&self, w: V3) -> V3 {
+    /// A place in the world, on the model
+    pub fn model(&self, w: V3) -> V3 {
         self.way_in(sub(w, self.p))
     }
 }

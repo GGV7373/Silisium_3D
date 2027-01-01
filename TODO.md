@@ -30,7 +30,8 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 Users have asked for general modelling tools: select points, edges and faces, extrude, loop cut and so on, to edit a
 single object. Cut, mirror, bend, twist, melt and simplify are there already, but they work on whole shapes.
 
-Faces with shared points are ready in `rust/src/faces.rs`, and all of this builds on them. Selecting and moving is in `rust/src/edit.rs` and `js/edit.js`.
+Faces with shared points are ready in `rust/src/faces.rs`, and all of this builds on them. Selecting and moving is in `rust/src/edit.rs` and `js/edit.js`, and
+tools such as Extrude are in `rust/src/tools.rs`.
 
 **First, since the rest needs it**
 
@@ -40,7 +41,7 @@ Faces with shared points are ready in `rust/src/faces.rs`, and all of this build
 
 **What users asked for**
 
-- [ ] ⭐ **Extrude** faces (medium)
+- [x] ⭐ **Extrude** faces (medium)
 - [ ] ⭐ **Loop cut**, which also needs to slide into place (medium)
 
 **More of the same kind**

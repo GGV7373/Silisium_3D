@@ -137,6 +137,11 @@ rounding of a box, cannot be changed any more.
 - **All**, **None** and **Opposite** change the whole selection. Ctrl+A and Ctrl+I do the same as **All** and **Opposite**
 - **Size.** Drag the yellow squares in the side views, or use the sliders under **Shape**
 
+**Extrude.** Select one or more faces and press **Extrude**, or X. They are pulled out, and get new sides around
+them. Make the face smaller with **Size** and extrude again, and a box gets a chimney. **How far** sets the distance, and less than 0 makes a dent. You can change it until you
+do something else, and then drag the arrows or press **Extrude again**. With several faces, **Each face by itself** pulls them
+apart instead of together.
+
 When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
 more. **Undo** brings them back. Models can have up to 50,000 triangles here.
 
@@ -580,6 +585,7 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Tab                     | Edit points, edges and faces, after a click in the picture. In the app |
 | Ctrl+A, Ctrl+I          | While you edit: select everything, or the opposite      |
 | B                       | While you edit: drag a box around what to select        |
+| X                       | While you edit: extrude the selected faces              |
 | H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
 | W A S D                 | Move the camera. Hold Shift to go faster                |
