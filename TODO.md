@@ -2,6 +2,13 @@
 
 ⭐ = most important. The size of each job is in brackets.
 
+# Needs a Windows PC
+
+- [ ] ⭐ **Windows**: GitHub builds and tests it. Someone must try it on a real computer (small)
+- [ ] **`browser.test.js` on Windows**: it does not find the browser by itself, cannot close it, and two checks of the smoke fail (small)
+
+# Does not need a Windows PC
+
 ## Rust
 
 Strict types, fewer mistakes and more speed. What goes where and in which order is in
@@ -11,13 +18,8 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 ## The program
 
-- [ ] ⭐ **Windows**: GitHub builds and tests it. Someone must try it on a real computer (small)
 - [ ] **A queue of renders**, MP4 and single pictures (large)
 - [ ] **Render from the terminal without a desktop**, when the last job under [Rust](#rust) is done (medium)
-
-## Tests
-
-- [ ] **`browser.test.js` on Windows**: it does not find the browser by itself, cannot close it, and two checks of the smoke fail (small)
 
 ## Add for the app only
 
