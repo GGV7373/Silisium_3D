@@ -7,6 +7,7 @@
 //   { "type": "fx", "fx": "smoke" }    an effect with its usual size and colors
 //   { "add": "Pine", "p": … }          a ready object or person, with p in the middle of its underside
 //   { "type": "model", "points": …, "faces": … }   a model of its own, see written.rs
+//   { "type": "model", "flat": … }     or from an outline, also as "pipe" or "hull", see drawn.rs
 //   { "group": "Car", "of": [ … ] }    shapes that belong together
 //   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
@@ -143,22 +144,54 @@ async function easy(S, out) {
   }
   // a model from points and faces. Its place is where the point 0, 0, 0 is
   function model(o) {
-    const { points, faces, round, size, move, ...more } = o,
+    const { points, faces, flat, deep, pipe, r, joined, hull, round, size, move, ...more } = o,
       n = o.n || "Model",
-      P = (Array.isArray(points) ? points : []).flatMap((p) => [0, 1, 2].map((i) => (Number.isFinite(p?.[i]) ? p[i] : NaN))),
+      // with outlines there are no faces to write
+      own = flat != null || pipe != null || hull != null,
+      made = own && outlined(n, o);
+    if (own && !made) return [];
+    const P = (Array.isArray(points) ? points : []).flatMap((p) => [0, 1, 2].map((i) => (Number.isFinite(p?.[i]) ? p[i] : NaN))),
       F = (Array.isArray(faces) ? faces : []).filter(Array.isArray);
-    if (!P.length || !F.length) return wrong.push(`The model "${n}" needs "points" and "faces".`), [];
-    const { id, mid, half } = shared(n, P, F, Math.round(num(round, 0, 4, 0)));
+    if (!own && (!P.length || !F.length)) return wrong.push(`The model "${n}" needs "points" and "faces", or an outline in "flat", "pipe" or "hull".`), [];
+    const { id, mid, half } = shared(n, ...(made || [P, F.flatMap((f) => [f.length, ...f.map((i) => (Number.isInteger(i) ? i : -1))])]), Math.round(num(round, 0, 4, 0)));
     return id ? place([{ ...more, type: "mesh", mesh: id, n, p: [...mid], s: [...half], rx: 0, ry: 0, rz: 0 }], o) : [];
   }
-  // Makes the model of points P and faces F, or finds the one that is just like it. Without `id` it cannot be used
+  // The points and corners of a model from outlines, or nothing if they cannot be used
+  function outlined(n, { flat, deep = 0.1, pipe, r = 0.1, joined, hull }) {
+    const good = (a, most) => Array.isArray(a) && a.length <= most,
+      place = (p, k) => Array.isArray(p) && p.length >= k && p.slice(0, k).every(Number.isFinite),
+      near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-6,
+      // without points that are the same as the one before, or a last one that closes what is closed already
+      apart = (a, around) => a.filter((p, i) => !(i && near(p, a[i - 1])) && !(around && i && i == a.length - 1 && near(p, a[0]))),
+      no = (t) => void wrong.push(`The model "${n}" ${t}`),
+      ask = (v, many, kind, x) => askRust("face_drawn", [F64, Int32Array], [v, Int32Array.from(many)], kind, x).map((a) => [...a]);
+    if (flat != null) {
+      if (!good(flat, MAX_OUTLINE) || !flat.every((p) => place(p, 2)) || !(deep > 0)) return no(`needs "flat" as a list of up to ${MAX_OUTLINE} points, [x, y], and "deep" over 0.`);
+      const a = apart(flat.map(([x, y]) => [x, y, 0]), true);
+      return a.length < 3 ? no('needs 3 or more different points in "flat".') : ask(a.flat(), [], 0, deep);
+    }
+    if (pipe != null) {
+      const wide = (i) => (Array.isArray(r) ? r[i] : r);
+      if (!good(pipe, MAX_OUTLINE) || !pipe.every((p, i) => place(p, 3) && wide(i) > 0)) return no(`needs "pipe" as a list of up to ${MAX_OUTLINE} points, [x, y, z], and "r" over 0, or one "r" for each point.`);
+      const a = apart(pipe.map(([x, y, z], i) => [x, y, z, wide(i)]), joined === true);
+      return a.length < (joined === true ? 3 : 2) ? no('needs 2 or more different points in "pipe", and 3 with "joined".') : ask(a.flat(), [], 1, +(joined === true));
+    }
+    if (!good(hull, MAX_OUTLINE) || hull.length < 2 || !hull.every((a) => good(a, MAX_OUTLINE) && a.every((p) => place(p, 3)))) return no('needs "hull" as a list of 2 or more outlines, and each is a list of points, [x, y, z].');
+    const many = hull.map((a) => a.length),
+      most = Math.max(...many),
+      bad = many.findIndex((m, i) => m != most && !(m == 1 && (!i || i == many.length - 1)));
+    if (most < 3 || bad >= 0) return no(`needs as many points in each outline in "hull", 3 or more. Only the first and the last can be one point, a tip. ${bad < 0 ? "" : `Number ${bad}, counted from 0, has ${many[bad]} and not ${most}.`}`.trim());
+    return ask(hull.flat().flatMap((p) => p.slice(0, 3)), many, 2, 0);
+  }
+  // Makes the model of points P and the corners of its faces F, where each has how many it has first, or finds the one that
+  // is just like it. Without `id` it cannot be used
   function shared(n, P, F, round) {
     const key = JSON.stringify([P, F, round]);
     if (written.has(key)) return written.get(key);
     const [frame, q, bad] = askRust(
       "face_written",
       [F64, Uint32Array, Int32Array],
-      [P, Int32Array.from(F.flatMap((f) => [f.length, ...f.map((i) => (Number.isInteger(i) ? i : -1))]))],
+      [P, Int32Array.from(F)],
       round,
       MAX_FACED,
     );
@@ -703,6 +736,8 @@ function troubles(names = []) {
   things.forEach((n, i) => seen.has(i) || say(i, long ? "is never in the picture." : "is outside the picture."));
   return out.map((t) => (typeof t == "string" ? t : t()));
 }
+// points in one outline of a model, and outlines in a hull
+const MAX_OUTLINE = 200;
 // steps that are closer than this, in seconds, are the same one
 const SAME_TIME = 0.1;
 // and a step that bounces or the like is split in parts as long as this, but not in more than MOST_PARTS

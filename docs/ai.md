@@ -278,6 +278,34 @@ shapes cannot be: a hull, a wing, a car body, a roof, a leaf.
 - Models with the same `points`, `faces` and `round` are stored once, so many equal ones cost little. Let only `p`, `size`, the angles and `mat` differ:
   `{ "type": "model", "p": [3, 0, 0], "size": 2, "mat": "Gold", "points": [the same], "faces": [the same] }`.
 
+### Models from outlines
+
+Many things need no list of faces. A `model` can have one of these instead of `points` and `faces`:
+
+| Field  | What it makes                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| `flat` | A flat drawing that faces the camera, as a list of `[x, y]` around its edge. `deep` is how thick it is, 0.1 without it. For signs, walls with a gable, arrows, fins and gears |
+| `pipe` | A pipe through the points `[x, y, z]`. `r` is its radius, or a list with one for each point. `"joined": true` joins the end to the start. For handrails, cables, frames and horns |
+| `hull` | A skin over several outlines, each a list of `[x, y, z]`, such as the ribs of a ship. All have as many points. The first and the last can be a single point, a tip. For boats, cars, planes and bottles |
+
+```json
+{ "silisium": 1, "S": { "name": "By the harbor", "w": "Lagoon", "cam": { "look": ["Boat", "House"], "fill": 0.9, "yaw": 25, "pitch": 12 }, "o": [
+  { "type": "model", "n": "Boat", "p": [0, 0, 0], "ry": 70, "mat": "Lacquered wood", "hull": [
+    [[-0.5, 0.7, -1.6], [-0.35, 0, -1.5], [0.35, 0, -1.5], [0.5, 0.7, -1.6]],
+    [[-0.8, 0.65, 0], [-0.5, -0.1, 0], [0.5, -0.1, 0], [0.8, 0.65, 0]],
+    [[-0.5, 0.75, 1.2], [-0.25, 0, 1.1], [0.25, 0, 1.1], [0.5, 0.75, 1.2]],
+    [[0, 1, 2.2]] ] },
+  { "type": "model", "n": "Rail", "p": [0, 0, 0], "ry": 70, "r": 0.03, "mat": "Brass", "pipe": [[-0.5, 0.7, -1.5], [-0.5, 1.1, -1.5], [0.5, 1.1, -1.5], [0.5, 0.7, -1.5]] },
+  { "type": "model", "n": "House", "p": [3.5, 0, 3], "deep": 2.5, "mat": "Brick", "flat": [[-1, 0], [1, 0], [1, 1.6], [0, 2.5], [-1, 1.6]] },
+  { "type": "model", "p": [3.5, 1.5, 1.7], "deep": 0.06, "mat": "Gold", "flat": [[0, 0.3], [0.08, 0.1], [0.29, 0.09], [0.12, -0.04], [0.18, -0.24], [0, -0.12], [-0.18, -0.24], [-0.12, -0.04], [-0.29, 0.09], [-0.08, 0.1]] }
+] } }
+```
+
+- They have `p`, `size`, the angles, `mat` and `round` as other models. `round` 1 or 2 makes a hull soft, and a pipe with few points bend softly. It also gets a little thinner.
+- Write an outline in order around the edge, and do not let it cross itself. Which way around does not matter, or where it starts. It closes by itself.
+- An outline has no holes. For a wall with a window, use several boxes around the hole, or put a dark window in front.
+- A list can have up to 200 points. A circle looks good with 24.
+
 `group` keeps shapes together: `of` is a list of anything here, also people and other groups, placed around `[0, 0, 0]`. Then the whole group has `p`, `size`, `ry`, `rx` and `rz`, like a
 ready object, and can move as one.
 

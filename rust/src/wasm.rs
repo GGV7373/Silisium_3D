@@ -5,7 +5,7 @@ use crate::{
     Floor, NormalMap, Picture, Store, Tracer, bevel,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    check, comp, cut, detail, draw,
+    check, comp, cut, detail, draw, drawn,
     edit::{self, Kind, Place, View},
     effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
@@ -548,6 +548,28 @@ extern "C" fn face_bridge(kind: usize, mirror: i32) -> *const [usize; 2] {
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     let new = tools::both(&mut q, Kind::from(kind), &on, axis(mirror), Kind::Face, |q, on| tools::bridge(q, Kind::from(kind), on, &at));
     s.give([q.pack(textured).into(), new.into()])
+}
+/// The points and faces of a model from outlines. `kind` is 0 for a flat drawing that is as thick as `x`, 1 for a pipe
+/// that ends where it starts if `x` is 1, and 2 for a hull. See drawn.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_drawn(kind: usize, x: f64) -> *const [usize; 2] {
+    let s = state();
+    let many = s.store.list::<i32>();
+    let v = s.store.list::<f64>();
+    let (points, corners) = match kind {
+        0 => drawn::flat(v.as_chunks().0, x),
+        1 => drawn::pipe(v.as_chunks().0, x == 1.0),
+        _ => {
+            let mut rest = v.as_chunks::<3>().0;
+            let take = |n: &i32| {
+                let (a, b) = rest.split_at(*n as usize);
+                rest = b;
+                a.to_vec()
+            };
+            drawn::hull(&many.iter().map(take).collect::<Vec<_>>())
+        }
+    };
+    s.give([points.into(), corners.into()])
 }
 /// A model that someone wrote as points and faces: its middle and half its size, the faces, and the numbers of those that
 /// could not be used. The first two are empty if none of them could. See written() in written.rs

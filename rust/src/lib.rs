@@ -18,6 +18,8 @@ mod comp;
 mod cut;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod detail;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod drawn;
 mod dust;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod edit;

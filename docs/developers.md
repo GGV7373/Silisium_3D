@@ -486,6 +486,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `film.rs`    | Where the camera and shapes are between their keys                         |
 | `tied.rs`    | The ends of ropes, the stamp, and where all is after the physics           |
 | `rope.rs`    | The physics of ropes and what hangs from them, and how a rope looks        |
+| `drawn.rs`   | Models from outlines: a thickness, a pipe and a hull, for `ai.js`          |
 | `check.rs`   | What floats or sits inside something else, for `troubles()` in `ai.js`     |
 | `scatter.rs` | Where the copies of a scatter stand                                        |
 | `text.rs`    | Finds the edges of drawn letters and makes a model of them                 |

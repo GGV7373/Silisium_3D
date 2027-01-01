@@ -1697,6 +1697,17 @@
         OUT = old;
         fit();
       }
+      // models from outlines
+      {
+        const model = (q) => ({ type: "model", n: "Thing", ...q }),
+          gable = [[-1, 0], [1, 0], [1, 1], [0, 2], [-1, 1]],
+          ring = (z, r = 1) => [[-r, -r, z], [r, -r, z], [r, r, z], [-r, r, z]];
+        check(!(await open([model({ flat: gable, deep: 3, p: [5, 0, 0] }), model({ flat: [...gable, gable[0]], deep: 3 }), model({ pipe: [[0, 0, 0], [0, 2, 0], [0, 2, 0], [2, 2, 0]], r: 0.1 }), model({ pipe: [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 0, 0]], joined: true }), model({ hull: [ring(0), ring(2), [[0, 0, 4]]], size: 2, round: 1 })])).length && S.o.length == 5, "models from outlines are not understood");
+        check(about(S.o[0].p, [5, 1, 0]) && about(S.o[0].s, [1, 1, 1.5]) && MESH[S.o[0].mesh].faces && S.o[0].mesh == S.o[1].mesh, "a flat drawing is wrong: " + [S.o[0].p, S.o[0].s]);
+        check(about(S.o[2].p, [0.95, 1.05, 0], 0.03) && about(S.o[2].s, [1.05, 1.05, 0.1], 0.03), "a pipe is wrong: " + [S.o[2].p, S.o[2].s]);
+        const bad = [{ flat: [[0, 0], [1, 1]] }, { flat: gable, deep: -1 }, { flat: "x" }, { pipe: [[0, 0, 0]] }, { pipe: [[0, 0, 0], [0, 0, 0]] }, { pipe: [[0, 0, 0], [1, 0, 0]], r: [0.1] }, { hull: [ring(0)] }, { hull: [ring(0), ring(1).slice(1)] }, { hull: [ring(0), [[0, 0, 1]], ring(2)] }];
+        for (const q of bad) check((await open([model(q)])).some((t) => t.includes('"Thing"')) && !S.o.length, "a wrong outline is not told: " + JSON.stringify(q));
+      }
       // lamps that blink, alone and as a group
       {
         check(
