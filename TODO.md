@@ -30,12 +30,14 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [ ] ⭐ **Check a scene from the terminal**: `--check scene.json` lists what is wrong, and also finds things that float, sit inside each other or are outside the picture (medium)
 - [ ] ⭐ **Contact sheet of a video**: 12 small pictures in one file, to check the movement without a full render (small)
+- [x] **`fov` in `docs/ai.md`**: it works already, but the guide does not mention it (small)
 
 **Easier scene files**
 
 - [ ] ⭐ **Put things on other things**: `"on": "Table"` or `"on": "Hill"`, so the height is found by itself (medium)
 - [ ] ⭐ **Aim the camera by name**: `"look": "Ship", "fill": 0.6`, instead of guessing `dist` and `t` (medium)
 - [ ] **Mirror and cuts in the scene file**, for windows, fences and machines (medium)
+- [x] **Own materials by name**: written once and used many times (small)
 
 **Animation**
 
@@ -46,6 +48,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Looks**
 
+- [x] ⭐ **Color tint** over the whole picture, with a color and a strength (small)
 - [ ] **Sharper drawn textures**: 512 or 1024 instead of 256 (small)
 - [ ] **Bumps from a drawing**, for panels, rivets and seams (medium)
 - [ ] **Snow, dust or moss on top** of any shape, only where it faces up (medium)
@@ -69,6 +72,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Easier to render**
 
+- [x] ⭐ **Store equal models once**: today each `model` in an AI file is stored by itself, also when two are the same (small)
 - [ ] ⭐ **Show the cost before a render**: shapes, triangles, memory and about how long it takes, and what costs the most (medium)
 - [ ] ⭐ **Continue a stopped video**: save the finished frames, so a crash does not cost the whole night (medium)
 - [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
@@ -107,6 +111,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 **Finish**
 
 - [ ] ⭐ **Ready looks**: one button sets light, color, grain and bloom together, such as "Corporate 1989", "Tape machine" and "After hours" (medium)
+- [x] **Dark corners** and **color edges**, as from an old lens (small)
 - [ ] **Old print**: dots, slightly misplaced colors and paper (medium)
 - [ ] **Titles on the picture**: a company name, date or logo, also in videos (medium)
 - [ ] **Fades and cuts** between cameras (medium)
