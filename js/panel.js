@@ -907,6 +907,11 @@ function spotUI(h, N) {
   if (!on.length) return;
   const q = on.map((o) => o.spot);
   prop(h, "Width, in degrees", q, "wide", [5, 150, 1], [2, 170]);
+  pick(h, "Shines through", THROUGH, () => q[0].through || "none", (v) => {
+    for (const s of q)
+      if (v == "none") delete s.through;
+      else s.through = v;
+  });
   prop(h, "Soft edge", q, "soft", [0, 1, 0.05], [0, 1]);
   h.append(el("p", { textContent: "It shines from its underside. Turn it, or press Aim at in the Shape tab." }));
 }

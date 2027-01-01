@@ -66,7 +66,7 @@ uniform int fl, lnum;
 uniform vec3 lpos[${LAMPS}], lcol[${LAMPS}];
 uniform float lk[${LAMPS}];
 uniform mat3 lrot[${LAMPS}];
-uniform vec2 lcone[${LAMPS}];
+uniform vec3 lcone[${LAMPS}];
 out vec4 O;
 float gg(int a, int b) {
   return texelFetch(uG, ivec2(a & 255, b & 255), 0).r;
@@ -109,7 +109,17 @@ float aimed(int i, vec3 v) {
   if (lcone[i].x == 0.)
     return 1.;
   vec3 l = lrot[i] * v;
-  return l.y < 1e-6 ? 0. : smoothstep(0., 1., (1. - length(l.xz) / l.y / lcone[i].x) / max(lcone[i].y, .02));
+  if (l.y < 1e-6)
+    return 0.;
+  vec2 q = l.xz / l.y / lcone[i].x, a = abs(q);
+  float so = lcone[i].y, e = .06 + .5 * so, th = lcone[i].z,
+        r = smoothstep(0., 1., (1. - (th == 0. ? length(q) : max(a.x, a.y))) / max(so, .02));
+  if (th == 1.)
+    r *= smoothstep(0., 1., (.6 - abs(fract(q.y * 4.5 + .5) - .5) * 2.) / e + .5);
+  else if (th == 2.)
+    r *= smoothstep(0., 1., (.9 - abs(fract(q.x) - .5) * 2.) / e + .5) *
+         smoothstep(0., 1., (.86 - abs(fract(q.y * 1.5 + .5) - .5) * 2.) / e + .5);
+  return r;
 }
 // light from lamps at p, without shadows; h gets the highlights. See trace() in trace.rs
 vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
@@ -974,7 +984,7 @@ void main() {
         if (u["lcone[0]"] && K.lamps.length) {
           // the rows become columns, which turns the other way
           g.uniformMatrix3fv(u["lrot[0]"], false, K.lamps.flatMap((l) => l.r));
-          g.uniform2fv(u["lcone[0]"], K.lamps.flatMap((l) => [l.tan, l.soft]));
+          g.uniform3fv(u["lcone[0]"], K.lamps.flatMap((l) => [l.tan, l.soft, l.through]));
         }
         g.uniform2f(u.hv, cm.h, cm.v);
         g.uniform1f(u.fr, K.fr);

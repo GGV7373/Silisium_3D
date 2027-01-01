@@ -180,7 +180,10 @@ light and `reach` how far it shines, 1 to 200. Use 8 lamps at most. The sky give
 
 A lamp with `spot` shines only one way, in a circle of light so many degrees wide, 2 to 170: `{ "type": "cyl", "p": [2, 4, -2], "s": [0.15, 0.2, 0.15], "light": 4, "reach": 40, "lc": "#ffe0b0", "spot": 35, "to": [0, 1, 0] }`.
 `to` is the place it shines at, and without it the light goes straight down. In a `group`, `to` is from the middle of the group, as `p` is. `"spot": { "wide": 35, "soft": 0.1 }` has a sharp edge, and 1 is very soft.
-Use a higher `light` than for a usual lamp, 3 to 6, and a dark world, such as `Studio` or `Neon Street`. `"unseen": true` hides the lamp itself in the finished picture.
+On a light wall `light` 1.5 is enough, and on something dark or far away 3 to 6. It shows best in a dark world, such as `Studio` or `Neon Street`. `"unseen": true` hides the lamp itself in the finished picture.
+
+With `through`, the light goes through `blinds` or a `window` and draws their shadow: `"spot": { "wide": 40, "through": "blinds" }`. `none` is an ordinary spotlight. The stripes of blinds are
+level when the lamp shines at a wall. Put the lamp 4 to 8 meters away, where a window would be, with `"unseen": true`, and let it shine past somebody at the wall behind them.
 
 In a video, a lamp can have `blink`: `onoff` is on and off once a second, `pulse` goes slowly up and down, and `broken` flickers now and then as an old tube. `fast` is 0.1 to 10,
 where 1 is normal: `{ "type": "cyl", "p": [0, 3, 0], "s": [0.05, 1, 0.05], "rz": 90, "light": 2, "mat": "Neon", "blink": "broken", "fast": 1.5 }`. A `group` with `blink` blinks as one, and

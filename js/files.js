@@ -88,7 +88,9 @@ const cleanMat = (M) => ({
 // a lamp that shines down in its own rotation, `wide` degrees. It can be just the number in a file that is written by hand
 const cleanSpot = (q) => {
   const wide = typeof q == "object" ? q?.wide : q;
-  return wide > 0 ? { spot: { wide: num(wide, 2, 170, 50), soft: num(q.soft, 0, 1, 0.3) } } : {};
+  if (!(wide > 0)) return {};
+  const through = q.through != "none" && Object.hasOwn(THROUGH, q.through) ? { through: q.through } : {};
+  return { spot: { wide: num(wide, 2, 170, 50), soft: num(q.soft, 0, 1, through.through ? 0.1 : 0.3), ...through } };
 };
 const MAX_CAMS = 100, // saved cameras in a scene
   MAX_KEYS = 1000, // of one shape in an animation

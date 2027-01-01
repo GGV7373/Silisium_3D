@@ -69,6 +69,7 @@
     cases["blurry mirror with no floor"] = [{ refl: true, floor: "none" }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Brushed steel")]];
     cases.glow = [{ sky: "night" }, three(mat({ glow: 0.8 }))];
     const spot = { ...O("sphere", [0.5, 4, -2], [0.1, 0.1, 0.1], "Neon"), light: 4, lc: "#ffe0a0", reach: 40, spot: { wide: 40, soft: 0.4 }, rx: 30, rz: 8 };
+    for (const through of ["blinds", "window"]) cases["light through " + through] = [{ sky: "night" }, [...three(mat()), { ...spot, spot: { wide: 60, soft: 0.2, through } }]];
     cases["spotlight"] = [{ sky: "night" }, [...three(mat()), spot]];
     cases["oil"] = [{}, three(mat({ oil: 1, a: "#101014" }))];
     cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
@@ -1305,7 +1306,7 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS },
         // those that only the panel can make
         not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
@@ -1567,6 +1568,8 @@
         check(a.spot.wide == 30 && a.spot.soft == 0.3 && b.spot.wide == 170 && b.spot.soft == 0 && !c.spot, "the spotlight has other settings");
         check(about(down(a), [-Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01), "the spotlight points at " + down(a));
         check(about(down(b), [Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01), "a spotlight in a group points at " + down(b));
+        check(!(await open([{ type: "box", light: 1, spot: { wide: 40, through: "Blinds" } }])).length && S.o[0].spot.through == "blinds" && S.o[0].spot.soft == 0.1 && comp(S).lamps[0].through == 1, "blinds are not understood");
+        check((await open([{ type: "box", light: 1, spot: { wide: 40, through: "cheese" } }])).length == 1 && !S.o[0].spot.through, "a wrong thing for the light to go through is not told");
         check((await open([{ type: "box", light: 1, spot: 30, to: "x" }])).length == 1, "a wrong place to point at is not told");
         const made = (light) => comp({ ...S, o: [{ ...a, light, reach: 100 }], w: W0({ floor: "plain", fa: "#202020", refl: false }) }, true),
           [on, off] = [made(2), made(0)],

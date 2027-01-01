@@ -445,6 +445,8 @@ broken sign. Which parts depends on where the shape is, so move it a little to c
 **Spotlight**, under **Light** in the app, lets a lamp shine only one way, from its underside. Set the width and how soft the edge is, and use **Aim at** in the
 **Shape** tab to point it at something. Turn up **Light**, since a spotlight looks best when it is strong and the rest is dark.
 
+**Shines through** lets the light of a spotlight go through **Blinds** or a **Window**, so it draws stripes or panes on the wall, as in an old detective film.
+
 **Blinking**, under **Light** in the app, lets a lamp or a sign go on and off, pulse slowly, or flicker as a broken tube. A group blinks as one. It shows when you press
 **Play** under **Animate**, and in videos. In a picture the lamp is on.
 

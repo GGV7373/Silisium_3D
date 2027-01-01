@@ -118,12 +118,14 @@ pub struct Lamp {
     pub r: [f64; 9],
     pub tan: f64,
     pub soft: f64,
+    /// what the light goes through: 0 nothing, 1 blinds, 2 a window. Then it is square and not round
+    pub through: f64,
 }
 impl Lamp {
     /// How many numbers read() takes
-    pub const N: usize = 18;
+    pub const N: usize = 19;
     pub fn read(r: &mut Read) -> Lamp {
-        Lamp { p: r.all(), c: r.all(), k: r.n(), r: r.all(), tan: r.n(), soft: r.n() }
+        Lamp { p: r.all(), c: r.all(), k: r.n(), r: r.all(), tan: r.n(), soft: r.n(), through: r.n() }
     }
     /// How much of its light goes to a place, 0 to 1. `to` is the direction from there to the lamp. aimed() in webgl.js is
     /// the same
@@ -135,9 +137,24 @@ impl Lamp {
         if y < 1e-6 {
             return 0.0;
         }
-        let far = (x * x + z * z).sqrt() / y / self.tan;
-        let t = crate::cl((1.0 - far) / self.soft.max(0.02), 0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
+        let (u, v) = (x / y / self.tan, z / y / self.tan);
+        let even = |t: f64| {
+            let t = crate::cl(t, 0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let far = if self.through == 0.0 { (u * u + v * v).sqrt() } else { u.abs().max(v.abs()) };
+        let light = even((1.0 - far) / self.soft.max(0.02));
+        let edge = 0.06 + 0.5 * self.soft;
+        // how far it is to the middle of the nearest of these lines, 0 to 1
+        let line = |v: f64| (crate::part(v) - 0.5).abs() * 2.0;
+        light
+            * match self.through as u8 {
+                // nine openings
+                1 => even((0.6 - line(v * 4.5 + 0.5)) / edge + 0.5),
+                // two panes beside each other and three above each other
+                2 => even((0.9 - line(u)) / edge + 0.5) * even((0.86 - line(v * 1.5 + 0.5)) / edge + 0.5),
+                _ => 1.0,
+            }
     }
 }
 /// `K` in the JavaScript code. The names are the same
@@ -405,7 +422,7 @@ impl Scene {
             w.all([l.p, l.c].as_flattened());
             w.n(l.k);
             w.all(&l.r);
-            w.all(&[l.tan, l.soft]);
+            w.all(&[l.tan, l.soft, l.through]);
         }
         w.whole(self.lut.len());
         w.all(self.lut.as_flattened());

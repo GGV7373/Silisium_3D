@@ -400,6 +400,7 @@ async function easy(S) {
         o.mat = material(using(o.mat, mats, "material"));
       }
       colors(o, ["lc"]);
+      if (o.spot?.through != null) o.spot = { ...o.spot, through: find(THROUGH, o.spot.through, "thing for light to go through") };
       // points at a place, with the side that suits it
       if (o.to != null) {
         const d = v3(o.to, -200, 200, 0).map((v, i) => v - v3(o.p, -200, 200, 0)[i]);
