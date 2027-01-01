@@ -54,6 +54,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] **Sharper drawn textures**: 512 or 1024 instead of 256 (small)
 - [ ] **Bumps from a drawing**, for panels, rivets and seams (medium)
 - [x] **Snow, dust or moss on top** of any shape, only where it faces up (medium)
+- [ ] **Softer edges on terrain**: `land` goes down so steeply at its edges that hills in the background look like cliffs. Let them slope gently to the ground, as a choice, so old scenes look the same (medium)
 - [ ] **Waves and whitecaps** on the open sea (medium)
 
 **Ready objects**
@@ -68,6 +69,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Own parts**: make `"Window"` once, then place it exactly with `"add": "Window"`. Stored once and drawn many times, as in Scatter, and each copy counts as one shape (large)
 - [x] ⭐ **Rows, circles and grids**: `"row": { "num": 20, "step": [2, 0, 0] }`, for windows, columns, bolts and ribs (medium)
 - [x] ⭐ **Models from outlines**: a flat drawing with a thickness, a pipe along a path, and a hull between several outlines. No lists of faces (medium)
+- [ ] ⭐ **Warn when a large model is squeezed**: a shape or model over 100 meters long is cut down to 100 without a word, since `s` stops at 50. Say it when the scene is opened and in `--check`, or allow larger ones (small)
 - [ ] **Build in several files**: a ship can use `engine.silisium.json`, so one part can be changed without writing all of it again (medium)
 - [ ] **Surface details**: fill a surface with small panels, pipes and vents, with a number for another variation (medium)
 - [ ] **Fasten parts to each other**: `"to": "Hull", "side": "top"` (medium)
@@ -86,6 +88,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [x] ⭐ **Spotlight**: a lamp with a direction, a width and a soft edge. Today lamps shine in every direction (medium)
 - [x] ⭐ **Light through blinds and windows**: a pattern in front of a lamp, so it draws stripes on the wall (medium)
+- [ ] ⭐ **Glow in haze**: lamps get a soft cloud of light around them when the air is hazy (medium)
 - [ ] **Flat lamps**: ceiling panels and screens that light softly over a whole surface (medium)
 - [x] **Blinking lamps**: on, off, slow pulse or broken tube, in videos (small)
 
