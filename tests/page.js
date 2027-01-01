@@ -897,6 +897,46 @@
       check(un.length == 2, "the slider is not one step");
       while (un.length) $("undo").click();
       check(S.o[0].type == "box", "undo does not bring the box back after Smooth");
+      // a mirror: one corner is dragged, and the one on the other side does the same the other way around
+      start();
+      choose($("ff"), "Mirror", "x");
+      click(where([1, 2, -1]));
+      check(edit.on.size == 1 && edit.twins.size == 1, "the corner on the other side is not shown");
+      const places = () => {
+          const a = editPlaces(Int32Array.from(Array(edit.look.N).keys()))[0];
+          return Array.from({ length: a.length / 3 }, (_, i) => Array.from(a.subarray(i * 3, i * 3 + 3)));
+        },
+        has = (...p) => places().some((q) => near(q, p, 1e-3)),
+        even = () => places().every(([x, y, z]) => has(-x, y, z));
+      slide($("ff"), "Sideways", 0.5);
+      slide($("ff"), "Height", 2.5);
+      check(has(0.5, 2.5, -1) && has(-0.5, 2.5, -1) && even(), "the other side does not follow: " + JSON.stringify(places()));
+      slide($("ff"), "Sideways", -3);
+      check(even() && places().filter((p) => Math.abs(p[0]) < 0.01).length == 2, "the corners go through each other");
+      commit();
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box" && edit.on.size == 1, "undo does not bring the box back after a mirror");
+      // both selected: they go apart, and another slider does not bring them back
+      chosen([...edit.on, ...edit.twins]);
+      slide($("ff"), "Sideways", 0.4);
+      slide($("ff"), "Height", 2.2);
+      check(has(1.4, 2.2, -1) && has(-1.4, 2.2, -1), "two corners do not go apart: " + JSON.stringify(places()));
+      commit();
+      // the tools: extrude one side, and the other comes too
+      start();
+      setKind(2);
+      const side6 = [...Array(6).keys()].find((i) => (chosen([i]), on().every((p) => Math.abs(p[0] - 1) < 1e-3)));
+      chosen([side6]);
+      check(edit.twinFaces.size == 1, "the face on the other side is not shown");
+      PUSH.far = 0.5;
+      key("x");
+      check(counts() == "16,14" && even() && edit.on.size == 1 && Math.abs(bnd(S.o[0])[0][0] + 1.5) < 1e-3, "Extrude works on one side: " + counts());
+      press("Delete faces", $("ff"));
+      check(counts() == "16,12" && even(), "Delete works on one side: " + counts());
+      press("Fill holes", $("ff"));
+      check(counts() == "16,14" && !edit.look.open.length, "the holes are not filled: " + counts());
+      choose($("ff"), "Mirror", "off");
+      check(!edit.twins.size && !edit.twinFaces.size, "the mirror is still on");
       // a tunnel: a smaller face in the front and the back, and a bridge between them
       start();
       setKind(2);

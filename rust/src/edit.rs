@@ -404,22 +404,113 @@ pub fn places(q: &Faces, on: &[i32], at: &Place) -> [Vec<V3>; 2] {
     let ends = if p.is_empty() { Vec::new() } else { crate::bounds(p.iter()).to_vec() };
     [p, ends]
 }
-/// Turns or resizes the points in `on` with the rows in `by`, where `mid` in the world stays, and then moves them by d.
-/// Points closer to them than `soft` in the world come along, less the farther away they are
-pub fn shift(q: &mut Faces, on: &[i32], at: &Place, by: &[f64; 9], mid: V3, d: V3, soft: f64) {
-    let much = along_with(&q.p, on, at, soft);
-    for (p, much) in q.p.iter_mut().zip(much) {
-        if much > 0.0 {
-            let was = at.world(*p);
-            let w = crate::turn(by, sub(was, mid));
-            *p = at.model(crate::mix(was, [0, 1, 2].map(|k| mid[k] + w[k] + d[k]), much));
+/// How a selection moves: turned or resized with the rows in `by`, where `mid` in the world stays, and then moved by d.
+/// Points closer than `soft` in the world come along, less the farther away they are. With `mirror`, which is 0, 1 or 2
+/// for the directions of the model, the other side does the same the other way around
+pub struct Move<'a> {
+    pub by: &'a [f64; 9],
+    pub mid: V3,
+    pub d: V3,
+    pub soft: f64,
+    pub mirror: Option<usize>,
+}
+pub fn shift(q: &mut Faces, on: &[i32], at: &Place, m: &Move) {
+    let own = along_with(&q.p, &q.p, on, on, at, m.soft);
+    let to = |p: V3, much: f64| {
+        let was = at.world(p);
+        let w = crate::turn(m.by, sub(was, m.mid));
+        at.model(crate::mix(was, [0, 1, 2].map(|k| m.mid[k] + w[k] + m.d[k]), much))
+    };
+    let Some(axis) = m.mirror else {
+        for (p, much) in q.p.iter_mut().zip(own).filter(|(_, much)| *much > 0.0) {
+            *p = to(*p, much);
+        }
+        return;
+    };
+    let twin = twins(&q.p, axis);
+    let over: Vec<V3> = q.p.iter().map(|p| across(*p, axis)).collect();
+    let chosen: HashSet<usize> = on.iter().map(|i| *i as usize).collect();
+    let theirs: Vec<i32> = (0..).zip(&twin).filter(|(_, t)| t.is_some_and(|t| chosen.contains(&t))).map(|t| t.0).collect();
+    let other = along_with(&over, &q.p, on, &theirs, at, m.soft);
+    // where both of two twins are selected, the side with the most of the selection decides
+    let lead = on.iter().filter_map(|i| q.p.get(*i as usize)).map(|p| p[axis]).sum::<f64>() > -1e-6;
+    for (i, p) in q.p.iter_mut().enumerate() {
+        let much = own[i].max(other[i]);
+        if much <= 0.0 {
+            continue;
+        }
+        let was = p[axis];
+        // the middle stays in the middle
+        if was.abs() < SAME {
+            *p = to(*p, much);
+            p[axis] = was;
+            continue;
+        }
+        let first = if (own[i] - other[i]).abs() < 1e-9 { (was > 0.0) == lead } else { own[i] > other[i] };
+        *p = if first { to(*p, much) } else { across(to(over[i], much), axis) };
+        // the sides never go through each other, and twins do not become one point
+        if twin[i].is_some() && p[axis] * was.signum() < SAME * 5.0 {
+            p[axis] = was.signum() * was.abs().min(SAME * 5.0);
         }
     }
 }
-// how much each point moves, from 0 to 1
-fn along_with(p: &[V3], on: &[i32], at: &Place, soft: f64) -> Vec<f64> {
-    let mut much = vec![0.0; p.len()];
-    for i in on {
+/// Points closer than this are the same one in a mirror. A model goes from -1 to 1
+const SAME: f64 = 1e-4;
+fn across(mut p: V3, axis: usize) -> V3 {
+    p[axis] = -p[axis];
+    p
+}
+/// For each point the one on the other side of the middle, which is itself in the middle
+fn twins(all: &[V3], axis: usize) -> Vec<Option<usize>> {
+    let cell = |p: V3| p.map(|v| (v / SAME / 2.0).floor() as i64);
+    let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+    for (i, p) in all.iter().enumerate() {
+        cells.entry(cell(*p)).or_default().push(i);
+    }
+    let find = |(i, p): (usize, &V3)| {
+        if p[axis].abs() < SAME {
+            return Some(i);
+        }
+        let to = across(*p, axis);
+        let c = cell(to);
+        let near = (0..27).filter_map(|j| cells.get(&[c[0] + j % 3 - 1, c[1] + j / 3 % 3 - 1, c[2] + j / 9 - 1])).flatten();
+        near.map(|k| (len(sub(all[*k], to)), *k)).filter(|q| q.0 < SAME).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1)
+    };
+    all.iter().enumerate().map(find).collect()
+}
+/// The points, edges or faces on the other side of the middle from those in `on`, where there are any
+pub fn twins_of(q: &Faces, kind: Kind, on: &[i32], axis: usize) -> Vec<i32> {
+    let twin = twins(&q.p, axis);
+    let parts = all(q, kind);
+    let sorted = |mut a: Vec<usize>| {
+        a.sort();
+        a
+    };
+    let number: HashMap<Vec<usize>, usize> = parts.iter().enumerate().map(|(i, p)| (sorted(p.clone()), i)).collect();
+    let other = |i: &i32| {
+        let p = parts.get(*i as usize)?.iter().map(|k| twin[*k]).collect::<Option<Vec<_>>>()?;
+        number.get(&sorted(p)).map(|i| *i as i32)
+    };
+    on.iter().filter_map(other).collect()
+}
+/// What the points, edges or faces in `on` are, by the places of their points, to find them again with find() when they
+/// have other numbers
+pub fn marks(q: &Faces, kind: Kind, on: &[i32]) -> HashSet<Vec<[u64; 3]>> {
+    let parts = all(q, kind);
+    on.iter().filter_map(|i| parts.get(*i as usize)).map(|p| mark(q, p)).collect()
+}
+fn mark(q: &Faces, p: &[usize]) -> Vec<[u64; 3]> {
+    let mut m: Vec<_> = p.iter().map(|i| q.p[*i].map(f64::to_bits)).collect();
+    m.sort();
+    m
+}
+pub fn find(q: &Faces, kind: Kind, marks: &HashSet<Vec<[u64; 3]>>) -> Vec<i32> {
+    all(q, kind).iter().enumerate().filter(|(_, p)| marks.contains(&mark(q, p))).map(|(i, _)| i as i32).collect()
+}
+// How much each of the places moves, from 0 to 1, when the points `on` in p do. Those in `whole` move all the way
+fn along_with(places: &[V3], p: &[V3], on: &[i32], whole: &[i32], at: &Place, soft: f64) -> Vec<f64> {
+    let mut much = vec![0.0; places.len()];
+    for i in whole {
         if let Some(m) = much.get_mut(*i as usize) {
             *m = 1.0;
         }
@@ -428,9 +519,9 @@ fn along_with(p: &[V3], on: &[i32], at: &Place, soft: f64) -> Vec<f64> {
         return much;
     }
     // sorted from left to right, so only those that can be close enough are measured
-    let mut row: Vec<V3> = p.iter().zip(&much).filter(|(_, m)| **m == 1.0).map(|(p, _)| at.world(*p)).collect();
+    let mut row: Vec<V3> = on.iter().filter_map(|i| p.get(*i as usize)).map(|p| at.world(*p)).collect();
     row.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    for (p, m) in p.iter().zip(&mut much).filter(|(_, m)| **m == 0.0) {
+    for (p, m) in places.iter().zip(&mut much).filter(|(_, m)| **m == 0.0) {
         let p = at.world(*p);
         let here = row.partition_point(|r| r[0] < p[0]);
         let mut near = soft;
@@ -585,7 +676,7 @@ mod tests {
         // what was its width goes along z now
         assert!(len(sub(ends[0], [4.0, 2.0, -2.0])) < 1e-9 && len(sub(ends[1], [6.0, 4.0, 2.0])) < 1e-9, "{ends:?}");
         assert!(places(&q, &[], &at)[1].is_empty());
-        shift(&mut q, &[2, 99], &at, &crate::rot_of(0.0, 0.0, 0.0), [1.0, 2.0, 3.0], [0.5, -2.0, 1.0], 0.0);
+        shift(&mut q, &[2, 99], &at, &Move { by: &crate::rot_of(0.0, 0.0, 0.0), mid: [1.0, 2.0, 3.0], d: [0.5, -2.0, 1.0], soft: 0.0, mirror: None });
         for (i, (p, w)) in places(&q, &all, &at)[0].iter().zip(was).enumerate() {
             let to = if i == 2 { along(w, [0.5, -2.0, 1.0], 1.0) } else { w };
             assert!(len(sub(*p, to)) < 1e-9, "point {i}");
@@ -593,7 +684,7 @@ mod tests {
         // all of it twice as tall, with the bottom where it is
         let tall = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0];
         let mut q = cube();
-        shift(&mut q, &all, &at, &tall, [0.0, 2.0, 0.0], [0.0; 3], 0.0);
+        shift(&mut q, &all, &at, &Move { by: &tall, mid: [0.0, 2.0, 0.0], d: [0.0; 3], soft: 0.0, mirror: None });
         let [_, ends] = places(&q, &all, &at);
         assert!((ends[0][1] - 2.0).abs() < 1e-9 && (ends[1][1] - 6.0).abs() < 1e-9);
     }
@@ -606,7 +697,7 @@ mod tests {
         let at = Place::read(&a);
         let lifted = |on: &[i32], soft: f64| {
             let mut q = Faces { p: (0..11).map(|i| [i as f64 / 2.0, 0.0, 0.0]).collect(), f: Vec::new() };
-            shift(&mut q, on, &at, &crate::rot_of(0.0, 0.0, 0.0), [0.0; 3], [0.0, 2.0, 0.0], soft);
+            shift(&mut q, on, &at, &Move { by: &crate::rot_of(0.0, 0.0, 0.0), mid: [0.0; 3], d: [0.0, 2.0, 0.0], soft, mirror: None });
             q.p.iter().map(|p| p[1]).collect::<Vec<f64>>()
         };
         let y = lifted(&[5], 2.0);
@@ -615,5 +706,58 @@ mod tests {
         assert_eq!(lifted(&[5], 0.0).iter().filter(|v| **v != 0.0).count(), 1);
         // the nearest one counts, and nothing moves without a selection
         assert!((lifted(&[2, 9], 2.0)[8] - 1.0).abs() < 1e-9 && lifted(&[], 5.0).iter().all(|v| *v == 0.0));
+    }
+    #[test]
+    fn the_other_side_does_the_same() {
+        // turned, up in the air, and not the same size in every direction
+        let mut a = vec![5.0, 3.0, -2.0];
+        a.extend(crate::rot_of(30.0, 20.0, 10.0));
+        a.extend([2.0, 1.0, 3.0]);
+        let at = Place::read(&a);
+        // 5 x 3 points on a sheet, and the ones in the middle are number 2, 7 and 12
+        let sheet = || Faces { p: (0..15).map(|i| [(i % 5) as f64 / 2.0 - 1.0, (i / 5) as f64 - 1.0, 0.0]).collect(), f: Vec::new() };
+        let still = crate::rot_of(0.0, 0.0, 0.0);
+        // d is a direction on the model here
+        let go = |on: &[i32], by: &[f64; 9], d: V3, soft: f64| {
+            let mut q = sheet();
+            let d = sub(at.world(d), at.world([0.0; 3]));
+            shift(&mut q, on, &at, &Move { by, mid: at.world([0.5, 0.0, 0.0]), d, soft, mirror: Some(0) });
+            q.p
+        };
+        let same = |p: &[V3]| (0..15).all(|i| len(sub(p[i], across(p[i / 5 * 5 + 4 - i % 5], 0))) < 1e-9);
+        let near = |a: V3, b: V3| len(sub(a, b)) < 1e-9;
+        for on in [vec![4], vec![0], vec![4, 0], vec![2], vec![3, 2, 9], (0..15).collect()] {
+            for by in [still, crate::rot_of(0.0, 40.0, 25.0), [2.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 1.5]] {
+                for soft in [0.0, 1.5, 9.0] {
+                    let p = go(&on, &by, [0.2, 0.3, 0.1], soft);
+                    assert!(same(&p), "{on:?} {soft}: {p:?}");
+                    assert!(p.iter().zip(&sheet().p).all(|(p, q)| p[0] * q[0] >= 0.0 && (q[0] != 0.0 || p[0] == 0.0)), "{on:?} goes through the middle");
+                }
+            }
+        }
+        // the selected one goes where it should, and the other one against it
+        let p = go(&[4], &still, [0.2, 0.3, 0.1], 0.0);
+        assert!(near(p[4], [1.2, -0.7, 0.1]) && near(p[0], [-1.2, -0.7, 0.1]) && near(p[3], sheet().p[3]));
+        let p = go(&[0], &still, [0.2, 0.3, 0.1], 0.0);
+        assert!(near(p[0], [-0.8, -0.7, 0.1]) && near(p[4], [0.8, -0.7, 0.1]));
+        let p = go(&[2], &still, [0.2, 0.3, 0.1], 0.0);
+        assert!(near(p[2], [0.0, -0.7, 0.1]));
+        // stops at the middle, and is still two points
+        let p = go(&[4], &still, [-5.0, 0.0, 0.0], 0.0);
+        assert!(p[4][0] > SAME && p[4][0] < 0.001 && twins(&p, 0)[4] == Some(0));
+        // without a twin only one side moves
+        let mut q = sheet();
+        q.p[0][1] = -0.9;
+        assert_eq!(twins_of(&q, Kind::Point, &[4, 3, 2], 0), [1, 2]);
+        // edges and faces
+        let q = cube();
+        let right = q.f.iter().position(|f| f.iter().all(|c| q.p[c.0][0] == 1.0)).unwrap() as i32;
+        let left = q.f.iter().position(|f| f.iter().all(|c| q.p[c.0][0] == -1.0)).unwrap() as i32;
+        assert_eq!(twins_of(&q, Kind::Face, &[right], 0), [left]);
+        assert_eq!(twins_of(&q, Kind::Face, &[right], 1), [right]);
+        for (i, [a, b]) in edges(&q).into_iter().enumerate() {
+            let [c, d] = edges(&q)[twins_of(&q, Kind::Edge, &[i as i32], 2)[0] as usize].map(|k| across(q.p[k], 2));
+            assert!([c, d] == [q.p[a], q.p[b]] || [d, c] == [q.p[a], q.p[b]]);
+        }
     }
 }

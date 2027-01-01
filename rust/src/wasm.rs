@@ -261,15 +261,28 @@ extern "C" fn face_places() -> *const [usize; 2] {
     let q = s.faces();
     s.give(edit::places(&q, &on, &at).map(|a| a.concat().into()))
 }
+// how edit.js tells which way the mirror is, where -1 is none
+fn axis(mirror: i32) -> Option<usize> {
+    usize::try_from(mirror).ok()
+}
+/// The same things on the other side of the middle. See twins_of() in edit.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_twins(kind: usize, mirror: i32) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let q = s.faces();
+    s.give([axis(mirror).map_or(Vec::new(), |a| edit::twins_of(&q, Kind::from(kind), &on, a)).into()])
+}
 /// The faces after some points have moved. The last list is the rows, the middle, how far, and how soft, see shift() in edit.rs
 #[unsafe(no_mangle)]
-extern "C" fn face_move() -> *const [usize; 2] {
+extern "C" fn face_move(mirror: i32) -> *const [usize; 2] {
     let s = state();
     let by = s.store.list::<f64>();
     let at = Place::read(&s.store.list());
     let on = s.store.list::<i32>();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
-    edit::shift(&mut q, &on, &at, &std::array::from_fn(|i| by[i]), [by[9], by[10], by[11]], [by[12], by[13], by[14]], by[15]);
+    let m = edit::Move { by: &std::array::from_fn(|i| by[i]), mid: [by[9], by[10], by[11]], d: [by[12], by[13], by[14]], soft: by[15], mirror: axis(mirror) };
+    edit::shift(&mut q, &on, &at, &m);
     s.give([q.pack(textured).into()])
 }
 /// Pulls out the faces in the list. See extrude() in tools.rs
@@ -282,12 +295,12 @@ extern "C" fn face_extrude(far: f64, each: bool) -> *const [usize; 2] {
     tools::extrude(&mut q, &on, &at, far, each);
     s.give([q.pack(textured).into()])
 }
-/// Cuts all the way around across an edge: the faces, and the numbers of the new edges. See loop_cut() in tools.rs
+/// Cuts all the way around across an edge: the faces, and the numbers of the new edges. See loop_cuts() in tools.rs
 #[unsafe(no_mangle)]
-extern "C" fn face_loop(edge: usize, many: usize, slide: f64) -> *const [usize; 2] {
+extern "C" fn face_loop(edge: usize, many: usize, slide: f64, mirror: i32) -> *const [usize; 2] {
     let s = state();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
-    let on = tools::loop_cut(&mut q, edge, many, slide);
+    let on = tools::loop_cuts(&mut q, edge, many, slide, axis(mirror));
     s.give([q.pack(textured).into(), on.into()])
 }
 /// Makes the faces in the list smaller, with a rim around. See inset() in tools.rs
@@ -321,12 +334,12 @@ extern "C" fn face_fill() -> *const [usize; 2] {
 /// Joins points that are closer than `near`, or all of them if it is 0: the faces, and the numbers of the points now.
 /// See join() in tools.rs
 #[unsafe(no_mangle)]
-extern "C" fn face_join(near: f64) -> *const [usize; 2] {
+extern "C" fn face_join(near: f64, mirror: i32) -> *const [usize; 2] {
     let s = state();
     let at = Place::read(&s.store.list());
     let on = s.store.list::<i32>();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
-    let now = tools::join(&mut q, &on, &at, (near > 0.0).then_some(near));
+    let now = tools::both(&mut q, Kind::Point, &on, axis(mirror), Kind::Point, |q, on| tools::join(q, on, &at, (near > 0.0).then_some(near)));
     s.give([q.pack(textured).into(), now.into()])
 }
 /// Turns the faces in the list around. See turn_around() in tools.rs
@@ -357,12 +370,12 @@ extern "C" fn face_divide(times: usize, smooth: bool, most: usize) -> *const [us
 }
 /// New faces between two holes, or two rows of edges: the faces, and the numbers of the new ones. See bridge() in tools.rs
 #[unsafe(no_mangle)]
-extern "C" fn face_bridge(kind: usize) -> *const [usize; 2] {
+extern "C" fn face_bridge(kind: usize, mirror: i32) -> *const [usize; 2] {
     let s = state();
     let at = Place::read(&s.store.list());
     let on = s.store.list::<i32>();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
-    let new = tools::bridge(&mut q, Kind::from(kind), &on, &at);
+    let new = tools::both(&mut q, Kind::from(kind), &on, axis(mirror), Kind::Face, |q, on| tools::bridge(q, Kind::from(kind), on, &at));
     s.give([q.pack(textured).into(), new.into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js

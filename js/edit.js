@@ -27,7 +27,10 @@ function edited() {
       const old = edit.marks.get(key);
       if (old) edit.kind = old.kind;
       choose(old ? old.on : []);
-    } else keepMark();
+    } else {
+      keepMark();
+      findTwins();
+    }
   }
   return o;
 }
@@ -57,7 +60,8 @@ function setEdit(on = !edit) {
 const sayEdit = () =>
   say(
     edit.on.size
-      ? `${edit.on.size} ${(edit.on.size > 1 ? ELEMENTS[edit.kind] : ELEMENTS[edit.kind].slice(0, -1)).toLowerCase()} selected. Drag an arrow or the selection to move it. Press Esc when you are done.`
+      ? `${edit.on.size} ${(edit.on.size > 1 ? ELEMENTS[edit.kind] : ELEMENTS[edit.kind].slice(0, -1)).toLowerCase()} selected. Drag an arrow or the selection to move it. Press Esc when you are done.` +
+        (hasTwins() ? "" : " Some of it has nothing like it on the other side, so only this side changes there.")
       : "Click a point, edge or face. Hold Ctrl and click for more, or hold Ctrl and drag a box around them.",
   );
 function keepMark() {
@@ -71,6 +75,7 @@ function choose(a) {
   edit.on = new Set(a);
   [edit.pts] = askRust("face_swap", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, 0);
   keepMark();
+  findTwins();
 }
 function chosen(a) {
   choose(a);
@@ -153,14 +158,28 @@ function editRect(o, v, add) {
 }
 // ---------- moving ----------
 // Soft move: points closer than `far` to the selection come along. It is kept while the page is open
-const SOFT = { on: false, far: 1 };
+const SOFT = { on: false, far: 1 },
+  // what is done on one side of the shape is done on the other side too. Also kept while the page is open
+  MIRROR = { way: "off" },
+  mirrorAxis = () => "xyz".indexOf(MIRROR.way); // -1 is off
+// `on` and the same on the other side
+const withTwins = (q, kind, on) =>
+  mirrorAxis() < 0 || !on.length ? on : Int32Array.from(new Set([...on, ...askRust("face_twins", [Int32Array], [q, on], kind, mirrorAxis())[0]]));
+// finds what to show on the other side: the points there, and the faces
+function findTwins() {
+  const ask = (kind, on) => (mirrorAxis() < 0 || !on.length ? [] : askRust("face_twins", [Int32Array], [edit.q, on], kind, mirrorAxis())[0]);
+  edit.twins = new Set(ask(0, edit.pts));
+  edit.twinFaces = new Set(edit.kind == 2 ? ask(2, Int32Array.from(edit.on)) : []);
+}
+// do all the selected points have one on the other side?
+const hasTwins = () => mirrorAxis() < 0 || !edit.pts.length || askRust("face_twins", [Int32Array], [edit.q, edit.pts], 0, mirrorAxis())[0].length == edit.pts.length;
 // What is there before something moves, so that every step of a drag starts from it
 const editStart = () => ({ o: edited(), was: copy(cur()), q: edit.q, pts: edit.pts });
 // Turns or resizes the points with the rows in `by`, where m in the world stays, and then moves them by d. Without `by`
 // everything goes back
 function editBy(start, by, m = [0, 0, 0], d = [0, 0, 0]) {
   const { q, pts } = start;
-  editWith(start, by && ((place) => askRust("face_move", [Uint32Array], [q, pts, place, [...by, ...m, ...d, SOFT.on ? SOFT.far : 0]])[0]));
+  editWith(start, by && ((place) => askRust("face_move", [Uint32Array], [q, pts, place, [...by, ...m, ...d, SOFT.on ? SOFT.far : 0]], mirrorAxis())[0]));
 }
 // gives the shape the faces that `make` gives for its place in the world, or puts everything back
 function editWith({ o, was }, make) {
@@ -192,10 +211,10 @@ function editNudge(o, d) {
 function slideStart(kind) {
   const o = edited(),
     was = edit.slid,
-    way = [kind, SOFT.on && SOFT.far].join();
+    way = [kind, SOFT.on && SOFT.far, MIRROR.way].join();
   if (was && was.way == way && was.key == edit.key && was.start.o == o && was.start.pts == edit.pts) return was;
   commit();
-  return (edit.slid = { way, start: editStart(), box: editBox() });
+  return (edit.slid = { way, start: editStart(), box: editBox(), d: [0, 0, 0] });
 }
 function slideDone() {
   edited();
@@ -203,10 +222,10 @@ function slideDone() {
 }
 // moves the middle of the selection to v along axis i
 function slideTo(i, v) {
-  const now = midB(editBox()),
-    { start, box } = slideStart("move"),
-    was = midB(box);
-  editShift(start, now.with(i, v).map((v, k) => v - was[k]), box);
+  const { start, box, d } = slideStart("move");
+  // with a mirror the middle of both sides stays where it is, so how far is kept here
+  edit.slid.d = d.with(i, v - midB(box)[i]);
+  editShift(start, edit.slid.d, box);
   slideDone();
 }
 // makes the selection f times as large as now
@@ -230,27 +249,27 @@ const PUSH = { far: 0.5, each: false },
   ROUND = { times: 1 },
   EXTRUDE = {
     kind: 2,
-    make: (on) => PUSH.far && ((q, place) => [...askRust("face_extrude", [Uint32Array], [q, on, place], PUSH.far, PUSH.each), on]),
+    make: (on) => PUSH.far && ((q, place) => [...askRust("face_extrude", [Uint32Array], [q, withTwins(q, 2, on), place], PUSH.far, PUSH.each), on]),
   },
   INSET = {
     kind: 2,
-    make: (on) => RIM.wide && ((q, place) => [...askRust("face_inset", [Uint32Array], [q, on, place], RIM.wide, RIM.each), on]),
+    make: (on) => RIM.wide && ((q, place) => [...askRust("face_inset", [Uint32Array], [q, withTwins(q, 2, on), place], RIM.wide, RIM.each), on]),
   },
-  DELETE = { make: (on) => (q) => [...askRust("face_delete", [Uint32Array], [q, on], edit.kind), []] },
-  FILL = { kind: 2, make: (on) => (q) => askRust("face_fill", [Uint32Array, Int32Array], [q, on]) },
+  DELETE = { make: (on) => (q) => [...askRust("face_delete", [Uint32Array], [q, withTwins(q, edit.kind, on)], edit.kind), []] },
+  FILL = { kind: 2, make: (on) => (q) => askRust("face_fill", [Uint32Array, Int32Array], [q, withTwins(q, 0, on)]) },
   // 0 is all of them, however far apart they are
-  JOIN = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], 0) },
-  JOIN_NEAR = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], MEET.near) },
-  AROUND = { kind: 2, make: (on) => (q) => [...askRust("face_turn", [Uint32Array], [q, on]), on] },
-  DIVIDE = { kind: 2, make: (on) => (q) => askRust("face_divide", [Uint32Array, Int32Array], [q, on], GRID.times, false, MAX_FACED) },
+  JOIN = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], 0, mirrorAxis()) },
+  JOIN_NEAR = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, withTwins(q, 0, on), place], MEET.near, -1) },
+  AROUND = { kind: 2, make: (on) => (q) => [...askRust("face_turn", [Uint32Array], [q, withTwins(q, 2, on)]), on] },
+  DIVIDE = { kind: 2, make: (on) => (q) => askRust("face_divide", [Uint32Array, Int32Array], [q, withTwins(q, 2, on)], GRID.times, false, MAX_FACED) },
   // all of it is new, so nothing is selected
   SMOOTH = { make: () => (q) => [askRust("face_divide", [Uint32Array, Int32Array], [q, new Int32Array(0)], ROUND.times, true, MAX_FACED)[0], []] },
   // between edges or faces
   [BRIDGE_EDGES, BRIDGE_FACES] = [1, 2].map((kind) => ({
     kind: 2,
-    make: (on) => (q, place) => askRust("face_bridge", [Uint32Array, Int32Array], [q, on, place], kind),
+    make: (on) => (q, place) => askRust("face_bridge", [Uint32Array, Int32Array], [q, on, place], kind, mirrorAxis()),
   })),
-  LOOP = { kind: 1, make: (on) => (q) => askRust("face_loop", [Uint32Array, Int32Array], [q], on[0], CUT.many, CUT.slide) };
+  LOOP = { kind: 1, make: (on) => (q) => askRust("face_loop", [Uint32Array, Int32Array], [q], on[0], CUT.many, CUT.slide, mirrorAxis()) };
 // Uses a tool on `on`. Its settings can be changed until something else is done, and each time it starts over from `start`
 function useTool(tool, on, text) {
   const o = edited();
@@ -449,9 +468,9 @@ function drawEdit(x, v, o) {
     };
   x.save();
   x.scale(k, k);
-  if (kind == 2 && on.size)
+  for (const [on, c] of kind == 2 ? [[edit.twinFaces, "#ff9a5c55"], [edit.on, "#ffe45c77"]] : [])
     both((ok) => {
-      x.fillStyle = "#ffe45c77";
+      x.fillStyle = c;
       x.beginPath();
       let from = 0;
       for (let f = 0; f < n.length; from += n[f++]) {
@@ -463,19 +482,23 @@ function drawEdit(x, v, o) {
       }
       x.fill("evenodd");
     });
-  const marked = new Set(edit.pts);
+  const marked = new Set(edit.pts),
+    { twins } = edit,
+    // 2 if it is selected, 1 if the same on the other side is, and 0 for the rest
+    level = (i) => (marked.has(i) ? 2 : twins.has(i) ? 1 : 0),
+    LIT = ["#6fe0d2", "#ff9a5c", "#ffe45c"];
   both((ok) => {
-    for (const bright of [false, true]) {
+    for (const bright of [0, 1, 2]) {
       x.beginPath();
       for (let i = 0; i < E; i++) {
         const a = e[i * 2],
           b = e[i * 2 + 1],
-          lit = kind == 1 ? on.has(i) : marked.has(a) && marked.has(b);
+          lit = kind == 1 && on.has(i) ? 2 : Math.min(level(a), level(b), kind == 1 ? 1 : 2);
         if (lit != bright || !ok(N + i) || isNaN(X(a) + X(b))) continue;
         x.moveTo(X(a), Y(a));
         x.lineTo(X(b), Y(b));
       }
-      for (const [c, w] of bright ? [[dark, 4.5], ["#ffe45c", 2.5]] : [[dark, 2.5], ["#6fe0d2", 1]]) {
+      for (const [c, w] of bright ? [[dark, 4.5], [LIT[bright], 2.5]] : [[dark, 2.5], [LIT[0], 1]]) {
         x.strokeStyle = c;
         x.lineWidth = w;
         x.stroke();
@@ -484,11 +507,11 @@ function drawEdit(x, v, o) {
   });
   if (kind == 0)
     both((ok) => {
-      for (const bright of [false, true]) {
+      for (const bright of [0, 1, 2]) {
         const r = bright ? 4 : N > 2000 ? 1.5 : 3;
-        for (const [c, more] of [[dark, 1], [bright ? "#ffe45c" : "#d8fff9", 0]]) {
+        for (const [c, more] of [[dark, 1], [bright ? LIT[bright] : "#d8fff9", 0]]) {
           x.fillStyle = c;
-          for (let i = 0; i < N; i++) if (on.has(i) == bright && ok(i) && !isNaN(X(i))) x.fillRect(X(i) - r - more, Y(i) - r - more, (r + more) * 2, (r + more) * 2);
+          for (let i = 0; i < N; i++) if (level(i) == bright && ok(i) && !isNaN(X(i))) x.fillRect(X(i) - r - more, Y(i) - r - more, (r + more) * 2, (r + more) * 2);
         }
       }
     });
@@ -529,6 +552,12 @@ function editUI(F, o) {
       }),
     );
   check(F, "Select through the shape", () => edit.through, (v) => (edit.through = v));
+  pick(F, "Mirror", { off: "Off", x: "Left and right", y: "Up and down", z: "Front and back" }, () => MIRROR.way, (v) => {
+    MIRROR.way = v;
+    edit.pushed = null; // its settings would do it over again in another way
+    findTwins();
+    sayEdit();
+  });
   row(
     ...(edit.on.size ? [button("Delete " + ELEMENTS[edit.kind].toLowerCase(), deletePart)] : []),
     ...(edit.look.open.length ? [button("Fill holes", fillHoles)] : []),

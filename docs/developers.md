@@ -393,6 +393,9 @@ one for each change, and undo works as usual. The limit is 50,000 triangles.
 `edit.js` has the mouse, the drawing and the buttons for changing them, and `edit.rs` finds what is under the pointer and
 moves the points. While something is dragged, each step starts from how the shape was when the button was pressed.
 
+With a mirror, `Move` in `edit.rs` moves both sides. Tools get both sides of the selection from `withTwins()`, or go through `both()` in
+`tools.rs` if they make one thing of all they get, such as Bridge.
+
 A new tool is a function in `tools.rs`, one in `wasm.rs` that `askRust()` can call, and an entry beside `EXTRUDE` and `LOOP` in
 `edit.js`. `useTool()` does the rest: the undo step, the selection, and doing it again when a setting changes.
 

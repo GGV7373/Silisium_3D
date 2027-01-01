@@ -56,7 +56,7 @@ tools such as Extrude and Loop cut are in `rust/src/tools.rs`.
 - [x] **Bridge** two holes or edges with new faces (medium)
 - [x] **Divide** faces into smaller ones, and **Smooth** the whole model with more faces (medium)
 - [x] **Soft move**: points nearby come along, less the farther away they are (small)
-- [ ] **Mirror while you edit**, so both halves change (medium)
+- [x] **Mirror while you edit**, so both halves change (medium)
 - [ ] **A surface for each face**: give the selected faces their own color or material (medium)
 - [ ] **Sharp or soft edges** that you choose. It is automatic today (small)
 - [x] **Turn faces around** that point the wrong way (small)

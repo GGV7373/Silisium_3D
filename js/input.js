@@ -290,7 +290,7 @@ function begin() {
     }
   // points snap to the other points too
   if (ed && edit.look.N < 1000) {
-    const on = new Set(edit.pts);
+    const on = new Set([...edit.pts, ...edit.twins]);
     editPlaces(Int32Array.from(Array(edit.look.N).keys()).filter((i) => !on.has(i)))[0].forEach((v, i) => T[i % 3].push([v, false]));
   }
   if (ed) return (dr = { n: [], ed: editStart(), b: editBox(), tg: T, d: [0, 0, 0] });

@@ -616,6 +616,58 @@ fn rows(all: &[(At, At)]) -> Option<[Row; 2]> {
     out.try_into().ok()
 }
 
+/// Uses a tool on `on`, and then on the same things on the other side of the middle. That is for tools that make one thing
+/// of everything in the selection, and the others can have both sides at once. `to` is the kind of things the tool gives
+/// the numbers of, and only those on the first side come back. If it does not work on both sides nothing changes
+pub fn both(q: &mut Faces, kind: Kind, on: &[i32], axis: Option<usize>, to: Kind, mut tool: impl FnMut(&mut Faces, &[i32]) -> Vec<i32>) -> Vec<i32> {
+    let other = axis.map_or(Vec::new(), |a| edit::twins_of(q, kind, on, a));
+    // over the middle already, so it is the same on both sides
+    if other.is_empty() || other.iter().any(|i| on.contains(i)) {
+        return tool(q, on);
+    }
+    // they get other numbers on the way
+    let other = edit::marks(q, kind, &other);
+    let was = Faces { p: q.p.clone(), f: q.f.clone() };
+    let size = |q: &Faces| (q.p.len(), q.f.len());
+    let new = tool(q, on);
+    let once = size(q);
+    if once == size(&was) {
+        return new;
+    }
+    let new = edit::marks(q, to, &new);
+    let other = edit::find(q, kind, &other);
+    // a cut may have been there already, on its way around
+    if other.is_empty() {
+        return edit::find(q, to, &new);
+    }
+    tool(q, &other);
+    if size(q) == once {
+        *q = was;
+        return Vec::new();
+    }
+    edit::find(q, to, &new)
+}
+/// The same for loop_cut(), which slides the other way on the other side if the edge there starts at its other end
+pub fn loop_cuts(q: &mut Faces, edge: usize, many: usize, slide: f64, axis: Option<usize>) -> Vec<i32> {
+    let (Some(axis), Some(&[a, b])) = (axis, edit::edges(q).get(edge)) else { return loop_cut(q, edge, many, slide) };
+    let out = q.p[b][axis] - q.p[a][axis];
+    // an edge across the middle can only be cut the same on both sides
+    if edit::twins_of(q, Kind::Edge, &[edge as i32], axis) == [edge as i32] && out.abs() > 1e-4 {
+        return loop_cut(q, edge, many, 0.0);
+    }
+    let from = q.p[a];
+    both(q, Kind::Edge, &[edge as i32], Some(axis), Kind::Edge, |q, on| {
+        let [a, b] = edit::edges(q)[on[0] as usize].map(|k| {
+            let d = sub(q.p[k], from);
+            let mut e = q.p[k];
+            e[axis] = -e[axis];
+            let e = sub(e, from);
+            dot(d, d).min(dot(e, e))
+        });
+        loop_cut(q, on[0] as usize, many, if a <= b { slide } else { -slide })
+    })
+}
+
 /// For the tests: how far the closed model is from being closed, and its volume
 #[cfg(test)]
 pub fn measure(q: &Faces, at: &Place) -> (usize, f64) {
@@ -879,6 +931,68 @@ mod tests {
         let mut q = Faces { p, f };
         divide(&mut q, &[], true);
         assert!(q.p.iter().all(|p| p[2] == 0.0) && len(sub(q.p[1], [1.0, 0.0, 0.0])) < 1e-9 && len(sub(q.p[4], [1.0, 1.0, 0.0])) < 1e-9);
+    }
+    /// is every point and face on the other side too?
+    fn mirrored(q: &Faces) -> bool {
+        edit::twins_of(q, Kind::Point, &(0..q.p.len() as i32).collect::<Vec<_>>(), 0).len() == q.p.len()
+            && edit::twins_of(q, Kind::Face, &(0..q.f.len() as i32).collect::<Vec<_>>(), 0).len() == q.f.len()
+    }
+    #[test]
+    fn tools_work_on_both_sides() {
+        let at = place();
+        let (right, top) = (facing(&of("box"), 0, 1.0), facing(&of("box"), 1, 1.0));
+        let size = |q: &Faces| measure(q, &at);
+        // join: the two corners at the top of each side, which makes a roof
+        let mut q = of("box");
+        let on: Vec<i32> = q.f[right as usize].iter().map(|c| c.0 as i32).filter(|i| q.p[*i as usize][1] > 0.0).collect();
+        let now = both(&mut q, Kind::Point, &on, Some(0), Kind::Point, |q, on| join(q, on, &at, None));
+        assert!(now.len() == 1 && q.p[now[0] as usize] == [1.0, 1.0, 0.0] && q.p.len() == 6 && mirrored(&q), "{now:?} {:?}", q.p);
+        // each side in one point leaves nothing between them, so nothing happens
+        let mut q = of("box");
+        let on: Vec<i32> = q.f[right as usize].iter().map(|c| c.0 as i32).collect();
+        both(&mut q, Kind::Point, &on, Some(0), Kind::Point, |q, on| join(q, on, &at, None));
+        assert_eq!((q.p.len(), q.f.len()), (8, 6));
+        // loop cuts: an upright edge goes around both sides, and one across the middle stays there
+        for (ok, many) in [(0, 10), (1, 10)] {
+            let mut q = of("box");
+            let e = edge(&q, |a, b| a[ok] != b[ok]);
+            loop_cuts(&mut q, e, 1, 0.5, Some(0));
+            assert!(q.f.len() == many && mirrored(&q) && size(&q).0 == 0, "{ok}");
+        }
+        // with a cut in the middle each side has its own, and it slides the same way out
+        let half = || {
+            let mut q = of("box");
+            let e = edge(&q, |a, b| a[0] != b[0]);
+            loop_cut(&mut q, e, 1, 0.0);
+            q
+        };
+        for i in 0..edit::edges(&half()).len() {
+            let mut q = half();
+            let now = loop_cuts(&mut q, i, 2, 0.4, Some(0));
+            assert!(mirrored(&q) && size(&q).0 == 0 && !now.is_empty(), "edge {i}");
+            assert!((size(&q).1 - 48.0).abs() < 1e-6);
+        }
+        // a tunnel in each half, from the top to the bottom
+        let mut q = half();
+        let lids: Vec<i32> = (0..q.f.len() as i32).filter(|i| q.f[*i as usize].iter().all(|c| q.p[c.0][1].abs() == 1.0 && q.p[c.0][0] >= 0.0) && world_way(&q, *i)).collect();
+        assert_eq!(lids.len(), 2);
+        let all = [lids.clone(), edit::twins_of(&q, Kind::Face, &lids, 0)].concat();
+        inset(&mut q, &all, &at, 0.3, true);
+        let new = both(&mut q, Kind::Face, &lids, Some(0), Kind::Face, |q, on| bridge(q, Kind::Face, on, &at));
+        assert!(new.len() == 4 && mirrored(&q) && size(&q).0 == 0, "{new:?}");
+        assert!(new.iter().all(|i| q.f[*i as usize].iter().all(|c| q.p[c.0][0] > 0.0)), "the other side is selected");
+        // the top is over the middle, so it is used once
+        let mut q = of("box");
+        let mut times = 0;
+        both(&mut q, Kind::Face, &[top], Some(0), Kind::Face, |_, on| {
+            times += 1;
+            on.to_vec()
+        });
+        assert_eq!(times, 1);
+    }
+    // does it look up or down?
+    fn world_way(q: &Faces, i: i32) -> bool {
+        faces::way(&q.f[i as usize].iter().map(|c| q.p[c.0]).collect::<Vec<_>>())[1].abs() > 0.9
     }
     #[test]
     fn holes_and_edges_get_a_bridge() {

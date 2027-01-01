@@ -172,6 +172,12 @@ whole model and rounds it, so a box becomes nearly a ball. **How many times** ma
 **Soft move.** Turn on **Points nearby come along**, and what you drag, turn or resize pulls the points around it along, less the
 farther away they are. **How far away** sets how many come along. Divide the faces first, so there is something to pull.
 
+**Mirror.** Choose **Left and right**, **Up and down** or **Front and back** under **Mirror**, and work on one half only. What you
+move, and every tool you use, is done on the other side too, which is shown in orange. The directions are those of the shape, also
+when it is turned. What is in the middle stays there, and the two sides never go through each other. Parts that are not the same on both
+sides change only where you work. To make the other half of something that is not there yet, use **Half the work** under
+[Recipes](#recipes) instead.
+
 **Turn around** makes the selected faces look the other way, for models where some of them are inside out.
 
 When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
