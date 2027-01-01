@@ -593,6 +593,7 @@ const askRender = (video) => {
   endPart();
   film = video ? [0, filmLong()] : null;
   $("partb").hidden = film || !FULL;
+  $("sheetb").hidden = !film;
   panel(); // a video has more settings
   $("rendh").textContent = film ? "Make the video" : "Make the picture";
   $("rendp").textContent = "Choose how it should look, or just press Start render.";
@@ -624,6 +625,10 @@ $("poseok").onclick = () => $("pose").close("ok");
 $("go").onclick = () => {
   $("rend").close();
   render(film);
+};
+$("sheetb").onclick = () => {
+  $("rend").close();
+  render(film, null, true);
 };
 $("partb").onclick = () => {
   $("rend").close();

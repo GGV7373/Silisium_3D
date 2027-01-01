@@ -236,21 +236,21 @@ async function showRecent() {
   );
   $("recenth").hidden = !$("recent").children.length;
 }
-// silisium-3d --render: draws the scene and closes the program
-async function renderOnly(path) {
+// silisium-3d --render and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
+async function renderOnly(path, sheet) {
   try {
     await openWaiting();
     if (!PATHS.get(S.id)) throw $("stat").textContent;
-    const film = /\.webm$/i.test(path);
+    const film = sheet || /\.webm$/i.test(path);
     if (film && !S.film) throw "There is no animation in the scene.";
     if (/\.jpe?g$/i.test(path)) OUT.type = "image/jpeg";
     else if (/\.png$/i.test(path)) OUT.type = "image/png";
-    await render(film && []);
+    await render(film && [], null, sheet);
     while (busy) await new Promise((r) => setTimeout(r, 50));
     if (!shown) throw $("stat").textContent;
     // crewRender() goes on without the program if that fails, and then nobody would find out
     if (noCrew) throw "The program could not draw, so the page did.";
-    const b = film ? pic : await new Promise((r) => pic.toBlob(r, OUT.type, 0.95));
+    const b = pic instanceof Blob ? pic : await new Promise((r) => pic.toBlob(r, OUT.type, 0.95));
     await call("rendered", new Uint8Array(await b.arrayBuffer()));
   } catch (e) {
     await APP.invoke("rendered", { error: String(e?.message || e) });
@@ -321,7 +321,7 @@ async function startProgram() {
     chooseScene();
   };
   const out = await APP.invoke("rendering");
-  if (out) return renderOnly(out);
+  if (out) return renderOnly(...out);
   askNew();
   projectUI();
   // the scene from last time may not be saved. One that nobody has changed needs no question

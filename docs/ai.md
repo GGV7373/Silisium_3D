@@ -362,7 +362,9 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
 - Each thing has steps of its own, so they do not have to happen at the same seconds. One thing can have 1,000, and each eighth of a turn needs one, or each 15 degrees for what turns around something else than its middle.
 - Effects such as smoke and fire move by themselves. What is copied with `scat` cannot move.
 
-Tell the user to press **Animate** in the app to see it, and then **Make video**.
+Tell the user to press **Animate** in the app to see it, and then **Make video**. In the same window, **Contact sheet** gives 12 small pictures of it in one. If they send you that
+picture, look at it from left to right and line by line, with the second on each, and correct what is wrong. If you can run the app yourself, this makes it:
+`silisium-3d --sheet scene.silisium.json sheet.png`.
 
 ## Effects
 

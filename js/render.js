@@ -38,9 +38,36 @@ function stopRender(why) {
   touch();
   say(why);
 }
+// A contact sheet: small pictures from an animation beside each other, with the second each one shows. It gets them as
+// encoder() does
+const SHEET = [4, 3]; // beside and above each other
+function sheetOf(w, h, secs) {
+  const [cols, rows] = SHEET,
+    gap = Math.ceil(w / 60),
+    canvas = el("canvas", { width: cols * (w + gap) + gap, height: rows * (h + gap) + gap }),
+    x = canvas.getContext("2d"),
+    size = Math.round(Math.max(w / 20, 10));
+  let n = 0;
+  x.fillStyle = "#101014";
+  x.fillRect(0, 0, canvas.width, canvas.height);
+  return {
+    canvas,
+    add(pic) {
+      const [a, b] = [gap + (n % cols) * (w + gap), gap + Math.floor(n / cols) * (h + gap)],
+        text = secs[n++].toFixed(1) + " s";
+      x.drawImage(pic, a, b);
+      x.font = `bold ${size}px sans-serif`;
+      x.fillStyle = "#000000a0";
+      x.fillRect(a, b + h - size * 1.6, x.measureText(text).width + size, size * 1.6);
+      x.fillStyle = "#fff";
+      x.fillText(text, a + size / 2, b + h - size * 0.5);
+    },
+    stop() {},
+  };
+}
 // `film` makes a video of the animation instead of one picture, or of a part of it: [from, to] in seconds. `area` draws only
-// a part: its left, top, right and bottom edge, from 0 to 1.
-async function render(film, area) {
+// a part: its left, top, right and bottom edge, from 0 to 1. `sheet` makes a contact sheet of the animation and no video.
+async function render(film, area, sheet) {
   if (busy) return stopRender("Render cancelled.");
   if (S.o.some((o) => o.limb) && !hasBody()) {
     await loadBody();
@@ -55,11 +82,12 @@ async function render(film, area) {
   const me = ++job,
     { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = OUT,
     bare = !film && OUT.back == "clear",
-    [W, H] = wh().map((v) => (sharp ? v * scale : v)),
-    px = sharp ? 1 : scale,
-    fps = OUT.fps,
+    [W, H] = wh().map((v) => (sheet ? Math.round(v / 2) : sharp ? v * scale : v)),
+    px = sharp || sheet ? 1 : scale,
     [from, to] = film ? [film[0] ?? 0, film[1] ?? filmLong()] : [],
-    cs = film ? filmShots(S.film, fps, OUT.move, W / H, from, to, S.cam) : [cam(S.cam, W / H)],
+    // from the first moment to the last
+    fps = sheet ? (SHEET[0] * SHEET[1] - 1) / Math.max(to - from, 0.1) : OUT.fps,
+    cs = film ? filmShots(S.film, fps, sheet ? 0 : OUT.move, W / H, from, sheet ? Math.max(to, from + 0.1) : to, S.cam) : [cam(S.cam, W / H)],
     [X0, Y0, X1, Y1] = (area || [0, 0, 1, 1]).map((v, i) =>
       (i < 2 ? Math.floor : Math.ceil)(v * (i % 2 ? H : W)),
     ),
@@ -103,7 +131,8 @@ async function render(film, area) {
   }
   overlay();
   ui();
-  if (film) {
+  if (sheet) movie = sheetOf(W, H, cs.map((_, i) => from + i / fps));
+  else if (film) {
     say("Starting the video.");
     try {
       const m = await encoder(z.width, z.height, fps, (e) => {
@@ -211,8 +240,13 @@ async function render(film, area) {
       } catch (e) {
         return stopRender("The video could not be made. " + e.message);
       }
-      if (f == cs.length - 1)
-        movie.end().then(
+      if (f < cs.length - 1) return;
+      if (sheet) {
+        const { canvas } = movie;
+        movie = null;
+        return show(canvas);
+      }
+      movie.end().then(
           (b) => {
             if (me != job) return;
             movie = null;
@@ -228,10 +262,13 @@ async function render(film, area) {
         );
       return;
     }
-    z.toBlob((b) => {
+    show(z);
+  }
+  function show(canvas) {
+    canvas.toBlob((b) => {
       if (me != job) return;
       if (!b) return stopRender("There was not enough memory for the picture. Choose a smaller size.");
-      pic = z;
+      pic = canvas;
       done(new Image(), URL.createObjectURL(b));
     }, "image/png");
   }
@@ -240,8 +277,10 @@ async function render(film, area) {
     busy = false;
     shown = true;
     i.id = "res";
-    if (film) i.setAttribute("aria-label", "Finished video");
-    else i.alt = "Finished render";
+    if (film && !sheet) i.setAttribute("aria-label", "Finished video");
+    else i.alt = sheet ? "Finished contact sheet" : "Finished render";
+    // it is wider than the other pictures
+    if (sheet) i.style.objectFit = "contain";
     i.src = src;
     if (area)
       Object.assign(i.style, {
@@ -257,9 +296,9 @@ async function render(film, area) {
       "Finished in " +
         ((performance.now() - t0) / 1000).toFixed(1) +
         " seconds. " +
-        w * px +
+        (sheet ? pic.width : w * px) +
         " × " +
-        h * px +
+        (sheet ? pic.height : h * px) +
         ", " +
         (film ? cs.length + " frames, " : "") +
         (cols || "all") +

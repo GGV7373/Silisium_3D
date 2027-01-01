@@ -1942,6 +1942,18 @@
     check(S.film.long == 2 && when == 2 && keys() == "0,3,4", "the length does not change");
     showTime(false);
     check(!recording, "it still records");
+    // 12 small pictures of it in one, from the first second to the last
+    askRender(true);
+    check(!$("sheetb").hidden, "no button for a contact sheet");
+    $("sheetb").click();
+    check(await until(() => $("res")?.complete && $("res").naturalWidth, 60000), "no contact sheet: " + $("stat").textContent);
+    const [sw, sh] = wh().map((v) => Math.round(v / 2)),
+      sg = Math.ceil(sw / 60);
+    check($("res").tagName == "IMG" && $("res").naturalWidth == 4 * (sw + sg) + sg && $("res").naturalHeight == 3 * (sh + sg) + sg && $("savepng").textContent == "Save image", "the contact sheet has the wrong size: " + $("stat").textContent);
+    $("back").click();
+    askRender();
+    check($("sheetb").hidden, "a picture has a contact sheet");
+    $("rend").close();
     // a part of it as a video
     askRender(true);
     check(film.join() == "0,2" && /^49 pictures/.test($("rendp").textContent), "the window for videos is wrong: " + $("rendp").textContent);

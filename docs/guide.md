@@ -519,6 +519,9 @@ A shape cannot change size on the way. The website plays these scenes too, but d
 **Make video** opens a window where you choose which seconds to draw, how many pictures there are in each second, and **Motion blur**, which only
 follows the camera. Try a short part in **Tiny** size first.
 
+**Contact sheet**, in the same window, makes 12 small pictures from the first second to the last in one picture, with the time on each. It is done in a moment, so use it to check
+the movement before you make the whole video.
+
 Saved cameras, under **World > Camera**, are only views to come back to. Older scenes had one for every step of an animation. When you open such a scene, the steps
 become keys, and only the cameras you gave a name stay in the list.
 

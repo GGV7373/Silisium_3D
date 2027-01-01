@@ -43,10 +43,10 @@ function png(b) {
     }
   return { w, h, n, px };
 }
-const make = (S, OUT, name) => {
+const make = (S, OUT, name, how = "--render") => {
   const [scene, out] = ["scene.silisium.json", name].map((f) => path.join(dir, f));
   fs.writeFileSync(scene, JSON.stringify({ silisium: 1, S, OUT }));
-  const r = spawnSync(cmd, [...first, "--render", scene, out], { encoding: "utf8", timeout: 100000 });
+  const r = spawnSync(cmd, [...first, how, scene, out], { encoding: "utf8", timeout: 100000 });
   assert.equal(r.status, 0, `the program gave ${r.status ?? r.signal}: ${r.error || r.stderr}`);
   return fs.readFileSync(out);
 };
@@ -67,6 +67,24 @@ try {
   // an older scene, with a saved camera for every moment
   const film = make(S, { ...plain, leg: 1 }, "a.webm");
   assert(film.length > 10000 && film.readUInt32BE(0) == 0x1a45dfa3, "no video");
+  // 12 small pictures of it in one. The camera turns, so those beside each other are not the same
+  const sheet = png(make(S, { ...plain, leg: 1 }, "sheet.png", "--sheet")),
+    gap = 3,
+    cell = (i) => [gap + (i % 4) * (160 + gap), gap + Math.floor(i / 4) * (120 + gap)],
+    cellOff = (i, j) => {
+      let s = 0;
+      const [[a, b], [c, d]] = [cell(i), cell(j)],
+        at = (x, y) => sheet.px[(y * sheet.w + x) * sheet.n];
+      for (let y = 0; y < 90; y++) for (let x = 0; x < 160; x++) s += Math.abs(at(a + x, b + y) - at(c + x, d + y));
+      return s / 90 / 160;
+    };
+  assert.deepEqual([sheet.w, sheet.h], [4 * 163 + 3, 3 * 123 + 3]);
+  for (let i = 1; i < 12; i++) assert(cellOff(i - 1, i) > 0.5, `pictures ${i - 1} and ${i} of the contact sheet are the same`);
+  // one without an animation cannot be made, and the program says so
+  const still = path.join(dir, "still.json");
+  fs.writeFileSync(still, JSON.stringify({ silisium: 1, S: D.DEMO["Empty Scene"]() }));
+  const no = spawnSync(cmd, [...first, "--sheet", still, path.join(dir, "no.png")], { encoding: "utf8", timeout: 100000 });
+  assert(no.status == 1 && /no animation/.test(no.stderr), `a contact sheet without an animation gives ${no.status}: ${no.stderr}`);
   console.log(`The program draws the same picture as the website (${off.toFixed(4)} apart) and makes videos.`);
 } finally {
   fs.rmSync(dir, { recursive: true });
