@@ -1,6 +1,8 @@
 "use strict";
 // ---------- cutting shapes with each other, and models with fewer triangles ----------
-const MAX_CUT = 30000; // triangles in both shapes together
+const MAX_CUT = 30000, // triangles in both shapes together
+  // the settings a shape loses when it becomes a model of its own
+  MADE_BY = ["twist", "curve", "edge", "turn", "melt", "land", "at", "glb"];
 // The triangles v (x, y, z of each corner) replace those of shape o. They are sized, but
 // not turned or moved yet. The model is placed so everything stays where it is.
 function wearTris(o, v, uv, src) {
@@ -41,7 +43,7 @@ function cutShape(o, by) {
   if (!done) return o;
   if (!v.length) return null;
   const k = copy(o);
-  for (const s of ["twist", "curve", "edge", "turn", "melt", "land", "at", "glb"]) delete k[s];
+  for (const s of MADE_BY) delete k[s];
   if (k.type != "mesh") k.n = TY[k.type];
   k.type = "mesh";
   wearTris(k, v, uv ? at : null, uv ? MESH[o.mesh].pic.src : null);
@@ -71,6 +73,36 @@ function cutSelected() {
   plainPick();
   settle();
   say("Cut. Undo brings the other shape back.");
+}
+// ---------- faces with shared points ----------
+// rust/src/faces.rs does the work, and only it knows what is in a list of faces
+const MAX_FACED = 50000; // triangles in a model that can be changed by hand
+// the faces of shape o. Times o.s, they have its size
+function facesOf(o) {
+  const M = o.type == "mesh" && MESH[o.mesh],
+    many = trisIn(o);
+  if (M?.faces && !made(o)) return M.faces;
+  if (many > MAX_FACED) throw Error("The model has " + many.toLocaleString("en") + " triangles. The limit here is " + MAX_FACED.toLocaleString("en") + ", so simplify it first.");
+  return askRust("faces", [Uint32Array], [cornersOf(o, o)], !!M?.uv, ...o.s)[0];
+}
+// Shape o becomes a model with the faces q, and stays where it is
+function wearFaces(o, q) {
+  const [v, uv, faces] = askRust("face_tris", [F64, F64, Uint32Array], [q], ...o.s),
+    src = uv.length ? MESH[o.mesh].pic.src : null;
+  for (const s of MADE_BY) delete o[s];
+  if (o.type != "mesh") o.n = TY[o.type];
+  o.type = "mesh";
+  wearTris(o, v, src && uv, src);
+  MESH[o.mesh].faces = faces;
+}
+// the faces of model M in a file, or nothing if they do not fit it
+function readFaces(text, M) {
+  try {
+    const q = new Uint32Array(un64(text).buffer),
+      R = newRust();
+    putIn(R, q);
+    return R.face_good(M.n, !!M.uv) ? q : undefined;
+  } catch {}
 }
 // ---------- fewer triangles ----------
 // The triangles P, and uv if there is a picture, as about `goal` triangles. rust/src/cut.rs tells how

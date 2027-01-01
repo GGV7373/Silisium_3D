@@ -17,7 +17,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC, aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -1233,6 +1233,107 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   for (let i = 0; i < s.v.length; i += 9) size += Math.abs((s.v[i + 3] - s.v[i]) * (s.v[i + 7] - s.v[i + 1]) - (s.v[i + 6] - s.v[i]) * (s.v[i + 4] - s.v[i + 1])) / 2;
   assert(Math.abs(size - 100) < 1e-6, "the sheet has a hole");
   for (let i = 0; i < s.uv.length / 2; i++) assert(Math.abs(s.uv[i * 2] - s.v[i * 3] / 10) < 1e-6 && Math.abs(s.uv[i * 2 + 1] - s.v[i * 3 + 1] / 10) < 1e-6, "the texture moved");
+}
+// faces with shared points: every shape can become one, and stays the same through changes, mirrors and files
+{
+  const vol = (o) => {
+      let n = 0;
+      const P = (D.made(o) || D.MESH[o.mesh]).P;
+      for (let i = 0; i < P.length; i += 9) {
+        const [a, b, c, d, e, f, g, h, k] = P.subarray(i, i + 9);
+        n += (a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g)) / 6;
+      }
+      return n * o.s[0] * o.s[1] * o.s[2];
+    },
+    // the lists that Faces::pack() in rust/src/faces.rs puts in one. The points are at the size of o
+    look = (o, a = D.facesOf(o)) => {
+      const [points, many] = a,
+        n = a.subarray(3 + points * 3).subarray(0, many),
+        i = a.subarray(3 + points * 3 + many).subarray(0, n.reduce((s, v) => s + v, 0));
+      return { p: Array.from(new Float32Array(a.buffer, 12, points * 3), (v, k) => v * o.s[k % 3]), n, i };
+    },
+    // the sides that do not have one face on each side
+    open = (q) => {
+      const all = new Set();
+      let at = 0,
+        twice = 0;
+      for (const n of q.n) {
+        for (let k = 0; k < n; k++) {
+          const s = q.i[at + k] + "," + q.i[at + ((k + 1) % n)];
+          twice += all.has(s);
+          all.add(s);
+        }
+        at += n;
+      }
+      return twice + [...all].filter((s) => !all.has(s.split(",").reverse().join())).length;
+    },
+    // where the points v of shape o are in the scene
+    world = (o, v) => {
+      const R = D.rotOf(o);
+      return Array.from(v, (_, i) => o.p[i % 3] + [0, 1, 2].reduce((s, m) => s + R[(i % 3) * 3 + m] * v[i - (i % 3) + m], 0));
+    },
+    near = (a, b, far, name) => assert(a.length == b.length && a.every((v, i) => Math.abs(v - b[i]) < far), name);
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt"].includes(t)))
+    for (const twist of [0, 50]) {
+      const o = Object.assign(D.O(type, [1, 2, 3], [0.5, 1, 0.4], "Gold", 30, 10), { twist }),
+        name = `${type}, twist ${twist}`,
+        was = D.cornersOf(o, o),
+        q = D.facesOf(o),
+        k = structuredClone(o);
+      D.wearFaces(k, q);
+      assert(k.type == "mesh" && !k.twist && D.MESH[k.mesh].faces, name);
+      assert(open(look(o, q)) == 0, `${name}: ${open(look(o, q))} open sides`);
+      let size = 0;
+      for (let i = 0; i < was.length; i += 15) {
+        const [a, b, c, , , d, e, f, , , g, h, j] = was.subarray(i, i + 15);
+        size += (a * (e * j - f * h) - b * (d * j - f * g) + c * (d * h - e * g)) / 6;
+      }
+      assert(Math.abs(vol(k) / size - 1) < 2e-3, `${name}: the volume is ${vol(k)}, not ${size}`);
+      near(world(k, look(k).p), world(o, look(o, q).p), 1e-5, `${name}: the points moved`);
+    }
+  // one point of a box is moved: three faces follow, and the others stay where they are in the scene
+  const box = D.O("box", [1, 2, 3], [1, 0.5, 2], "Marble", 30, 10),
+    q = D.facesOf(box),
+    more = structuredClone(box);
+  assert.deepEqual([q[0], [...look(box, q).n]], [8, [4, 4, 4, 4, 4, 4]]);
+  const point = new Float32Array(q.buffer, 12, 3);
+  for (let m = 0; m < 3; m++) point[m] *= 2;
+  D.wearFaces(more, q);
+  near(world(more, look(more).p), world(box, look(box, q).p), 1e-5, "the other points moved");
+  assert(vol(more) > 8.1 && open(look(more)) == 0 && box.type == "box");
+  // in a mirror, and back again
+  const twin = D.flipMesh(more.mesh),
+    flipped = { ...more, mesh: twin };
+  assert(Math.abs(vol(flipped) - vol(more)) < 1e-3 && open(look(flipped)) == 0);
+  const M = D.MESH[twin],
+    T = D.facesOf(flipped);
+  const again = structuredClone(flipped);
+  D.wearFaces(again, T);
+  assert(Math.abs(vol(again) - vol(more)) < 1e-3, "the faces of the mirror image are inside out");
+  // in a file, where wrong ones are left out
+  D.load({ o: [flipped] });
+  const text = JSON.parse(JSON.stringify(D.usedMesh()))[twin].f,
+    wrong = M.faces.slice();
+  assert.deepEqual(D.readFaces(text, M), M.faces);
+  wrong[1]++;
+  for (const [bad, m] of [
+    [text, { n: M.n + 1 }],
+    [text, { n: M.n, uv: [] }],
+    ["%", M],
+    ["", M],
+    [{}, M],
+    [D.b64(new Uint8Array(wrong.buffer)), M],
+  ])
+    assert.equal(D.readFaces(bad, m), undefined);
+  // a model with a texture keeps it
+  const own = { ...D.O("mesh", [0, 0, 0], [1, 1, 1], { ...D.MATS.Plastic, tex: "own" }), mesh: skinned },
+    sheet = D.facesOf(own);
+  // 4 points, 1 face and a picture
+  assert.deepEqual([...sheet.subarray(0, 3)], [4, 1, 1]);
+  D.wearFaces(own, sheet);
+  assert(D.MESH[own.mesh].pic == D.MESH[skinned].pic);
+  const P = D.MESH[own.mesh];
+  for (let i = 0; i < 6; i++) near([P.uv[i * 2], P.uv[i * 2 + 1]], [(P.P[i * 3] + 1) / 2, (1 - P.P[i * 3 + 1]) / 2], 1e-3, "the texture moved");
 }
 // letters: a ring and a dot have the right volume, a hole, and all sides face outward
 {

@@ -274,7 +274,7 @@ pages opened from a folder.
 | `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
 | `scatter.js`    | Many copies as one object. `scatter.rs` finds where they stand |
 | `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
-| `cut.js`        | Cutting shapes with each other, and models with fewer triangles      |
+| `cut.js`        | Cutting shapes with each other, faces with shared points, and models with fewer triangles |
 | `detail.js`     | Simpler models far away, and normal maps, through `detail.rs` |
 | `webgl.js`      | The quick preview on the graphics card                               |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
@@ -381,6 +381,14 @@ more than a third of a pixel. `simplify()` makes a normal map with `nmBake()` be
 model. Each triangle has its own part of the picture, found from its number, so it needs no texture
 coordinates.
 
+### Faces with shared points
+
+Models are loose triangles. To change one by hand, `facesOf()` in `cut.js` gives its faces, where a point is one thing that
+all the faces around it share. For other shapes `faces.rs` finds them: flat parts become one face, and the other triangles
+become squares two and two where that looks right. `wearFaces()` makes the shape a model with the faces you give it.
+Such a model keeps them in `faces`, one list that only Rust reads, see `Faces::pack()`. A model never changes, so make a new
+one for each change, and undo works as usual. The limit is 50,000 triangles. Nothing in the editor uses this yet.
+
 ### Textures on models
 
 `readGLB()`, and `readOBJ()` with `readMTL()`, give `partsOf()` a list of triangles and their
@@ -444,6 +452,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `paint.rs`   | Packs the cells of paint, and mixes two paintings in a video, for `paint.js` |
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
+| `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |
@@ -584,6 +593,10 @@ A model with a texture also has `u`, `k` and `t`. `u` is the place in the pictur
 corner, in base64: six 16-bit whole numbers per triangle, where 32767 is `k` times the width or
 height, counted from the top left. `t` is a `data:image/` address, or the id of another model
 in the same file that has the same picture. The shape shows it when `mat.tex` is `"own"`.
+
+A model made from faces with shared points has `f`, in base64. All numbers are 32 bits: how many points, how many faces
+and 1 if there is a picture, then the points, how many corners each face has, the point at each corner, and the places in
+the picture. If `f` does not fit the triangles in `q`, it is left out.
 
 A model with a normal map has `n`: two bytes per pixel in base64, see `nmPack()`.
 

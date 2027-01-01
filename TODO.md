@@ -30,10 +30,10 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 Users have asked for general modelling tools: select points, edges and faces, extrude, loop cut and so on, to edit a
 single object. Cut, mirror, bend, twist, melt and simplify are there already, but they work on whole shapes.
 
+Faces with shared points are ready in `rust/src/faces.rs`, and all of this builds on them. Nothing in the editor uses them yet.
+
 **First, since the rest needs it**
 
-- [ ] ⭐ **Faces with shared points**: models are loose triangles today, so a loop cut has no squares to follow. Keep points and
-  faces with 3 or more corners beside the triangles, save them in the scene file, and make the triangles from them (large)
 - [ ] ⭐ **Edit one shape**: a button and the Tab key. Simple shapes become a model first, as they do after a cut (medium)
 - [ ] ⭐ **Select points, edges and faces**: click, Ctrl and click, drag a box, all, none and the opposite (medium)
 - [ ] ⭐ **Move, turn and resize** what is selected, with the arrows, rings and snapping that are there. Undo for each step (medium)
@@ -62,7 +62,7 @@ single object. Cut, mirror, bend, twist, melt and simplify are there already, bu
 - [ ] **Save a model as GLB or OBJ**, to use it in other programs (medium)
 
 **Decide first**: what happens to the texture, paint and normal map of a model that is edited, and how many triangles it can
-have. Imported models are only triangles, so loop cut will not work well on them.
+have. Imported models are only triangles. Most of them become squares again, but where they do not, a loop cut stops.
 
 ## Mabye later, if there is time
 - [ ] **Simple way for an AI to help you** with making models, textures, animations and scenes (large)

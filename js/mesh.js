@@ -155,6 +155,7 @@ function usedMesh() {
     // the text is kept, since the scene is saved after every change
     out[k] = { d: M.dim, q: (M.t ||= b64(M.q)) };
     if (M.nm) out[k].n = M.nm.t ||= b64(nmPack(M.nm));
+    if (M.faces) out[k].f = M.ft ||= b64(new Uint8Array(M.faces.buffer));
     if (!s) continue;
     Object.assign(out[k], { u: (s.t ||= b64(s.u)), k: s.k, t: first.get(s.pic) || s.pic.src });
     if (!first.has(s.pic)) first.set(s.pic, k);

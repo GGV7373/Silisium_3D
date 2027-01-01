@@ -5,7 +5,7 @@ use crate::{
     Floor, NormalMap, Picture, Store, Tracer,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    cut, detail, draw, effects,
+    cut, detail, draw, effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
     glb::Glb,
     land::{Land, Lands},
@@ -151,6 +151,38 @@ extern "C" fn fewer(goal: usize) -> *const [usize; 2] {
     let s = state();
     let [b, a] = [0, 1].map(|_| s.store.list());
     s.give(cut::fewer(&a, &b, goal).map(List::from))
+}
+// ---------- faces with shared points: lists from Faces::pack() in faces.rs ----------
+/// The faces in the corners of a shape with this size, see facesOf() in cut.js
+#[unsafe(no_mangle)]
+extern "C" fn faces(textured: bool, x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let mut q = faces::faces(&s.store.list::<f64>());
+    q.resize([1.0 / x, 1.0 / y, 1.0 / z]);
+    s.give([q.pack(textured).into()])
+}
+/// Faces at this size as loose triangles, their places in the picture, and the faces as the new model keeps them
+#[unsafe(no_mangle)]
+extern "C" fn face_tris(x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    q.resize([x, y, z]);
+    let [v, uv] = faces::triangles(&q);
+    q.fit();
+    s.give([v.into(), if textured { uv } else { Vec::new() }.into(), q.pack(textured).into()])
+}
+/// The same faces in a mirror, see flipMesh() in build.js
+#[unsafe(no_mangle)]
+extern "C" fn face_flip() -> *const [usize; 2] {
+    let s = state();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    q.flip();
+    s.give([q.pack(textured).into()])
+}
+/// Can the list from a file belong to a model with so many triangles? See meshes() in files.js
+#[unsafe(no_mangle)]
+extern "C" fn face_good(tris: usize, textured: bool) -> bool {
+    Faces::read(&state().store.list::<u32>()).is_some_and(|(q, t)| q.triangles() == tris && t == textured)
 }
 /// The particles of an effect, see askDust() in effects.js: the numbers of the bundles, the particles in them, and
 /// the same ones with all decimals

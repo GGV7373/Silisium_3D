@@ -332,6 +332,7 @@ function meshes(m, S, paint) {
     // 6 numbers for each 9 in q
     meshOf(id, q, d, uv && uv.length * 3 == q.length * 2 ? skinOf(uv, size, src) : null);
     if (typeof m[k].n == "string") MESH[id].nm = nmUnpack(un64(m[k].n), q.length / 18);
+    if (m[k].f) MESH[id].faces = readFaces(m[k].f, MESH[id]);
     map[k] = id;
   }
   for (const o of (S?.o || []).flatMap((o) => (Array.isArray(o?.scat?.of) ? [o, ...o.scat.of] : o)))

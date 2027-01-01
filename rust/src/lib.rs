@@ -15,6 +15,8 @@ mod detail;
 mod dust;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod effects;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod faces;
 pub mod figure;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod glb;
