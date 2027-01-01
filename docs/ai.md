@@ -107,7 +107,8 @@ Every shape can also have `twist` and `curve`, which twist and bend it in degree
 
 `mat` is a name: `Chrome`, `Gold`, `Copper`, `Brushed steel`, `Glass`, `Crystal`, `Marble`, `Black marble`, `Wood`, `Granite`, `Plastic`,
 `Checker`, `Stripes`, `Clouds`, `Water`, `Fire`, `Lava`, `Ice`, `Neon`, `Bark`, `Scales`, `Brick`, `Tiles`, `Rusty metal`, `Carbon`,
-`Circuit board`, `Cotton`, `Denim`, `Knitted wool`, `Silk` or `Leaves`. To change some of it, use `{ "use": "Neon", "a": "#30ff80" }`. For your
+`Circuit board`, `Cotton`, `Denim`, `Knitted wool`, `Silk`, `Leaves`, `Lacquered wood`, `Brass`,
+`Smoked glass`, `Leather` or `Carpet`. To change some of it, use `{ "use": "Neon", "a": "#30ff80" }`, or `{ "use": "Carpet", "a": "#2f5a48", "b": "#16302a" }` for a green carpet. For your
 own, leave out `use`:
 
 | Field           | Meaning                                                                                 |

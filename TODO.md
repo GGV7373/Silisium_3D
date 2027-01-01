@@ -97,7 +97,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [ ] ⭐ **Shine that differs over a surface**: wet spots, fingerprints, worn edges and polished inlays (medium)
 - [ ] **Deco patterns**: fans, sunbursts, steps and thin gold lines (small)
-- [ ] **Lacquered wood, brass, smoked glass, leather and carpet** as materials (small)
+- [x] **Lacquered wood, brass, smoked glass, leather and carpet** as materials (small)
 - [ ] **Screens**: green or amber text, charts and a ticker that moves (medium)
 - [ ] **Oil and soap colors** that change with the angle (small)
 

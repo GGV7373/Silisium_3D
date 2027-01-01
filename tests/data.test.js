@@ -55,6 +55,12 @@ for (const [n, M] of Object.entries(D.MATS)) {
   color(M.a, `material ${n}`);
   color(M.b, `material ${n}`);
 }
+// those for an office, where only the smoked glass is see-through, and the lacquer is shinier than wood
+for (const n of ["Lacquered wood", "Brass", "Smoked glass", "Leather", "Carpet"]) {
+  has(D.MATS, n, "materials");
+  assert.equal(D.MATS[n].glass > 0, n == "Smoked glass", `material ${n}: glass`);
+}
+assert(D.MATS["Lacquered wood"].gloss > D.MATS.Wood.gloss && D.MATS["Lacquered wood"].refl > D.MATS.Wood.refl && D.MATS.Carpet.gloss == 0);
 const shape = (o, n) => {
   has(D.TY, o.type, n);
   nums(o.p, `${n} position`);
