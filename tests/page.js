@@ -2204,6 +2204,42 @@
     if (await until(() => !busy, 60000) && $("res")?.tagName == "VIDEO") {
       check(await until(() => $("res").duration > 0.9 && $("res").duration < 1.3), "the video has the wrong length: " + $("res").duration);
       $("back").click();
+      // one that is stopped goes on, also after the scene is opened again
+      const was = KEEP,
+        wait = async (n) => until(() => movie?.parts > n || !busy, 30000);
+      KEEP = 0;
+      await forgetFilm();
+      render([0, 2]);
+      await wait(0);
+      const first = movie?.print;
+      stopRender("Stopped.");
+      check(/go on from there/.test($("stat").textContent), "nobody is told that the pictures are kept: " + $("stat").textContent);
+      let n = 0;
+      check(await until(() => (keptFrames([0, 2]).then((v) => (n = v)), n > 0)), "no pictures are kept: " + first + " " + filmPrint([0, 2]));
+      check(n < 49 && !(await keptFrames([0, 1])) && !(await keptFrames([0.5, 2])), "another part of the video has pictures: " + n);
+      const text = sceneText(),
+        long = S.film.long;
+      S.o[0].p[0] += 1;
+      if (!S.o[0].at) check(!(await keptFrames([0, 2])), "another scene has pictures");
+      S.o[0].p[0] -= 1;
+      load(clean(JSON.parse(text).S));
+      check((await keptFrames([0, 2])) == n && S.film.long == long, "the scene has no pictures after it is opened again");
+      askRender(true);
+      film = [0, 2];
+      showCost();
+      check((await until(() => !$("goon").hidden && /picture \d+$/.test($("goon").textContent), 20000)), "no button to go on");
+      $("goon").click();
+      check(await until(() => movie?.frames.length >= n || !busy, 20000), "it does not go on");
+      check((await until(() => !busy, 60000)) && $("res")?.tagName == "VIDEO" && (await until(() => $("res").duration > 1.9 && $("res").duration < 2.3)), "the video that went on has the wrong length: " + $("res")?.duration + " " + $("stat").textContent);
+      // the picture at the end can be seen, so the two parts fit together
+      $("res").pause();
+      $("res").currentTime = 1.9;
+      check(await until(() => !$("res").seeking && $("res").readyState >= 2 && !$("res").error), "the end cannot be played");
+      check((await keptFrames([0, 2])) == 49 && keptPic, "a finished video is not kept until it is saved");
+      $("back").click();
+      await forgetFilm();
+      check(!(await keptFrames([0, 2])), "the pictures are not forgotten");
+      KEEP = was;
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     }
     log.push("Buttons, mouse, keyboard, panel and render checked.");

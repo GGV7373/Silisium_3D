@@ -791,6 +791,14 @@ It has the same size and quality as in the whole picture. Press Esc, or click on
 **Save image** saves only the part. Bloom from things outside the box is missing, and limited
 colors are chosen for the part alone, so they can differ a little.
 
+### Go on with a stopped video
+
+A video that takes a long time is kept piece by piece while it is made. If you stop it, close the window or
+lose the power, open the same scene and press **Make video** again. Then there is a button,
+**Go on from picture 120**. It is there only if the scene, the settings and the length are as they were. Of
+what was made last, up to about half a minute can be lost. The next long video takes the place of the old
+one.
+
 ### What a render costs
 
 The window that **Render** and **Make video** open tells how many shapes and triangles there are, how much

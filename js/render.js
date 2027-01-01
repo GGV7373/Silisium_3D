@@ -30,13 +30,75 @@ function videoURL(b) {
 function stopRender(why) {
   job++;
   stopCrew();
-  movie?.stop();
+  const m = movie;
   movie = null;
+  if (m?.print && (m.parts || performance.now() - m.at > KEEP)) {
+    why += " The finished pictures are kept, so Make video can go on from there.";
+    keepFilm(m).then(() => m.stop());
+  } else m?.stop();
   busy = false;
   fit();
   ui();
   touch();
   say(why);
+}
+// ---------- go on with a stopped video ----------
+// The finished frames of a video are kept in the browser while it is made. So a crash costs a few pictures, and not all
+// night. There is only room for one video, and a short one does not take the place of another
+let KEEP = 20000; // milliseconds between each time
+let keptPic = null; // the finished video that is kept too, until somebody saves it
+const keptKeys = () => IDBKeyRange.bound("video", "video-\uffff"),
+  forgetFilm = () => shelf("readwrite", (s) => s.delete(keptKeys())).catch(() => {});
+// Where they are kept. renderOnly() in program.js has a file instead
+let keeper = {
+  // { print, codec, n: how many frames }
+  about: () => shelf("readonly", (s) => s.get("video")),
+  // the frames, and how many parts they are in. `kept` is how many of them need not be put there again
+  async all() {
+    const parts = await shelf("readonly", (s) => s.getAll(IDBKeyRange.bound("video-", "video-\uffff"))),
+      frames = parts.flat();
+    return { frames, parts: parts.length, kept: frames.length };
+  },
+  // part number 0 takes the place of what was there
+  put: (number, part, about) =>
+    shelf("readwrite", (s) => {
+      if (!number) s.delete(keptKeys());
+      s.put(part, "video-" + String(number).padStart(6, "0"));
+      return s.put(about, "video");
+    }),
+};
+// A short text that is the same only if the video will be, also after the scene is opened again
+function filmPrint([from = 0, to = filmLong()]) {
+  const q = clean(copy({ ...S, o: shapesAt(S.o, 0) })),
+    still = Object.keys(S.film?.cam || {}).length ? null : ORBIT.map((k) => S.cam[k]);
+  for (const k of ["id", "lay", "layers", "cam", "cams", "name"]) delete q[k];
+  const text = JSON.stringify([q, still, cleanOut(OUT), from, to, usedMesh(), usedPaint(), WASM.length]);
+  let [a, b] = [1, 2];
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+    b = Math.imul(b ^ text.charCodeAt(i), 1597334677) ^ (a >>> 15);
+  }
+  return [text.length, a >>> 0, b >>> 0].join("-");
+}
+// Keeps the frames of movie m that are new since the last time. One waits for the one before it
+const keepFilm = (m) => (m.keeping = Promise.resolve(m.keeping).then(() => keepNew(m)));
+async function keepNew(m) {
+  m.at = performance.now();
+  try {
+    await m.flush();
+    const all = m.frames.length;
+    await keeper.put(m.parts, m.frames.slice(m.kept, all), { print: m.print, codec: m.codec, n: all });
+    m.kept = all;
+    m.parts++;
+  } catch (e) {
+    // the video itself goes on
+    console.warn("The pictures could not be kept.", e);
+  }
+}
+// how many frames are kept of the video from film[0] to film[1], or 0
+async function keptFrames(film) {
+  const q = await keeper.about().catch(() => null);
+  return q && q.print == filmPrint(film) ? q.n : 0;
 }
 // A contact sheet: small pictures from an animation beside each other, with the second each one shows. It gets them as
 // encoder() does
@@ -67,7 +129,8 @@ function sheetOf(w, h, secs) {
 }
 // `film` makes a video of the animation instead of one picture, or of a part of it: [from, to] in seconds. `area` draws only
 // a part: its left, top, right and bottom edge, from 0 to 1. `sheet` makes a contact sheet of the animation and no video.
-async function render(film, area, sheet) {
+// `on` goes on with the video that is kept, see keptFrames()
+async function render(film, area, sheet, on) {
   if (busy) return stopRender("Render cancelled.");
   if (S.o.some((o) => o.limb) && !hasBody()) {
     await loadBody();
@@ -81,7 +144,7 @@ async function render(film, area, sheet) {
   fit();
   glc.className = "now off";
   const me = ++job,
-    cost = told,
+    cost = on ? null : told,
     { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = OUT,
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sheet ? Math.round(v / 2) : sharp ? v * scale : v)),
@@ -96,7 +159,6 @@ async function render(film, area, sheet) {
     w = X1 - X0,
     h = Y1 - Y0,
     all = H * (cs.length - 1) + Y1, // the frames of a video are numbered as one tall picture
-    lines = all - Y0,
     shots = new Map(), // the frames being drawn
     z = document.createElement("canvas"),
     t0 = performance.now();
@@ -133,21 +195,31 @@ async function render(film, area, sheet) {
   }
   overlay();
   ui();
+  let turn = 0; // the next frame to finish
   if (sheet) movie = sheetOf(W, H, cs.map((_, i) => from + i / fps));
   else if (film) {
     say("Starting the video.");
     try {
+      const print = filmPrint([from, to]);
+      let old = null;
+      if (on) {
+        const q = await keeper.about();
+        if (q?.print != print) throw Error("The pictures that were kept belong to another video.");
+        old = { ...(await keeper.all()), codec: q.codec };
+        turn = old.frames.length;
+      }
       const m = await encoder(z.width, z.height, fps, (e) => {
         if (me == job) stopRender("The video could not be made. " + e.message);
-      });
+      }, old);
       if (me != job) return m.stop();
-      movie = m;
+      movie = Object.assign(m, { print, kept: old?.kept || 0, parts: old?.parts || 0, at: performance.now() });
     } catch (e) {
       if (me == job) stopRender(e.message);
       return;
     }
   }
-  let turn = 0; // the next frame to finish
+  const top = turn * H + Y0, // the first line that is not there yet
+    lines = all - top;
   const shot = (f) => {
       if (!shots.has(f)) {
         const im = new ImageData(W, H);
@@ -170,7 +242,7 @@ async function render(film, area, sheet) {
           ? " Large scene: using " + crew.length + " of " + cores() + " cores to save memory."
           : "";
       if (!film) return say("Rendering line " + n + " of " + h + (few && "." + few));
-      const s = ((performance.now() - t0) / 1000) * (all / n - 1);
+      const s = ((performance.now() - t0) / 1000) * (lines / n - 1);
       say(
         "Frame " +
           Math.min(turn + 1, cs.length) +
@@ -205,10 +277,12 @@ async function render(film, area, sheet) {
       setScene(f);
       return pack(K, meshes);
     },
-    jobData = { G, MD: deep, W, H, cs, sharp, aa, from: Y0, to: all };
+    jobData = { G, MD: deep, W, H, cs, sharp, aa, from: top, to: all };
   if (moving) jobData.meshes = meshes.map(slimMesh);
   else jobData.K = forWorker(K);
-  crewRender(jobData, strip, moving && sceneAt);
+  // all of them can be there, if it was closed before the video was saved
+  if (film && turn == cs.length) endFilm();
+  else crewRender(jobData, strip, moving && sceneAt);
   if (!film) progress(0);
   function finish(im, f) {
     roomy = true;
@@ -242,29 +316,33 @@ async function render(film, area, sheet) {
       } catch (e) {
         return stopRender("The video could not be made. " + e.message);
       }
-      if (f < cs.length - 1) return;
+      if (f < cs.length - 1) {
+        if (movie.print && performance.now() - movie.at > KEEP) keepFilm(movie);
+        return;
+      }
       if (sheet) {
         const { canvas } = movie;
         movie = null;
         return show(canvas);
       }
-      movie.end().then(
-          (b) => {
-            if (me != job) return;
-            movie = null;
-            pic = b;
-            done(
-              el("video", { controls: true, loop: true, muted: true, autoplay: true }),
-              videoURL(b),
-            );
-          },
-          (e) => {
-            if (me == job) stopRender("The video could not be made. " + e.message);
-          },
-        );
-      return;
+      return endFilm();
     }
     show(z);
+  }
+  async function endFilm() {
+    const m = movie;
+    try {
+      // until somebody saves it
+      if (m.parts && m.kept < cs.length) await keepFilm(m);
+      const b = await m.end();
+      if (me != job) return;
+      movie = null;
+      pic = b;
+      if (m.parts) keptPic = b;
+      done(el("video", { controls: true, loop: true, muted: true, autoplay: true }), videoURL(b));
+    } catch (e) {
+      if (me == job) stopRender("The video could not be made. " + e.message);
+    }
   }
   function show(canvas) {
     canvas.toBlob((b) => {
@@ -279,8 +357,8 @@ async function render(film, area, sheet) {
     busy = false;
     // the next time it is known better. What is over at once says little
     const all = performance.now() - t0;
-    if (cost && !area && !sheet && all > 1000) {
-      const real = cl((all - 200 - cost.ready) / cost.work, pace() / 4, pace() * 4);
+    if (cost && !area && !sheet && all > 1000 && !(film && cost.ready > all * 0.8)) {
+      const real = cl((all - 200 - (film ? 0 : cost.ready)) / cost.work, pace() / 4, pace() * 4);
       try {
         localStorage.setItem("silisium-pace", (pace() + real) / 2);
       } catch {}
@@ -354,15 +432,16 @@ async function costOf(film, go = () => true, names = []) {
     made = 0,
     spent = 0,
     done = 0;
-  const pieces = at.flatMap((f) => Array.from({ length: PIECES[0] * PIECES[1] }, (_, i) => [f, i])),
-    t0 = performance.now();
+  const pieces = at.flatMap((f) => Array.from({ length: PIECES[0] * PIECES[1] }, (_, i) => [f, i]));
   let was = -1;
   for (const [f, i] of pieces) {
     // a large scene gets fewer of them, but some at each moment
-    if (done > 12 && (performance.now() - t0) / 1500 > (at.indexOf(f) + 1) / at.length) continue;
+    if (done > 12 && spent / 1500 > (at.indexOf(f) + 1) / at.length) continue;
     if (was != f) {
       const t = performance.now(),
         s = (film?.[0] ?? 0) + f / fps;
+      // the first time it also makes what is kept for later
+      if (!K) comp(S, true);
       if (!K || moving) K = comp(moving ? { ...S, o: blinksAt(shapesAt(S.o, s), s) } : S, true);
       made += performance.now() - t;
       was = f;
@@ -383,7 +462,13 @@ async function costOf(film, go = () => true, names = []) {
     add(time, j == -2 ? "the floor" : j < 0 ? "the sky" : `"${named(set < 0 ? K.o[j].id : K.sets[set].id)}"`, ms);
     spent += ms;
     done++;
-    if (done % 4 == 0) await new Promise((r) => setTimeout(r));
+    // the page answers in between. setTimeout() would be slow in a hidden window
+    if (done % 4 == 0)
+      await new Promise((r) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => (port1.close(), r());
+        port2.postMessage(0);
+      });
     if (!go()) return null;
   }
   const meshes = new Set(),
@@ -407,7 +492,8 @@ async function costOf(film, go = () => true, names = []) {
     bytes: copies * (APP ? 2 : 1 + crewSize(copies, cores())) + px * 5 * (film ? 4 : 2) + px * 4 * (sharp ? 2 : 1 + scale ** 2),
     work,
     ready,
-    secs: (work * pace() + ready) / 1000 + 0.2,
+    // the pictures of a video are finished while the next ones are drawn
+    secs: (film ? Math.max(work * pace(), ready) : work * pace() + ready) / 1000 + 0.2,
     pictures: cs.length,
     slow: most(time),
     large: most(tris),
@@ -428,9 +514,14 @@ async function showCost() {
   const me = ++asked,
     on = () => me == asked && $("rend").open && !busy;
   told = null;
+  $("goon").hidden = true;
   $("cost").textContent = "Working out how long it takes …";
   await new Promise((r) => setTimeout(r, 150)); // a slider moves many times
   if (!on()) return;
+  const n = film ? await keptFrames(film) : 0;
+  if (!on()) return;
+  $("goon").hidden = !n;
+  $("goon").textContent = `Go on from picture ${n}`;
   try {
     const q = await costOf(film, on);
     if (!q) return;

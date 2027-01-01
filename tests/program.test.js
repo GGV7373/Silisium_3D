@@ -70,8 +70,15 @@ try {
   const o = S.o.at(-1);
   o.at = { 0: { p: o.p }, 1: { p: [o.p[0], o.p[1] + 1, o.p[2]] } };
   // an older scene, with a saved camera for every moment
+  // beside it is the start of another video, which was cut off. It is not used, and it is gone when the video is ready
+  const about = Buffer.from(JSON.stringify({ print: "another", codec: "vp8", n: 1, sizes: [[3, 1]] })),
+    size = Buffer.alloc(4),
+    kept = path.join(dir, "a.webm.kept");
+  size.writeUInt32LE(about.length);
+  fs.writeFileSync(kept, Buffer.concat([size, about, Buffer.from([1, 2, 3]), size, about.subarray(0, 9)]));
   const film = make(S, { ...plain, leg: 1 }, "a.webm");
   assert(film.length > 10000 && film.readUInt32BE(0) == 0x1a45dfa3, "no video");
+  assert(!fs.existsSync(kept), "the pictures of a finished video are still there");
   // 12 small pictures of it in one. The camera turns, so those beside each other are not the same
   const sheet = png(make(S, { ...plain, leg: 1 }, "sheet.png", "--sheet")),
     gap = 3,

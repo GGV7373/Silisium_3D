@@ -518,6 +518,8 @@ silisium-3d --check scene.silisium.json
 - **What it costs on this computer** is how many shapes and triangles there are, how much memory a render takes, about how long, and what takes the most of it. If it is a thing that is
   small in the picture, make it simpler. For a video it is told for all of it.
 
+A video that is made with `silisium-3d --render scene.silisium.json video.webm` and stopped goes on where it was when you run the same command again, if the scene is the same. Until it is ready, its pictures are in `video.webm.kept`.
+
 Then make a small picture with `silisium-3d --render scene.silisium.json picture.png`, and look at it.
 
 ## Picture settings

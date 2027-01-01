@@ -16,7 +16,7 @@ use files::Files;
 use std::path::{Path, PathBuf};
 use tauri::{
     AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
-    ipc::{InvokeBody, Request},
+    ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -45,10 +45,40 @@ fn rendered(q: Request<'_>, out: State<'_, Output>, app: AppHandle) {
         InvokeBody::Raw(b) => std::fs::write(path, b).map_err(|e| e.to_string()),
         InvokeBody::Json(v) => Err(v["error"].as_str().unwrap_or("no picture").to_string()),
     };
-    if let Err(e) = &done {
-        eprintln!("{e}");
+    match (&done, beside(&out)) {
+        (Err(e), _) => eprintln!("{e}"),
+        // the video is there, so its parts are not needed
+        (_, Ok(p)) if matches!(q.body(), InvokeBody::Raw(_)) => drop(std::fs::remove_file(p)),
+        _ => {}
     }
     app.exit(done.is_err().into());
+}
+
+/// Where the finished pictures of a video are kept until it is ready, see fileKeeper() in program.js
+fn beside(out: &Output) -> Result<PathBuf, String> {
+    let Some((path, how)) = &out.0 else { return Err("no video".into()) };
+    if how != "--render" || !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("webm")) {
+        return Err("no video".into());
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(".kept");
+    Ok(name.into())
+}
+#[tauri::command]
+fn kept(out: State<'_, Output>) -> Result<Response, String> {
+    Ok(Response::new(std::fs::read(beside(&out)?).unwrap_or_default()))
+}
+/// Number 0 takes the place of what was there, and the others come after it
+#[tauri::command]
+fn keep(q: Request<'_>, out: State<'_, Output>) -> Result<(), String> {
+    use std::io::Write;
+    let (to, b) = (beside(&out)?, files::data(&q)?);
+    let done = if files::header(&q, "number")? == "0" {
+        files::put(&to, b)
+    } else {
+        std::fs::OpenOptions::new().append(true).open(&to).and_then(|mut f| f.write_all(b))
+    };
+    done.map_err(|e| e.to_string())
 }
 
 fn paths(args: &[String], folder: &Path) -> Vec<PathBuf> {
@@ -111,7 +141,7 @@ fn main() {
             projects::projects, projects::project_home, projects::pick_folder, projects::new_project,
             projects::open_project, projects::forget_project, projects::project_file, projects::show_project,
             update::can_update, update::update,
-            rendering, rendered, version,
+            rendering, rendered, version, keep, kept,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

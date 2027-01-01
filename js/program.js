@@ -261,6 +261,38 @@ async function checkOnly() {
     await APP.invoke("rendered", { error: String(e?.message || e) });
   }
 }
+// The frames of a video that is not finished, in a file beside where it will be. Each part is the length of a text, the
+// text, and the frames. The last part can be cut off, so one that goes on writes all of it again
+function fileKeeper() {
+  let there = null; // what was in the file
+  return {
+    async about() {
+      if (there) return there;
+      const b = await call("kept"),
+        v = new DataView(b),
+        frames = [];
+      let q = null;
+      for (let at = 0; at + 4 <= b.byteLength; ) {
+        const start = at + 4 + v.getUint32(at, true);
+        if (start > b.byteLength) break;
+        const { sizes, ...about } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, at + 4, start - at - 4)));
+        at = start + sizes.reduce((s, [n]) => s + n, 0);
+        if (at > b.byteLength) break;
+        let from = start;
+        for (const [n, key] of sizes) frames.push({ d: new Uint8Array(b, from, n), key: !!key }), (from += n);
+        q = about;
+      }
+      return (there = q && { ...q, frames });
+    },
+    all: async () => ({ frames: there.frames, parts: 0, kept: 0 }),
+    async put(number, part, about) {
+      const text = new TextEncoder().encode(JSON.stringify({ ...about, sizes: part.map((f) => [f.d.length, +f.key]) })),
+        size = new Uint8Array(4);
+      new DataView(size.buffer).setUint32(0, text.length, true);
+      await call("keep", new Uint8Array(await new Blob([size, text, ...part.map((f) => f.d)]).arrayBuffer()), { number: "" + number });
+    },
+  };
+}
 // silisium-3d --render and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
 async function renderOnly(path, how) {
   if (how == "--check") return checkOnly();
@@ -275,7 +307,9 @@ async function renderOnly(path, how) {
     // the pictures in the materials load by themselves. One that is broken is not waited for
     comp(S, true);
     for (let i = 0; i < 200 && ([...IMGS.values()].some((q) => !q.d) || [...PICS.values()].some((q) => !q.px)); i++) await new Promise((r) => setTimeout(r, 50));
-    await render(film && [], null, sheet);
+    // one that was stopped goes on by itself
+    keeper = fileKeeper();
+    await render(film && [], null, sheet, film && !sheet && !!(await keptFrames([])));
     while (busy) await new Promise((r) => setTimeout(r, 50));
     if (!shown) throw $("stat").textContent;
     // crewRender() goes on without the program if that fails, and then nobody would find out

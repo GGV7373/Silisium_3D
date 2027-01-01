@@ -192,12 +192,12 @@ function playFlight(from = 0, f = S.film) {
     id = requestAnimationFrame(go);
   })();
 }
-// Turns pictures into a video. add(canvas) must get the frames in order.
-async function encoder(width, height, fps, fail) {
+// Turns pictures into a video. add(canvas) must get the frames in order. `old` is the start of a stopped one, see keepFilm()
+async function encoder(width, height, fps, fail, old) {
   const wrong = "This browser cannot make videos. Try a new version of Chrome, Edge or Firefox. On Linux, the program needs the package gst-plugins-good.";
   if (!window.VideoEncoder) throw Error(wrong);
   let conf = null;
-  for (const codec of ["vp09.00.61.08", "vp09.00.10.08", "vp8"]) {
+  for (const codec of old ? [old.codec] : ["vp09.00.61.08", "vp09.00.10.08", "vp8"]) {
     const c = { codec, width, height, framerate: fps, bitrate: width * height * fps * 0.25 };
     if (await VideoEncoder.isConfigSupported(c).then((r) => r.supported, () => false)) {
       conf = c;
@@ -205,7 +205,7 @@ async function encoder(width, height, fps, fail) {
     }
   }
   if (!conf) throw Error(wrong);
-  const frames = [],
+  const frames = old?.frames || [],
     enc = new VideoEncoder({
       output(c) {
         const d = new Uint8Array(c.byteLength);
@@ -215,11 +215,17 @@ async function encoder(width, height, fps, fail) {
       error: fail,
     });
   enc.configure(conf);
-  let n = 0;
+  let n = frames.length,
+    fresh = true; // the first one builds on nothing
   return {
+    codec: conf.codec,
+    frames,
+    // the encoder holds some frames back. Now they come
+    flush: () => enc.flush().then(() => (fresh = true)),
     add(canvas) {
       const f = new VideoFrame(canvas, { timestamp: (n * 1e6) / fps, duration: 1e6 / fps });
-      enc.encode(f, { keyFrame: n++ % (fps * 2) == 0 });
+      enc.encode(f, { keyFrame: n++ % (fps * 2) == 0 || fresh });
+      fresh = false;
       f.close();
     },
     async end() {

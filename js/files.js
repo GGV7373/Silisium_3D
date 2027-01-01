@@ -18,12 +18,17 @@ function save(name, data) {
 }
 $("savepng").onclick = () =>
   pic instanceof Blob
-    ? save(fn() + ".webm", pic)
+    ? saveVideo(pic)
     : pic?.toBlob(
         (b) => save(fn() + (b.type == "image/jpeg" ? ".jpg" : ".png"), b),
         pic.bare ? "image/png" : OUT.type,
         0.95,
       );
+async function saveVideo(b) {
+  const p = await save(fn() + ".webm", b);
+  // in the program nothing is saved if the user cancels
+  if (b == keptPic && (p || !APP)) forgetFilm();
+}
 const sceneText = () => JSON.stringify({ silisium: 1, S, OUT, mesh: usedMesh(), paint: usedPaint() });
 $("savejson").onclick = () => save(fn() + ".json", sceneText());
 const num = (v, a, b, d) => (Number.isFinite(v) ? cl(v, a, b) : d),

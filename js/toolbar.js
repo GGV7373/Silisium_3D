@@ -627,6 +627,10 @@ $("go").onclick = () => {
   $("rend").close();
   render(film);
 };
+$("goon").onclick = () => {
+  $("rend").close();
+  render(film, null, false, true);
+};
 $("sheetb").onclick = () => {
   $("rend").close();
   render(film, null, true);
