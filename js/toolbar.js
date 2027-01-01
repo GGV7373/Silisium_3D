@@ -585,7 +585,7 @@ let film = null; // from which second to which, if the window is for a video
 function filmText() {
   if (!film) return;
   const n = Math.floor((film[1] - film[0]) * OUT.fps + 1e-6) + 1;
-  $("rendp").textContent = `${n} pictures, ${+(film[1] - film[0]).toFixed(1)} seconds. Each one takes as long as a render, so try Tiny size or a short part first.`;
+  $("rendp").textContent = `${n} pictures, ${+(film[1] - film[0]).toFixed(1)} seconds. Try Tiny size or a short part first.`;
 }
 const askRender = (video) => {
   if (busy) return render();
@@ -599,6 +599,7 @@ const askRender = (video) => {
   $("rendp").textContent = "Choose how it should look, or just press Start render.";
   filmText();
   $("rend").showModal();
+  showCost();
 };
 $("render").onclick = () => askRender();
 $("cancel").onclick = () => $("rend").close();

@@ -98,6 +98,7 @@ try {
   const ball = { type: "sphere", n: "Ball", p: [0, 3, 0] },
     [up, bad, half] = [JSON.stringify({ S: { w: "Studio", o: [ball] } }), JSON.stringify({ S: { o: [{ ...ball, mat: "Cheese" }] } }), '{ "S": '].map(checked);
   assert(up.status == 0 && /"Ball" at .* floats/.test(up.stdout), `a ball in the air gives ${up.status}: ${up.stdout}${up.stderr}`);
+  assert(/A picture: 1 shape and 0 triangles. It takes about .* MB of memory/.test(up.stdout), `no cost: ${up.stdout}`);
   assert(bad.status == 1 && /no material "Cheese"/.test(bad.stdout), `a wrong material gives ${bad.status}: ${bad.stdout}${bad.stderr}`);
   assert(half.status == 1 && /not complete JSON/.test(half.stderr), `half a file gives ${half.status}: ${half.stderr}`);
   console.log(`The program draws the same picture as the website (${off.toFixed(4)} apart) and makes videos.`);

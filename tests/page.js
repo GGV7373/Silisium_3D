@@ -1697,6 +1697,13 @@
         OUT = old;
         fit();
       }
+      // what a picture costs: what is large in it takes time, and what is a model has the triangles
+      {
+        await open([{ type: "box", p: [0, 1, 0], s: [30, 30, 0.1], mat: "Chrome" }, { type: "model", n: "Thing", flat: [[0, 0], [1, 0], [0, 1]], p: [0, 0, 3] }]);
+        const q = await costOf(null);
+        check(q.shapes == 2 && q.tris == 8 && q.slow.some(([n]) => n == '"Box"') && q.large[0][0] == '"Thing"' && q.secs > 0 && q.bytes > 1e5, "the cost is wrong: " + JSON.stringify(q));
+        check((await costOf(null, () => false)) === null, "it does not stop");
+      }
       // models from outlines
       {
         const model = (q) => ({ type: "model", n: "Thing", ...q }),
@@ -2169,6 +2176,15 @@
     // 12 small pictures of it in one, from the first second to the last
     askRender(true);
     check(!$("sheetb").hidden, "no button for a contact sheet");
+    // what the video will cost, which is worked out again for a part of it
+    check(await until(() => /shapes? and .* triangles?\. It takes about .* memory/.test($("cost").textContent), 20000) && told.pictures == 49, "the cost is not shown: " + $("cost").textContent);
+    {
+      const all = told.secs;
+      film[1] = 0.5;
+      showCost();
+      check(!told && (await until(() => told, 20000)) && told.pictures == 13 && told.secs < all, "a short video does not cost less: " + [told?.pictures, told?.secs, all]);
+      film[1] = 2;
+    }
     $("sheetb").click();
     check(await until(() => $("res")?.complete && $("res").naturalWidth, 60000), "no contact sheet: " + $("stat").textContent);
     const [sw, sh] = wh().map((v) => Math.round(v / 2)),

@@ -938,6 +938,7 @@ const outUI = (h, l, k, opt = OPT[k], keep = true) =>
     fit();
     store();
     filmText();
+    showCost();
   }, keep);
 // saved cameras: a name, a button to go there and one to delete
 function viewsUI(D) {
@@ -1328,8 +1329,8 @@ function panel() {
   if (film) {
     // which part of the animation it is
     const long = filmLong();
-    slider(Y, "From second", 0, long, 0.1, () => film[0], (v) => ((film[0] = cl(v, 0, film[1])), filmText()));
-    slider(Y, "To second", 0, long, 0.1, () => film[1], (v) => ((film[1] = cl(v, film[0], long)), filmText()));
+    slider(Y, "From second", 0, long, 0.1, () => film[0], (v) => ((film[0] = cl(v, 0, film[1])), filmText(), showCost()));
+    slider(Y, "To second", 0, long, 0.1, () => film[1], (v) => ((film[1] = cl(v, film[0], long)), filmText(), showCost()));
     outUI(Y, "Pictures each second", "fps");
     outUI(Y, "Motion blur", "move");
   }
@@ -1347,6 +1348,7 @@ function panel() {
   pick(Y, "Detail", { 1: "Sharp", "": "Chunky pixels" }, () => (OUT.sharp ? "1" : ""), (v) => {
     OUT.sharp = !!v;
     store();
+    showCost();
   }, true);
   outUI(Y, "Colors", "cols");
   some(Y, "Look", "look");

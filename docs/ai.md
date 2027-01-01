@@ -515,6 +515,8 @@ silisium-3d --check scene.silisium.json
 - **Look at this** is things that float above the floor, are inside something else, are under the floor, or are never in the picture. It can be as it should, such as a lamp
   in the air. Each has its name and the middle of it, so give things a name with `n`. What is in the same `group` is not compared with each other, and what moves is only
   checked for being in the picture.
+- **What it costs on this computer** is how many shapes and triangles there are, how much memory a render takes, about how long, and what takes the most of it. If it is a thing that is
+  small in the picture, make it simpler. For a video it is told for all of it.
 
 Then make a small picture with `silisium-3d --render scene.silisium.json picture.png`, and look at it.
 

@@ -791,6 +791,13 @@ It has the same size and quality as in the whole picture. Press Esc, or click on
 **Save image** saves only the part. Bloom from things outside the box is missing, and limited
 colors are chosen for the part alone, so they can differ a little.
 
+### What a render costs
+
+The window that **Render** and **Make video** open tells how many shapes and triangles there are, how much
+memory it takes, about how long, and what takes the most time. It is worked out again when you change a
+setting. The time is a guess from small pieces of the picture, and it gets better after the first renders on
+your computer.
+
 ### What makes a render slow
 
 Large sizes, **Extra smooth** edges, glass, blurry reflections, background blur, facing mirrors, many lamps and dense effects

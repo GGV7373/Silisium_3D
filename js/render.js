@@ -73,6 +73,7 @@ async function render(film, area, sheet) {
     await loadBody();
     if (busy) return; // Render was pressed twice
   }
+  asked++; // the cost is not worked out any more
   leave();
   clearTimeout(fine);
   cancelAnimationFrame(fast);
@@ -80,6 +81,7 @@ async function render(film, area, sheet) {
   fit();
   glc.className = "now off";
   const me = ++job,
+    cost = told,
     { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = OUT,
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sheet ? Math.round(v / 2) : sharp ? v * scale : v)),
@@ -275,6 +277,14 @@ async function render(film, area, sheet) {
   // shows the finished picture or video
   function done(i, src) {
     busy = false;
+    // the next time it is known better. What is over at once says little
+    const all = performance.now() - t0;
+    if (cost && !area && !sheet && all > 1000) {
+      const real = cl((all - 200 - cost.ready) / cost.work, pace() / 4, pace() * 4);
+      try {
+        localStorage.setItem("silisium-pace", (pace() + real) / 2);
+      } catch {}
+    }
     shown = true;
     i.id = "res";
     if (film && !sheet) i.setAttribute("aria-label", "Finished video");
@@ -304,6 +314,131 @@ async function render(film, area, sheet) {
         (cols || "all") +
         " colors.",
     );
+  }
+}
+// ---------- what a render costs ----------
+// Small pieces of the real picture are drawn here, and the time they take tells how long all of it will take. `pace` is how
+// that compares with a render on all cores. It is corrected after each render, since computers differ
+const PIECES = [10, 6], // beside and above each other
+  PIECE = 24; // pixels wide and high. In smaller ones the edges take too much of the time
+let told = null, // the cost that is shown, until the render is finished
+  asked = 0; // goes up when another one is wanted
+const pace = () => {
+  const v = +localStorage.getItem("silisium-pace");
+  return v > 0 ? v : 1 / cores();
+};
+// The cost of a picture or a video, see render(). `go` is asked between the pieces if it should go on, and then the answer
+// is null if it should not. `names` is what each shape is called, see troubles()
+async function costOf(film, go = () => true, names = []) {
+  if (S.o.some((o) => o.limb) && !hasBody()) await loadBody();
+  const { sharp, scale, aa, deep, fps, smart } = OUT,
+    [W, H] = wh().map((v) => (sharp ? v * scale : v)),
+    a = W / H,
+    cs = film ? filmShots(S.film, fps, OUT.move, a, film[0] ?? 0, film[1] ?? filmLong(), S.cam) : [cam(S.cam, a)],
+    // a video is tried at three moments
+    at = film ? [1, 3, 5].map((k) => Math.floor((cs.length * k) / 6)) : [0],
+    moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o) || o.blink || isRope(o)),
+    named = (id) => {
+      const o = S.o.find((o) => o.id == id);
+      return o ? names[S.o.indexOf(o)] || (o.g && o.gn) || o.n || nameOf(o) : "something";
+    },
+    time = new Map(),
+    tris = new Map(),
+    add = (m, k, v) => m.set(k, (m.get(k) || 0) + v),
+    // the largest two, with their part of the whole
+    most = (m) => {
+      const all = [...m.values()].reduce((a, b) => a + b, 0);
+      return [...m].sort((p, q) => q[1] - p[1]).slice(0, 2).map(([n, v]) => [n, v / all]).filter(([, v]) => v > 0.1);
+    };
+  let K,
+    made = 0,
+    spent = 0,
+    done = 0;
+  const pieces = at.flatMap((f) => Array.from({ length: PIECES[0] * PIECES[1] }, (_, i) => [f, i])),
+    t0 = performance.now();
+  let was = -1;
+  for (const [f, i] of pieces) {
+    // a large scene gets fewer of them, but some at each moment
+    if (done > 12 && (performance.now() - t0) / 1500 > (at.indexOf(f) + 1) / at.length) continue;
+    if (was != f) {
+      const t = performance.now(),
+        s = (film?.[0] ?? 0) + f / fps;
+      if (!K || moving) K = comp(moving ? { ...S, o: blinksAt(shapesAt(S.o, s), s) } : S, true);
+      made += performance.now() - t;
+      was = f;
+    }
+    // in an order that covers all of the picture early
+    const k = (i * 17) % (PIECES[0] * PIECES[1]),
+      u = ((k % PIECES[0]) + 0.5) / PIECES[0],
+      v = (Math.floor(k / PIECES[0]) + 0.5) / PIECES[1],
+      x = Math.round(cl(u * W - PIECE / 2, 0, W - PIECE)),
+      y = Math.round(cl(v * H - PIECE / 2, 0, H - PIECE)),
+      c = { ...cs[f], xs: [x, x + PIECE] };
+    if (smart) c.smart = c.focus * 2;
+    const slot = onPage(() => sceneOf(K)), // moving it there does not count
+      t = performance.now();
+    drawHere({ K, W, H, cs: [c], MD: deep, sharp, aa }, y, y + PIECE);
+    const ms = performance.now() - t,
+      [, j, set] = onPage(() => new F64(RS.memory.buffer, RS.find(slot, K.fl != "none", ...c.e, ...ray(c, u * 2 - 1, 1 - v * 2)), 3));
+    add(time, j == -2 ? "the floor" : j < 0 ? "the sky" : `"${named(set < 0 ? K.o[j].id : K.sets[set].id)}"`, ms);
+    spent += ms;
+    done++;
+    if (done % 4 == 0) await new Promise((r) => setTimeout(r));
+    if (!go()) return null;
+  }
+  const meshes = new Set(),
+    count = (M, id) => {
+      if (!M || meshes.has(M)) return;
+      meshes.add(M);
+      add(tris, `"${named(id)}"`, M.n || M.I.length / 9);
+    };
+  for (const o of K.o) count(o.mesh, o.id);
+  for (const q of K.sets) for (const o of q.kit.o) count(o.mesh, q.id);
+  const copies = copyBytes([...meshes], shapesIn(K)),
+    px = W * H,
+    // one core's time for all pictures, and then making the scene ready for each
+    work = (spent / done / PIECE ** 2) * px * cs.length,
+    // and what is done to each finished picture
+    ready = (moving ? (made / at.length) * cs.length : made) + px * cs.length * 1e-4;
+  return {
+    shapes: S.o.length,
+    tris: [...tris.values()].reduce((a, b) => a + b, 0),
+    // the program has one copy of the models, and the website one for each worker. Then there is the picture, a few times
+    bytes: copies * (APP ? 2 : 1 + crewSize(copies, cores())) + px * 5 * (film ? 4 : 2) + px * 4 * (sharp ? 2 : 1 + scale ** 2),
+    work,
+    ready,
+    secs: (work * pace() + ready) / 1000 + 0.2,
+    pictures: cs.length,
+    slow: most(time),
+    large: most(tris),
+  };
+}
+function costText(q) {
+  const long = (s) => (s < 1.5 ? "1 second" : s < 90 ? Math.round(s) + " seconds" : s < 5400 ? Math.round(s / 60) + " minutes" : (s / 3600).toFixed(1) + " hours"),
+    list = (a) => a.map(([n, v]) => `${n} (${Math.round(v * 100)} %)`).join(" and "),
+    many = (n, t) => n.toLocaleString("en") + " " + t + (n == 1 ? "" : "s");
+  return (
+    `${many(q.shapes, "shape")} and ${many(q.tris, "triangle")}. It takes about ${long(q.secs)} and ${Math.max(1, Math.round(q.bytes / 1e6)).toLocaleString("en")} MB of memory.` +
+    (q.slow.length ? ` Most of the time goes to ${list(q.slow)}.` : "") +
+    (q.large.length ? ` Most triangles are in ${list(q.large)}.` : "")
+  );
+}
+// Shows it in the window before a render, again when a setting changes
+async function showCost() {
+  const me = ++asked,
+    on = () => me == asked && $("rend").open && !busy;
+  told = null;
+  $("cost").textContent = "Working out how long it takes …";
+  await new Promise((r) => setTimeout(r, 150)); // a slider moves many times
+  if (!on()) return;
+  try {
+    const q = await costOf(film, on);
+    if (!q) return;
+    told = q;
+    $("cost").textContent = costText(q);
+  } catch (e) {
+    console.warn(e);
+    if (on()) $("cost").textContent = "";
   }
 }
 // ---------- render just one part ----------

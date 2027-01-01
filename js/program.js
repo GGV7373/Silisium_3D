@@ -249,9 +249,12 @@ async function checkOnly() {
     }
     const wrong = await openScene(j, baseOf(path)),
       maybe = troubles(wrong.names),
+      costs = S.o.length ? [["A picture", null], ...(S.film ? [["The video", []]] : [])] : [],
+      cost = [],
       list = (title, a) => (a.length ? [title, ...a.map((t) => "- " + t)] : []);
+    for (const [n, film] of costs) cost.push(`${n}: ${costText(await costOf(film, undefined, wrong.names))}`);
     await APP.invoke("rendered", {
-      said: [...list("Wrong, and must be corrected:", wrong), ...list("Look at this. It can be as it should:", maybe), ...(wrong.length || maybe.length ? [] : ["Nothing is wrong."])].join("\n"),
+      said: [...list("Wrong, and must be corrected:", wrong), ...list("Look at this. It can be as it should:", maybe), ...(wrong.length || maybe.length ? [] : ["Nothing is wrong."]), ...list("What it costs on this computer:", cost)].join("\n"),
       bad: wrong.length > 0,
     });
   } catch (e) {
