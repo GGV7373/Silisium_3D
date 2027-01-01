@@ -14,7 +14,7 @@ use crate::{
     land::{Land, Lands},
     melt, paint,
     people::{Body, People, Stand, Who},
-    post, prepare::Tree, sculpt,
+    post, prepare::Tree, rope, sculpt,
     save::{Part, Save},
     scatter,
     shapes::{self, Asked, Shape},
@@ -137,6 +137,13 @@ extern "C" fn melt(x: f64, y: f64, z: f64, fine: f64) -> *const [usize; 2] {
     let s = state();
     let a = s.store.list();
     s.give(melt::melt(&a, [x, y, z], fine).map(List::from))
+}
+/// How ropes and what hangs from them are in each picture, see js/rope.js
+#[unsafe(no_mangle)]
+extern "C" fn hang(frames: usize, each: f64, rest: bool, calm: f64, x: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let [held, v] = [0, 1].map(|_| s.store.list::<f64>());
+    s.give([rope::hang(&v, held.as_chunks().0, frames, each, rest, calm, [x, 0.0, z]).into()])
 }
 #[unsafe(no_mangle)]
 extern "C" fn cut(most: f64) -> *const [usize; 2] {

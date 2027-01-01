@@ -43,6 +43,8 @@ mod post;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod prepare;
 #[cfg(any(test, target_arch = "wasm32"))]
+mod rope;
+#[cfg(any(test, target_arch = "wasm32"))]
 mod save;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod scatter;

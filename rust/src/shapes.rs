@@ -5,6 +5,7 @@ use crate::{
     build::{Built, build},
     cl,
     land::{Land, Lands},
+    rope,
 };
 
 type Line = Vec<[f64; 2]>;
@@ -364,6 +365,10 @@ impl Asked<'_> {
             "mesh" | "melt" => self.tris.to_vec(),
             "land" => lands.triangles(&self.land, g),
             "rbox" => round_box(self.set[0], self.rx, self.rz),
+            "rope" => {
+                let [p, _] = rope::skin(self.set, self.rx, self.rz);
+                p
+            }
             k => match line_of(k, self.set) {
                 Some(l) => spin(l, if k == "turn" { 48 } else { 64 }),
                 None => facing_out(k),
@@ -398,6 +403,9 @@ impl Asked<'_> {
             let faces: Option<Vec<V3>> = if !self.out.is_empty() {
                 let f = [0, 1, 2].map(|c| self.set[c] / dim[c]);
                 Some(self.out.iter().map(|q| [0, 1, 2].map(|c| q[c] * f[c])).collect())
+            } else if self.kind == "rope" {
+                let [_, n] = rope::skin(self.set, self.rx, self.rz);
+                Some(n)
             } else if self.kind == "rbox" {
                 let (d, r) = box_edge(self.set[0], self.rx, self.rz);
                 Some(p.iter().map(|q| [0, 1, 2].map(|k| q[k] * d[k] - cl(q[k] * d[k], r - d[k], d[k] - r))).collect())
@@ -420,6 +428,7 @@ impl Asked<'_> {
             match self.kind {
                 "land" => lands.lines(&self.land, g),
                 "rbox" => round_box_lines(self.set[0], self.rx, self.rz),
+                "rope" => vec![self.set[2..].as_chunks().0.to_vec()],
                 k => match line_of(k, self.set) {
                     None => Vec::new(),
                     Some(l) => match k {
