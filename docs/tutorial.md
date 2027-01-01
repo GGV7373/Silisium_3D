@@ -1,19 +1,19 @@
 # Tutorial: your first scene
 
 Build this picture from an empty scene, in seven short steps. You do not need to know
-anything about 3D.
+anything about 3D. It works the same in the browser and in the app. Where they differ, the step says so.
 
 ![The finished picture: a chrome ball and a neon ring between two marble columns](tutorial/result.jpg)
 
 **Before you start**
 
-1. Open <https://ggv7373.github.io/Silisium_3D/> on a computer. If a welcome card shows up,
-   press **No thanks**.
+1. On a computer, open the [browser version](https://ggv7373.github.io/Silisium_3D/demo.html), or start the app and make
+   a project. If a welcome card shows up, press **No thanks**.
 2. Already have a scene you like? Open the **File** tab and press **Save scene**.
 3. In the **File** tab, press **Factory reset** to get an empty scene.
 
 The yellow numbers in the pictures match the numbers in the steps. If something goes wrong,
-press **Undo**.
+press **Undo**. The pictures are from the app, so in the browser you see fewer buttons.
 
 ## 1. Choose a world
 
@@ -83,7 +83,8 @@ Stop for a moment, and the preview gets sharper and shows real reflections.
 
 Press the red **Render** button at the top.
 
-1. Set **Bloom** to **Soft**. This gives the neon its halo.
+1. In the app, set **Bloom** to **Soft**. This gives the neon its halo. The browser version does not
+   have **Bloom**, so go straight to step 2 there. Your picture is the same, only without the halo.
 2. Press **Start render** and wait a few seconds.
 
 ![The render window with Bloom and Start render marked](tutorial/7-render.png)
@@ -93,12 +94,13 @@ building, and **Save scene** in the **File** tab to keep the scene itself.
 
 ## What to try next
 
-Each of these is a short recipe in the [user guide](guide.md#recipes).
+Three of these are short recipes in the [user guide](guide.md#recipes), and need the app. **An old game look**
+works in the browser too: press **Render**, set **Detail** to **Chunky pixels** and **Colors** to **16**.
 
 | | |
 | --- | --- |
 | ![A campfire with sparks at night](tutorial/try-fire.jpg)<br>**A campfire that burns** | ![Pine trees on a green hill in the sea](tutorial/try-forest.jpg)<br>**A forest on a hill** |
 | ![A glass pyramid that looks like an old video](tutorial/try-vhs.jpg)<br>**A worn video tape** | ![The Chrome Ball scene in big pixels and 16 colors](tutorial/try-chunky.png)<br>**An old game look** |
 
-You can also [bring in your own 3D models](guide.md#your-own-files), or
-[make a video](guide.md#recipes) that flies through your scene.
+You can also [bring in your own 3D models](guide.md#your-own-files), in the browser and in the app. In the
+app you can [make a video](guide.md#recipes) that flies through your scene.
