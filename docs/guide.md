@@ -138,9 +138,22 @@ rounding of a box, cannot be changed any more.
 - **Size.** Drag the yellow squares in the side views, or use the sliders under **Shape**
 
 **Extrude.** Select one or more faces and press **Extrude**, or X. They are pulled out, and get new sides around
-them. Make the face smaller with **Size** and extrude again, and a box gets a chimney. **How far** sets the distance, and less than 0 makes a dent. You can change it until you
+them. **How far** sets the distance, and less than 0 makes a dent. You can change it until you
 do something else, and then drag the arrows or press **Extrude again**. With several faces, **Each face by itself** pulls them
 apart instead of together.
+
+**Inset.** Select one or more faces and press **Inset**, or I. They get smaller, with a rim around them that is equally wide on
+all sides. **How wide** sets the rim. For a window, inset a wall and extrude the face in, with **How far** less than 0. For a
+chimney, inset the top and extrude it out.
+
+**Delete and fill.** **Delete faces** or the Delete key takes away what you selected. If you delete points or edges, the
+faces around them go too. **Fill holes** closes the shape again, with one new face for each hole. If you select something beside a
+hole first, only that one is filled.
+
+**Loop cut.** Select one edge and press **Loop cut**, or C. The cut goes across that edge and all the way around the shape, and
+the new edges are selected. Set **How many**, and **Slide** them toward one of the ends. Then move them, make the loop smaller
+with **Size**, or press **Faces** and extrude the new parts. The cut follows faces with four corners and stops at others, such as the
+triangles of a pyramid or the lid of a cylinder.
 
 When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
 more. **Undo** brings them back. Models can have up to 50,000 triangles here.
@@ -585,6 +598,8 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Tab                     | Edit points, edges and faces, after a click in the picture. In the app |
 | Ctrl+A, Ctrl+I          | While you edit: select everything, or the opposite      |
 | B                       | While you edit: drag a box around what to select        |
+| C                       | While you edit: cut all the way around, across the selected edge |
+| I                       | While you edit: a rim inside the selected faces         |
 | X                       | While you edit: extrude the selected faces              |
 | H                       | Hide the selection until you render                     |
 | 1 to 5                  | Four views, 3D, top, front, side                        |
@@ -598,7 +613,7 @@ saved cameras and render settings stay as they are. One **Undo** removes everyth
 | Ctrl+S                  | Save the scene, in the app. Ctrl+Shift+S saves a new file |
 | Ctrl+Z                  | Undo                                                    |
 | Ctrl+Y, Ctrl+Shift+Z    | Redo                                                    |
-| Delete, Backspace       | Delete                                                  |
+| Delete, Backspace       | Delete. While you edit, only what is selected there     |
 | ?                       | Help                                                    |
 
 On a Mac, Cmd works like Ctrl for undo, redo and duplicate.

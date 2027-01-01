@@ -393,6 +393,9 @@ one for each change, and undo works as usual. The limit is 50,000 triangles.
 `edit.js` has the mouse, the drawing and the buttons for changing them, and `edit.rs` finds what is under the pointer and
 moves the points. While something is dragged, each step starts from how the shape was when the button was pressed.
 
+A new tool is a function in `tools.rs`, one in `wasm.rs` that `askRust()` can call, and an entry beside `EXTRUDE` and `LOOP` in
+`edit.js`. `useTool()` does the rest: the undo step, the selection, and doing it again when a setting changes.
+
 ### Textures on models
 
 `readGLB()`, and `readOBJ()` with `readMTL()`, give `partsOf()` a list of triangles and their
@@ -458,7 +461,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
 | `edit.rs`    | Selecting points, edges and faces in a view, and moving them, for `edit.js` |
-| `tools.rs`   | Tools that give a model more faces, such as Extrude, for `edit.js` |
+| `tools.rs`   | Tools that give a model more faces, such as Extrude, Inset and Loop cut, and filling holes, for `edit.js` |
 | `camera.rs`  | From rays to pixels, with smooth edges, background blur and motion blur    |
 | `trace.rs`   | What a ray hits, light, shadows, floors and water                          |
 | `surface.rs` | Patterns, logos and bumps                                                  |

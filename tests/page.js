@@ -680,7 +680,7 @@
       const kept = clean(copy(S)).o[0];
       check(kept.mesh == S.o[0].mesh && usedMesh()[kept.mesh].f, "the faces are not saved");
       key("Delete");
-      check(S.o.length == 2, "Delete takes the whole shape away while it is edited");
+      check(S.o.length == 2 && edit.q[1] < 6 && S.o[0].type == "mesh", "Delete does not take away just the points that are selected");
       // the other kinds
       start();
       press("Faces", $("ff"));
@@ -754,6 +754,69 @@
       apart.click();
       check(counts() == "16,14", "two faces do not come apart: " + counts());
       PUSH.each = false;
+      // a window: inset, and then in
+      start();
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      press("Inset", $("ff"));
+      const wide = () => {
+        const [a, b] = editBox();
+        return [b[0] - a[0], b[1] - a[1], a[2], b[2]];
+      };
+      check(near(wide(), [1.5, 1.5, -1, -1], 1e-3) && counts() == "12,10" && un.length == 1, "Inset gives " + wide());
+      slide($("ff"), "How wide", 0.5);
+      check(near(wide(), [1, 1, -1, -1], 1e-3) && counts() == "12,10", "How wide gives " + wide());
+      commit();
+      PUSH.far = -0.5;
+      key("x");
+      check(near(wide(), [1, 1, -0.5, -0.5], 1e-3) && counts() == "16,14", "the window does not go in: " + wide());
+      PUSH.far = 0.5;
+      press("All", $("ff"));
+      const steps = un.length;
+      key("i");
+      check(un.length == steps && counts() == "16,14", "a shape without a border is changed");
+      // take a face away, and close the hole again
+      start();
+      check(![...$("ff").querySelectorAll("button")].some((b) => b.textContent == "Fill holes"), "a box has holes");
+      press("Faces", $("ff"));
+      click(where([0, 1, -1]));
+      press("Delete faces", $("ff"));
+      check(counts() == "8,5" && !edit.on.size && S.o.length == 2, "the face is not deleted: " + counts());
+      press("Fill holes", $("ff"));
+      check(counts() == "8,6" && out(-1) && edit.on.size == 1, "the hole is not filled: " + counts());
+      $("undo").click();
+      $("undo").click();
+      check(S.o[0].type == "box" && un.length == 0, "deleting and filling are not one step each");
+      press("All", $("ff"));
+      $("del").click();
+      check(S.o.length == 2 && S.o[0].type == "box", "everything in the shape is deleted");
+      // loop cut: across an upright edge, all the way around
+      start();
+      key("c");
+      check(S.o[0].type == "box" && !un.length, "something is cut without an edge");
+      press("Edges", $("ff"));
+      click(where([1, 1, -1]));
+      check(edit.on.size == 1 && on().length == 2 && on().every((p) => near([p[0], p[2]], [1, -1])), "a click does not select the upright edge");
+      press("Loop cut", $("ff"));
+      const level = (...h) => on().length == h.length * 4 && on().every((p) => h.some((v) => Math.abs(p[1] - v) < 1e-3));
+      check(level(1) && counts() == "12,10" && edit.on.size == 4 && un.length == 1, "the cut does not go around the middle: " + counts());
+      slide($("ff"), "Slide", 0.5);
+      check((level(1.5) || level(0.5)) && counts() == "12,10", "the cut does not slide: " + JSON.stringify(on()));
+      slide($("ff"), "Slide", 0);
+      slide($("ff"), "How many", 3);
+      check(level(0.5, 1, 1.5) && counts() == "20,18", "three cuts are not even: " + JSON.stringify(on()));
+      commit();
+      const B = bnd(S.o[0]);
+      check(near(B[0], [-1, 0, -1], 1e-3) && near(B[1], [1, 2, 1], 1e-3), "a cut changes the size of the shape");
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box" && edit.kind == 1 && edit.on.size == 1, "undo after a cut forgets the edge");
+      // a pyramid has triangles on the sides
+      fresh([O("octa", [0, 1, 0], [1, 1, 1], "Marble")]);
+      setEdit(true);
+      setKind(1);
+      chosen([0]);
+      key("c");
+      check(S.o[0].type == "octa" && !un.length, "a shape without faces to follow is changed");
       // a box, where the back is hidden, and through the shape
       start();
       const [a, b] = [where([-1.6, 2.7, -1]), where([1.6, -0.4, -1])];

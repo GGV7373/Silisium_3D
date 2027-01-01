@@ -192,7 +192,8 @@ impl State {
         View::read(&self.store.list(), &at)
     }
 }
-/// What edit.js draws: the two ends of each edge, how many corners each face has, and the point at each corner
+/// What edit.js draws: the two ends of each edge, how many corners each face has, the point at each corner, and the
+/// points around the holes
 #[unsafe(no_mangle)]
 extern "C" fn face_look() -> *const [usize; 2] {
     let s = state();
@@ -202,6 +203,7 @@ extern "C" fn face_look() -> *const [usize; 2] {
         whole(edit::edges(&q).concat()).into(),
         whole(q.f.iter().map(Vec::len).collect()).into(),
         whole(q.f.iter().flatten().map(|c| c.0).collect()).into(),
+        whole(tools::holes(&q).iter().flatten().map(|c| c.0).collect()).into(),
     ])
 }
 /// The pixel of every point, and what can be seen, or nothing for that with `through`. See seen() in edit.rs
@@ -267,6 +269,42 @@ extern "C" fn face_extrude(far: f64, each: bool) -> *const [usize; 2] {
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     tools::extrude(&mut q, &on, &at, far, each);
     s.give([q.pack(textured).into()])
+}
+/// Cuts all the way around across an edge: the faces, and the numbers of the new edges. See loop_cut() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_loop(edge: usize, many: usize, slide: f64) -> *const [usize; 2] {
+    let s = state();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let on = tools::loop_cut(&mut q, edge, many, slide);
+    s.give([q.pack(textured).into(), on.into()])
+}
+/// Makes the faces in the list smaller, with a rim around. See inset() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_inset(wide: f64, each: bool) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::inset(&mut q, &on, &at, wide, each);
+    s.give([q.pack(textured).into()])
+}
+/// Takes away what is in the list. The faces can be none at all, and such a list must not come back here
+#[unsafe(no_mangle)]
+extern "C" fn face_delete(kind: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::delete(&mut q, Kind::from(kind), &on);
+    s.give([q.pack(textured).into()])
+}
+/// Fills the holes at some points, or all of them: the faces, and the numbers of the new ones. See fill() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_fill() -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let new = tools::fill(&mut q, &on);
+    s.give([q.pack(textured).into(), new.into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js
 #[unsafe(no_mangle)]

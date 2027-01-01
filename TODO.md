@@ -31,7 +31,7 @@ Users have asked for general modelling tools: select points, edges and faces, ex
 single object. Cut, mirror, bend, twist, melt and simplify are there already, but they work on whole shapes.
 
 Faces with shared points are ready in `rust/src/faces.rs`, and all of this builds on them. Selecting and moving is in `rust/src/edit.rs` and `js/edit.js`, and
-tools such as Extrude are in `rust/src/tools.rs`.
+tools such as Extrude and Loop cut are in `rust/src/tools.rs`.
 
 **First, since the rest needs it**
 
@@ -42,12 +42,12 @@ tools such as Extrude are in `rust/src/tools.rs`.
 **What users asked for**
 
 - [x] ⭐ **Extrude** faces (medium)
-- [ ] ⭐ **Loop cut**, which also needs to slide into place (medium)
+- [x] ⭐ **Loop cut**, which also needs to slide into place (medium)
 
 **More of the same kind**
 
-- [ ] **Delete, and fill a hole** with a new face (small)
-- [ ] **Inset**: a smaller face inside a face, for windows and panels (small)
+- [x] **Delete, and fill a hole** with a new face (small)
+- [x] **Inset**: a smaller face inside a face, for windows and panels (small)
 - [ ] **Join points** that are in the same place or selected (small)
 - [ ] **Select a loop**, everything connected, or more and less around it (small)
 - [ ] **Bevel** edges, so they catch the light (large)

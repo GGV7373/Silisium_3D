@@ -4,7 +4,7 @@
 // pointer and moves the points. The shape is not changed before something moves, and then it becomes a model.
 // { id, scene, kind: a place in ELEMENTS, on: what is selected, pts: the points of that, q: the faces, key: what they were made
 // from, look: what to draw, seen: what is not hidden, through, boxing: the next drag is a box, rect: that box,
-// marks: what was selected in the models so far, by their key, pushed: the last Extrude }
+// marks: what was selected in the models so far, by their key, pushed: the last tool that was used }
 let edit = null;
 const ELEMENTS = ["Points", "Edges", "Faces"],
   SAME3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -20,8 +20,8 @@ function edited() {
     edit.q = facesOf(o);
     edit.key = key;
     edit.seen = null;
-    const [e, n, i] = askRust("face_look", [Int32Array, Int32Array, Int32Array], [edit.q]);
-    edit.look = { N: edit.q[0], e, n, i }; // the first number in the faces is how many points there are
+    const [e, n, i, open] = askRust("face_look", [Int32Array, Int32Array, Int32Array, Int32Array], [edit.q]);
+    edit.look = { N: edit.q[0], e, n, i, open }; // the first number in the faces is how many points there are
     // another number of points or faces is another model. After Undo it has the selection it had then
     if (was && (was.N != edit.q[0] || was.n.length != n.length)) {
       const old = edit.marks.get(key);
@@ -164,46 +164,133 @@ function editNudge(o, d) {
   editShift(editStart(), d, editBox());
   change();
 }
-// ---------- extrude ----------
-const PUSH = { far: 0.5, each: false }; // kept while the page is open
-// Pulls the selected faces out. How far can be changed until something else is done, and then it starts over from `start`
-function extrude() {
-  const o = edited(),
-    faces = edit.kind == 2 ? Int32Array.from(edit.on) : askRust("face_swap", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, 2)[0];
-  if (!faces.length) return say("Select one or more faces first. Press Faces, and click one in the picture.");
+// ---------- tools that make new faces ----------
+// The settings are kept while the page is open. For each tool: the kind it gives a selection of, if that is always the
+// same, and `make`, which gets
+// what was selected, the faces and their place, and gives the new faces and what is selected then. Without `make`
+// everything goes back
+const PUSH = { far: 0.5, each: false },
+  CUT = { many: 1, slide: 0 },
+  RIM = { wide: 0.25, each: false },
+  EXTRUDE = {
+    kind: 2,
+    make: (on) => PUSH.far && ((q, place) => [...askRust("face_extrude", [Uint32Array], [q, on, place], PUSH.far, PUSH.each), on]),
+  },
+  INSET = {
+    kind: 2,
+    make: (on) => RIM.wide && ((q, place) => [...askRust("face_inset", [Uint32Array], [q, on, place], RIM.wide, RIM.each), on]),
+  },
+  DELETE = { make: (on) => (q) => [...askRust("face_delete", [Uint32Array], [q, on], edit.kind), []] },
+  FILL = { kind: 2, make: (on) => (q) => askRust("face_fill", [Uint32Array, Int32Array], [q, on]) },
+  LOOP = { kind: 1, make: (on) => (q) => askRust("face_loop", [Uint32Array, Int32Array], [q], on[0], CUT.many, CUT.slide) };
+// Uses a tool on `on`. Its settings can be changed until something else is done, and each time it starts over from `start`
+function useTool(tool, on, text) {
+  const o = edited();
   commit();
-  if (!PUSH.far) PUSH.far = 0.5;
-  edit.pushed = { start: { ...editStart(), o }, faces };
-  pushOut();
+  edit.pushed = { start: { ...editStart(), o }, tool, on };
+  again();
   commit();
   panel();
   touch();
-  say("Extruded. Change how far under Shape, or drag the arrows.");
+  say(text);
 }
-function pushOut() {
-  const { start, faces } = edit.pushed,
-    { far, each } = PUSH;
-  editWith(start, far && ((place) => askRust("face_extrude", [Uint32Array], [start.q, faces, place], far, each)[0]));
+function again() {
+  const { start, tool, on } = edit.pushed,
+    make = tool.make(on);
+  let now = on;
+  editWith(
+    start,
+    make &&
+      ((place) => {
+        const [q, a] = make(start.q, place);
+        now = a;
+        return q;
+      }),
+  );
   edited();
-  edit.kind = 2;
-  choose(faces);
+  edit.kind = tool.kind ?? edit.kind;
+  choose(now);
   edit.pushed.key = edit.key;
 }
 // is that still the last thing that was done?
-const isPushed = () => !!edited() && edit.pushed?.key == edit.key && edit.pushed.start.o == cur();
+const isPushed = (tool) => !!edited() && edit.pushed?.tool == tool && edit.pushed.key == edit.key && edit.pushed.start.o == cur();
+// for a slider or a box: sets k in the settings q of the tool, and does it again
+const setting = (tool, q, k) => (v) => {
+  if (!isPushed(tool)) return panel();
+  q[k] = v;
+  again();
+};
+const asKind = (k) => (edit.kind == k ? Int32Array.from(edit.on) : askRust("face_swap", [Int32Array], [edit.q, Int32Array.from(edit.on)], edit.kind, k)[0]);
+// pulls the selected faces out
+function extrude() {
+  const on = asKind(2);
+  if (!on.length) return say(NO_FACE);
+  PUSH.far ||= 0.5;
+  useTool(EXTRUDE, on, "Extruded. Change how far under Shape, or drag the arrows.");
+}
+const NO_FACE = "Select one or more faces first. Press Faces, and click one in the picture.";
+// makes the selected faces smaller, with a rim around them
+function inset() {
+  const on = asKind(2);
+  if (!on.length) return say(NO_FACE);
+  RIM.wide ||= 0.25;
+  // they have no border if they are the whole of a closed shape
+  if (INSET.make(on)(edit.q, placeOf(edited()))[0][1] == edit.q[1]) return say("All of the shape is selected, so there is nothing to make a rim beside. Select fewer faces.");
+  useTool(INSET, on, "The faces are smaller now, with a rim around them. Change how wide it is under Shape, or press Extrude.");
+}
+// takes away what is selected, and the faces around it
+function deletePart() {
+  const on = Int32Array.from(edit.on);
+  if (!on.length) return say("Select something to delete. To delete the whole shape, press Done first.");
+  // the second number is how many faces are left
+  if (!DELETE.make(on)(edit.q)[0][1]) return say("Nothing would be left. To delete the whole shape, press Done first.");
+  useTool(DELETE, on, "Deleted. Press Fill holes to close the shape, or Undo to bring it back.");
+}
+// the selected points that are beside a hole
+const atHoles = () => {
+  const on = new Set(edit.pts);
+  return Int32Array.from(new Set(edit.look.open.filter((i) => on.has(i))));
+};
+function fillHoles() {
+  if (!edit.look.open.length) return say("This shape has no holes.");
+  const on = atHoles();
+  useTool(FILL, on, on.length ? "The holes beside the selection are filled." : "All the holes are filled.");
+}
+// cuts all the way around, across the selected edge
+function loopCut() {
+  const on = asKind(1);
+  if (on.length != 1) return say("Select one edge first. Press Edges, and click one that the cut should go across.");
+  CUT.slide = 0;
+  // the same faces come back if there is nothing to follow
+  if (!LOOP.make(on)(edit.q)[1].length) return say("The cut can only go through faces with four corners, and there are none beside this edge.");
+  useTool(LOOP, on, "Cut. Change how many and slide them under Shape.");
+}
+function toolButton(F, textContent, title, f) {
+  F.append(el("button", { textContent, title, onclick: () => busy || f() }));
+}
 function extrudeUI(F) {
+  const was = isPushed(EXTRUDE);
   F.append(h2("Extrude"));
-  const again = (k) => (v) => {
-    if (!isPushed()) return panel();
-    PUSH[k] = v;
-    pushOut();
-  };
-  if (isPushed()) {
-    slider(F, "How far", -2, 4, 0.05, () => PUSH.far, again("far"));
-    if (edit.pushed.faces.length > 1) check(F, "Each face by itself", () => PUSH.each, again("each"));
+  if (was) {
+    slider(F, "How far", -2, 4, 0.05, () => PUSH.far, setting(EXTRUDE, PUSH, "far"));
+    if (edit.pushed.on.length > 1) check(F, "Each face by itself", () => PUSH.each, setting(EXTRUDE, PUSH, "each"));
   }
-  const b = el("button", { textContent: isPushed() ? "Extrude again" : "Extrude", title: "Pull the faces out (X)", onclick: () => busy || extrude() });
-  F.append(b);
+  toolButton(F, was ? "Extrude again" : "Extrude", "Pull the faces out (X)", extrude);
+}
+function insetUI(F) {
+  const was = isPushed(INSET);
+  F.append(h2("Inset"));
+  if (was) {
+    slider(F, "How wide", 0, 2, 0.01, () => RIM.wide, (v) => setting(INSET, RIM, "wide")(Math.max(v, 0)));
+    if (edit.pushed.on.length > 1) check(F, "Each face by itself", () => RIM.each, setting(INSET, RIM, "each"));
+  }
+  toolButton(F, was ? "Inset again" : "Inset", "Make the faces smaller, with a rim around them (I)", inset);
+}
+function loopUI(F) {
+  F.append(h2("Loop cut"));
+  if (!isPushed(LOOP)) return toolButton(F, "Loop cut", "Cut all the way around, across the edge (C)", loopCut);
+  slider(F, "How many", 1, 12, 1, () => CUT.many, (v) => setting(LOOP, CUT, "many")(Math.round(cl(v, 1, 30))));
+  slider(F, "Slide", -0.95, 0.95, 0.05, () => CUT.slide, (v) => setting(LOOP, CUT, "slide")(cl(v, -0.98, 0.98)));
 }
 // ---------- what it looks like ----------
 // draws the points, edges and faces of o on the canvas x of view v
@@ -305,7 +392,15 @@ function editUI(F, o) {
     button("Drag a box", boxNext, !!edit.boxing),
   );
   check(F, "Select through the shape", () => edit.through, (v) => (edit.through = v));
-  if (edit.kind == 2 && edit.on.size) extrudeUI(F);
+  row(
+    ...(edit.on.size ? [button("Delete " + ELEMENTS[edit.kind].toLowerCase(), deletePart)] : []),
+    ...(edit.look.open.length ? [button("Fill holes", fillHoles)] : []),
+  );
+  if (edit.kind == 2 && edit.on.size) {
+    extrudeUI(F);
+    insetUI(F);
+  }
+  if (edit.kind == 1 && edit.on.size) loopUI(F);
   if (edit.pts.length) {
     const box = editBox,
       mid = (i) => midB(box())[i],
@@ -341,9 +436,10 @@ function editKeys(e, k) {
   else if (ctrl && k == "i") pickOther();
   else if (!ctrl && !e.altKey && k == "b") boxNext();
   else if (!ctrl && !e.altKey && k == "x") extrude();
-  else if (k == "delete" || k == "backspace") say(WHOLE);
+  else if (!ctrl && !e.altKey && k == "c") loopCut();
+  else if (k == "delete" || k == "backspace") deletePart();
+  else if (!ctrl && !e.altKey && k == "i") inset();
   else return false;
   e.preventDefault();
   return true;
 }
-const WHOLE = "Press Done first to delete the whole shape.";
