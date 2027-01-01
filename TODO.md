@@ -37,7 +37,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 **Easier scene files**
 
 - [x] ⭐ **Put things on other things**: `"on": "Table"` or `"on": "Hill"`, so the height is found by itself (medium)
-- [ ] ⭐ **Aim the camera by name**: `"look": "Ship", "fill": 0.6`, instead of guessing `dist` and `t` (medium)
+- [x] ⭐ **Aim the camera by name**: `"look": "Ship", "fill": 0.6`, instead of guessing `dist` and `t` (medium)
 - [ ] **Mirror and cuts in the scene file**, for windows, fences and machines (medium)
 - [x] **Own materials by name**: written once and used many times (small)
 

@@ -197,9 +197,55 @@ pub fn places(v: &[f64], s: f64) -> Vec<Stance> {
     out
 }
 
+/// Where the camera looks, and from how far away, so that the points fill a part of the picture, 0 to 1. `right`, `up` and
+/// `ahead` are its directions, and `h` and `v` half of what it sees one unit away. Gives t and dist as in cam()
+pub fn frame(points: &[V3], [right, up, ahead]: [V3; 3], [h, v]: [f64; 2], fill: f64) -> [f64; 4] {
+    let along = |p: &V3, d: V3| p[0] * d[0] + p[1] * d[1] + p[2] * d[2];
+    // the nearest and the farthest of something
+    let ends = |f: &dyn Fn(&V3) -> f64| points.iter().map(f).fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], v| [lo.min(v), hi.max(v)]);
+    // for the width and the height: where the camera must be to have as much on each side, and how far ahead it can be
+    let [(x, near_x), (y, near_y)] = [(right, h * fill), (up, v * fill)].map(|(d, wide)| {
+        let most = ends(&|p| along(p, d) - wide * along(p, ahead))[1];
+        let least = ends(&|p| along(p, d) + wide * along(p, ahead))[0];
+        ((most + least) / 2.0, (least - most) / (2.0 * wide))
+    });
+    let at = near_x.min(near_y);
+    let [lo, hi] = ends(&|p| along(p, ahead));
+    // as cleanCam() in files.js
+    let dist = ((lo + hi) / 2.0 - at).clamp(1.5, 50.0);
+    let t = [0, 1, 2].map(|k| right[k] * x + up[k] * y + ahead[k] * (at + dist));
+    [t[0], t[1], t[2], dist]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_camera_shows_all_of_something() {
+        // turned 30 degrees and looking 20 degrees down
+        let (sy, cy) = (30f64.to_radians()).sin_cos();
+        let (sp, cp) = (20f64.to_radians()).sin_cos();
+        let d = [[cy, 0.0, -sy], [sy * sp, cp, cy * sp], [sy * cp, -sp, cy * cp]];
+        let along = |p: V3, d: V3| p[0] * d[0] + p[1] * d[1] + p[2] * d[2];
+        for (size, fill) in [([1.0, 3.0, 0.5], 0.6), ([6.0, 1.0, 2.0], 0.9)] {
+            let points: Vec<V3> = (0..8).map(|i| [0, 1, 2].map(|k| [4.0, 2.0, 9.0][k] + if i >> k & 1 == 1 { size[k] } else { -size[k] })).collect();
+            let [x, y, z, dist] = frame(&points, d, [0.72, 0.54], fill);
+            let eye = [0, 1, 2].map(|k| [x, y, z][k] - d[2][k] * dist);
+            let (mut wide, mut high) = ([0f64; 2], [0f64; 2]);
+            for p in points {
+                let q = [0, 1, 2].map(|k| p[k] - eye[k]);
+                let (u, v) = (along(q, d[0]) / along(q, d[2]) / 0.72, along(q, d[1]) / along(q, d[2]) / 0.54);
+                wide = [wide[0].min(u), wide[1].max(u)];
+                high = [high[0].min(v), high[1].max(v)];
+            }
+            // one of them is as large as it should be, and neither is larger
+            let (w, h) = ((wide[1] - wide[0]) / 2.0, (high[1] - high[0]) / 2.0);
+            assert!((w.max(h) - fill).abs() < 0.05 && wide[1].max(-wide[0]).max(high[1]).max(-high[0]) < fill + 1e-9, "{w} and {h} are not {fill}");
+        }
+        // something tiny is not closer than a camera can be
+        assert_eq!(frame(&[[0.0; 3], [0.01; 3]], d, [0.72, 0.54], 0.5)[3], 1.5);
+    }
 
     fn key(s: f64, p: V3, ry: f64) -> Vec<f64> {
         vec![s, p[0], p[1], p[2], ry, 0.0, 0.0, 0.0, 0.0]

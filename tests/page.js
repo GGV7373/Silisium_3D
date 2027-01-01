@@ -1611,6 +1611,26 @@
         const bad = await open([{ type: "box", n: "A", on: "Nothing" }, { type: "box", n: "B", on: "C" }, { type: "box", n: "C", on: "B" }, { type: "box", on: "A", p: [50, 0, 0] }]);
         check(bad.length == 3 && /"Nothing"/.test(bad.join()) && /not above "A"/.test(bad.join()) && S.o.length == 4, "what has nothing to be on is not told: " + bad);
       }
+      // the camera looks at something by its name, also when it moves
+      {
+        const things = [{ type: "box", n: "Ship", p: [8, 2, 5], s: [3, 0.5, 1], move: [{ sec: 4, p: [-8, 2, 5] }] }, { add: "Man", p: [0, 0, 0] }, { type: "sphere", p: [0, 9, 0] }],
+          // where shape o is in the picture that camera c gives: the largest of its width and height, and its middle
+          seen = (o, c, a = 4 / 3) => {
+            const p = wpts(o, LN.box).flat().map((p) => proj(cam(c, a), p)),
+              [x, y] = [0, 1].map((i) => [Math.min(...p.map((q) => q[i])), Math.max(...p.map((q) => q[i]))]);
+            return { size: Math.max(x[1] - x[0], y[1] - y[0]) / 2, mid: Math.hypot(x[0] + x[1], y[0] + y[1]) / 2 };
+          },
+          good = (q, fill) => Math.abs(q.size - fill) < 0.04 && q.mid < 0.1;
+        check(!(await open(things, { cam: { look: "ship", fill: 0.6, yaw: 30, pitch: 10 } })).length && S.cam.yaw == 30 && good(seen(S.o[0], S.cam), 0.6), "the camera does not look at the ship: " + JSON.stringify([S.cam, seen(S.o[0], S.cam)]));
+        await openScene({ S: { o: things, cam: { look: "Ship", fill: 0.6 } }, OUT: { size: "480x640" } }, "test");
+        check(good(seen(S.o[0], S.cam, 3 / 4), 0.6), "the camera does not know how wide the picture is");
+        OUT = { ...OUT0 };
+        await open(things, { film: [{ sec: 0, look: "Ship", fill: 0.4 }, { sec: 2, yaw: 40 }, { sec: 4, fill: 0.8 }, { sec: 5, dist: 9 }, { sec: 6, look: ["Man", "Ship"] }] });
+        for (const [s, fill] of [[0, 0.4], [2, 0.4], [4, 0.8]]) check(good(seen(shapesAt(S.o, s)[0], S.film.cam[s]), fill), "the camera does not follow the ship at second " + s);
+        check(S.film.cam[5].dist == 9 && about(S.film.cam[5].t, S.film.cam[4].t), "a distance does not end what the camera looks at");
+        check(shapesAt(S.o, 6).filter((o) => o.type != "sphere" || o.limb).every((o) => o.p.every(Number.isFinite) && proj(cam(S.film.cam[6], 4 / 3), o.p)?.every((v) => Math.abs(v) < 0.75)), "the camera does not show both");
+        check((await open(things, { cam: { look: "Cow" } })).length == 1, "nothing is said about a name that is not there");
+      }
       // lamps that blink, alone and as a group
       {
         check(

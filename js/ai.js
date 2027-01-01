@@ -15,10 +15,11 @@
 //   "on": "Table"                      stands on what has that name, and the y of p is how far above it
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
+//   "cam": { "look": "Ship", "fill": 0.6 }   the camera finds the place and distance by itself
 //   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
 // Changes scene S, and gives a list of what was wrong, in words that the AI can use to correct it
-async function easy(S) {
+async function easy(S, out) {
   newFilm(S);
   const wrong = [],
     names = (list) => Object.keys(list).join(", "),
@@ -512,8 +513,27 @@ async function easy(S) {
   for (const [q, mat] of dyed) q.mat = cleanMat(mat);
   return [...new Set(wrong)];
 
+  // The camera c with the place and distance where what has the names in c.look fills as much of the picture as c.fill, at
+  // second s
+  function lookAt(c, s) {
+    const names = (Array.isArray(c.look) ? c.look : [c.look]).map(String),
+      a = names.flatMap((n) => {
+        const q = named.filter((q) => q.n == n.toLowerCase()).flatMap((q) => q.a.filter((o) => S.o.includes(o) && usable(o)));
+        if (!q.length) wrong.push(`There is nothing called "${n}" for the camera to look at. Give something a name with "n".`);
+        return q;
+      }),
+      // clothes are where the person is
+      there = bare([...new Set(a)].filter((o) => !o.worn).map((o) => (({ p, R }) => ({ ...o, p, ...anglesOf(R) }))((ways.get(o) || still({ ...o, p: v3(o.p, -200, 200, 0) })).at(s))));
+    if (!there.length) return c;
+    const points = there.flatMap((o) => (isScat(o) ? worldLines(o) : wpts(o, o.type == "fx" ? LN.box : made(o)?.far || lines(o)))).flat(2),
+      [w, h] = cleanOut(out || OUT).size.split("x"),
+      e = cam({ ...cleanCam(c), t: [0, 0, 0] }, w / h),
+      [[x, y, z, dist]] = askRust("film_frame", [F64], [points, [...e.R, ...e.U, ...e.f, e.h, e.v]], num(c.fill, 0.05, 1, 0.7));
+    return { ...c, t: [x, y, z], dist };
+  }
   // Makes an animation of all that moves, see film.js. S.way is the camera as it was written, see newFilm()
   function moments(S) {
+    if (S.cam?.look != null) S.cam = { ...lookAt(S.cam, 0), look: S.cam.look, fill: S.cam.fill };
     const had = S.film,
       moving = S.o.filter((o) => ways.has(o) || hues.has(o));
     if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is copied with "scat" or melted together cannot move.');
@@ -521,7 +541,13 @@ async function easy(S) {
     const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
     if (S.way?.length) {
       let was = { ...S.cam };
-      let film = inTime(S.way, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec, how: q.how }));
+      let film = inTime(S.way, "film").map((q) => {
+        // a place or a distance of its own ends what it looked at before
+        if (q.look == null && (q.t || q.dist != null)) delete was.look;
+        was = { ...was, ...q };
+        if (was.look != null) was = lookAt(was, q.sec);
+        return { ...cleanCam(was), sec: q.sec, how: q.how };
+      });
       film = film.filter((c, i) => !i || c.sec - film[i - 1].sec >= SAME_TIME);
       if (film.length) S.cam ||= cleanCam(film[0]);
       for (const k in keys) delete keys[k];

@@ -487,7 +487,7 @@ async function openScene(j, name) {
   // before easy(), which makes models that are not in the file
   meshes(j.mesh, j.S, j.paint);
   newFilm(j.S, j.OUT?.leg);
-  const wrong = await easy(j.S),
+  const wrong = await easy(j.S, j.OUT),
     aimed = !!j.S.cam;
   if (busy) throw Error("Wait until the render is finished.");
   if ($("addto").checked) {

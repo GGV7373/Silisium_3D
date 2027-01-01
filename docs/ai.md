@@ -47,6 +47,10 @@ These are instructions for an AI. You make a scene for Silisium 3D, a ray tracer
 the left, and a higher `pitch` moves it up. Good values are `pitch` 3 to 20, and `dist` a bit more than the height of what should
 fill the picture. The picture is a third wider than it is high. If you leave out `cam`, everything is in the picture.
 
+**Easiest is to look at something by its name**: `"cam": { "look": "Ship", "fill": 0.6, "yaw": 30, "pitch": 8 }`. Then `t` and `dist` are found by themselves, so it is in the middle
+and takes 0.6 of the width or the height. `fill` is 0.05 to 1, and 0.7 without it. The name is the `n` you gave it, the name of a `group`, or that of a ready object or person, such as `Man`.
+With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave out `t` and `dist` when you use it.
+
 - `lens`: 0 to 1, how blurry the background is. 0 is sharp.
 - `focus`: the distance to what is sharp. 0 is `t`.
 - `fov`: how wide the camera sees, 0.2 to 3, where 1 is normal. 2 is a wide lens, for a small room or a dramatic street. 0.5 is a long lens, which brings
@@ -408,6 +412,8 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
 - People can change pose: a step can have `pose`, see below. Or they can have `act`: `walk`, `run`, `wave`, `dance`, `jump` or `talk`, all the time. `fast` is 0.2 to 3, where 1 is normal. Those who walk and run go the way they look by themselves, 1.3
   and 3.4 meters a second for a grown-up, unless they have `move`.
 - `film` is the camera at some seconds, with the same fields as `cam`. Leave it out for a camera that stands still.
+- With `look`, the camera finds where the thing is at each of those seconds: `"film": [{ "sec": 0, "look": "Cart", "fill": 0.3, "yaw": 20 }, { "sec": 6, "fill": 0.7 }]` follows the cart and comes closer.
+  It goes on in the next steps, until one has another `look`, or `t` or `dist`. Between the steps it goes straight, so give something that turns or bounces a step for each second.
 - `long` is how many seconds the video is. Without it, it ends at the last step. 5 to 12 seconds is good.
 - Each thing has steps of its own, so they do not have to happen at the same seconds. One thing can have 1,000, and each eighth of a turn needs one, or each 15 degrees for what turns around something else than its middle.
 - Effects such as smoke and fire move by themselves. What is copied with `scat` cannot move.

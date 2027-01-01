@@ -173,6 +173,14 @@ extern "C" fn film_eyes() -> *const [usize; 2] {
     let [at, v, t] = [0, 1, 2].map(|_| s.store.list::<f64>());
     s.give([film::eyes(&t, v.as_chunks().0, &at).into_flattened().into()])
 }
+/// The camera that has some points in the picture, see lookAt() in js/ai.js
+#[unsafe(no_mangle)]
+extern "C" fn film_frame(fill: f64) -> *const [usize; 2] {
+    let s = state();
+    let (c, points) = (s.store.list::<f64>(), s.store.list::<f64>());
+    let d = |i: usize| [c[i], c[i + 1], c[i + 2]];
+    s.give([film::frame(points.as_chunks().0, [d(0), d(3), d(6)], [c[9], c[10]], fill).to_vec().into()])
+}
 /// How far a step has come after a part t of its time, see ease() in js/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_ease(t: f64) -> *const [usize; 2] {
