@@ -83,7 +83,7 @@ for (const twist of [0, 60])
     twist,
   });
 // those that came later have a picture of their own, so the others keep theirs
-const LATER = ["papers"];
+const LATER = ["papers", "curl"];
 for (const k in D.FX) if (!LATER.includes(k)) o.push(D.fxObj(k));
 // copies of a lamp, an effect and a model, terrain with everything, and melted shapes
 const scatter = (of, on, more) => ({ ...D.O("scat", [0, 0, 0], [4, 1, 4], "Plastic"), scat: { ...D.SCAT(), of, on: on.map((q) => q.id), ...more } });

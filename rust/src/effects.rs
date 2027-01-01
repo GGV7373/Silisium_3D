@@ -116,6 +116,7 @@ fn make(name: &str, add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3, o
         "circle" => circle(add, n, q, a, b),
         "data" => data(add, n, q, a, b),
         "underwater" => underwater(add, n, q, a, b),
+        "curl" => curl(add, n, q, a, b),
         "papers" => papers(add, n, q, a, b),
         "hole" => hole(add, n, q, a, b),
         "own" => own_effect(add, n, q, a, b, [words.next().unwrap(), words.next().unwrap()], own),
@@ -758,6 +759,30 @@ fn leaves(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
             let k = k as f64;
             let p = at(p[0] + k * 0.0068 * s * x, p[1] + k * 0.0136 * s * y, p[2] + k * 0.0077 * s * z);
             add.dot(p, 0.014 * s * (1.0 - k * k / 14.0), scale(c, 1.0 + k * 0.06), 1.0, HARD);
+        }
+    }
+}
+fn curl(add: &mut Add, n: f64, q: &impl Fn() -> f64, a: V3, b: V3) {
+    // two thin veils that go straight up, and then swing more and more to the sides
+    for _ in 0..2 {
+        let turn = [0; 6].map(|_| q() * 2.0 * PI);
+        let fast = 0.8 + 0.4 * q();
+        for i in to(n) {
+            let t = i / n;
+            let wide = cl((t - 0.18) / 0.82, 0.0, 1.0).powf(1.4);
+            for side in -3..=3 {
+                let u = side as f64 / 3.0;
+                let wave = |k: usize, f: f64| (t.powf(0.8) * f * fast + turn[k] + u * 0.55).sin() * wide;
+                let p = at(
+                    wave(0, 15.0) * 0.5 + wave(1, 31.0) * 0.28 + u * 0.03,
+                    t * 1.9 - 0.97 + wave(2, 31.0) * 0.07,
+                    wave(3, 13.0) * 0.5 + wave(4, 27.0) * 0.28,
+                );
+                // seen most along the edges, where the veil folds
+                let edge = if side == 3 || side == -3 { 2.2 } else { 1.0 };
+                let c = mix(a, b, t);
+                add.dot(inside(p, 0.97), 0.03 + 0.07 * t, c, 0.11 * edge * (1.0 - t).powf(0.8), SOFT);
+            }
         }
     }
 }

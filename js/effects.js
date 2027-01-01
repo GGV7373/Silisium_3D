@@ -28,6 +28,15 @@ const FX = {
     b: "#d8d2dc",
     num: 80,
   },
+  curl: {
+    n: "Thin smoke",
+    kind: "Nature",
+    icon: '<path d="M14 26V17q0-4 4-5t2-5-6-2 1 5 4-1M14 20q-1-4-5-5t-1-6"/>',
+    size: [0.6, 1.5, 0.6],
+    a: "#a9b4c6",
+    b: "#e6eaf2",
+    num: 260,
+  },
   fog: {
     n: "Fog",
     kind: "Nature",

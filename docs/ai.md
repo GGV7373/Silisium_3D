@@ -391,9 +391,12 @@ picture, look at it from left to right and line by line, with the second on each
 `{ "type": "fx", "fx": "smoke", "p": [0, 1.5, 0] }`. `p` is the center. `s` is half the size, and you can leave it out for the usual size.
 
 - Fire and action: `flames`, `embers`, `sparks`, `flash`, `explosion`, `fireball`, `blast`, `muzzle`, `tracers`, `shockwave`, `debris`, `splatter`, `welding`, `rocket`, `speed`, `hole`
-- Nature: `smoke`, `fog`, `dust`, `steam`, `snow`, `rain`, `lightning`, `leaves`, `sand`, `splash`, `bubbles`, `underwater`, `fireflies`, `aurora`, `meteor`
+- Nature: `smoke`, `curl` (thin smoke that curls), `fog`, `dust`, `steam`, `snow`, `rain`, `lightning`, `leaves`, `sand`, `splash`, `bubbles`, `underwater`, `fireflies`, `aurora`, `meteor`
 - Magic and space: `magic`, `circle`, `portal`, `wisps`, `heal`, `poison`, `galaxy`, `warp`, `hologram`, `field`, `arcs`, `data`
 - Show: `laser`, `beams`, `confetti`, `fireworks`, `papers` (sheets of paper in the air and on the floor)
+
+Smoke from a cigar, a candle that went out, or a cup: `{ "type": "fx", "fx": "curl", "p": [0, 1.75, 0] }`. It starts at the middle of its underside, so with the usual size,
+which is 1.5 high, `p` is 0.75 above what smokes. It is seen best in front of something dark.
 
 A street after a parade, or a trading floor: `{ "type": "fx", "fx": "papers", "p": [0, 1.7, 0], "s": [5, 1.7, 4] }`. The sheets stay as large in a larger box.
 
