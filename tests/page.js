@@ -1333,6 +1333,11 @@
       check(S.o[0].type == "mesh" && S.o[0].mat.tex == "brick" && about(S.o[0].p, [3, 3, 0]) && about(S.o[0].s, [2, 2, 2]) && MESH[S.o[0].mesh].n == 6 && MESH[S.o[0].mesh].faces, "the model is wrong");
       check((await open([{ type: "model", n: "Roof", points: P, faces: [...F, [0, 1, 9]] }])).some((w) => /"Roof".*: 5\./.test(w)) && S.o.length == 1, "a wrong face is not told");
       check((await open([{ type: "model" }, { type: "model", points: [null], faces: [[0, 1, 2], null, ["a"]] }])).length == 3 && !S.o.length, "a broken model is not told");
+      // models that are written the same are one, and each has its own place, size and material
+      check(!(await open([0, 1, 2].map((i) => ({ type: "model", n: "Roof " + i, p: [i * 3, 0, 0], size: i + 1, points: P, faces: i < 2 ? F : F.slice(1), mat: ["Gold", "Wood", "Brick"][i] })))).length, "equal models are not understood");
+      check(S.o[0].mesh == S.o[1].mesh && S.o[0].mesh != S.o[2].mesh && Object.keys(JSON.parse(sceneText()).mesh).length == 2, "equal models are not stored once: " + S.o.map((o) => o.mesh));
+      check(about(S.o[0].p, [0, 1, 0]) && about(S.o[1].p, [3, 2, 0]) && about(S.o[1].s, [2, 2, 2]) && S.o[1].n == "Roof 1" && S.o[1].mat.tex == "wood" && S.o[0].mat.tex == "plain", "equal models have the same place or material");
+      check((await open([1, 2].map((i) => ({ type: "model", n: "Bad " + i, points: P, faces: [...F, [0, 1, 9]] })))).length == 2, "a wrong face in two equal models is told once");
       // the model is still there after saving, also beside one in the file
       await open([{ type: "model", points: P, faces: F }]);
       const kept = JSON.parse(sceneText());

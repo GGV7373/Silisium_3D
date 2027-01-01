@@ -182,6 +182,8 @@ shapes cannot be: a hull, a wing, a car body, a roof, a leaf.
 - `round` is how many times it is made softer, 0 to 4. With 0 the edges stay as they are. With 2, a box becomes almost a ball, so a few
   points are enough for something soft. It also gets a little smaller.
 - A model has one material. Use one model for each color.
+- Models with the same `points`, `faces` and `round` are stored once, so many equal ones cost little. Let only `p`, `size`, the angles and `mat` differ:
+  `{ "type": "model", "p": [3, 0, 0], "size": 2, "mat": "Gold", "points": [the same], "faces": [the same] }`.
 
 `group` keeps shapes together: `of` is a list of anything here, also people and other groups, placed around `[0, 0, 0]`. Then the whole group has `p`, `size`, `ry`, `rx` and `rz`, like a
 ready object, and can move as one.

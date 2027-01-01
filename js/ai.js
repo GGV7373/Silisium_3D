@@ -38,6 +38,7 @@ async function easy(S) {
     ways = new Map(),
     hues = new Map(),
     dyed = [], // pieces of people, and the materials their clothes get
+    written = new Map(), // the models there are, by what was written: { id, mid, half }
     drawn = []; // pictures that are not ready yet
   let g = Math.max(0, ...S.o.map((o) => (o?.g > 0 ? o.g : 0)));
   // the steps in o.move, each with all that the one before had. Those that are far apart get more between them
@@ -103,23 +104,32 @@ async function easy(S) {
       P = (Array.isArray(points) ? points : []).flatMap((p) => [0, 1, 2].map((i) => (Number.isFinite(p?.[i]) ? p[i] : NaN))),
       F = (Array.isArray(faces) ? faces : []).filter(Array.isArray);
     if (!P.length || !F.length) return wrong.push(`The model "${n}" needs "points" and "faces".`), [];
+    const { id, mid, half } = shared(n, P, F, Math.round(num(round, 0, 4, 0)));
+    return id ? place([{ ...more, type: "mesh", mesh: id, n, p: [...mid], s: [...half], rx: 0, ry: 0, rz: 0 }], o) : [];
+  }
+  // Makes the model of points P and faces F, or finds the one that is just like it. Without `id` it cannot be used
+  function shared(n, P, F, round) {
+    const key = JSON.stringify([P, F, round]);
+    if (written.has(key)) return written.get(key);
     const [frame, q, bad] = askRust(
       "face_written",
       [F64, Uint32Array, Int32Array],
       [P, Int32Array.from(F.flatMap((f) => [f.length, ...f.map((i) => (Number.isInteger(i) ? i : -1))]))],
-      Math.round(num(round, 0, 4, 0)),
+      round,
       MAX_FACED,
     );
     if (bad.length)
       wrong.push(`In the model "${n}", these faces do not have 3 or more different points that are in the list, counted from 0 to ${P.length / 3 - 1}: ${[...bad.slice(0, 20)].join(", ")}${bad.length > 20 ? " and more" : ""}. The first face is number 0.`);
-    if (!frame.length) return wrong.push(`The model "${n}" has no faces that can be used, or more than ${MAX_FACED} triangles.`), [];
+    if (!frame.length) return wrong.push(`The model "${n}" has no faces that can be used, or more than ${MAX_FACED} triangles.`), {};
     const mid = [...frame.subarray(0, 3)],
       half = [...frame.subarray(3)],
       [v, , own] = askRust("face_tris", [F64, F64, Uint32Array], [q], ...half),
       id = addMesh(v);
     MESH[id].faces = own;
     lightFaces(MESH[id]);
-    return place([{ ...more, type: "mesh", mesh: id, n, p: mid, s: half, rx: 0, ry: 0, rz: 0 }], o);
+    // one with wrong faces is made each time, so each name is told
+    if (!bad.length) written.set(key, { id, mid, half });
+    return { id, mid, half };
   }
   // the names and drawings in material m
   function material(m) {
@@ -300,8 +310,8 @@ async function easy(S) {
         wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
       if (o.add != null) return ready(o);
       if (o.group != null) return group(o);
-      const written = o.type == "model";
-      if (written) o.type = "mesh";
+      const own = o.type == "model";
+      if (own) o.type = "mesh";
       known(o, "type", TY, "type");
       if (o.type == null) wrong.push('A shape needs "type" or "add".');
       if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
@@ -316,7 +326,7 @@ async function easy(S) {
       colors(o, ["lc"]);
       for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
       let way;
-      if (written) {
+      if (own) {
         const [q] = model(o);
         if (!q) return [];
         [o, way] = [q, o];

@@ -71,7 +71,6 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Easier to render**
 
-- [ ] ⭐ **Store equal models once**: today each `model` in an AI file is stored by itself, also when two are the same (small)
 - [ ] ⭐ **Show the cost before a render**: shapes, triangles, memory and about how long it takes, and what costs the most (medium)
 - [ ] ⭐ **Continue a stopped video**: save the finished frames, so a crash does not cost the whole night (medium)
 - [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
