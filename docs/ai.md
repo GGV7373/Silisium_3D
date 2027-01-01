@@ -227,6 +227,8 @@ its parts that do not glow stay as they are.
 - Large: `Column` (4.6 high), `Portal` (4.7), `Room` (8.4 wide, 7 long and 4 high, open towards the camera), `Temple` (4.5), `Stairs` (1.5), `Podium` (0.7), `Obelisk` (4.5)
 - Small, like toys. Use `size` 2 to 5 beside people: `House` (2 high), `Pine` (2.1), `Palm` (2.8), `Cactus` (1.8), `Mushroom` (1.2), `Mountain` (2.7),
   `Volcano` (3.8), `Campfire` (1.4), `Lighthouse` (3.1), `Windmill` (2.8), `Sailboat` (2.4), `Crystals` (1.8), `Waterfall` (2.5)
+- Nature, in the right size beside people: `Bare tree` (6.5 high), `Bush` (0.9), `Grass tuft` (0.5), `Flowers` (0.4) and `Rock` (0.7 high, 1.4 wide). Put many out with `scat`, and turn and resize
+  those you place yourself, since each kind is always the same
 - In the air: `Cloud` (floats 2.5 above `p`), `Floating shapes` (8 wide)
 
 ## Things on other things

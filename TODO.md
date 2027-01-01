@@ -58,7 +58,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Ready objects**
 
-- [ ] **Nature**: bare tree, grass tuft, bush, rock and flowers (medium)
+- [x] **Nature**: bare tree, grass tuft, bush, rock and flowers (medium)
 - [ ] **Machine parts**: panel, pipe, vent, antenna, ladder and landing leg (medium)
 
 ## Big models

@@ -49,6 +49,7 @@ async function easy(S, out) {
     hues = new Map(),
     dyed = [], // pieces of people, and the materials their clothes get
     written = new Map(), // the models there are, by what was written: { id, mid, half }
+    opened = new Map(), // what is ready and has models, see onceMore()
     named = [], // what has a name: { n, a }, with its shapes
     aims = new Map(), // the places that shapes point at
     blinking = [], // what was given a name in "blink"
@@ -283,12 +284,17 @@ async function easy(S, out) {
     extra.push(...between(keys, () => 1).filter((s) => !secs.includes(s)));
     a.forEach((q, i) => ways.set(q, { fine: keys.some((k) => k.how), secs: toEnd(o, [...secs, ...extra].sort((p, q) => p - q)), at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
   }
+  // The shapes of something ready with models of its own, which are stored once however many there are of it
+  function onceMore(n) {
+    if (!opened.has(n)) opened.set(n, readSaved(PARTS[n].saved).o);
+    return opened.get(n);
+  }
   function ready(o) {
     const n = find({ ...PARTS, ...people }, o.add, "object or person");
     if (!n) return [];
     g++;
     let a;
-    if (Object.hasOwn(PARTS, n)) a = PARTS[n].saved ? readSaved(PARTS[n].saved).o : build(n, g);
+    if (Object.hasOwn(PARTS, n)) a = PARTS[n].saved ? copy(onceMore(n)) : build(n, g);
     else if (!hasBody()) return [];
     else if (people[n].saved) a = readSaved(people[n].saved).o;
     else {
