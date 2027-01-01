@@ -63,6 +63,8 @@ mod trace;
 mod tris;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod written;
 
 pub use camera::{Cam, Job, Picture, draw};
 pub use dust::Dust;

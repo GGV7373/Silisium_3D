@@ -1281,7 +1281,7 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS },
         // those that only the panel can make
         not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "plain"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
@@ -1291,6 +1291,20 @@
         $("stat").textContent = "";
         await take(new File([b], "ai.silisium.json"));
         check($("stat").textContent == "Opened ai.silisium.json.", "a scene in docs/ai.md is wrong: " + $("stat").textContent);
+        // where a wheel touches the ground, it stands still
+        if (S.name == "Cart on the road") {
+          const at = (s) => shapesAt(S.o, s, filmTimes()).find((o) => o.type == "cyl"),
+            [A, B] = [at(3.5), at(3.502)],
+            low = turn3(flip3(rotOf(A)), [0, -0.45, 0]),
+            ground = (o) => turn3(rotOf(o), low).map((v, i) => v + o.p[i]),
+            slip = Math.hypot(...sub3(ground(B), ground(A))) / Math.hypot(...sub3(B.p, A.p));
+          check(slip < 0.1 && Math.abs(rotOf(A)[1]) + Math.abs(rotOf(A)[4]) < 0.01, "the wheels in docs/ai.md do not roll: " + slip);
+        }
+        if (S.name == "Door, ball and planet") {
+          // at the worst places, halfway between moments
+          const far = filmTimes().slice(1).map((s, i) => Math.hypot(...sub3(shapesAt(S.o, (s + filmTimes()[i]) / 2, filmTimes()).find((o) => o.gn == "Planet").p, [2.6, 1.6, 0])));
+          check(far.every((d) => Math.abs(d - 1.1) < 0.02), "the planet does not go in a circle: " + far);
+        }
         check(S.name == JSON.parse(b).S.name && S.o.length > 1 && S.o.every((o) => o.p.every(Number.isFinite)), "wrong scene from docs/ai.md");
       }
       const open = (o, more) => openScene({ S: { o, ...more } }, "test"),
@@ -1307,6 +1321,57 @@
       check(S.o.length == 2, "the good shapes are not there");
       await take(new File(['{ "S": { "o": [{ "add": "Horse" }] } }'], "horse.json"));
       check(/missing.*"Horse"/.test($("stat").textContent), "the user is not told what is missing");
+      // a model of its own: the place is where 0, 0, 0 is, and faces with points that are not there are told
+      const P = [[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1], [0, 2, 0]],
+        F = [[0, 1, 2, 3], [0, 4, 1], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
+        about = (a, b, d = 0.02) => a.every((v, i) => Math.abs(v - b[i]) < d);
+      check(!(await open([{ type: "model", n: "Roof", p: [3, 1, 0], size: 2, points: P, faces: F, mat: "Brick" }])).length, "a model is not understood");
+      check(S.o[0].type == "mesh" && S.o[0].mat.tex == "brick" && about(S.o[0].p, [3, 3, 0]) && about(S.o[0].s, [2, 2, 2]) && MESH[S.o[0].mesh].n == 6 && MESH[S.o[0].mesh].faces, "the model is wrong");
+      check((await open([{ type: "model", n: "Roof", points: P, faces: [...F, [0, 1, 9]] }])).some((w) => /"Roof".*: 5\./.test(w)) && S.o.length == 1, "a wrong face is not told");
+      check((await open([{ type: "model" }, { type: "model", points: [null], faces: [[0, 1, 2], null, ["a"]] }])).length == 3 && !S.o.length, "a broken model is not told");
+      // the model is still there after saving, also beside one in the file
+      await open([{ type: "model", points: P, faces: F }]);
+      const kept = JSON.parse(sceneText());
+      kept.S.o.push({ group: "Two", p: [5, 0, 0], of: [{ ...kept.S.o[0] }, { type: "model", points: P, faces: F.slice(1), round: 1 }] });
+      check(!(await openScene(kept, "test")).length && S.o.length == 3 && S.o.every((o) => MESH[o.mesh]) && new Set(S.o.map((o) => o.mesh)).size == 2, "models in a file and new ones are mixed up");
+      // drawings
+      const svg = "<svg viewBox='0 0 2 2'><rect width='1' height='2' fill='#ff0000'/></svg>",
+        pixel = async (src, x) => { const i = new Image(); i.src = src; await i.decode(); const c = el("canvas", { width: i.width, height: i.height }).getContext("2d"); c.drawImage(i, 0, 0); return [...c.getImageData(i.width * x, 9, 1, 1).data]; };
+      check(!(await open([{ type: "box", mat: { svg, a: "#0000ff", logo: { svg, on: "top" } } }])).length, "an SVG picture is not understood");
+      const M = S.o[0].mat;
+      check(M.tex == "image" && about(await pixel(M.src, 0.2), [255, 0, 0, 255], 9) && about(await pixel(M.src, 0.8), [0, 0, 255, 255], 9), "the SVG picture is wrong");
+      check(M.logo.on == "top" && (await pixel(M.logo.src, 0.2))[3] == 255 && (await pixel(M.logo.src, 0.8))[3] == 0, "the logo is not clear where nothing is drawn");
+      check((await open([{ type: "box", mat: { svg: "<svg><rect></svg>" } }])).some((w) => /SVG/.test(w)), "a broken SVG is not told");
+      // a car that drives two meters to the right while its wheel turns twice, and a camera that goes around
+      check(
+        !(await open(
+          [
+            { group: "Car", p: [0, 0, 5], ry: 90, size: 2, move: [{ sec: 2, p: [2, 0, 5] }], of: [{ type: "box", p: [0, 1, 0] }, { type: "cyl", p: [0, 0, 1], move: [{ sec: 2, rx: 720 }] }] },
+            { type: "sphere", mat: { a: "#000000" }, move: [{ sec: 4, a: "#ffffff" }] },
+            { add: "Man", p: [0, 0, 9], act: "Run" },
+          ],
+          { film: [{ sec: 0, yaw: 0, dist: 5 }, { sec: 4, yaw: 360 }], long: 5 },
+        )).length,
+        "an animation is not understood",
+      );
+      const end = filmTimes().at(-1),
+        then = (s) => shapesAt(S.o, s, filmTimes());
+      check(Math.abs(end - 5) < 0.01, "the video is not 5 seconds: " + end);
+      check(about(then(0)[0].p, [0, 2, 5]) && about(then(1)[0].p, [1, 2, 5], 0.1) && about(then(2)[0].p, [2, 2, 5]) && about(then(5)[0].p, [2, 2, 5]), "the group does not move right " + then(1)[0].p);
+      check(about(then(0)[1].p, [2, 0, 5]) && about(then(2)[1].p, [4, 0, 5]), "the wheel does not follow " + then(2)[1].p);
+      const spin = Array.from({ length: 41 }, (_, i) => rotOf(then(i / 20)[1])),
+        turned = spin.slice(1).reduce((n, R, i) => n + 2 * Math.acos(cl(Math.abs(quatOf(mul3(flip3(spin[i]), R))[3]), 0, 1)), 0);
+      check(Math.abs(turned - 4 * Math.PI) < 0.1, "the wheel turns " + turned / 2 / Math.PI + " times");
+      check(Math.abs(hex(then(2)[2].mat.a)[0] - 0.5) < 0.05 || then(2)[2].mat.a == "#808080", "the color does not change " + then(2)[2].mat.a);
+      check(then(3).find((o) => o.who).p[2] < then(0).find((o) => o.who).p[2] - 5, "nobody runs");
+      const round = filmCams().map((c) => c.yaw);
+      check(Math.abs(Math.abs(round.at(-1) - round[0]) - 360) < 1, "the camera does not go around: " + round.at(-1));
+      // a new movement in a scene that has a video keeps what moved already
+      const before = copy(S.o[0].at),
+        again = JSON.parse(sceneText());
+      again.S.o[2].move = [{ sec: 1.37, p: [0, 9, 0] }];
+      await openScene(again, "test");
+      check(about(then(2)[0].p, [2, 2, 5]) && about(then(2)[1].p, [4, 0, 5]) && about(then(1.37)[2].p, [0, 9, 0]) && Object.keys(before).length == Object.keys(S.o[0].at).length, "the old video is changed");
       // a file that was saved opens just as before
       load(DEMO["Neon Rain"]());
       const was = JSON.parse(sceneText());

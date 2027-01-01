@@ -67,5 +67,5 @@ tools such as Extrude and Loop cut are in `rust/src/tools.rs`.
 have. Imported models are only triangles. Most of them become squares again, but where they do not, a loop cut stops.
 
 ## Mabye later, if there is time
-- [ ] **Simple way for an AI to help you** with making models, textures, animations and scenes (large)
+- [x] **Simple way for an AI to help you** with making models, textures, animations and scenes (large)
 - [ ] **Make use of folders and projects** in the app, for organizing models, textures, animations and scenes that you make you self (medium)

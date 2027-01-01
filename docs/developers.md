@@ -285,7 +285,7 @@ pages opened from a folder.
 | `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
-| `ai.js`         | `easy()`, which understands the short names an AI writes in a scene file |
+| `ai.js`         | `easy()`, which understands the short names, models, drawings and movements an AI writes in a scene file. `written.rs` makes the models |
 | `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
 | `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change between moments, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
 | `people.js`     | Who a person is, `who`. `people.rs` gives the body from `body.js` for that age and size, `bodyOf()` makes the pieces, and `limb` joins them |
@@ -476,6 +476,7 @@ keep a copy of their own, since the body and the file stay in it.
 | `faces.rs`   | Faces with 3 or more corners that share their points, for changing a model by hand |
 | `edit.rs`    | Selecting points, edges and faces in a view or beside others, and moving them, for `edit.js` |
 | `bevel.rs`   | Cutting off edges, straight or round, for `edit.js` |
+| `written.rs` | Models that an AI wrote as points and faces. Turns faces that look the wrong way |
 | `knife.rs`   | Cutting faces along a line in the picture, for `edit.js` |
 | `sculpt.rs`  | Raising, lowering and evening out a model with a brush, for `edit.js` |
 | `tools.rs`   | Tools that give a model more faces, such as Extrude, Inset, Loop cut, Bridge, Divide and Smooth, filling holes and joining points, for `edit.js` |

@@ -338,10 +338,13 @@ function meshes(m, S, paint) {
     lightFaces(MESH[id]);
     map[k] = id;
   }
-  for (const o of (S?.o || []).flatMap((o) => (Array.isArray(o?.scat?.of) ? [o, ...o.scat.of] : o)))
+  // an AI can put them in groups too, see ai.js
+  const all = (a) => (Array.isArray(a) ? a : []).flatMap((o) => [o, ...all(o?.of), ...all(o?.scat?.of)]),
+    list = all(S?.o);
+  for (const o of list)
     if (o?.type == "mesh")
       o.mesh = Object.hasOwn(map, o.mesh) ? map[o.mesh] : null;
-  paints(paint, (S?.o || []).flatMap((o) => (Array.isArray(o?.scat?.of) ? [o, ...o.scat.of] : o)));
+  paints(paint, list);
 }
 // Puts the shapes of scene q to the right of the ones that are here, or in the place they had, and selects
 // them. The world, camera and name of the open scene stay.
@@ -455,9 +458,12 @@ function putLogo(f, o) {
 async function openScene(j, name) {
   if (!Array.isArray(j?.S?.o)) throw Error("That file is not a Silisium scene.");
   if (j.S.o.some((o) => o?.add != null)) await loadBody();
-  const wrong = easy(j.S),
-    aimed = !!j.S.cam;
+  // before easy(), which makes models that are not in the file
   meshes(j.mesh, j.S, j.paint);
+  const filmed = !!j.S.cams,
+    wrong = await easy(j.S),
+    aimed = !!j.S.cam;
+  if (busy) throw Error("Wait until the render is finished.");
   if ($("addto").checked) {
     addScene(clean(j.S), name);
     return wrong;
@@ -469,6 +475,8 @@ async function openScene(j, name) {
   if (!aimed) {
     sel = null;
     center();
+    // neither had the moments that easy() made
+    if (!filmed) for (const c of S.cams) Object.assign(c, copy(S.cam));
   }
   settle();
   say("Opened " + name + (j.OUT ? " with its render settings." : "."));

@@ -20,6 +20,7 @@ use crate::{
     shapes::{self, Asked, Shape},
     text, tools,
     tris::{self, Pixels, Tris},
+    written,
 };
 use std::{collections::HashMap, ptr::addr_of_mut, sync::atomic::AtomicBool};
 
@@ -483,6 +484,16 @@ extern "C" fn face_bridge(kind: usize, mirror: i32) -> *const [usize; 2] {
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     let new = tools::both(&mut q, Kind::from(kind), &on, axis(mirror), Kind::Face, |q, on| tools::bridge(q, Kind::from(kind), on, &at));
     s.give([q.pack(textured).into(), new.into()])
+}
+/// A model that someone wrote as points and faces: its middle and half its size, the faces, and the numbers of those that
+/// could not be used. The first two are empty if none of them could. See written() in written.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_written(round: usize, most: usize) -> *const [usize; 2] {
+    let s = state();
+    let corners = s.store.list::<i32>();
+    let (q, wrong) = written::written(&s.store.list::<f64>(), &corners, round, most);
+    let (frame, faces) = q.map(written::fitted).unwrap_or_default();
+    s.give([frame.into(), faces.into(), wrong.into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js
 #[unsafe(no_mangle)]

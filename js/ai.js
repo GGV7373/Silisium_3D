@@ -5,9 +5,14 @@
 //   "mat": "Gold"                      a material, or { "use": "Gold", … }
 //   { "type": "fx", "fx": "smoke" }    an effect with its usual size and colors
 //   { "add": "Pine", "p": … }          a ready object or person, with p in the middle of its underside
+//   { "type": "model", "points": …, "faces": … }   a model of its own, see written.rs
+//   { "group": "Car", "of": [ … ] }    shapes that belong together
+//   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
+//   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
+//   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
 // Changes scene S, and gives a list of what was wrong, in words that the AI can use to correct it
-function easy(S) {
+async function easy(S) {
   const wrong = [],
     names = (list) => Object.keys(list).join(", "),
     // the name as it is written in the list, whether it has large or small letters
@@ -27,8 +32,103 @@ function easy(S) {
       const { use, ...more } = typeof q == "string" ? { use: q } : q || {};
       return use == null ? more : { ...list[find(list, use, what)], ...more };
     },
-    people = { Person: {}, ...PEOPLE };
+    people = { Person: {}, ...PEOPLE },
+    // where shapes are at each second: { secs, at(second) } gives { p, R }. And the colors of some: [{ sec, mat }]
+    ways = new Map(),
+    hues = new Map(),
+    drawn = []; // pictures that are not ready yet
   let g = Math.max(0, ...S.o.map((o) => (o?.g > 0 ? o.g : 0)));
+  // the steps in o.move, each with all that the one before had. Those that are far apart get more between them
+  function wayOf(o, most = 45) {
+    if (!Array.isArray(o.move)) return;
+    const turns = ["rx", "ry", "rz"],
+      step = (sec, q, was) => ({
+        sec,
+        p: [0, 1, 2].map((i) => num(q.p?.[i], -200, 200, was.p[i])),
+        ...Object.fromEntries(turns.map((k) => [k, num(q[k], -1e5, 1e5, was[k])])),
+      }),
+      keys = [step(0, o, { p: [0, 0, 0], rx: 0, ry: 0, rz: 0 })];
+    for (const q of inTime(o.move, "move")) {
+      const k = step(q.sec, q, keys.at(-1));
+      if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
+      keys.push(k);
+    }
+    return {
+      // a turn takes the shortest way from one moment to the next, so a whole one needs several
+      secs: between(keys, (a, b) => Math.max(...turns.map((k) => Math.abs(b[k] - a[k]))) / most),
+      at(s) {
+        const i = Math.max(0, keys.findLastIndex((k) => k.sec <= s)),
+          a = keys[i],
+          b = keys[i + 1] || a,
+          t = b == a ? 0 : (s - a.sec) / (b.sec - a.sec),
+          mid = (p, q) => p + (q - p) * t;
+        return { p: a.p.map((v, k) => mid(v, b.p[k])), R: rotOf(Object.fromEntries(turns.map((k) => [k, mid(a[k], b[k])]))) };
+      },
+    };
+  }
+  // the steps that have a second, in order
+  function inTime(a, name) {
+    const good = a.filter((q) => q?.sec >= 0 && q.sec <= 3600);
+    if (good.length < a.length) wrong.push(`Each step in "${name}" needs "sec", the second it happens, 0 to 3600.`);
+    return good.sort((p, q) => p.sec - q.sec);
+  }
+  const still = (q) => {
+    const at = { p: q.p, R: rotOf(q) };
+    return { secs: [], at: () => at };
+  };
+  // Puts the shapes a, made around 0, 0, 0, where o says, and lets them move as o does
+  function place(a, o) {
+    const k = num(o.size, 0.01, 50, 1),
+      here = { p: v3(o.p, -200, 200, 0), R: rotOf({ rx: num(o.rx, -360, 360, 0), ry: num(o.ry, -360, 360, 0), rz: num(o.rz, -360, 360, 0) }) },
+      // what is left out gets the same as in clean()
+      middle = a.reduce((m, q) => (Object.assign(q, { p: v3(q.p, -200, 200, 0), s: v3(q.s, 1e-5, 50, 1) }), m.map((v, i) => v + q.p[i] / a.length)), [0, 0, 0]),
+      // the middle goes straight from one moment to the next, so what goes around something needs more of them
+      way = wayOf(o, Math.hypot(...middle) * k > 0.05 ? 15 : 45);
+    for (const q of a) {
+      const own = ways.get(q) || still({ ...q, p: [...q.p] }),
+        on = (O, I) => ({ p: turn3(O.R, I.p).map((v, i) => v * k + O.p[i]), R: mul3(O.R, I.R) });
+      if (way || ways.has(q)) ways.set(q, { secs: [...own.secs, ...(way?.secs || [])], at: (s) => on(way ? way.at(s) : here, own.at(s)) });
+      const now = on(here, own.at(0));
+      Object.assign(q, { p: now.p, s: q.s.map((v) => v * k) }, anglesOf(now.R));
+    }
+    return a;
+  }
+  // a model from points and faces. Its place is where the point 0, 0, 0 is
+  function model(o) {
+    const { points, faces, round, size, move, ...more } = o,
+      n = o.n || "Model",
+      P = (Array.isArray(points) ? points : []).flatMap((p) => [0, 1, 2].map((i) => (Number.isFinite(p?.[i]) ? p[i] : NaN))),
+      F = (Array.isArray(faces) ? faces : []).filter(Array.isArray);
+    if (!P.length || !F.length) return wrong.push(`The model "${n}" needs "points" and "faces".`), [];
+    const [frame, q, bad] = askRust(
+      "face_written",
+      [F64, Uint32Array, Int32Array],
+      [P, Int32Array.from(F.flatMap((f) => [f.length, ...f.map((i) => (Number.isInteger(i) ? i : -1))]))],
+      Math.round(num(round, 0, 4, 0)),
+      MAX_FACED,
+    );
+    if (bad.length)
+      wrong.push(`In the model "${n}", these faces do not have 3 or more different points that are in the list, counted from 0 to ${P.length / 3 - 1}: ${[...bad.slice(0, 20)].join(", ")}${bad.length > 20 ? " and more" : ""}. The first face is number 0.`);
+    if (!frame.length) return wrong.push(`The model "${n}" has no faces that can be used, or more than ${MAX_FACED} triangles.`), [];
+    const mid = [...frame.subarray(0, 3)],
+      half = [...frame.subarray(3)],
+      [v, , own] = askRust("face_tris", [F64, F64, Uint32Array], [q], ...half),
+      id = addMesh(v);
+    MESH[id].faces = own;
+    lightFaces(MESH[id]);
+    return place([{ ...more, type: "mesh", mesh: id, n, p: mid, s: half, rx: 0, ry: 0, rz: 0 }], o);
+  }
+  // draws q.svg, and puts the address of the picture in q.src
+  function draw(q, size, back) {
+    const text = q.svg;
+    delete q.svg;
+    drawn.push(
+      drawSVG(text, size, back).then(
+        (src) => (q.src = src),
+        (e) => wrong.push(e.message),
+      ),
+    );
+  }
   function ready(o) {
     const n = find({ ...PARTS, ...people }, o.add, "object or person");
     if (!n) return [];
@@ -44,21 +144,35 @@ function easy(S) {
       a = person(cleanWho(who), g, n, o.pose == null ? "Stand" : (find(POSES, o.pose, "pose") ?? "Stand"));
       move(a, 0, -lowest(a), 0);
     }
-    const p = v3(o.p, -200, 200, 0),
-      k = num(o.size, 0.01, 50, 1),
-      R = rotOf({ rx: num(o.rx, -360, 360, 0), ry: num(o.ry, -360, 360, 0), rz: num(o.rz, -360, 360, 0) });
+    if (o.act != null) {
+      const k = find(ACTS, o.act, "movement"),
+        hips = a.find((q) => q.who);
+      if (!hips) wrong.push(`Only people can have "act", and not "${n}".`);
+      else if (k) hips.act = { k, fast: num(o.fast, 0.2, 3, 1), go: true };
+    }
     for (const q of a) {
-      q.p = turn3(R, q.p).map((v, i) => v * k + p[i]);
-      q.s = q.s.map((v) => v * k);
-      Object.assign(q, anglesOf(mul3(R, rotOf(q))), { g, gn: n });
+      Object.assign(q, { g, gn: n });
       delete q.id; // clean() gives it a new one
     }
-    return a;
+    return place(a, o);
+  }
+  function group(o) {
+    const mine = ++g,
+      a = shapes(Array.isArray(o.of) ? o.of : []),
+      // the joints of a person belong to the group of that person
+      bodies = new Set(a.filter((q) => q.limb).map((q) => q.g));
+    for (const q of a) if (!bodies.has(q.g)) Object.assign(q, { g: mine, gn: String(o.group) });
+    return place(a, o);
   }
   const shapes = (a) =>
     a.flatMap((o) => {
       if (!o || typeof o != "object") return [];
+      if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
+        wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
       if (o.add != null) return ready(o);
+      if (o.group != null) return group(o);
+      const written = o.type == "model";
+      if (written) o.type = "mesh";
       known(o, "type", TY, "type");
       if (o.type == null) wrong.push('A shape needs "type" or "add".');
       if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
@@ -72,9 +186,32 @@ function easy(S) {
         known(o.mat, "tex", TX, "pattern");
         known(o.mat, "bump", BUMPS, "bump");
         colors(o.mat, ["a", "b", "c"]);
+        if (o.mat.svg != null) {
+          o.mat.tex = "image";
+          draw(o.mat, TS, hx6(o.mat.a, "#ffffff"));
+        }
+        if (o.mat.logo?.svg != null) draw((o.mat.logo = { ...o.mat.logo }), LS);
       }
       colors(o, ["lc"]);
       for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
+      let way;
+      if (written) {
+        const [q] = model(o);
+        if (!q) return [];
+        [o, way] = [q, o];
+      } else if ((way = wayOf(o))) {
+        ways.set(o, way);
+        way = { ...o };
+        delete o.move;
+      }
+      if (way?.move && o.type != "fx") {
+        let m = cleanMat(o.mat || {});
+        const steps = inTime(way.move, "move").map((q) => {
+          colors(q, ["a", "b"]);
+          return { sec: q.sec, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
+        });
+        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, [{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps]);
+      }
       return [o];
     });
   S.w = using(S.w, WORLDS, "world");
@@ -83,5 +220,103 @@ function easy(S) {
   colors(S.w, ["fa", "fb", "pcol", "top", "mid", "low", "sunc"]);
   S.o = shapes(S.o);
   if (S.o.length > MAX_SHAPES) wrong.push(`The scene has ${S.o.length} shapes, and there is room for ${MAX_SHAPES}. Ready objects are many shapes each. Use "scat" for many copies.`);
+  moments(S);
+  await Promise.all(drawn);
   return [...new Set(wrong)];
+
+  // Makes a video of all that moves. A moment is a saved camera, and shapes have their places there, see film.js
+  function moments(S) {
+    const has = Array.isArray(S.film) && S.film.length,
+      moving = S.o.filter((o) => ways.has(o) || hues.has(o));
+    if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is copied with "scat" or melted together cannot move.');
+    if (!has && !moving.length && !(S.long > 0) && !S.o.some((o) => o.act && !S.cams?.length)) return;
+    // a scene from the program can have moments already
+    const old = (Array.isArray(S.cams) ? S.cams : []).slice(0, MAX_CAMS).map((c) => ({ ...c, ...cleanCam(c) })),
+      T = timesOf(old, OUT.leg);
+    let was = has ? { ...S.cam } : 0;
+    let film = has ? inTime(S.film, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec })) : old.map((c, i) => ({ ...c, sec: T[i] }));
+    film = film.filter((c, i) => !i || c.sec - film[i - 1].sec >= SAME_TIME);
+    if (film.length) S.cam ||= cleanCam(film[0]);
+    else film = [{ ...cleanCam(S.cam), sec: 0 }];
+    // the camera also takes the shortest way around
+    film = between(film, (a, b) => Math.abs(b.yaw - a.yaw) / 90).map((s) => {
+      const i = film.findLastIndex((c) => c.sec <= s),
+        [a, b] = [film[i], film[i + 1]];
+      if (!b || s == a.sec) return a;
+      const t = (s - a.sec) / (b.sec - a.sec),
+        mid = (p, q) => p + (q - p) * t;
+      return { ...a, ...Object.fromEntries(["yaw", "pitch", "dist", "fov", "lens"].map((k) => [k, mid(a[k], b[k])])), focus: a.focus || b.focus ? mid(a.focus || a.dist, b.focus || b.dist) : 0, t: a.t.map((v, k) => mid(v, b.t[k])), sec: s };
+    });
+    const all = [0, ...T, ...film.map((c) => c.sec), ...moving.flatMap((o) => [...(ways.get(o)?.secs || []), ...(hues.get(o) || []).map((q) => q.sec)])],
+      end = Math.max(num(S.long, 0, 3600, 0), ...all) || 4;
+    all.push(end);
+    for (let s = 60; s < end; s += 60) all.push(s); // the longest there can be between two
+    let secs = all.sort((a, b) => a - b).reduce((a, s) => (a.length && s - a.at(-1) < SAME_TIME ? a : [...a, s]), []);
+    if (secs.length > MAX_CAMS) {
+      wrong.push(`The video needs ${secs.length} moments, and there is room for ${MAX_CAMS}. Use fewer steps, let things happen at the same seconds, and turn things fewer times around.`);
+      secs = secs.slice(0, MAX_CAMS);
+    }
+    const near = (s) => secs.reduce((n, v, i) => (Math.abs(v - s) < Math.abs(secs[n] - s) ? i : n), 0),
+      path = film.length > 1 && pathOf(film.map((c, i) => ({ ...c, gap: film[i + 1] ? film[i + 1].sec - c.sec : 0 })), 1),
+      camAt = (s) => {
+        const c = film.find((c) => Math.abs(c.sec - s) < SAME_TIME) || (path ? path(s - film[0].sec) : film[0]);
+        return { ...cleanCam(c), focus: Math.abs((c.focus || 0) - c.dist) < 1e-6 ? 0 : c.focus || 0 };
+      };
+    S.cams = secs.map((s, i) => ({ n: old[T.indexOf(s)]?.n ?? "Camera " + (i + 1), ...camAt(s), ...(i + 1 < secs.length ? { gap: +(secs[i + 1] - s).toFixed(3) } : {}) }));
+    for (const o of S.o)
+      for (const k of ["at", "hue"])
+        if (o[k] && old.length) o[k] = Object.fromEntries(Object.entries(o[k]).flatMap(([i, q]) => (T[i] == null ? [] : [[near(T[i]), q]])));
+    // pieces of a group move as one, so they need their places at the same moments
+    const together = Object.groupBy(moving.filter((o) => ways.has(o)), (o) => (o.g ? "g" + o.g : "o" + S.o.indexOf(o)));
+    for (const a of Object.values(together)) {
+      const stops = [...new Set(a.flatMap((o) => ways.get(o).secs).map(near))];
+      for (const o of a[0].g ? S.o.filter((o) => o.g == a[0].g) : a) {
+        const way = ways.get(o) || still({ ...o, p: [...o.p] }),
+          at = (s) => {
+            const { p, R } = way.at(s);
+            return { p, ...anglesOf(R) };
+          };
+        o.at = Object.fromEntries(stops.map((i) => [i, { ...at(secs[i]), twist: o.twist || 0, curve: o.curve || 0 }]));
+        Object.assign(o, at(0));
+      }
+    }
+    for (const [o, a] of hues) if (S.o.includes(o)) o.hue = Object.fromEntries(a.map((q) => [near(q.sec), hueOf(q)]));
+  }
+}
+// seconds that are closer than this are the same moment
+const SAME_TIME = 0.1;
+// the seconds of the steps a, with more between two where parts(one, next) is more than 1
+const between = (a, parts) =>
+  a.flatMap((q, i) => {
+    const b = a[i + 1],
+      // no closer than two moments can be
+      n = b ? Math.max(1, Math.min(Math.ceil(parts(q, b)), Math.floor((b.sec - q.sec) / SAME_TIME / 1.01))) : 1;
+    return Array.from({ length: n }, (_, j) => (j ? q.sec + ((b.sec - q.sec) * j) / n : q.sec));
+  });
+// A picture of an SVG drawing, size pixels wide and high, as a data: address. It is shown as a picture, so nothing in it
+// can run or fetch anything. Without the color `back` it stays clear where nothing is drawn
+async function drawSVG(text, size, back) {
+  const D = new DOMParser().parseFromString(String(text).replace(/<svg(?![^>]*\sxmlns=)/, '<svg xmlns="http://www.w3.org/2000/svg"'), "image/svg+xml"),
+    q = D.documentElement,
+    bad = D.querySelector("parsererror");
+  if (bad || q.localName != "svg") throw Error("An SVG picture cannot be read: " + (bad ? bad.textContent.replace(/\s+/g, " ").slice(0, 160) : "it does not start with <svg>."));
+  const [w, h] = ["width", "height"].map((k) => parseFloat(q.getAttribute(k)) || size);
+  if (!q.hasAttribute("viewBox")) q.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  q.setAttribute("width", size);
+  q.setAttribute("height", size);
+  const i = new Image(),
+    c = el("canvas", { width: size, height: size }),
+    x = c.getContext("2d");
+  try {
+    i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(q));
+    await i.decode();
+    if (back) {
+      x.fillStyle = back;
+      x.fillRect(0, 0, size, size);
+    }
+    x.drawImage(i, 0, 0, size, size);
+    return back ? c.toDataURL("image/jpeg", 0.9) : c.toDataURL("image/webp", 0.9);
+  } catch {
+    throw Error("An SVG picture cannot be drawn. Use only shapes, paths, gradients and text in it.");
+  }
 }
