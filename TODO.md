@@ -49,7 +49,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 **Looks**
 
 - [x] ⭐ **Color tint** over the whole picture, with a color and a strength (small)
-- [ ] **Sharper drawn textures**: 512 or 1024 instead of 256 (small)
+- [x] **Sharper drawn textures**: 512 or 1024 instead of 256 (small)
 - [ ] **Bumps from a drawing**, for panels, rivets and seams (medium)
 - [ ] **Snow, dust or moss on top** of any shape, only where it faces up (medium)
 - [ ] **Waves and whitecaps** on the open sea (medium)

@@ -1,10 +1,11 @@
 "use strict";
 // ---------- scene compilation ----------
 const IMGS = new Map();
-function image(src, n = TS) {
-  let i = IMGS.get(src);
+// `key` is another one for a picture that is used in another size too
+function image(src, n = TS, key = src) {
+  let i = IMGS.get(key);
   if (i) return i.d;
-  IMGS.set(src, (i = { d: null }));
+  IMGS.set(key, (i = { d: null }));
   const e = new Image();
   e.onload = () => {
     const c = document.createElement("canvas");
@@ -147,7 +148,7 @@ function tell(v, o, things) {
   v.push(p[0], p[1], p[2], s[0], s[1], s[2], o.ry, o.rx, o.rz, o.light, o.unseen ? 1 : 0, o.clear ? 1 : 0);
   v.push(placeIn("tex", m.tex), placeIn("bump", m.bump), colorNo(m.a), colorNo(m.b), colorNo(m.c));
   v.push(m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow);
-  v.push(at(m.tex == "image" && m.src && image(m.src)));
+  v.push(at(m.tex == "image" && m.src && (m.px ? image(m.src, m.px, m.px + m.src) : image(m.src))));
   if (d) v.push(at({ d, w: LS, h: LS }), LOGO_SIDES.indexOf(logo.on), logo.size, logo.x, logo.y, logo.turn);
   else v.push(-1);
   if (paint) v.push(at(paint), ...paint.n, ...paint.c, ...paint.h);

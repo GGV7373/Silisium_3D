@@ -125,7 +125,7 @@ function sceneToRust(K, slot) {
         kind("tex", m.tex);
         kind("bump", m.bump);
         put(m.a, m.b, m.c, m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise || 0, m.rock, m.snow);
-        put(m.img ? pic(m.img, TS) : -1);
+        put(m.img ? pic(m.img, Math.sqrt(m.img.length / 4)) : -1);
         if (g) put(pic(g.px.d, LS), g.n, g.u, g.v);
         else put(-1);
         const q = m.paint;

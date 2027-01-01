@@ -1455,6 +1455,24 @@
       const M = S.o[0].mat;
       check(M.tex == "image" && about(await pixel(M.src, 0.2), [255, 0, 0, 255], 9) && about(await pixel(M.src, 0.8), [0, 0, 255, 255], 9), "the SVG picture is wrong");
       check(M.logo.on == "top" && (await pixel(M.logo.src, 0.2))[3] == 255 && (await pixel(M.logo.src, 0.8))[3] == 0, "the logo is not clear where nothing is drawn");
+      // sharper ones, in the finished picture and the preview
+      {
+        const lines = "<svg viewBox='0 0 512 512'><rect width='512' height='512' fill='#fff'/><path d='" + Array.from({ length: 256 }, (_, i) => `M${i * 2 + 0.5} 0V512`).join("") + "' stroke='#000'/></svg>",
+          jumps = async (px) => {
+            const bad = await open([{ type: "box", mat: { svg: lines, px } }]), m = S.o[0].mat;
+            while (!comp(S).o[0].m.img) await new Promise((r) => setTimeout(r, 20));
+            const d = comp(S).o[0].m.img, n = Math.sqrt(d.length / 4);
+            let k = 0;
+            for (let x = 1; x < n; x++) k += Math.abs(d[x * 4] - d[x * 4 - 4]) > 100;
+            GLS.draw(comp(S), cam(S.cam, 4 / 3));
+            drawHere({ K: comp(S), W: 8, H: 8, cs: [cam(S.cam, 1)], MD: 2, aa: 1 }, 0, 8);
+            return [bad.length, n, k, clean(copy(S)).o[0].mat.px];
+          },
+          [usual, sharp, odd] = [await jumps(), await jumps(512), await jumps(700)];
+        check(usual[0] == 0 && usual[1] == 256 && usual[2] < 20 && !usual[3], "a drawn texture is not as before: " + usual);
+        check(sharp[0] == 0 && sharp[1] == 512 && sharp[2] > 400 && sharp[3] == 512, "a drawn texture is not sharper: " + sharp);
+        check(odd[0] == 1 && odd[1] == 256, "a wrong px is not told: " + odd);
+      }
       check((await open([{ type: "box", mat: { svg: "<svg><rect></svg>" } }])).some((w) => /SVG/.test(w)), "a broken SVG is not told");
       // a car that drives two meters to the right while its wheel turns twice, and a camera that goes around
       check(

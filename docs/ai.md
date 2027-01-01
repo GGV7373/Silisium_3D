@@ -140,7 +140,8 @@ in the list, and a shape can still change some of it. A name that is there alrea
 
 ### Textures you draw
 
-Draw your own texture as SVG, in `svg`. It is made into a picture of 256 × 256 pixels.
+Draw your own texture as SVG, in `svg`. It is made into a picture of 256 × 256 pixels. With `px` it can be sharper, 512 or 1024:
+`"mat": { "px": 1024, "svg": "..." }`. Use that only for what is large in the picture, such as a poster with small text, since it takes 4 or 16 times as much memory.
 
 ```json
 { "silisium": 1, "S": { "name": "Signs", "w": "Studio", "cam": { "yaw": 15, "pitch": 8, "dist": 5, "t": [0, 1, 0] }, "o": [
@@ -472,7 +473,7 @@ only on the first and the last. For something soft, such as a fish, a stone or a
 
 - **That repeats**, such as tiles, cloth or a wall: what goes out on the right must come in on the left, and the same for the top and the bottom. A `pattern` in the SVG, with a size
   that 256 can be divided by, does that by itself. Then choose how small it is with `k`.
-- **A poster, book, label or sign**: draw all of it on a flat `box`, and write text with `text-anchor='middle'` and a font size of 30 or more, since the picture is small. The picture is square, so on a tall
+- **A poster, book, label or sign**: draw all of it on a flat `box`, and write text with `text-anchor='middle'` and a font size of 30 or more, since the picture is small. For smaller text, add `"px": 1024`. The picture is square, so on a tall
   box it is pulled taller. Draw things lower to make up for it.
 - **A screen or a neon sign**: give the material `glow` 1, so that it shines in the dark.
 - **Something worn**: draw the clean surface first, and then many small spots and lines on top with `opacity` 0.1 to 0.4.

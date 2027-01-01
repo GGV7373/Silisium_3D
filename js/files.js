@@ -81,6 +81,7 @@ const cleanMat = (M) => ({
   rise: num(M.rise, 0, 1, 0.5),
   ...(M.tex == "ground" ? { c: hx6(M.c, "#f4f8ff"), rock: num(M.rock, 0, 1, 0.5), snow: num(M.snow, 0, 1, 0.8) } : {}),
   ...(/^data:image\//.test(M.src) ? { src: M.src } : {}),
+  ...(FINER_PX.includes(M.px) ? { px: M.px } : {}),
   ...cleanLogo(M.logo),
 });
 const MAX_CAMS = 100, // saved cameras in a scene
@@ -420,6 +421,7 @@ function picture(f, o) {
       Object.assign(q.mat, {
         tex: "image",
         src: c.toDataURL("image/jpeg", 0.88),
+        px: TS,
         k: 1,
         refl: Math.min(q.mat.refl, 0.15),
         glass: 0,

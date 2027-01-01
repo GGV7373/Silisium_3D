@@ -6,7 +6,7 @@
 // tests/workers.test.js fails if one is missing.
 const workerCode = () => {
   const fns = { toRust, modelToRust, sceneToRust, newRust, camNumbers, workNumbers, rustWork, takeJob },
-    data = { WASM, RUST_LISTS, TS, LS };
+    data = { WASM, RUST_LISTS, LS };
   return [
     '"use strict";',
     "let RM = null, SENT, sent = 0, J;",

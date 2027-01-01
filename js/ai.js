@@ -175,7 +175,8 @@ async function easy(S) {
     colors(m, ["a", "b", "c"]);
     if (m.svg != null) {
       m.tex = "image";
-      draw(m, TS, hx6(m.a, "#ffffff"));
+      if (m.px != null && m.px != TS && !FINER_PX.includes(m.px)) wrong.push(`"px" can be ${[TS, ...FINER_PX].join(", ")}, and not ${JSON.stringify(m.px)}.`);
+      draw(m, FINER_PX.includes(m.px) ? m.px : TS, hx6(m.a, "#ffffff"));
     }
     if (m.logo?.svg != null) draw((m.logo = { ...m.logo }), LS);
     return m;
