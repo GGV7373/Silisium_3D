@@ -1626,6 +1626,21 @@ for (const sharp of [true, false]) {
   assert(changed({ shine: "worn", much: 1 }, {}, edge) > 0.6 && changed({ shine: "worn", much: 1 }, {}, (x, y) => !edge(x, y)) < 0.3, "the edges are not worn");
   assert.equal(changed({ shine: "inlay", much: 1 }), 0, "one color has an inlay");
 }
+// snow, dust and moss lie on top of a ball, and not on its sides or below. 0 of it changes nothing
+{
+  const top = (mat, y) => {
+    const K = D.comp({ w: D.W0({ sky: "day", floor: "none", shad: false, refl: false }), o: [D.O("sphere", [0, 0, 0], [1, 1, 1], { ...D.MATS.Plastic, a: "#a02080", ...mat })] });
+    return Array.from({ length: 40 }, (_, i) => {
+      const a = (i / 40) * 2 * Math.PI, r = Math.sqrt(1 - y * y), n = [r * Math.cos(a), y, r * Math.sin(a)];
+      return D.rgb(K, n.map((v) => v * 3), n.map((v) => -v));
+    });
+  };
+  for (const cover of ["snow", "dust", "moss"]) {
+    const off = (lay, y) => { const [a, b] = [top({ cover, lay }, y), top({}, y)]; return a.filter((c, i) => c.some((v, k) => Math.abs(v - b[i][k]) > 0.05)).length; };
+    assert(off(0.8, 0.95) > 30 && off(0.8, -0.5) == 0 && off(0.5, 0) == 0, `${cover} is not on top: ${[off(0.8, 0.95), off(0.8, -0.5), off(0.5, 0)]}`);
+    assert(off(0.3, 0.95) < off(0.8, 0.95) && off(0, 1) == 0, `less ${cover} is not less`);
+  }
+}
 // oil: a white ball gets other colors, which change with the angle. 0 leaves it alone
 {
   const K = (oil) => D.comp({ w: D.W0({ shad: false, refl: false }), o: [D.O("box", [0, 1, 0], [1, 1, 1], { ...D.MATS.Plastic, a: "#ffffff", refl: 0, gloss: 0, glow: 1, oil })] }),
@@ -1696,6 +1711,7 @@ for (const sharp of [true, false]) {
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
   assert.deepEqual([["wet", 9], ["worn"], ["none", 1], ["x", 1]].map(([shine, much]) => P.clean({ o: [{ type: "box", mat: { shine, much } }] }).o[0].mat).map((m) => [m.shine, m.much]), [["wet", 1], ["worn", 0.7], [undefined, undefined], [undefined, undefined]]);
+  assert.deepEqual([["moss", 9], ["snow"], ["none", 1], ["x", 1]].map(([cover, lay]) => P.clean({ o: [{ type: "box", mat: { cover, lay } }] }).o[0].mat).map((m) => [m.cover, m.lay]), [["moss", 1], ["snow", 0.6], [undefined, undefined], [undefined, undefined]]);
   assert.deepEqual([0.4, 7, 0, undefined].map((oil) => P.clean({ o: [{ type: "box", mat: { oil } }] }).o[0].mat.oil), [0.4, 1, undefined, undefined]);
   assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
   assert.deepEqual((({ lc, reach }) => [lc, reach])(P.clean({ o: [{ type: "box", lc: "#0000ff", reach: 900 }] }).o[0]), ["#0000ff", 200]);

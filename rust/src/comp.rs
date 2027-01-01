@@ -7,7 +7,7 @@ use crate::{
     PI, V3, along, cl, len, mix,
     prepare::{self, Around},
     rot_of, scale,
-    scene::{Bump, Floor, Lamp, Logo, Mat, Obj, Paint, Read, Scene, Set, Shape, Shine, Solids, Spot, Tex},
+    scene::{Bump, Cover, Floor, Lamp, Logo, Mat, Obj, Paint, Read, Scene, Set, Shape, Shine, Solids, Spot, Tex},
     times, turn,
 };
 use serde_json::Value;
@@ -148,6 +148,8 @@ fn mat(r: &mut Read, bend: f64) -> Mat {
         oil: number(r),
         shine: Shine::read(r),
         much: number(r),
+        cover: Cover::read(r),
+        lay: number(r),
         img: r.maybe(),
         logo: None,
         paint: None,
@@ -434,7 +436,7 @@ pub mod tests {
         v.extend([x, 1.0, 0.0, 0.5, 1.0, 0.5, 0.0, 0.0, 0.0]);
         // light, unseen, clear, pattern, bump and the colors
         v.extend([NO, 0.0, 0.0, Tex::Marble as u8 as f64, 0.0, 0xff0000 as f64, 0x00ff80 as f64, NO]);
-        v.extend([NO, NO, NO, 1.0, NO, NO, NO, NO, NO, NO, NO, NO, 0.0, NO, -1.0]);
+        v.extend([NO, NO, NO, 1.0, NO, NO, NO, NO, NO, NO, NO, NO, 0.0, NO, 0.0, NO, -1.0]);
         for (k, n) in more {
             v[*k] = *n;
         }
@@ -549,6 +551,9 @@ pub mod tests {
         }
         for n in names("shines") {
             assert!(Shine::named(&n).is_some(), "shine {n}");
+        }
+        for n in names("covers") {
+            assert!(Cover::named(&n).is_some(), "cover {n}");
         }
     }
 }

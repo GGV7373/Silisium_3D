@@ -33,6 +33,7 @@ kinds!(Tex: Plain, Marble, Wood, Check, Stripes, Fade, Brick, Tiles, Rust, Carbo
     Knit, Granite, Clouds, Water, Fire, Lava, Image, Ground, Own, Fans, Burst, Steps, Lines);
 kinds!(Bump: None, Scratches, Bark, Scales, Folds);
 kinds!(Shine: None, Wet, Prints, Worn, Inlay);
+kinds!(Cover: None, Snow, Dust, Moss);
 kinds!(Floor: Check, Water, Marble, Grid, Plain, Sand, Grass, Snow, Street, Clear, None, Neon);
 
 pub struct Logo {
@@ -73,6 +74,9 @@ pub struct Mat {
     /// where the shine is another, and how much: see spots() in surface.rs
     pub shine: Shine,
     pub much: f64,
+    /// what lies where it faces up, and how much: see lying() in surface.rs
+    pub cover: Cover,
+    pub lay: f64,
     pub img: Option<usize>,
     pub logo: Option<Logo>,
     pub paint: Option<Paint>,
@@ -271,6 +275,8 @@ impl<'a> Read<'a> {
             oil: self.n(),
             shine: Shine::read(self),
             much: self.n(),
+            cover: Cover::read(self),
+            lay: self.n(),
             img: self.maybe(),
             logo: self.maybe().map(|pic| Logo { pic, n: self.all(), u: self.all(), v: self.all() }),
             paint: self.maybe().map(|pic| Paint { pic, n: self.all(), c: self.all(), h: self.all() }),
@@ -367,7 +373,7 @@ impl Write {
     fn mat(&mut self, m: &Mat) {
         self.all(&[m.tex as u8 as f64, m.bump as u8 as f64]);
         self.all([m.a, m.b, m.c].as_flattened());
-        self.all(&[m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow, m.oil, m.shine as u8 as f64, m.much]);
+        self.all(&[m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow, m.oil, m.shine as u8 as f64, m.much, m.cover as u8 as f64, m.lay]);
         self.n(m.img.map_or(-1.0, |i| i as f64));
         match &m.logo {
             Some(l) => {

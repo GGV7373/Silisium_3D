@@ -285,8 +285,8 @@ uniform vec3 lgn;
 uniform vec2 lim;
 uniform mat3 M;
 uniform float rise;
-uniform int bk, sk;
-uniform float mch;
+uniform int bk, sk, cvr;
+uniform float mch, lay;
 uniform float refl, blr, gla, glo, k, glw, flk, own, bnd, oil;
 uniform int tx, ty, mode;
 // see across() in surface.rs
@@ -471,6 +471,18 @@ float spt(vec3 c) {
     w = dot(c - ca, cb - ca) / max(dot(cb - ca, cb - ca), 1e-6);
   return clamp(w, 0., 1.) * mch;
 }
+// see lying() in surface.rs
+vec4 lyi(float up) {
+  vec3 q = L * SZ * k;
+  float n = fbm(q.x * 1.7 + q.y * 1.1 + 20., q.z * 1.7 - q.y * 1.3 + 20., 5) - .47,
+        f = ns(q.x * 21. + q.y * 13. + 40., q.z * 21. - q.y * 17. + 40.);
+  vec3 c = cvr == 1 ? vec3(.94, .96, 1)
+           : cvr == 3 ? mix(vec3(.15, .22, .07), vec3(.42, .5, .17), clamp(.5 + n * 1.5, 0., 1.))
+                     : vec3(.5, .43, .33);
+  return vec4(c * (1. - (cvr == 1 ? .04 : cvr == 3 ? .55 : .2) * f),
+              clamp((up - 1.05 + .9 * lay - n * 1.5 - (f - .5) * .25) * (cvr == 1 ? 7. : cvr == 3 ? 6. : 2.), 0., 1.) *
+                  min(lay * 8., 1.));
+}
 // see film() in surface.rs
 vec3 flm(float c) {
   vec3 q = L * SZ * k;
@@ -590,6 +602,16 @@ void main() {
         bl *= 1. - w;
     }
   }
+  float lft = 1.;
+  if (cvr > 0) {
+    vec4 t = lyi(normalize(Nn).y);
+    c = mix(c, t.rgb, t.a);
+    lft = 1. - t.a;
+    rfl *= lft;
+    go *= lft;
+    gls *= lft;
+    ol *= lft;
+  }
   float gs = go * (1. - .6 * bl), sh = 90. / (1. + 8. * bl);
   pw = sh;
   vec3 lh, ll = lmp(W, n, d, gs, lh);
@@ -603,12 +625,12 @@ void main() {
   }
   vec3 b = c * (amb * (.75 + .25 * n.y) + sc * max(dot(n, sun), 0.) + ll);
   b = mix(
-      b, c * 1.15,
+      b, c * 1.15, lft * (
       flk > 0.
           ? glw *
                 clamp((ns(W.x * 2.3 + W.z * 1.7 + 40., W.y * 2.3 + W.z * .9 + 40.) - flk) * 8. + .5,
                       0., 1.)
-          : glw);
+          : glw));
   vec3 rd = reflect(d, n);
   rd -= 2. * min(dot(rd, gn), 0.) * gn;
   vec3 er = bl > 0. ? enb(W + n * .002, rd, bl) : env(W + n * .002, rd),
@@ -911,7 +933,8 @@ void main() {
     TI = Object.keys(TX),
     TT = Object.keys(TY),
     BK = Object.keys(BUMPS),
-    SK = Object.keys(SHINES);
+    SK = Object.keys(SHINES),
+    CK = Object.keys(COVERS);
   let key = "",
     making = "", // the key of the sky that finest() works on
     sw = 0,
@@ -1116,6 +1139,8 @@ void main() {
           g.uniform1f(u.oil, M.oil);
           g.uniform1i(u.sk, M.shine ? SK.indexOf(M.shine) : 0);
           g.uniform1f(u.mch, M.much);
+          g.uniform1i(u.cvr, M.cover ? CK.indexOf(M.cover) : 0);
+          g.uniform1f(u.lay, M.lay);
           g.uniform1f(u.bnd, M.bend);
           g.uniform1f(u.own, o.clear ? 0 : 1);
           const im = M.tex == "image",

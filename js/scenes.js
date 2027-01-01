@@ -5,6 +5,7 @@ const {
   patterns: TX,
   bumps: BUMPS,
   shines: SHINES, // where the shine is another
+  covers: COVERS, // what lies on top
   cloth: CLOTH, // patterns with threads, which also show through a logo
   oneColor: ONE_COLOR, // patterns that do not use color 2
   shapes: TY,

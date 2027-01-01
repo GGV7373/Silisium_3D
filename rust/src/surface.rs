@@ -1,7 +1,7 @@
 //! Patterns, logos and bumps
 use crate::{
-    PI, V3, World, cl, floor, len, max, min, mix, part,
-    scene::{Bump, Obj, Pic, Shape, Shine, Tex},
+    PI, V3, World, cl, floor, len, max, min, mix, part, scale,
+    scene::{Bump, Cover, Obj, Pic, Shape, Shine, Tex},
     sky::{dice, fbm, noise},
     turn,
 };
@@ -177,6 +177,21 @@ impl World<'_> {
             }
         };
         cl(w, 0.0, 1.0) * m.much
+    }
+    /// Snow, dust or moss on a surface: its color, and how much of it there is, from 0 to 1. `hy` is how much the surface
+    /// faces up. It has ragged edges, and with less of it there is only some where it is flat
+    pub(crate) fn lying(&self, at: &At, hy: f64) -> (V3, f64) {
+        let m = &at.o.m;
+        let [x, y, z] = at.place();
+        let n = self.fbm(x * 1.7 + y * 1.1 + 20.0, z * 1.7 - y * 1.3 + 20.0, 5) - 0.47;
+        let fine = self.noise(x * 21.0 + y * 13.0 + 40.0, z * 21.0 - y * 17.0 + 40.0);
+        let (c, sharp, grain) = match m.cover {
+            Cover::Snow => ([0.94, 0.96, 1.0], 7.0, 0.04),
+            Cover::Moss => (mix([0.15, 0.22, 0.07], [0.42, 0.5, 0.17], cl(0.5 + n * 1.5, 0.0, 1.0)), 6.0, 0.55),
+            _ => ([0.5, 0.43, 0.33], 2.0, 0.2),
+        };
+        let edge = 1.05 - 0.9 * m.lay + n * 1.5 + (fine - 0.5) * 0.25;
+        (scale(c, 1.0 - grain * fine), cl((hy - edge) * sharp, 0.0, 1.0) * min(m.lay * 8.0, 1.0))
     }
     /// The color of a thin film of oil or soap, which is not as thick everywhere. `face` is 1 where the eye looks straight
     /// at it, and the light goes a shorter way in it there than it does to the side

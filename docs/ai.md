@@ -142,6 +142,7 @@ own, leave out `use`:
 | `oil`           | Colors of the rainbow that change with the angle, as on oil, soap and beetles, 0 to 1 |
 | `bump`, `rise`  | `none`, `scratches`, `bark`, `scales` or `folds`, and how high it is, 0 to 1            |
 | `shine`, `much` | Shine that is not the same everywhere: `none`, `wet`, `prints`, `worn` or `inlay`, and how much of it, 0 to 1, where 0.7 is normal |
+| `cover`, `lay`  | What lies where the surface faces up: `none`, `snow`, `dust` (also dirt) or `moss`, and how much of it, 0 to 1, where 0.6 is normal |
 
 For the style of the 1920s, take a dark color and gold: `"mat": { "tex": "fans", "a": "#0e3b3a", "b": "#d8a94a", "gloss": 0.8, "refl": 0.12 }`. One fan is 1 unit
 wide, so use `k` 2 or 4 on small things, and sizes that fit a whole number of them.
@@ -163,6 +164,9 @@ wide, so use `k` 2 or 4 on small things, and sizes that fit a whole number of th
 - `wet` is puddles on stone, asphalt and wood. `prints` is fingerprints and smears, and shows best on `Chrome`, `Glass` and dark things with `refl`. `worn` is bare metal where
   paint has gone, along the edges of a `box`, `cyl`, `cone` or model, and a few spots. `inlay` polishes color `b` of the pattern, as brass in wood, and does nothing with `plain`.
 - `k` makes the spots smaller, also on a material without a pattern. On small things, use 2 to 4.
+
+`cover` can also stand beside `add`, `group` or `type`, and then it lies on all of it: `{ "add": "Column", "cover": "moss", "lay": 0.7 }`. With 0.3 there is only a little on what is flat,
+and with 1 it goes down on steep sides too. Nothing lies on walls that stand straight up. `k` makes the spots smaller. For something forsaken, take `"shine": "wet"` or `"worn"` in the same `mat`.
 
 ### Materials with a name
 

@@ -43,6 +43,12 @@ const LIBRARY = {
     "worn": "Worn edges",
     "inlay": "Polished color 2"
   },
+  "covers": {
+    "none": "Nothing",
+    "snow": "Snow",
+    "dust": "Dust and dirt",
+    "moss": "Moss"
+  },
   "cloth": ["weave", "denim", "knit"],
   "oneColor": ["plain", "image", "own"],
   "shapes": {

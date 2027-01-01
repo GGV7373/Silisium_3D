@@ -242,7 +242,7 @@ async function saveModel(name, n, kind) {
   await new Promise((r) => setTimeout(r, 30));
   try {
     const mats = n.flatMap(allMats),
-      lost = n.some((o) => o.paint) || mats.some((M) => M.logo || (M.bump || "none") != "none" || (M.shine || "none") != "none" || !["plain", "own", "image"].includes(M.tex)),
+      lost = n.some((o) => o.paint) || mats.some((M) => M.logo || (M.bump || "none") != "none" || (M.shine || "none") != "none" || (M.cover || "none") != "none" || !["plain", "own", "image"].includes(M.tex)),
       b = await modelFile(name, n, kind);
     // the program asks where to put it, and then it can be cancelled
     if ((await save(name + "." + kind, new Blob([b]))) === null) return;

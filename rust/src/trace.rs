@@ -1,7 +1,7 @@
 //! What a ray hits, and the light there
 use crate::{
     E, PI, V3, World, along, cl, dot, len, max, min, mix, part, scale,
-    scene::{Bump, Floor, Shape, Shine, Solids},
+    scene::{Bump, Cover, Floor, Shape, Shine, Solids},
     sky::{fbm, noise},
     sub,
     surface::At,
@@ -674,6 +674,13 @@ impl<'a> Tracer<'a> {
                         }
                         _ => (refl, gloss, blur) = (up(refl, 0.6), up(gloss, 1.2), blur * (1.0 - w)),
                     }
+                }
+                if m.cover != Cover::None {
+                    // it hides what is below, and does not shine
+                    let (top, w) = self.w.lying(at, n[1]);
+                    c = mix(c, top, w);
+                    let left = 1.0 - w;
+                    (refl, gloss, gl, glow, oil) = (refl * left, gloss * left, gl * left, glow * left, oil * left);
                 }
                 gs = gloss * (1.0 - 0.6 * blur);
                 if m.bump != Bump::None {

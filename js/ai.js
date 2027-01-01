@@ -213,6 +213,7 @@ async function easy(S, out) {
     known(m, "tex", TX, "pattern");
     known(m, "bump", BUMPS, "bump");
     known(m, "shine", SHINES, "shine");
+    known(m, "cover", COVERS, "cover");
     colors(m, ["a", "b", "c"]);
     if (m.svg != null) {
       m.tex = "image";
@@ -524,6 +525,14 @@ async function easy(S, out) {
     if (typeof o.blink == "string") {
       const { blink: k, ...more } = o;
       return blink(shapes([more]), { blink: k, fast: o.fast });
+    }
+    // it lies on all the parts of a group or something ready
+    if (o.cover != null) {
+      const { cover, lay, ...more } = o,
+        k = find(COVERS, cover, "cover"),
+        a = partsOfOne(more);
+      if (k) for (const q of a) if (q.type != "fx") q.mat = { ...q.mat, cover: k, lay };
+      return a;
     }
     if (o.again && !Array.isArray(o.move)) wrong.push('"again" repeats the steps in "move", and there are none.');
     if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
