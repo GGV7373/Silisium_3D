@@ -136,6 +136,8 @@ pub struct Scene {
     pub m2: V3,
     pub clouds: f64,
     pub stars: bool,
+    /// the colors in `lut` go from straight down to straight up, and not from the horizon
+    pub fade: bool,
     pub hz: V3,
     pub fl: Floor,
     pub fa: V3,
@@ -273,6 +275,7 @@ impl Scene {
             m2: r.all(),
             clouds: r.n(),
             stars: r.yes(),
+            fade: r.yes(),
             hz: r.all(),
             fl: Floor::read(r),
             fa: r.all(),
@@ -381,6 +384,7 @@ impl Scene {
         w.all([self.pcol, self.ptop, self.sun, self.amb, self.sc, self.cloud, self.m1, self.m2].as_flattened());
         w.n(self.clouds);
         w.n(self.stars);
+        w.n(self.fade);
         w.all(&self.hz);
         w.n(self.fl as u8);
         w.all([self.fa, self.fb].as_flattened());

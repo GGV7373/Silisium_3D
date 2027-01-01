@@ -261,7 +261,10 @@ fn sky(known: &Value, w: &Value) -> Sky {
     let whole = |c: V3| c.map(|v| (cl(v, 0.0, 1.0) * 255.0 + 0.5).floor() / 255.0);
     let most = low[0].max(low[1]).max(low[2]);
     Sky {
-        steps: [(0.0, low), (0.25, mid), (1.0, top)].map(|(y, [r, g, b])| [y, r, g, b]).to_vec(),
+        // a fade has the horizon at 0.475, and ends where a direction goes 0.45 up or down, so one picture shows most of it
+        steps: if w["sky"] == "fade" { [(0.24, low), (0.475, mid), (0.71, top)] } else { [(0.0, low), (0.25, mid), (1.0, top)] }
+            .map(|(y, [r, g, b])| [y, r, g, b])
+            .to_vec(),
         // a dark sky gives little light
         amb: [0, 1, 2].map(|i| 0.06 + 0.4 * (top[i] + mid[i] + low[i]) / 3.0),
         sun: scale(hex(&w["sunc"]), cl(num(w, "sunp"), 0.0, 3.0)),
@@ -321,6 +324,7 @@ pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> R
     let one: Vec<Tex> = list(j, "one").iter().filter_map(|n| Tex::named(n.as_str()?)).collect();
 
     let k = sky(&j["sky"], w);
+    let fade = w["sky"] == "fade";
     let lut: Vec<V3> = prepare::sky_colors(&k.steps).as_chunks().0.iter().map(|c| c.map(f64::from)).collect();
     let mount = num(w, "mount");
     if hills.as_ref().is_none_or(|h| h.0 != mount) {
@@ -341,7 +345,7 @@ pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> R
             solids: first,
             sets,
             lamps: lit.iter().map(|q| lamp(q, &one)).collect(),
-            hz: lut[12],
+            hz: lut[if fade { 128 } else { 12 }],
             lut,
             mt: hills.as_ref().unwrap().1.clone(),
             p,
@@ -361,6 +365,7 @@ pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> R
             m2: k.m[1],
             clouds: num(w, "clouds"),
             stars: yes(w, "stars"),
+            fade,
             fl: w["floor"].as_str().and_then(Floor::named).unwrap_or(Floor::None),
             fa: hex(&w["fa"]),
             fb: hex(&w["fb"]),

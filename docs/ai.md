@@ -55,11 +55,13 @@ fill the picture. The picture is a third wider than it is high. If you leave out
 ## World
 
 `w` is a name: `Sunset`, `Tropical Sea`, `Night Grid`, `Green Moon`, `Marble Hall`, `Mars`, `Arctic`, `Lagoon`, `Desert`, `Meadow`,
-`Winter Night`, `Neon Street`, `Neon Sunset` or `Studio`. To change some of it, use `{ "use": "Meadow", "clouds": 0.2 }` with any of these:
+`Winter Night`, `Neon Street`, `Neon Sunset`, `Color Fade` or `Studio`. To change some of it, use `{ "use": "Meadow", "clouds": 0.2 }` with any of these:
 
 | Field                 | Meaning                                                                        |
 | --------------------- | ------------------------------------------------------------------------------ |
-| `sky`                 | `sunset`, `night`, `day`, `alien`, `studio`, `mars` or `arctic`                 |
+| `sky`                 | `sunset`, `night`, `day`, `alien`, `studio`, `mars`, `arctic`, or `own` or `fade` with your own colors |
+| `top`, `mid`, `low`   | The colors of the sky `own` straight up, a bit above the horizon and at it. In the sky `fade`: at the top, in the middle and at the bottom |
+| `sunc`, `sunp`        | The color and strength of the sunlight in those two skies, where 1 is normal    |
 | `floor`               | `check`, `water`, `marble`, `grid`, `plain`, `sand`, `grass`, `snow`, `street`, `clear` (clear water), `neon` (glowing lines all the way to the horizon) or `none` |
 | `fa`, `fb`            | The two colors of the floor                                                    |
 | `frefl`               | How much the floor reflects, 0 to 1                                            |
@@ -73,6 +75,9 @@ fill the picture. The picture is a third wider than it is high. If you leave out
 | `haze`                | How fast things fade far away, 0 to 3                                          |
 
 An evening as in old video games: `"w": { "use": "Neon Sunset", "bars": 9, "ptop": "#ffe14a", "fa": "#20e0ff" }`.
+
+Empty space with a color fade, as in old computer graphics ads, is good behind a product or a logo. It has no floor, so things float:
+`"w": { "use": "Color Fade", "top": "#10204a", "mid": "#3f7fc0", "low": "#e8f4ff" }`.
 
 ## Shapes
 

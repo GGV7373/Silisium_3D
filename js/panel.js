@@ -1139,7 +1139,7 @@ function worldUI(Q) {
   const names = Object.fromEntries(Object.entries(SKIES).map(([k, v]) => [k, v.n]));
   pick(D, "Type", names, () => w.sky, (v) => {
     // starts with the colors of the sky that was there
-    if (v == "own" && w.sky != "own") {
+    if (OWN_SKY.includes(v) && !OWN_SKY.includes(w.sky)) {
       const { r, sun } = SKIES[w.sky],
         at = (h) => r.reduce((a, b) => (Math.abs(b[0] - h) < Math.abs(a[0] - h) ? b : a))[1],
         p = Math.max(...sun);
@@ -1148,8 +1148,8 @@ function worldUI(Q) {
     }
     w.sky = v;
   });
-  if (w.sky == "own") {
-    for (const [k, l] of Object.entries({ top: "Top", mid: "Middle", low: "Horizon", sunc: "Sunlight" })) c(D, l, k);
+  if (OWN_SKY.includes(w.sky)) {
+    for (const [k, l] of Object.entries({ top: "Top", mid: "Middle", low: w.sky == "fade" ? "Bottom" : "Horizon", sunc: "Sunlight" })) c(D, l, k);
     s(D, "Sun strength", "sunp", [0, 3, 0.05], [0, 3]);
   }
   s(D, "Clouds", "clouds", [0, 1, 0.05]);

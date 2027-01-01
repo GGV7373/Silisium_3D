@@ -203,7 +203,7 @@ function comp(S, final) {
     v.push(a.length);
     both(i + 1);
   });
-  const told = { w, sky: w.sky == "own" ? null : SKIES[w.sky] || SKIES.sunset, final: !!final, bend: BEND, one: ONE_COLOR },
+  const told = { w, sky: OWN_SKY.includes(w.sky) ? null : SKIES[w.sky] || SKIES.sunset, final: !!final, bend: BEND, one: ONE_COLOR },
     [k, from, [lr, lg, lb, ...hidden], fx] = askRust("comp", [F64, Int32Array, F64, F64], [JSON.stringify(told), v, spots]);
   // the shapes that Rust kept, one list for the scene and one for each scatter
   let i = 0;

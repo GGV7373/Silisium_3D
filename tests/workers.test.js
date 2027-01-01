@@ -1454,6 +1454,10 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.deepEqual(look({}, [0, 1, 0]), [1, 0, 0]);
   assert.deepEqual(look({}, [0, -1, 0]), [0, 0, 1]);
   assert(look({}, [0.968, 0.25, 0])[1] > 0.95);
+  // a fade goes evenly past the horizon, from the top to the bottom
+  const fade = (y) => look({ sky: "fade" }, [Math.sqrt(1 - y * y), y, 0]);
+  assert.deepEqual([fade(1), fade(-1)], [[1, 0, 0], [0, 0, 1]]);
+  assert(fade(0)[1] > 0.98 && Math.abs(fade(0.2)[0] - fade(-0.2)[2]) < 0.03 && fade(0.2)[0] > 0.3 && fade(0.2)[0] < 0.6, "the fade is not even");
   const lit = (q) => D.comp({ w: w(q), o: [] });
   assert.deepEqual(lit({ sunc: "#ff0000", sunp: 2 }).sc, [2, 0, 0]);
   assert(lit({ top: "#000000", mid: "#000000", low: "#000000" }).amb[2] < lit({}).amb[2], "a dark sky is as light");

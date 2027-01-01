@@ -322,6 +322,9 @@ the colors you had. Change the color at the **Top**, in the **Middle** and at th
 color of the **Sunlight** and the **Sun strength**. A dark sky gives less light on everything, so
 gunfire, lamps and neon stand out more.
 
+**Color fade** is the same without a horizon: the colors go from the **Top** to the **Bottom** of the picture. Use it with the floor **None**, or
+choose the world **Color Fade**, for something that floats in empty space.
+
 For a sun with stripes, as in old video games, choose the world **Neon Sunset**, or open **Planet** and turn up **Stripes, as a sun**. Its floor,
 **Neon grid**, has lines that go all the way to the horizon.
 

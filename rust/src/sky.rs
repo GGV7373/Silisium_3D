@@ -29,7 +29,8 @@ impl World<'_> {
     pub(crate) fn sky(&self, d: V3) -> V3 {
         let k = self.scene;
         let [x, y, z] = d;
-        let mut c = k.lut[cl(((y + 0.05) / 1.05) * 256.0, 0.0, 256.0) as usize];
+        let up = if k.fade { (y + 1.0) / 2.0 } else { (y + 0.05) / 1.05 };
+        let mut c = k.lut[cl(up * 256.0, 0.0, 256.0) as usize];
         let planet = k.pr > 0.01 && dot(d, k.p) > k.pc;
         if planet && k.bars > 0.0 {
             // a flat sun that the sky shows through in stripes, which get wider further down

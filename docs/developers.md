@@ -150,8 +150,8 @@ In `worlds`. Settings you leave out get the value in `world`.
 | Setting                 | Meaning                                                         |
 | ----------------------- | --------------------------------------------------------------- |
 | `sky`, `floor`          | A key in `skies` and in `floors`                                |
-| `top`, `mid`, `low`     | For the sky `own`: colors straight up, a bit above the horizon and at it |
-| `sunc`, `sunp`          | For the sky `own`: sun color, and strength from 0 to 3          |
+| `top`, `mid`, `low`     | For the sky `own`: colors straight up, a bit above the horizon and at it. For `fade`: at the top, in the middle and at the bottom |
+| `sunc`, `sunp`          | For the skies `own` and `fade`: sun color, and strength from 0 to 3          |
 | `clouds`, `stars`       | Clouds from 0 to 1, and stars on or off                         |
 | `mount`                 | Mountain height, 0 to 1.5                                       |
 | `planet`, `pcol`        | Planet size, where 0 is no planet, and its color                |

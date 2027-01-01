@@ -22,6 +22,7 @@ const fullMat = (q) => ({ ...LIBRARY.material, ...q }),
   // one matte color
   paint = (a, glow = 0) => fullMat({ a, glow }),
   // every world setting, with its standard value
+  OWN_SKY = ["own", "fade"], // with the colors top, mid and low of the world
   W0 = (o) => ({ ...LIBRARY.world, ...o });
 let nid = 1;
 const O = (type, p, s, mat, ry, rx) => ({

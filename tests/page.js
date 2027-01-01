@@ -72,6 +72,7 @@
     cases.haze = [{ haze: 3 }, three(mat())];
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
     cases["lamp settings"] = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 2, lc: "#ff2040", reach: 7 }]];
+    cases["sky with a fade"] = [{ sky: "fade", top: "#102030", mid: "#a03060", low: "#ffd080", floor: "none" }, three(mat())];
     cases["own sky"] = [{ sky: "own", top: "#102030", mid: "#a03060", low: "#ffd080", sunc: "#80ffc0", sunp: 1.6 }, three(mat())];
     // copies, terrain, a melted shape and a normal map
     const kit = [O("box", [0, 0.4, 0], [0.3, 0.4, 0.3], mat({ tex: "stripes" }), 20), O("sphere", [0, 0.9, 0], [0.3, 0.2, 0.3], mat())];
