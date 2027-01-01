@@ -258,7 +258,7 @@ extern "C" fn face_places() -> *const [usize; 2] {
     let q = s.faces();
     s.give(edit::places(&q, &on, &at).map(|a| a.concat().into()))
 }
-/// The faces after some points have moved. The last list is the rows, the middle and how far, see shift() in edit.rs
+/// The faces after some points have moved. The last list is the rows, the middle, how far, and how soft, see shift() in edit.rs
 #[unsafe(no_mangle)]
 extern "C" fn face_move() -> *const [usize; 2] {
     let s = state();
@@ -266,7 +266,7 @@ extern "C" fn face_move() -> *const [usize; 2] {
     let at = Place::read(&s.store.list());
     let on = s.store.list::<i32>();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
-    edit::shift(&mut q, &on, &at, &std::array::from_fn(|i| by[i]), [by[9], by[10], by[11]], [by[12], by[13], by[14]]);
+    edit::shift(&mut q, &on, &at, &std::array::from_fn(|i| by[i]), [by[9], by[10], by[11]], [by[12], by[13], by[14]], by[15]);
     s.give([q.pack(textured).into()])
 }
 /// Pulls out the faces in the list. See extrude() in tools.rs
@@ -325,6 +325,42 @@ extern "C" fn face_join(near: f64) -> *const [usize; 2] {
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     let now = tools::join(&mut q, &on, &at, (near > 0.0).then_some(near));
     s.give([q.pack(textured).into(), now.into()])
+}
+/// Turns the faces in the list around. See turn_around() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_turn() -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::turn_around(&mut q, &on);
+    s.give([q.pack(textured).into()])
+}
+/// Divides the faces in the list `times` times, or smooths all of them: the faces, and the numbers of the new ones. It
+/// stops before there are more than `most` triangles. See divide() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_divide(times: usize, smooth: bool, most: usize) -> *const [usize; 2] {
+    let s = state();
+    let mut on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    for _ in 0..times {
+        let mut next = Faces { p: q.p.clone(), f: q.f.clone() };
+        let new = tools::divide(&mut next, &on, smooth);
+        if next.triangles() > most {
+            break;
+        }
+        (q, on) = (next, new);
+    }
+    s.give([q.pack(textured).into(), on.into()])
+}
+/// New faces between two holes, or two rows of edges: the faces, and the numbers of the new ones. See bridge() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_bridge(kind: usize) -> *const [usize; 2] {
+    let s = state();
+    let at = Place::read(&s.store.list());
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    let new = tools::bridge(&mut q, Kind::from(kind), &on, &at);
+    s.give([q.pack(textured).into(), new.into()])
 }
 /// Can the list from a file belong to a model with so many triangles? See meshes() in files.js
 #[unsafe(no_mangle)]

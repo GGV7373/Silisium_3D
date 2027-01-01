@@ -404,13 +404,52 @@ pub fn places(q: &Faces, on: &[i32], at: &Place) -> [Vec<V3>; 2] {
     let ends = if p.is_empty() { Vec::new() } else { crate::bounds(p.iter()).to_vec() };
     [p, ends]
 }
-/// Turns or resizes the points in `on` with the rows in `by`, where `mid` in the world stays, and then moves them by d
-pub fn shift(q: &mut Faces, on: &[i32], at: &Place, by: &[f64; 9], mid: V3, d: V3) {
-    for i in on {
-        let Some(p) = q.p.get_mut(*i as usize) else { continue };
-        let w = crate::turn(by, sub(at.world(*p), mid));
-        *p = at.model([0, 1, 2].map(|k| mid[k] + w[k] + d[k]));
+/// Turns or resizes the points in `on` with the rows in `by`, where `mid` in the world stays, and then moves them by d.
+/// Points closer to them than `soft` in the world come along, less the farther away they are
+pub fn shift(q: &mut Faces, on: &[i32], at: &Place, by: &[f64; 9], mid: V3, d: V3, soft: f64) {
+    let much = along_with(&q.p, on, at, soft);
+    for (p, much) in q.p.iter_mut().zip(much) {
+        if much > 0.0 {
+            let was = at.world(*p);
+            let w = crate::turn(by, sub(was, mid));
+            *p = at.model(crate::mix(was, [0, 1, 2].map(|k| mid[k] + w[k] + d[k]), much));
+        }
     }
+}
+// how much each point moves, from 0 to 1
+fn along_with(p: &[V3], on: &[i32], at: &Place, soft: f64) -> Vec<f64> {
+    let mut much = vec![0.0; p.len()];
+    for i in on {
+        if let Some(m) = much.get_mut(*i as usize) {
+            *m = 1.0;
+        }
+    }
+    if soft <= 0.0 {
+        return much;
+    }
+    // sorted from left to right, so only those that can be close enough are measured
+    let mut row: Vec<V3> = p.iter().zip(&much).filter(|(_, m)| **m == 1.0).map(|(p, _)| at.world(*p)).collect();
+    row.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    for (p, m) in p.iter().zip(&mut much).filter(|(_, m)| **m == 0.0) {
+        let p = at.world(*p);
+        let here = row.partition_point(|r| r[0] < p[0]);
+        let mut near = soft;
+        for r in row[here..].iter() {
+            if r[0] - p[0] >= near {
+                break;
+            }
+            near = near.min(len(sub(*r, p)));
+        }
+        for r in row[..here].iter().rev() {
+            if p[0] - r[0] >= near {
+                break;
+            }
+            near = near.min(len(sub(*r, p)));
+        }
+        let t = 1.0 - near / soft;
+        *m = t * t * (3.0 - 2.0 * t);
+    }
+    much
 }
 
 #[cfg(test)]
@@ -546,7 +585,7 @@ mod tests {
         // what was its width goes along z now
         assert!(len(sub(ends[0], [4.0, 2.0, -2.0])) < 1e-9 && len(sub(ends[1], [6.0, 4.0, 2.0])) < 1e-9, "{ends:?}");
         assert!(places(&q, &[], &at)[1].is_empty());
-        shift(&mut q, &[2, 99], &at, &crate::rot_of(0.0, 0.0, 0.0), [1.0, 2.0, 3.0], [0.5, -2.0, 1.0]);
+        shift(&mut q, &[2, 99], &at, &crate::rot_of(0.0, 0.0, 0.0), [1.0, 2.0, 3.0], [0.5, -2.0, 1.0], 0.0);
         for (i, (p, w)) in places(&q, &all, &at)[0].iter().zip(was).enumerate() {
             let to = if i == 2 { along(w, [0.5, -2.0, 1.0], 1.0) } else { w };
             assert!(len(sub(*p, to)) < 1e-9, "point {i}");
@@ -554,8 +593,27 @@ mod tests {
         // all of it twice as tall, with the bottom where it is
         let tall = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0];
         let mut q = cube();
-        shift(&mut q, &all, &at, &tall, [0.0, 2.0, 0.0], [0.0; 3]);
+        shift(&mut q, &all, &at, &tall, [0.0, 2.0, 0.0], [0.0; 3], 0.0);
         let [_, ends] = places(&q, &all, &at);
         assert!((ends[0][1] - 2.0).abs() < 1e-9 && (ends[1][1] - 6.0).abs() < 1e-9);
+    }
+    #[test]
+    fn nearby_points_come_along() {
+        // a row of points 1 apart in the world, and number 5 is lifted by 2
+        let mut a = vec![0.0; 3];
+        a.extend(crate::rot_of(0.0, 0.0, 0.0));
+        a.extend([2.0, 1.0, 1.0]);
+        let at = Place::read(&a);
+        let lifted = |on: &[i32], soft: f64| {
+            let mut q = Faces { p: (0..11).map(|i| [i as f64 / 2.0, 0.0, 0.0]).collect(), f: Vec::new() };
+            shift(&mut q, on, &at, &crate::rot_of(0.0, 0.0, 0.0), [0.0; 3], [0.0, 2.0, 0.0], soft);
+            q.p.iter().map(|p| p[1]).collect::<Vec<f64>>()
+        };
+        let y = lifted(&[5], 2.0);
+        assert!([0.0, 1.0, 2.0, 1.0, 0.0].iter().zip(&y[3..8]).all(|(a, b)| (a - b).abs() < 1e-9), "{y:?}");
+        assert!(y[..3].iter().chain(&y[8..]).all(|v| *v == 0.0), "{y:?}");
+        assert_eq!(lifted(&[5], 0.0).iter().filter(|v| **v != 0.0).count(), 1);
+        // the nearest one counts, and nothing moves without a selection
+        assert!((lifted(&[2, 9], 2.0)[8] - 1.0).abs() < 1e-9 && lifted(&[], 5.0).iter().all(|v| *v == 0.0));
     }
 }

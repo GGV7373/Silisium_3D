@@ -162,6 +162,18 @@ the new edges are selected. Set **How many**, and **Slide** them toward one of t
 with **Size**, or press **Faces** and extrude the new parts. The cut follows faces with four corners and stops at others, such as the
 triangles of a pyramid or the lid of a cylinder.
 
+**Bridge.** Select two faces that do not touch and press **Bridge**. They are taken away, and new faces go from one to the other.
+Inset the front and the back of a wall first, and you get a tunnel through it. You can also press **Edges** and select the edges
+around two holes, or one edge beside each of them.
+
+**Divide and Smooth.** Select one or more faces and press **Divide** to make smaller ones of them. **Smooth** does the same with the
+whole model and rounds it, so a box becomes nearly a ball. **How many times** makes more faces, and stops before there are too many.
+
+**Soft move.** Turn on **Points nearby come along**, and what you drag, turn or resize pulls the points around it along, less the
+farther away they are. **How far away** sets how many come along. Divide the faces first, so there is something to pull.
+
+**Turn around** makes the selected faces look the other way, for models where some of them are inside out.
+
 When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
 more. **Undo** brings them back. Models can have up to 50,000 triangles here.
 

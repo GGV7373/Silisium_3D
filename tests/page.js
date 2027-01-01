@@ -851,6 +851,68 @@
       press("All", $("ff"));
       key("j");
       check(edit.look.N == 8, "the whole shape is one point");
+      // turned around, and back
+      start();
+      setKind(2);
+      click(where([0, 1, -1]));
+      const before = edit.q.join();
+      press("Turn around", $("ff"));
+      check(counts() == "8,6" && edit.q.join() != before && !edit.look.open.length && un.length == 1, "the face is not turned around");
+      press("Turn around", $("ff"));
+      check(edit.q.join() == before, "the face is not turned back");
+      // smaller faces, and a smooth model
+      start();
+      setKind(2);
+      click(where([0, 1, -1]));
+      press("Divide", $("ff"));
+      check(counts() == "13,9" && edit.on.size == 4 && un.length == 1, "Divide gives " + counts());
+      slide($("ff"), "How many times", 3);
+      check(edit.on.size == 64 && edit.q[1] == 69, "three times gives " + counts());
+      commit();
+      // a soft move: the middle comes out, the points beside it less, and the sliders find the way back
+      setKind(0);
+      const mid0 = [...Array(edit.look.N).keys()].find((i) => near(Array.from(editPlaces(Int32Array.from([i]))[0]), [0, 1, -1], 1e-3)),
+        depth = () => Array.from(editPlaces(Int32Array.from(Array(edit.look.N).keys()))[0]).filter((v, i) => i % 3 == 2),
+        still = depth();
+      chosen([mid0]);
+      [...$("ff").querySelectorAll("label")].find((l) => l.textContent == "Points nearby come along").click();
+      check(SOFT.on, "Soft move cannot be turned on");
+      slide($("ff"), "How far away", 0.8);
+      for (const v of [-1.2, -1.6, -2]) slide($("ff"), "Depth", v);
+      const moved = depth().map((v, i) => still[i] - v);
+      check(Math.abs(Math.max(...moved) - 1) < 1e-3 && moved.filter((v) => v > 0.999).length == 1 && moved.filter((v) => v > 0.01 && v < 0.99).length > 20, "the points nearby do not come along: " + Math.max(...moved));
+      commit();
+      slide($("ff"), "Depth", -1);
+      check(depth().every((v, i) => Math.abs(v - still[i]) < 1e-3), "the points nearby do not go back");
+      commit();
+      SOFT.on = false;
+      start();
+      press("Smooth", $("ff"));
+      check(counts() == "26,24" && un.length == 1 && !edit.on.size, "Smooth gives " + counts());
+      slide($("ff"), "How many times", 2);
+      check(counts() == "98,96", "twice as smooth gives " + counts());
+      slide($("ff"), "How many times", 4);
+      check(counts() == "1538,1536" && bnd(S.o[0])[1][0] < 0.9, "four times as smooth gives " + counts());
+      commit();
+      check(un.length == 2, "the slider is not one step");
+      while (un.length) $("undo").click();
+      check(S.o[0].type == "box", "undo does not bring the box back after Smooth");
+      // a tunnel: a smaller face in the front and the back, and a bridge between them
+      start();
+      setKind(2);
+      const ends = [...Array(6).keys()].filter((i) => (chosen([i]), on().every((p) => Math.abs(Math.abs(p[2]) - 1) < 1e-3) && Math.abs(editBox()[1][2] - editBox()[0][2]) < 1e-3));
+      chosen(ends);
+      RIM.each = true;
+      RIM.wide = 0.5;
+      key("i");
+      RIM.each = false;
+      press("Bridge", $("ff"));
+      check(ends.length == 2 && counts() == "16,16" && edit.on.size == 4 && !edit.look.open.length && un.length == 2, "the tunnel gives " + counts());
+      $("undo").click();
+      chosen([ends[0], [...Array(edit.q[1]).keys()].find((i) => i > 5)]);
+      press("Bridge", $("ff"));
+      check(counts() == "16,14", "a bridge between faces that touch gives " + counts());
+      RIM.wide = 0.25;
       // a pyramid has triangles on the sides
       fresh([O("octa", [0, 1, 0], [1, 1, 1], "Marble")]);
       setEdit(true);

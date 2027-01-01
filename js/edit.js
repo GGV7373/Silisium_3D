@@ -152,13 +152,15 @@ function editRect(o, v, add) {
   chosen(add ? [...edit.on, ...a] : a);
 }
 // ---------- moving ----------
+// Soft move: points closer than `far` to the selection come along. It is kept while the page is open
+const SOFT = { on: false, far: 1 };
 // What is there before something moves, so that every step of a drag starts from it
 const editStart = () => ({ o: edited(), was: copy(cur()), q: edit.q, pts: edit.pts });
 // Turns or resizes the points with the rows in `by`, where m in the world stays, and then moves them by d. Without `by`
 // everything goes back
 function editBy(start, by, m = [0, 0, 0], d = [0, 0, 0]) {
   const { q, pts } = start;
-  editWith(start, by && ((place) => askRust("face_move", [Uint32Array], [q, pts, place, [...by, ...m, ...d]])[0]));
+  editWith(start, by && ((place) => askRust("face_move", [Uint32Array], [q, pts, place, [...by, ...m, ...d, SOFT.on ? SOFT.far : 0]])[0]));
 }
 // gives the shape the faces that `make` gives for its place in the world, or puts everything back
 function editWith({ o, was }, make) {
@@ -185,6 +187,36 @@ function editNudge(o, d) {
   editShift(editStart(), d, editBox());
   change();
 }
+// For the sliders. As long as nothing else is done they all start from the same place, or the points that come along with
+// a soft move would not find the way back
+function slideStart(kind) {
+  const o = edited(),
+    was = edit.slid,
+    way = [kind, SOFT.on && SOFT.far].join();
+  if (was && was.way == way && was.key == edit.key && was.start.o == o && was.start.pts == edit.pts) return was;
+  commit();
+  return (edit.slid = { way, start: editStart(), box: editBox() });
+}
+function slideDone() {
+  edited();
+  edit.slid.key = edit.key;
+}
+// moves the middle of the selection to v along axis i
+function slideTo(i, v) {
+  const now = midB(editBox()),
+    { start, box } = slideStart("move"),
+    was = midB(box);
+  editShift(start, now.with(i, v).map((v, k) => v - was[k]), box);
+  slideDone();
+}
+// makes the selection f times as large as now
+function slideSize(f) {
+  const now = editBox(),
+    { start, box } = slideStart("size"),
+    size = ([a, b], i) => b[i] - a[i];
+  editBy(start, wider(f.map((v, i) => (size(box, i) > 1e-4 ? (v * size(now, i)) / size(box, i) : 1))), midB(box));
+  slideDone();
+}
 // ---------- tools that make new faces ----------
 // The settings are kept while the page is open. For each tool: the kind it gives a selection of, if that is always the
 // same, and `make`, which gets
@@ -194,6 +226,8 @@ const PUSH = { far: 0.5, each: false },
   CUT = { many: 1, slide: 0 },
   RIM = { wide: 0.25, each: false },
   MEET = { near: 0.1 },
+  GRID = { times: 1 },
+  ROUND = { times: 1 },
   EXTRUDE = {
     kind: 2,
     make: (on) => PUSH.far && ((q, place) => [...askRust("face_extrude", [Uint32Array], [q, on, place], PUSH.far, PUSH.each), on]),
@@ -207,6 +241,15 @@ const PUSH = { far: 0.5, each: false },
   // 0 is all of them, however far apart they are
   JOIN = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], 0) },
   JOIN_NEAR = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, on, place], MEET.near) },
+  AROUND = { kind: 2, make: (on) => (q) => [...askRust("face_turn", [Uint32Array], [q, on]), on] },
+  DIVIDE = { kind: 2, make: (on) => (q) => askRust("face_divide", [Uint32Array, Int32Array], [q, on], GRID.times, false, MAX_FACED) },
+  // all of it is new, so nothing is selected
+  SMOOTH = { make: () => (q) => [askRust("face_divide", [Uint32Array, Int32Array], [q, new Int32Array(0)], ROUND.times, true, MAX_FACED)[0], []] },
+  // between edges or faces
+  [BRIDGE_EDGES, BRIDGE_FACES] = [1, 2].map((kind) => ({
+    kind: 2,
+    make: (on) => (q, place) => askRust("face_bridge", [Uint32Array, Int32Array], [q, on, place], kind),
+  })),
   LOOP = { kind: 1, make: (on) => (q) => askRust("face_loop", [Uint32Array, Int32Array], [q], on[0], CUT.many, CUT.slide) };
 // Uses a tool on `on`. Its settings can be changed until something else is done, and each time it starts over from `start`
 function useTool(tool, on, text) {
@@ -291,6 +334,40 @@ function joinPoints(tool = JOIN) {
     return say(tool == JOIN ? "Nothing would be left of the shape. Select fewer points." : "No selected points are that close, or nothing would be left of the shape. Change How close under Shape.");
   useTool(tool, on, tool == JOIN ? "The points are one now." : `${gone} ${gone > 1 ? "points" : "point"} fewer. Change how close they must be under Shape.`);
 }
+// makes the selected faces look the other way
+function turnFaces() {
+  const on = asKind(2);
+  if (!on.length) return say(NO_FACE);
+  useTool(AROUND, on, "Turned around. Press it again to turn back.");
+}
+const TOO_MANY = "There would be more than " + MAX_FACED.toLocaleString("en") + " triangles, which is the limit.";
+// makes smaller faces of the selected ones
+function divideFaces() {
+  const on = asKind(2);
+  if (!on.length) return say(NO_FACE);
+  GRID.times = 1;
+  if (DIVIDE.make(on)(edit.q)[0][1] == edit.q[1]) return say(TOO_MANY);
+  useTool(DIVIDE, on, "Divided. Change how many times under Shape.");
+}
+// rounds the whole model
+function smoothModel() {
+  ROUND.times = 1;
+  if (SMOOTH.make()(edit.q)[0][1] == edit.q[1]) return say(TOO_MANY);
+  useTool(SMOOTH, Int32Array.from(edit.on), "Smooth. Change how many times under Shape.");
+}
+// new faces between two holes, two faces or two rows of edges
+function bridge() {
+  const faces = edit.kind == 2,
+    on = asKind(faces ? 2 : 1),
+    tool = faces ? BRIDGE_FACES : BRIDGE_EDGES;
+  if (!tool.make(on)(edit.q, placeOf(edited()))[1].length)
+    return say(
+      faces
+        ? "Select two faces that do not touch each other, and the bridge goes between them."
+        : "Select edges around two holes, or one edge or row beside each of two holes. Edges with a face on both sides do not count.",
+    );
+  useTool(tool, on, "There is a bridge between them now.");
+}
 // cuts all the way around, across the selected edge
 function loopCut() {
   const on = asKind(1);
@@ -320,6 +397,14 @@ function insetUI(F) {
     if (edit.pushed.on.length > 1) check(F, "Each face by itself", () => RIM.each, setting(INSET, RIM, "each"));
   }
   toolButton(F, was ? "Inset again" : "Inset", "Make the faces smaller, with a rim around them (I)", inset);
+}
+function divideUI(F) {
+  const times = (tool, q) => isPushed(tool) && slider(F, "How many times", 1, 4, 1, () => q.times, (v) => setting(tool, q, "times")(Math.round(cl(v, 1, 6))));
+  F.append(h2("More faces"));
+  if (edit.kind == 2 && edit.on.size) toolButton(F, "Divide", "Divide the selected faces into smaller ones", divideFaces);
+  times(DIVIDE, GRID);
+  toolButton(F, "Smooth", "Round the whole model, with more faces", smoothModel);
+  times(SMOOTH, ROUND);
 }
 function joinUI(F) {
   F.append(h2("Join points"));
@@ -447,28 +532,36 @@ function editUI(F, o) {
   row(
     ...(edit.on.size ? [button("Delete " + ELEMENTS[edit.kind].toLowerCase(), deletePart)] : []),
     ...(edit.look.open.length ? [button("Fill holes", fillHoles)] : []),
+    ...(edit.kind && edit.on.size > 1 ? [button("Bridge", bridge)] : []),
+    ...(edit.kind == 2 && edit.on.size ? [button("Turn around", turnFaces)] : []),
   );
   if (edit.kind == 2 && edit.on.size) {
     extrudeUI(F);
     insetUI(F);
   }
+  divideUI(F);
   if (edit.kind == 1 && edit.on.size) loopUI(F);
   if (edit.pts.length > 1 || isPushed(JOIN_NEAR)) joinUI(F);
   if (edit.pts.length) {
     const box = editBox,
       mid = (i) => midB(box())[i],
       size = (i) => box()[1][i] - box()[0][i],
-      wide = [0, 1, 2].filter((i) => size(i) > 1e-4),
-      resize = (f) => editBy(editStart(), wider(f), midB(box()));
+      wide = [0, 1, 2].filter((i) => size(i) > 1e-4);
+    F.append(h2("Soft move"));
+    check(F, "Points nearby come along", () => SOFT.on, (v) => {
+      SOFT.on = v;
+      panel();
+    });
+    if (SOFT.on) slider(F, "How far away", 0.1, 6, 0.05, () => SOFT.far, (v) => (SOFT.far = Math.max(v, 0.01)));
     F.append(h2("Position"));
     [["Sideways", -12, 12], ["Height", -2, 12], ["Depth", -8, 20]].forEach(([n, a, b], i) =>
-      slider(F, n, a, b, 0.05, () => mid(i), (v) => editShift(editStart(), [0, 0, 0].with(i, v - mid(i)), box())),
+      slider(F, n, a, b, 0.05, () => mid(i), (v) => slideTo(i, v)),
     );
     if (wide.length) {
       F.append(h2("Size"));
       const most = () => Math.max(...wide.map(size));
-      slider(F, "All", 0.05, 12, 0.05, most, (v) => resize(Array(3).fill(cl(v, 0.01, 100) / most())));
-      for (const i of wide) slider(F, ["Width", "Height", "Length"][i], 0.05, 12, 0.05, () => size(i), (v) => resize([1, 1, 1].with(i, cl(v, 0.01, 100) / size(i))));
+      slider(F, "All", 0.05, 12, 0.05, most, (v) => slideSize(Array(3).fill(cl(v, 0.01, 100) / most())));
+      for (const i of wide) slider(F, ["Width", "Height", "Length"][i], 0.05, 12, 0.05, () => size(i), (v) => slideSize([1, 1, 1].with(i, cl(v, 0.01, 100) / size(i))));
     }
   }
   const M = o.type == "mesh" && MESH[o.mesh];

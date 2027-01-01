@@ -275,12 +275,21 @@ pub fn join(q: &mut Faces, on: &[i32], at: &Place, near: Option<f64>) -> Vec<i32
     *q = new;
     groups.iter().flat_map(|g| &g.1).map(|i| to[*i]).filter(|i| used.contains(i)).map(|i| now[i] as i32).collect::<std::collections::BTreeSet<_>>().into_iter().collect()
 }
+/// The sides that only one face has, and the face each one belongs to
+fn open_sides(q: &Faces) -> Vec<(usize, At, At)> {
+    let mut many: HashMap<[usize; 2], usize> = HashMap::new();
+    for (a, b) in q.f.iter().flat_map(|f| sides(f)) {
+        *many.entry(key(a.0, b.0)).or_default() += 1;
+    }
+    let all: Vec<usize> = (0..q.f.len()).collect();
+    // two faces that do not look the same way are beside each other too
+    border(q, &all).into_iter().filter(|(_, a, b)| many[&key(a.0, b.0)] == 1).collect()
+}
 /// The holes in a model, each as the face that would fill it
 pub fn holes(q: &Faces) -> Vec<Vec<At>> {
-    let all: Vec<usize> = (0..q.f.len()).collect();
     // the other way around along the open sides
     let mut next: HashMap<usize, Vec<At>> = HashMap::new();
-    let open = border(q, &all);
+    let open = open_sides(q);
     for (_, a, b) in &open {
         next.entry(b.0).or_default().push(*a);
     }
@@ -409,6 +418,202 @@ pub fn loop_cut(q: &mut Faces, edge: usize, many: usize, slide: f64) -> Vec<i32>
     }
     let new: HashSet<[usize; 2]> = new.into_iter().collect();
     edit::edges(q).iter().enumerate().filter(|(_, [a, b])| new.contains(&key(*a, *b))).map(|(i, _)| i as i32).collect()
+}
+
+/// Turns the faces in `on` around, so they look the other way
+pub fn turn_around(q: &mut Faces, on: &[i32]) {
+    for i in those(q, on) {
+        // corner 0 stays first, so they are divided along the same lines
+        q.f[i][1..].reverse();
+    }
+}
+/// Divides each face in `on` into one face with four corners for each corner it has. `smooth` is for the whole model,
+/// and rounds it too, as Catmull and Clark do. Gives the numbers of the new faces
+pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
+    let on = if smooth { (0..q.f.len()).collect() } else { those(q, on) };
+    let center = |q: &Faces, f: &[At]| scale(f.iter().fold([0.0; 3], |s, c| along(s, q.p[c.0], 1.0)), 1.0 / f.len() as f64);
+    let mut parts: Vec<Vec<At>> = Vec::new();
+    for i in &on {
+        let f = &q.f[*i];
+        let p: Vec<V3> = f.iter().map(|c| q.p[c.0]).collect();
+        let (n, m) = (faces::way(&p), center(q, f));
+        // where the middle does not see all of the sides, such as in an L, the triangles are divided instead
+        if f.len() > 3 && (0..p.len()).any(|k| dot(cross(sub(p[k], m), sub(p[(k + 1) % p.len()], m)), n) <= 0.0) {
+            parts.extend(faces::divide(&p).into_iter().map(|t| t.map(|k| f[k]).to_vec()));
+        } else {
+            parts.push(f.clone());
+        }
+    }
+    let old = q.p.len();
+    // the point in the middle of each side, and the middles of the faces beside it
+    let mut number: HashMap<[usize; 2], usize> = HashMap::new();
+    let mut cut: Vec<([usize; 2], Vec<V3>)> = Vec::new();
+    let middles: Vec<V3> = parts.iter().map(|f| center(q, f)).collect();
+    for (f, m) in parts.iter().zip(&middles) {
+        for (a, b) in sides(f) {
+            let k = key(a.0, b.0);
+            let n = *number.entry(k).or_insert_with(|| {
+                cut.push((k, Vec::new()));
+                cut.len() - 1
+            });
+            cut[n].1.push(*m);
+        }
+    }
+    let half = |q: &Faces, [a, b]: [usize; 2]| crate::mix(q.p[a], q.p[b], 0.5);
+    let mut new: Vec<V3> = cut.iter().map(|(k, _)| half(q, *k)).collect();
+    let mut moved = Vec::new();
+    if smooth {
+        // at each point: the middles of the sides there, those of them on a border, and the middles of the faces
+        let mut beside: Vec<[Vec<V3>; 3]> = vec![Default::default(); old];
+        for ((k, m), half) in cut.iter().zip(&new) {
+            for i in k {
+                beside[*i][0].push(*half);
+                if m.len() != 2 {
+                    beside[*i][1].push(*half);
+                }
+            }
+        }
+        for (f, m) in parts.iter().zip(&middles) {
+            f.iter().for_each(|c| beside[c.0][2].push(*m));
+        }
+        let mean = |a: &[V3]| scale(a.iter().fold([0.0; 3], |s, p| along(s, *p, 1.0)), 1.0 / a.len() as f64);
+        for (i, [all, edge, round]) in beside.iter().enumerate() {
+            let p = q.p[i];
+            moved.push(match edge.len() {
+                0 if !all.is_empty() => {
+                    let n = all.len() as f64;
+                    scale(along(along(mean(round), mean(all), 2.0), p, n - 3.0), 1.0 / n)
+                }
+                // along a border, also where more than two faces meet
+                2 => crate::mix(p, mean(edge), 0.5),
+                _ => p,
+            });
+        }
+        for (p, (_, m)) in new.iter_mut().zip(&cut) {
+            if let [a, b] = m[..] {
+                *p = crate::mix(*p, crate::mix(a, b, 0.5), 0.5);
+            }
+        }
+    }
+    q.p.extend(new);
+    let inside = q.p.len();
+    q.p.extend(middles);
+    if smooth {
+        q.p[..old].copy_from_slice(&moved);
+    }
+    let between = |a: At, b: At| number.get(&key(a.0, b.0)).map(|n| (old + n, [0, 1].map(|m| (a.1[m] + b.1[m]) / 2.0)));
+    let gone: HashSet<usize> = on.into_iter().collect();
+    let mut i = 0;
+    q.f.retain(|_| {
+        i += 1;
+        !gone.contains(&(i - 1))
+    });
+    // a face that was not divided gets the points too, or there would be a crack
+    for f in &mut q.f {
+        if sides(f).any(|(a, b)| between(a, b).is_some()) {
+            *f = sides(f).flat_map(|(a, b)| [Some(a), between(a, b)]).flatten().collect();
+        }
+    }
+    let first = q.f.len();
+    for (i, f) in parts.iter().enumerate() {
+        let n = f.len();
+        let uv = [0, 1].map(|m| f.iter().map(|c| c.1[m]).sum::<f64>() / n as f64);
+        q.f.extend((0..n).map(|k| {
+            let (before, c, after) = (f[(k + n - 1) % n], f[k], f[(k + 1) % n]);
+            vec![c, between(c, after).unwrap(), (inside + i, uv), between(before, c).unwrap()]
+        }));
+    }
+    (first as i32..q.f.len() as i32).collect()
+}
+/// Puts new faces between two holes, or between two rows of edges beside holes. `on` has edges, or faces that are taken
+/// away first. Gives the numbers of the new faces, or nothing if there are not two holes or two rows
+pub fn bridge(q: &mut Faces, kind: Kind, on: &[i32], at: &Place) -> Vec<i32> {
+    // the sides the new faces get, in the way they go around
+    let open: Vec<(At, At)> = if kind == Kind::Face {
+        border(q, &those(q, on)).into_iter().map(|(_, a, b)| (a, b)).collect()
+    } else {
+        let all = edit::edges(q);
+        let on: HashSet<[usize; 2]> = on.iter().filter_map(|i| all.get(*i as usize)).map(|e| key(e[0], e[1])).collect();
+        open_sides(q).into_iter().filter(|(_, a, b)| on.contains(&key(a.0, b.0))).map(|(_, a, b)| (b, a)).collect()
+    };
+    let Some([a, mut b]) = rows(&open) else { return Vec::new() };
+    let closed = a.1;
+    if closed != b.1 {
+        return Vec::new();
+    }
+    let a = a.0;
+    // the other side goes the other way
+    b.0.reverse();
+    let mut b: Vec<(At, At)> = b.0.into_iter().map(|(s, t)| (t, s)).collect();
+    let (n, m) = (a.len(), b.len());
+    // the steps along both: where one has more edges, some of the faces are triangles
+    let mut steps = vec![(0, 0)];
+    while let Some(&(i, j)) = steps.last().filter(|s| **s != (n, m)) {
+        let (x, y) = ((i + 1) * m, (j + 1) * n);
+        steps.push((i + (x <= y) as usize, j + (y <= x) as usize));
+    }
+    if closed {
+        // start where the new faces are shortest
+        let place = |r: &[(At, At)]| r.iter().map(|s| at.world(q.p[s.0.0])).collect::<Vec<V3>>();
+        let (p, r) = (place(&a), place(&b));
+        let long = |by: usize| {
+            let far = steps.iter().map(|(i, j)| sub(p[i % n], r[(j + by) % m]));
+            far.map(|d| dot(d, d)).sum::<f64>()
+        };
+        let best = (0..m).map(|by| (long(by), by)).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
+        b.rotate_left(best);
+    }
+    let new: Vec<Vec<At>> = steps
+        .windows(2)
+        .map(|s| {
+            let ((i, j), (k, l)) = (s[0], s[1]);
+            let mut f = Vec::new();
+            if k > i {
+                f.extend([a[i].0, a[i].1]);
+            } else {
+                f.push(if i < n { a[i].0 } else { a[i - 1].1 });
+            }
+            if l > j {
+                f.extend([b[j].1, b[j].0]);
+            } else {
+                f.push(if j < m { b[j].0 } else { b[j - 1].1 });
+            }
+            f
+        })
+        .collect();
+    let many = new.len();
+    q.f.extend(new);
+    if kind == Kind::Face {
+        delete(q, kind, on);
+    }
+    ((q.f.len() - many) as i32..q.f.len() as i32).collect()
+}
+type Row = (Vec<(At, At)>, bool);
+/// The two rows that these sides make, and if each comes around to where it started. None if there are more or fewer, or
+/// if they meet
+fn rows(all: &[(At, At)]) -> Option<[Row; 2]> {
+    let mut next: HashMap<usize, usize> = HashMap::new();
+    let mut ends = HashSet::new();
+    for (i, (a, b)) in all.iter().enumerate() {
+        if next.insert(a.0, i).is_some() || !ends.insert(b.0) {
+            return None;
+        }
+    }
+    let mut out: Vec<Row> = Vec::new();
+    // first those that start somewhere, and what is left goes around
+    for closed in [false, true] {
+        for (a, _) in all.iter().filter(|s| closed || !ends.contains(&s.0.0)) {
+            let (mut row, mut p) = (Vec::new(), a.0);
+            while let Some(i) = next.remove(&p) {
+                row.push(all[i]);
+                p = all[i].1.0;
+            }
+            if !row.is_empty() {
+                out.push((row, closed));
+            }
+        }
+    }
+    out.try_into().ok()
 }
 
 /// For the tests: how far the closed model is from being closed, and its volume
@@ -610,6 +815,126 @@ mod tests {
         assert_eq!(join(&mut q, &(0..16).collect::<Vec<_>>(), &at, Some(0.01)).len(), 12);
         let (open, size) = measure(&q, &at);
         assert!((q.p.len(), q.f.len(), open) == (12, 10, 0) && (size - 96.0).abs() < 1e-6, "{open} {size}");
+    }
+    #[test]
+    fn faces_turn_around() {
+        let at = place();
+        let mut q = of("box");
+        turn_around(&mut q, &[0, 1, 2, 3, 4, 5, 5, 99]);
+        let (open, size) = measure(&q, &at);
+        assert!(open == 0 && (size + 48.0).abs() < 1e-6, "{open} {size}");
+        turn_around(&mut q, &[0]);
+        assert_eq!(measure(&q, &at).0, 4);
+        // that is not a hole
+        assert!(holes(&q).is_empty());
+    }
+    #[test]
+    fn faces_are_divided() {
+        let at = place();
+        for (kind, on, points, many, new) in [
+            ("box", vec![0], 8 + 5, 9, 4),
+            ("box", vec![0, 0, 99], 8 + 5, 9, 4),
+            ("box", (0..6).collect(), 26, 24, 24),
+            ("box", vec![], 8, 6, 0),
+            ("octa", (0..8).collect(), 6 + 12 + 8, 24, 24),
+        ] {
+            let mut q = of(kind);
+            let before = measure(&q, &at).1;
+            let now = divide(&mut q, &on, false);
+            let (open, size) = measure(&q, &at);
+            assert_eq!((q.p.len(), q.f.len(), now.len(), open), (points, many, new, 0), "{kind} {on:?}");
+            assert!((size - before).abs() < 1e-6, "{kind} {on:?}: {before} became {size}");
+            assert!(now.iter().all(|i| q.f[*i as usize].len() == 4));
+        }
+        // an L where the middle is outside, and the picture stays
+        let p = [[0.0, 0.0], [9.0, 0.0], [9.0, 1.0], [1.0, 1.0], [1.0, 9.0], [0.0, 9.0]];
+        let mut q = Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: vec![p.iter().copied().enumerate().collect()] };
+        divide(&mut q, &[0], false);
+        assert_eq!(q.f.len(), 12);
+        for i in 0..q.f.len() {
+            let p: Vec<V3> = q.f[i].iter().map(|c| q.p[c.0]).collect();
+            assert!(faces::way(&p)[2] > 0.99, "face {i} is turned over");
+            assert!(q.f[i].iter().zip(&p).all(|(c, p)| len(sub([c.1[0], c.1[1], 0.0], *p)) < 1e-9));
+        }
+    }
+    #[test]
+    fn a_model_gets_smooth() {
+        let mut q = of("box");
+        for many in [24, 96, 384] {
+            let now = divide(&mut q, &[], true);
+            assert_eq!((q.f.len(), now.len(), measure(&q, &place()).0), (many, many, 0));
+        }
+        // nearly a ball
+        let far: Vec<f64> = q.p.iter().map(|p| len(*p)).collect();
+        let [lo, hi] = [far.iter().copied().fold(9.0, f64::min), far.iter().copied().fold(0.0, f64::max)];
+        assert!(lo > 0.75 && hi < 1.0 && hi / lo < 1.2, "{lo} {hi}");
+        // the first round of a corner: the middle of the faces is 1/3, of the sides 2/3
+        let mut q = of("box");
+        let i = q.p.iter().position(|p| *p == [1.0; 3]).unwrap();
+        divide(&mut q, &[], true);
+        assert!(len(sub(q.p[i], [5.0 / 9.0; 3])) < 1e-9, "{:?}", q.p[i]);
+        // an open sheet stays flat and keeps its border
+        let p: Vec<V3> = (0..9).map(|i| [(i % 3) as f64, (i / 3) as f64, 0.0]).collect();
+        let f = [0, 1, 3, 4].map(|k| [k, k + 1, k + 4, k + 3].map(|k| (k, [0.0; 2])).to_vec()).to_vec();
+        let mut q = Faces { p, f };
+        divide(&mut q, &[], true);
+        assert!(q.p.iter().all(|p| p[2] == 0.0) && len(sub(q.p[1], [1.0, 0.0, 0.0])) < 1e-9 && len(sub(q.p[4], [1.0, 1.0, 0.0])) < 1e-9);
+    }
+    #[test]
+    fn holes_and_edges_get_a_bridge() {
+        let at = place();
+        // a tunnel through a box: the lids are 2 x 4 inside their rims, and it is 2 tall
+        let mut q = of("box");
+        let lids = [facing(&q, 1, 1.0), facing(&q, 1, -1.0)];
+        inset(&mut q, &lids, &at, 1.0, true);
+        assert_eq!(bridge(&mut q, Kind::Face, &lids, &at).len(), 4);
+        let (open, size) = measure(&q, &at);
+        assert!((q.p.len(), q.f.len(), open) == (16, 16, 0) && (size - 32.0).abs() < 1e-6, "{open} {size}");
+        // two boxes above each other, with the same and with another number of corners
+        for (kind, many, size) in [("box", 4, Some(24.0 * 3.0)), ("cyl", 64, None)] {
+            for edges in [false, true] {
+                let (mut q, mut r) = (of("box"), of(kind));
+                r.p.iter_mut().for_each(|p| p[1] += 3.0);
+                q.f.extend(r.f.iter().map(|f| f.iter().map(|c| (c.0 + 8, c.1)).collect()));
+                q.p.extend(r.p);
+                let on = [facing(&q, 1, 1.0), facing(&q, 1, 2.0)];
+                let new = if edges {
+                    delete(&mut q, Kind::Face, &on);
+                    let all: Vec<i32> = (0..edit::edges(&q).len() as i32).collect();
+                    bridge(&mut q, Kind::Edge, &all, &at)
+                } else {
+                    bridge(&mut q, Kind::Face, &on, &at)
+                };
+                let (open, now) = measure(&q, &at);
+                assert_eq!((new.len(), open), (many, 0), "{kind}, edges: {edges}");
+                // 2 + 1 + 2 tall, and the top is 24
+                if let Some(size) = size {
+                    assert!((now - size / 3.0 * 5.0).abs() < 1e-6, "{kind}: {now}");
+                }
+                assert!(Faces::read(&q.pack(false)).is_some());
+            }
+        }
+        // two sheets beside each other: an edge of each, and then rows with 2 and 1
+        let sheet = || {
+            let p = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 3], [2, 3], [0, 4], [2, 4]].map(|[x, y]| [x as f64, y as f64, 0.0]).to_vec();
+            let f = [[0, 1, 4, 3], [1, 2, 5, 4], [6, 7, 9, 8]].map(|f| f.map(|k| (k, [0.0; 2])).to_vec()).to_vec();
+            Faces { p, f }
+        };
+        for (low, many) in [(vec![[3, 4]], 1), (vec![[3, 4], [4, 5]], 2)] {
+            let mut q = sheet();
+            let on: Vec<i32> = (0..).zip(edit::edges(&q)).filter(|(_, e)| low.contains(&key(e[0], e[1])) || key(e[0], e[1]) == [6, 7]).map(|e| e.0).collect();
+            let new = bridge(&mut q, Kind::Edge, &on, &at);
+            assert_eq!(new.len(), many);
+            for i in new {
+                let p: Vec<V3> = q.f[i as usize].iter().map(|c| q.p[c.0]).collect();
+                assert!(faces::way(&p)[2] > 0.99, "the bridge is turned over");
+            }
+        }
+        // one hole, faces that meet, and edges without a hole
+        for (kind, on) in [(Kind::Face, vec![0]), (Kind::Face, vec![0, 1, 2]), (Kind::Edge, vec![0, 1, 2, 3]), (Kind::Face, (0..6).collect())] {
+            let mut q = of("box");
+            assert!(bridge(&mut q, kind, &on, &at).is_empty() && q.f.len() == 6, "{on:?}");
+        }
     }
     // the number of the first edge where both ends are like this
     fn edge(q: &Faces, ok: impl Fn(V3, V3) -> bool) -> usize {
