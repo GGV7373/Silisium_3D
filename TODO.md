@@ -66,7 +66,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 **Easier to make**
 
 - [ ] ⭐ **Own parts**: make `"Window"` once, then place it exactly with `"add": "Window"`. Stored once and drawn many times, as in Scatter, and each copy counts as one shape (large)
-- [ ] ⭐ **Rows, circles and grids**: `"row": { "num": 20, "step": [2, 0, 0] }`, for windows, columns, bolts and ribs (medium)
+- [x] ⭐ **Rows, circles and grids**: `"row": { "num": 20, "step": [2, 0, 0] }`, for windows, columns, bolts and ribs (medium)
 - [ ] ⭐ **Models from outlines**: a flat drawing with a thickness, a pipe along a path, and a hull between several outlines. No lists of faces (medium)
 - [ ] **Build in several files**: a ship can use `engine.silisium.json`, so one part can be changed without writing all of it again (medium)
 - [ ] **Surface details**: fill a surface with small panels, pipes and vents, with a number for another variation (medium)

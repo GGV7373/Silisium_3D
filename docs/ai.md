@@ -226,6 +226,28 @@ Give something a name with `n`, and let others be `on` it. Then the height is ri
 - A `scat` with `on` covers all of it, and needs no `p` and `s`.
 - In a video it has the height from second 0. So put what should follow a moving thing in the same group as that.
 
+## Rows, circles and grids
+
+Anything can have `row` or `ring`, so what is repeated exactly is written once: windows, columns, bolts, fence posts, chairs around a table.
+
+```json
+{ "silisium": 1, "S": { "name": "Round temple and a wall", "w": "Marble Hall", "cam": { "look": ["Columns", "Roof", "Wall"], "fill": 0.9, "yaw": 15, "pitch": 4 }, "o": [
+  { "type": "cyl", "n": "Columns", "p": [0, 1.5, 0], "s": [0.15, 1.5, 0.15], "mat": "Marble", "ring": { "num": 12, "r": 2 } },
+  { "type": "dome", "n": "Roof", "p": [0, 3.6, 0], "s": [2.3, 0.6, 2.3], "mat": "Gold" },
+  { "add": "Woman", "p": [0, 0, 0], "ring": { "num": 3, "r": 0.7 }, "who": { "top": "long", "low": "gown", "shoe": "shoes" } },
+  { "type": "box", "n": "Wall", "p": [6, 2, 2], "s": [2.5, 2, 0.2], "mat": "Brick" },
+  { "type": "box", "p": [4.4, 0.9, 1.8], "s": [0.3, 0.4, 0.05], "mat": { "a": "#ffe0a0", "glow": 0.9 }, "row": { "num": [5, 3], "step": [[0.8, 0, 0], [0, 1.1, 0]] } }
+] } }
+```
+
+- In `row`, `num` is how many, and `step` how far it is from one to the next, as `[x, y, z]`. The first is at `p`. For a grid, give two or three of both, as the windows above.
+- In `ring`, `p` is the middle of the circle, and `r` how far out they are. The first is closest to the camera, and all look out. `"turn": false` lets all look the same way, and
+  `"ry": 180` lets them look in, such as chairs around a table.
+- With both, there is a ring at each place in the row, such as windows around a tower, floor by floor.
+- The circle lies flat. For one that stands, such as bolts on a wheel, put it in a `group` with `"rx": 90`.
+- Each one counts as a shape of its own, and a scene has room for 1,000. For hundreds of trees or stones use `scat`, which also puts them in no order.
+- They can have `move`, and all do the same. With `on`, each one finds its own height.
+
 ## Models of your own
 
 Use shapes first, since they are smooth and hard to get wrong. Most things are best as some shapes in a group. Make a `model` for what

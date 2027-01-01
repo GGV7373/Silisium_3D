@@ -12,6 +12,7 @@
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
 //   "how": "bounce"                    in such a step, how it gets there, see HOWS in film.js
 //   "spot": 40, "to": [0, 1, 0]        a spotlight so many degrees wide, and the place it shines at
+//   "row": { "num": 9, "step": [1, 0, 0] }, "ring": { "num": 8, "r": 2 }   many of it
 //   "on": "Table"                      stands on what has that name, and the y of p is how far above it
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
@@ -378,9 +379,48 @@ async function easy(S, out) {
     blinking.push(...a);
     return a;
   }
+  // One of o for each place in its row and its ring. A row can also go in two or three directions
+  function copies(o) {
+    if (!o || typeof o != "object" || (o.row == null && o.ring == null)) return [o];
+    const { row, ring, ...one } = o,
+      c = v3(o.p, -200, 200, 0),
+      steps = Array.isArray(row?.step?.[0]) ? row.step : [row?.step],
+      nums = [row?.num].flat(),
+      whole = (n) => Number.isInteger(n) && n > 0;
+    if (row != null && !(nums.length <= 3 && nums.length == steps.length && nums.every(whole) && steps.every((q) => [0, 1, 2].every((i) => Number.isFinite(q?.[i])))))
+      return wrong.push('"row" needs "num" and "step", such as { "num": 5, "step": [1, 0, 0] }, or { "num": [5, 3], "step": [[1, 0, 0], [0, 1, 0]] }.'), [one];
+    if (ring != null && !(whole(ring.num) && Number.isFinite(ring.r))) return wrong.push('"ring" needs "num" and "r", such as { "num": 8, "r": 2 }.'), [one];
+    const many = (row != null ? nums.reduce((a, b) => a * b) : 1) * (ring?.num ?? 1);
+    if (many > MAX_SHAPES) return wrong.push(`${many} in "row" and "ring" are too many. There is room for ${MAX_SHAPES} shapes. Use "scat" for many copies.`), [one];
+    let at = [[0, 0, 0]];
+    if (row != null) nums.forEach((n, k) => (at = Array.from({ length: n }, (_, i) => at.map((p) => p.map((v, j) => v + steps[k][j] * i))).flat()));
+    return at.flatMap((d) =>
+      Array.from({ length: ring?.num ?? 1 }, (_, i) => {
+        const a = ring ? (i * 360) / ring.num : 0,
+          R = rotOf({ ry: a, rx: 0, rz: 0 }),
+          turns = ring && ring.turn !== false,
+          out = ring ? turn3(R, [0, 0, -ring.r]) : [0, 0, 0],
+          // the movement turns with it too
+          put = (p) => ((q) => c.map((v, k) => v + d[k] + out[k] + q[k]))(turns ? turn3(R, p.map((v, k) => v - c[k])) : p.map((v, k) => v - c[k])),
+          was = num(o.ry, -360, 360, 0),
+          more = turns ? ((((was + a + 180) % 360) + 360) % 360) - 180 - was : 0,
+          q = copy(one);
+        q.p = put(c);
+        if (more) q.ry = was + more;
+        let p = c;
+        if (Array.isArray(q.move))
+          for (const s of q.move) {
+            if (s?.p) s.p = put((p = p.map((v, k) => num(s.p[k], -200, 200, v))));
+            if (more && Number.isFinite(s?.ry)) s.ry += more;
+          }
+        return q;
+      }),
+    );
+  }
   // The shapes in the list a. What has `on` is put on the others in the same list
   function shapes(a) {
     const all = a
+      .flatMap(copies)
       .filter((o) => o && typeof o == "object")
       .map((o) => {
         const { on, ...more } = o,

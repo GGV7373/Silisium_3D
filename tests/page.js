@@ -1631,6 +1631,20 @@
         check(shapesAt(S.o, 6).filter((o) => o.type != "sphere" || o.limb).every((o) => o.p.every(Number.isFinite) && proj(cam(S.film.cam[6], 4 / 3), o.p)?.every((v) => Math.abs(v) < 0.75)), "the camera does not show both");
         check((await open(things, { cam: { look: "Cow" } })).length == 1, "nothing is said about a name that is not there");
       }
+      // rows, grids and rings
+      {
+        check(!(await open([{ type: "box", p: [1, 2, 3], s: 0.1, row: { num: 4, step: [2, 0, 0.5] } }])).length && S.o.length == 4 && about(S.o[0].p, [1, 2, 3]) && about(S.o[3].p, [7, 2, 4.5]), "a row is wrong");
+        check(!(await open([{ type: "box", s: 0.1, row: { num: [3, 2], step: [[1, 0, 0], [0, 2, 0]] } }])).length && S.o.length == 6 && new Set(S.o.map((o) => o.p + "")).size == 6 && about(S.o[5].p, [2, 2, 0]), "a grid is wrong");
+        const out = (o) => turn3(rotOf(o), [0, 0, -1]);
+        check(!(await open([{ type: "box", p: [5, 1, 0], s: 0.1, ring: { num: 4, r: 2 }, move: [{ sec: 2, p: [5, 1, -1] }] }])).length && S.o.length == 4 && about(S.o[0].p, [5, 1, -2]), "a ring is wrong");
+        for (const o of S.o) check(about(out(o), o.p.map((v, i) => (v - [5, 1, 0][i]) / 2)) && about(shapesAt([o], 2)[0].p, o.p.map((v, i) => v + out(o)[i])), "one in a ring does not look or move out: " + [o.p, out(o)]);
+        await open([{ add: "Man", ry: 180, ring: { num: 3, r: 2 } }, { type: "box", ring: { num: 3, r: 2, turn: false } }]);
+        check(S.o.filter((o) => o.who).every((o) => out(o)[0] * o.p[0] + out(o)[2] * o.p[2] < -1.7) && new Set(S.o.filter((o) => o.limb).map((o) => o.g)).size == 3 && S.o.slice(-3).every((o) => !o.ry), "people in a ring do not look in");
+        check(!(await open([{ type: "box", p: [0, 1, 0], s: [1, 1, 1], ring: { num: 6, r: 3 }, row: { num: 2, step: [0, 4, 0] } }, { type: "pyr", n: "Hill", s: [4, 2, 4], p: [20, 2, 0] }, { type: "sphere", on: "Hill", p: [20, 0, 0], s: 0.1, row: { num: 3, step: [1, 0, 0] } }])).length && S.o.length == 16, "a ring in a row is not understood");
+        check(about(S.o.slice(-3).map((o) => o.p[1]), [4.1, 3.1, 2.1]), "a row does not stand on a hill: " + S.o.slice(-3).map((o) => o.p[1]));
+        const bad = await open([{ type: "box", row: 5 }, { type: "box", row: { num: [2, 2], step: [1, 0, 0] } }, { type: "box", ring: { num: 3 } }, { type: "box", row: { num: 5000, step: [1, 0, 0] } }]);
+        check(bad.length == 3 && S.o.length == 4, "a wrong row is not told: " + bad);
+      }
       // lamps that blink, alone and as a group
       {
         check(
