@@ -36,6 +36,7 @@ async function easy(S) {
     // where shapes are at each second: { secs, at(second) } gives { p, R }. And the colors of some: [{ sec, mat }]
     ways = new Map(),
     hues = new Map(),
+    dyed = [], // pieces of people, and the materials their clothes get
     drawn = []; // pictures that are not ready yet
   let g = Math.max(0, ...S.o.map((o) => (o?.g > 0 ? o.g : 0)));
   // the steps in o.move, each with all that the one before had. Those that are far apart get more between them
@@ -118,6 +119,18 @@ async function easy(S) {
     lightFaces(MESH[id]);
     return place([{ ...more, type: "mesh", mesh: id, n, p: mid, s: half, rx: 0, ry: 0, rz: 0 }], o);
   }
+  // the names and drawings in material m
+  function material(m) {
+    known(m, "tex", TX, "pattern");
+    known(m, "bump", BUMPS, "bump");
+    colors(m, ["a", "b", "c"]);
+    if (m.svg != null) {
+      m.tex = "image";
+      draw(m, TS, hx6(m.a, "#ffffff"));
+    }
+    if (m.logo?.svg != null) draw((m.logo = { ...m.logo }), LS);
+    return m;
+  }
   // draws q.svg, and puts the address of the picture in q.src
   function draw(q, size, back) {
     const text = q.svg;
@@ -128,6 +141,51 @@ async function easy(S) {
         (e) => wrong.push(e.message),
       ),
     );
+  }
+  // a pose by its name, or in words, for person()
+  function poseIn(q) {
+    const own = Object(q) === q,
+      name = own ? q.use : q,
+      use = name == null ? "Stand" : (find(POSES, name, "pose") ?? "Stand");
+    return own ? wordedPose({ ...q, use }, (t) => wrong.push(t)) : use;
+  }
+  const changes = (o) => Array.isArray(o.move) && o.move.some((q) => q?.pose != null);
+  // Lets the person with the pieces a change between the poses in o.move. A step without one has that of the step before
+  function pose(a, o, standing) {
+    // copies, since a is moved to its place later, and gets clothes
+    const body = copy(a),
+      keys = [{ sec: 0, b: body }];
+    for (const q of inTime(o.move, "move")) {
+      const k = { sec: q.sec, b: q.pose == null ? keys.at(-1).b : standing(q.pose) };
+      if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
+      keys.push(k);
+    }
+    const secs = keys.map((k) => k.sec),
+      made = new Map(),
+      extra = [],
+      low = new Set(), // the steps where the feet would leave the floor on the way
+      // As on the timeline, where arms and legs turn around their joints. The same pose before and after makes it even
+      then = (s) => {
+        if (made.has(s)) return made.get(s);
+        const n = Math.max(0, secs.findLastIndex((v) => v <= s)),
+          [A, B] = [keys[n].b, (keys[n + 1] || keys[n]).b],
+          t = A == B ? 0 : (s - secs[n]) / (secs[n + 1] - secs[n]),
+          b = placesAt(body.map((q, i) => ({ ...q, at: { 0: stance(A[i]), 1: stance(A[i]), 2: stance(B[i]), 3: stance(B[i]) } })), t, [-1, 0, 1, 2]).map((q) => ({ ...q, p: [...q.p] }));
+        if (low.has(n)) move(b, 0, -lowest(b), 0);
+        made.set(s, b);
+        return b;
+      };
+    // the feet stay on the floor on the way too, such as when somebody gets up
+    for (let n = keys.length - 1; n > 0; n--) {
+      const [from, to] = [secs[n - 1], secs[n]],
+        many = Math.min(5, Math.floor((to - from) / SAME_TIME / 1.01)),
+        mid = Array.from({ length: Math.max(0, many - 1) }, (_, i) => from + ((to - from) * (i + 1)) / many);
+      if (!mid.some((s) => Math.abs(lowest(then(s))) > 0.01)) continue;
+      low.add(n - 1);
+      extra.push(...mid);
+    }
+    made.clear();
+    a.forEach((q, i) => ways.set(q, { secs: [...secs, ...extra], at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
   }
   function ready(o) {
     const n = find({ ...PARTS, ...people }, o.add, "object or person");
@@ -141,9 +199,29 @@ async function easy(S) {
       const who = { ...people[n], ...o.who };
       for (const [k, list] of Object.entries({ hair: HAIR, top: TOPS, low: LOWS, shoe: SHOES, face: FACES })) known(who, k, list, k);
       colors(who, ["skin", "hairC", "topC", "lowC", "shoeC", "eyeC"]);
-      a = person(cleanWho(who), g, n, o.pose == null ? "Stand" : (find(POSES, o.pose, "pose") ?? "Stand"));
-      move(a, 0, -lowest(a), 0);
+      const standing = (pose) => {
+        const b = person(cleanWho(who), g, n, poseIn(pose));
+        move(b, 0, -lowest(b), 0);
+        return b;
+      };
+      a = standing(o.pose);
+      if (changes(o) && o.act != null) wrong.push('Somebody with "act" cannot have "pose" in "move" too. Use one of them.');
+      else if (changes(o)) pose(a, o, standing);
+      // what the clothes are made of
+      if (o.cloth != null) {
+        const c = Object(o.cloth);
+        for (const k in c) {
+          if (!["top", "low", "shoe"].includes(k)) wrong.push(`"cloth" has "top", "low" and "shoe", and not "${k}".`);
+          else if (a[0].who[k] == "none") wrong.push(`There is nothing that "cloth" can color, since "${k}" in "who" is "none".`);
+          else {
+            const mat = material({ gloss: 0.05, ...using(c[k], MATS, "material") });
+            for (const q of a) if (q.limb.k.split(".")[0] == { top: "chest", low: "hips", shoe: "foot" }[k]) dyed.push([q, mat]);
+          }
+        }
+      }
+      if (o.wear != null) a.push(...dress(a, o.wear));
     }
+    if (changes(o) && !a.some((q) => q.who)) wrong.push(`Only people can have "pose" in "move", and not "${n}".`);
     if (o.act != null) {
       const k = find(ACTS, o.act, "movement"),
         hips = a.find((q) => q.who);
@@ -155,6 +233,55 @@ async function easy(S) {
       delete q.id; // clean() gives it a new one
     }
     return place(a, o);
+  }
+  // Clothes that are shapes of their own, on the person with the pieces a
+  function dress(a, list) {
+    const hips = a[0],
+      B = bodyOf(hips.who),
+      k = hipsHigh(B),
+      // they are made around somebody who stands straight, whatever the pose is
+      body = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf({ arm: [0, 0, 8] }) }),
+      on = Object.fromEntries(Object.entries(PLACES).filter(([p]) => !/^(bust|hips)$/.test(p))),
+      out = [];
+    body[0].who = hips.who;
+    move(body, 0, -lowest(body), 0);
+    let layers = 0;
+    (Array.isArray(list) ? list : [list]).forEach((q, i) => {
+      if (!q || typeof q != "object") return;
+      const { on: where, size, up, ahead, side, looser, n: name, ...more } = q,
+        n = shapes([more.of ? { ...more, group: name || "Clothes" } : { ...more, n: name }]).filter((o) => o.type != "fx" && !isScat(o) && !o.limb && !o.land && usable(o)),
+        place = where == null ? null : find(on, where, "place for clothes");
+      if (!n.length) return wrong.push(`"wear" number ${i + 1} has no shapes that can be worn.`);
+      if (place === undefined) return;
+      for (const o of n) {
+        ways.delete(o);
+        Object.assign(o, { p: v3(o.p, -200, 200, 0), s: v3(o.s, 1e-5, 50, 1) });
+        for (const r of ["rx", "ry", "rz"]) o[r] = num(o[r], -360, 360, 0);
+        delete o.g;
+      }
+      if (n.reduce((s, o) => s + trisIn(o), 0) > MAX_WORN) return wrong.push(`"wear" number ${i + 1} has more than ${MAX_WORN} triangles.`);
+      // without a place it stays where it is, as on a grown-up
+      if (!place)
+        for (const o of n) {
+          o.p = o.p.map((v) => v * k);
+          o.s = o.s.map((v) => v * k);
+        }
+      const wide = /^(top|low|all)$/.test(place);
+      const label = tieOn(n, hips, body, place, i + 1, wide ? Math.min(3, layers) : 0, {
+        size: num(size, 0.2, 5, 1),
+        up: num(up, -5, 5, 0),
+        ahead: num(ahead, -5, 5, 0),
+        side: num(side, -5, 5, 0),
+      });
+      layers += wide;
+      for (const o of n) {
+        o.worn.n = name || label;
+        if (looser) o.worn.out = num(looser, 0, 2, 0);
+        o.p = [...hips.p];
+      }
+      out.push(...n);
+    });
+    return out;
   }
   function group(o) {
     const mine = ++g,
@@ -182,15 +309,7 @@ async function easy(S) {
         o = { ...fxObj(k), id: o.id, ...o, fx: fx0(k) };
       }
       if (o.mat != null) {
-        o.mat = using(o.mat, MATS, "material");
-        known(o.mat, "tex", TX, "pattern");
-        known(o.mat, "bump", BUMPS, "bump");
-        colors(o.mat, ["a", "b", "c"]);
-        if (o.mat.svg != null) {
-          o.mat.tex = "image";
-          draw(o.mat, TS, hx6(o.mat.a, "#ffffff"));
-        }
-        if (o.mat.logo?.svg != null) draw((o.mat.logo = { ...o.mat.logo }), LS);
+        o.mat = material(using(o.mat, MATS, "material"));
       }
       colors(o, ["lc"]);
       for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
@@ -222,6 +341,7 @@ async function easy(S) {
   if (S.o.length > MAX_SHAPES) wrong.push(`The scene has ${S.o.length} shapes, and there is room for ${MAX_SHAPES}. Ready objects are many shapes each. Use "scat" for many copies.`);
   moments(S);
   await Promise.all(drawn);
+  for (const [q, mat] of dyed) q.mat = cleanMat(mat);
   return [...new Set(wrong)];
 
   // Makes a video of all that moves. A moment is a saved camera, and shapes have their places there, see film.js
@@ -270,7 +390,7 @@ async function easy(S) {
     const together = Object.groupBy(moving.filter((o) => ways.has(o)), (o) => (o.g ? "g" + o.g : "o" + S.o.indexOf(o)));
     for (const a of Object.values(together)) {
       const stops = [...new Set(a.flatMap((o) => ways.get(o).secs).map(near))];
-      for (const o of a[0].g ? S.o.filter((o) => o.g == a[0].g) : a) {
+      for (const o of a[0].g ? S.o.filter((o) => o.g == a[0].g && !o.worn) : a) {
         const way = ways.get(o) || still({ ...o, p: [...o.p] }),
           at = (s) => {
             const { p, R } = way.at(s);

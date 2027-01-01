@@ -1281,9 +1281,9 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES },
         // those that only the panel can make
-        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "plain"];
+        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
       const blocks = [...AI_GUIDE.matchAll(/```json\n(.*?)```/gs)].map((m) => m[1]);
       check(blocks.length > 2, "no scenes in docs/ai.md");
@@ -1334,6 +1334,66 @@
       const kept = JSON.parse(sceneText());
       kept.S.o.push({ group: "Two", p: [5, 0, 0], of: [{ ...kept.S.o[0] }, { type: "model", points: P, faces: F.slice(1), round: 1 }] });
       check(!(await openScene(kept, "test")).length && S.o.length == 3 && S.o.every((o) => MESH[o.mesh]) && new Set(S.o.map((o) => o.mesh)).size == 2, "models in a file and new ones are mixed up");
+      // poses and clothes of its own
+      {
+        const w = { top: "long", low: "long", shoe: "shoes" },
+          piece = (k) => S.o.find((o) => o.limb?.k == k),
+          hangsDown = (k) => turn3(rotOf(piece(k)), [0, -1, 0]);
+        check(!(await open([{ add: "Man", who: w, pose: { arm: { out: 90 }, "arm.r": { forward: 90 }, "knee.l": 90, head: { turn: 80 } } }])).length, "a pose of its own is not understood");
+        // people look towards less z, so their right is at less x
+        check(about(hangsDown("arm.r"), [0, 0, -1], 0.1) && about(hangsDown("arm.l"), [1, 0, 0], 0.1) && hangsDown("shin.l")[2] > 0.9 && hangsDown("shin.r")[1] < -0.9, "the pose is wrong " + hangsDown("arm.r") + " " + hangsDown("arm.l") + " " + hangsDown("shin.l"));
+        check(turn3(rotOf(piece("head")), [0, 0, -1])[0] < -0.9 && Math.abs(lowest(limbsOf(piece("hips")))) < 0.01, "the head turns the wrong way, or the feet are not on the floor");
+        await open([{ add: "Man", pose: { arm: { out: 90 }, elbow: { out: 90 } } }]);
+        check(hangsDown("fore.r")[1] > 0.95 && hangsDown("fore.l")[1] > 0.95, "the hands do not go up");
+        await open([{ add: "Man", pose: { use: "Sit", "elbow.r": 90 } }]);
+        check(hangsDown("thigh.l")[2] < -0.9, "a pose does not start from the one in use");
+        const bad = await open([{ add: "Man", who: { ...w, low: "none" }, pose: { tail: 9, arm: { sideways: 9 }, "head.l": 3 }, cloth: { low: "Denim", sock: "Gold" }, wear: [{ on: "tail", type: "box" }, { on: "bust", type: "box" }, { type: "cube" }, null] }]);
+        for (const t of ["tail", "sideways", "head.l", "sock", "low", "bust", "cube"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
+        check(!S.o.some((o) => o.worn), "wrong clothes are put on");
+        check(
+          !(await open([{ add: "Boy", p: [3, 0, 2], ry: 90, size: 2, pose: "Run", who: w, cloth: { top: { svg: "<svg viewBox='0 0 2 2'><rect width='2' height='2' fill='red'/></svg>" } }, wear: [{ n: "Bag", type: "box", p: [0, 1.25, 0.25], s: [0.15, 0.2, 0.08] }, { on: "hat", type: "cone", s: [0.1, 0.1, 0.1] }], move: [{ sec: 2, p: [6, 0, 2] }] }])).length,
+          "clothes of its own are not understood",
+        );
+        check(piece("chest").mat.tex == "image" && piece("hips").mat.tex != "image", "the cloth is not on the top");
+        const worn = () => S.o.filter((o) => o.worn),
+          drawnAt = () => smoothPeople(S.o).filter((o) => o.type == "flesh" && worn().some((q) => q.id == o.id)).map((o) => o.p),
+          [bag, cone] = drawnAt();
+        check(worn().length == 2 && worn().every((o) => !o.at && canWear(o)) && worn()[0].worn.n == "Bag" && worn()[1].worn.fit.on == "hat", "the clothes are wrong");
+        // it looks to less x, so the back is at more
+        check(bag && bag[0] > piece("chest").p[0] + 0.1 && Math.hypot(...sub3(bag, piece("chest").p)) < 0.9 && cone[1] > piece("head").p[1], "the bag is not on the back, or the hat not on the head " + bag + " " + cone);
+        const there = drawnAt();
+        await openScene(JSON.parse(sceneText()), "test");
+        check(JSON.stringify(there.map((p) => p.map((v) => v.toFixed(3)))) == JSON.stringify(drawnAt().map((p) => p.map((v) => v.toFixed(3)))), "the clothes are somewhere else after saving");
+        S.o = shapesAt(S.o, 2, filmTimes());
+        check(Math.abs(drawnAt()[0][0] - there[0][0] - 3) < 0.05, "the clothes do not follow");
+      }
+      // somebody who changes pose on the way
+      {
+        const w = { top: "long", low: "long", shoe: "shoes" },
+          at = (s, k) => shapesAt(S.o, s, filmTimes()).find((o) => o.limb?.k == k),
+          down = (s, k) => turn3(rotOf(at(s, k)), [0, -1, 0]),
+          // how far apart two pieces are where they meet
+          gap = (s, k) => {
+            const q = at(s, k),
+              u = at(s, q.limb.up),
+              first = S.o.find((o) => o.limb?.k == k),
+              up = S.o.find((o) => o.limb?.k == q.limb.up),
+              joint = (o) => turn3(rotOf(o), o.limb.j.map((v, i) => v * o.s[i])).map((v, i) => v + o.p[i]),
+              seen = (o, b) => turn3(flip3(rotOf(b)), sub3(joint(o), b.p));
+            return Math.hypot(...sub3(seen(q, u), seen(first, up)));
+          };
+        check(!(await open([{ add: "Man", p: [1, 0, 0], pose: "Sit", who: w, wear: [{ on: "hat", type: "cone" }], move: [{ sec: 1 }, { sec: 2, p: [3, 0, 0], ry: 90, pose: "Stand" }, { sec: 3, pose: { "arm.r": { forward: 90 } } }] }, { type: "box" }])).length, "poses in a video are not understood");
+        check(Math.abs(down(1, "thigh.l")[1]) < 0.2 && down(2, "thigh.l")[1] < -0.9 && down(3, "arm.r")[0] < -0.95, "the poses are wrong: " + [down(1, "thigh.l"), down(2, "thigh.l"), down(3, "arm.r")].join(" / "));
+        check(Math.abs(at(0, "hips").p[0] - 1) < 0.1 && Math.abs(at(1, "hips").p[0] - 1) < 0.1 && Math.abs(at(3, "hips").p[0] - 3) < 0.1 && at(1, "hips").p[1] < at(2, "hips").p[1] - 0.3, "the person is in the wrong place");
+        for (const s of [0.5, 1.3, 1.5, 1.8, 2.5])
+          for (const k of ["shin.l", "hand.r", "head"]) check(gap(s, k) < 0.01, `${k} comes loose after ${s} seconds: ${gap(s, k)}`);
+        for (let s = 0; s <= 3; s += 0.1) {
+          const low = lowest(shapesAt(S.o, s, filmTimes()).filter((o) => o.limb));
+          check(Math.abs(low) < 0.025, `the feet are ${low} over the floor after ${s} seconds`);
+        }
+        const bad = await open([{ add: "Man", act: "walk", move: [{ sec: 1, pose: "Sit" }] }, { add: "Pine", move: [{ sec: 1, pose: "Sit" }] }, { add: "Man", move: [{ sec: 1, pose: "Fly" }] }]);
+        for (const t of ["act", "Pine", "Fly"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
+      }
       // drawings
       const svg = "<svg viewBox='0 0 2 2'><rect width='1' height='2' fill='#ff0000'/></svg>",
         pixel = async (src, x) => { const i = new Image(); i.src = src; await i.decode(); const c = el("canvas", { width: i.width, height: i.height }).getContext("2d"); c.drawImage(i, 0, 0); return [...c.getImageData(i.width * x, 9, 1, 1).data]; };

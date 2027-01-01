@@ -285,7 +285,7 @@ pages opened from a folder.
 | `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
 | `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
-| `ai.js`         | `easy()`, which understands the short names, models, drawings and movements an AI writes in a scene file. `written.rs` makes the models |
+| `ai.js`         | `easy()`, which understands the short names, models, drawings, movements, poses and clothes an AI writes in a scene file. Poses in words are `WORDED` in `moves.js`. `written.rs` makes the models |
 | `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
 | `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change between moments, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
 | `people.js`     | Who a person is, `who`. `people.rs` gives the body from `body.js` for that age and size, `bodyOf()` makes the pieces, and `limb` joins them |

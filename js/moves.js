@@ -42,11 +42,11 @@ function piecesOf(B, pose) {
     };
   });
 }
-// a new person on the middle of the floor
+// a new person on the middle of the floor. `pose` is a name in POSES, or a pose like those
 function person(who, g, name, pose = "Stand") {
   const w = { ...WHO(), ...who },
     B = bodyOf(w),
-    a = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf(POSES[pose]) });
+    a = piecesOf(B, { p: B[0].c, R: ONE, f: 1, rel: relOf(POSES[pose] || pose) });
   for (const o of a) Object.assign(o, { g, gn: name });
   a[0].who = w;
   return a;
@@ -65,6 +65,47 @@ const POSES = {
   Cheer: { arm: [0, 0, 150], fore: [0, 0, 20], head: [10] },
   "Arms out": { arm: [0, 0, 88] },
 };
+// The joints in words, for an AI: the piece, and for each word the axis, as in JOINTS. All are more than 0 the way the word says
+const WORDED = {
+  head: ["head", { down: "rx", turn: "ry", lean: "rz" }],
+  chest: ["chest", { forward: "rx", turn: "ry", lean: "rz" }],
+  arm: ["arm", { forward: "rx", out: "rz", twist: "ry" }],
+  // the second way an elbow bends has no slider
+  elbow: ["fore", { bend: "rx", twist: "ry", out: ["rz", "", 0, 130, 1] }],
+  hand: ["hand", { bend: "rz", side: "rx", twist: "ry" }],
+  leg: ["thigh", { forward: "rx", out: "rz", twist: "ry" }],
+  knee: ["shin", { bend: "rx" }],
+  foot: ["foot", { down: "rx", twist: "ry" }],
+};
+// A pose like those in POSES from one in words, such as { "use": "Sit", "elbow.r": 90, "arm": { "out": 40 } }. A number is
+// the first word of that joint. What is wrong in it goes to tell()
+function wordedPose({ use = "Stand", ...q }, tell) {
+  const P = { ...POSES[use] };
+  // those for both sides first, so one side can be different
+  for (const [k, v] of Object.entries(q).sort(([a], [b]) => a.includes(".") - b.includes("."))) {
+    const [n, d] = k.split("."),
+      [piece, words] = (Object.hasOwn(WORDED, n) && WORDED[n]) || [],
+      alone = /^(head|chest)$/.test(n);
+    if (!piece || (d && (alone || !/^[lr]$/.test(d)))) {
+      tell(`There is no joint "${k}". Use ${Object.keys(WORDED).join(", ")}, and .l or .r after all but the first two.`);
+      continue;
+    }
+    const all = Number.isFinite(v) ? { [Object.keys(words)[0]]: v } : Object(v),
+      turns = { rx: 0, ry: 0, rz: 0 };
+    for (const [w, deg] of Object.entries(all)) {
+      const row = Object.hasOwn(words, w) && (Array.isArray(words[w]) ? words[w] : JOINTS[piece].slice(1).find((r) => r[0] == words[w]));
+      if (!row || !Number.isFinite(deg)) tell(`"${w}" in the joint "${k}" is wrong. Use ${Object.keys(words).join(", ")} with a number of degrees.`);
+      else turns[row[0]] = cl(deg, row[2], row[3]) * row[4];
+    }
+    for (const side of alone ? [""] : d ? [d] : ["l", "r"]) {
+      const e = side == "r" ? -1 : 1,
+        name = piece + (side && "." + side);
+      delete P[name]; // it goes last, after what is for both sides
+      P[name] = [turns.rx, turns.ry * e, turns.rz * e];
+    }
+  }
+  return P;
+}
 function relOf(P) {
   const rel = {};
   for (const [k, [rx, ry = 0, rz = 0]] of Object.entries(P)) {

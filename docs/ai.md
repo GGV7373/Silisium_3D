@@ -203,6 +203,105 @@ them. `"ry": 90` makes them look to the left in the picture, -90 to the right, a
 
 Give everybody `top`, `low` and `shoe`, or they stand in underwear.
 
+### Poses of your own
+
+`pose` can also be an object with degrees for each joint. It starts from `use`, or `Stand` without it, and you write only the joints that differ:
+`"pose": { "use": "Sit", "arm.r": { "forward": 90, "out": 10 }, "elbow.r": 40, "head": { "turn": 30 } }`
+
+| Joint   | Words, and how far they go                                                                 |
+| ------- | ------------------------------------------------------------------------------------------ |
+| `head`  | `down` -50 to 60, where less than 0 looks up, `turn` -80 to 80, `lean` -40 to 40           |
+| `chest` | `forward` -30 to 90, `turn` -60 to 60, `lean` -40 to 40                                    |
+| `arm`   | `forward` -60 to 180, `out` to the side -20 to 175, `twist` -90 to 90                      |
+| `elbow` | `bend` 0 to 150, `out` 0 to 130, `twist` -90 to 90                                         |
+| `hand`  | `bend` -80 to 80, `side` -30 to 30, `twist` -90 to 90                                      |
+| `leg`   | `forward` -45 to 130, `out` -20 to 85, `twist` -60 to 60                                   |
+| `knee`  | `bend` 0 to 150                                                                            |
+| `foot`  | `down` -30 to 60, `twist` -40 to 40                                                        |
+
+- `.l` is the person's own left side and `.r` the right, as in `elbow.r`. Without them it is both, and both sides do the same as in a mirror. A person who faces the camera has the
+  right arm to the left in the picture.
+- More than 0 in `turn` and `lean` is towards the person's own right.
+- A number alone is the first word: `"knee": 90` is `{ "bend": 90 }`. A joint you write gets 0 for the words you leave out.
+- An elbow with `bend` brings the hand forward. With the arm `out` to the side, `out` in the elbow brings the hand up instead, as when somebody waves or shows their muscles.
+- `twist` swings an arm or a leg that points ahead in towards the middle, and out with less than 0.
+- The arms hang down at 0. Straight ahead is `forward` 90, straight up `forward` 180, and straight out `out` 90. The legs are the same.
+- The lowest foot is always at the height of `p`. Somebody in the pose `Sit` has the seat 0.45 above that, so a chair with a seat at 0.45 fits a grown-up. Put the chair a little behind them.
+- To lie on the back, give the person `"rx": 90` and `"p": [x, 0.13, z]`. The feet are then at `p`, and the head points away from the camera. On the stomach it is `"rx": -90`.
+
+Some to start from: **think** `{ "elbow.r": 130, "arm.r": { "forward": 30 }, "head": { "down": 15 } }`, **bow** `{ "chest": { "forward": 50 }, "head": { "down": 20 } }`, **hold something
+with both hands** `{ "arm": { "forward": 40 }, "elbow": 60 }`, **kick** `{ "leg.r": { "forward": 70 }, "arm": { "out": 50 } }`.
+
+### Change pose in a video
+
+Put `pose` in the steps of `move`, by name or with joints. The arms and legs go softly from one pose to the next:
+
+```json
+{ "silisium": 1, "S": { "name": "Gets up and waves", "w": "Meadow", "long": 7, "cam": { "yaw": 20, "pitch": 6, "dist": 4.5, "t": [0, 0.95, 0] }, "o": [
+  { "type": "rbox", "p": [0, 0.22, 0.08], "s": [0.3, 0.22, 0.25], "edge": 0.2, "mat": "Wood" },
+  { "add": "Man", "p": [0, 0, 0], "pose": "Sit", "who": { "top": "long", "low": "long", "shoe": "shoes" }, "move": [
+    { "sec": 1 },
+    { "sec": 1.6, "pose": { "use": "Sit", "chest": { "forward": 35 } } },
+    { "sec": 2.6, "p": [0, 0, -0.45], "pose": "Stand" },
+    { "sec": 3.4, "pose": { "arm.r": { "out": 85 }, "elbow.r": { "out": 50 } } },
+    { "sec": 3.8, "pose": { "arm.r": { "out": 85 }, "elbow.r": { "out": 105 } } },
+    { "sec": 4.2, "pose": { "arm.r": { "out": 85 }, "elbow.r": { "out": 50 } } },
+    { "sec": 4.6, "pose": { "arm.r": { "out": 85 }, "elbow.r": { "out": 105 } } },
+    { "sec": 5.6, "pose": "Stand" },
+    { "sec": 6.5, "pose": { "chest": { "forward": 45 }, "head": { "down": 15 } } }
+  ] }
+] } }
+```
+
+- The person starts in the `pose` outside `move`. A step without `pose` keeps the one before, so a step with only `sec` makes them wait.
+- Each pose starts from `use` or `Stand`, and not from the step before. Write all the joints that should stay bent.
+- Calm movements take 0.6 to 1.2 seconds, quick ones 0.2 to 0.4. Something that is repeated, such as waving, needs its steps written each time.
+- In `Sit`, the feet are 0.45 in front of the hips. When somebody gets up, let `p` go that far ahead, so the feet stay where they are, and the other way when they sit down.
+- A jump is a pose with bent knees, a step with a higher `y` in `p`, and bent knees again on the ground.
+- Use either `act` or poses in `move` for a person, and not both. The clothes follow by themselves.
+
+### Clothes of your own
+
+There are two ways, and they work together. **First choice**: take the ready clothes, which always fit, and make them of something else with `cloth`. `top`, `low` and `shoe` in it are materials as
+in `mat`, also with your own `svg` or a `logo`. A dress is `"low": "gown"`, and `skirt` is a short one.
+
+**What is not there**, such as hats, capes, bags, belts, armor and wide skirts, goes in the list `wear`. Each is a shape, a `model`, or several shapes in `of`:
+
+```json
+{ "silisium": 1, "S": { "name": "Own clothes", "w": "Studio", "cam": { "yaw": 0, "pitch": 5, "dist": 4, "t": [0, 0.95, 0] }, "o": [
+  { "add": "Man", "p": [-1.35, 0, 0], "ry": -15, "who": { "top": "long", "low": "long", "shoe": "shoes" }, "pose": { "arm.r": { "out": 35 }, "elbow.r": 100 },
+    "cloth": { "low": "Denim", "top": { "svg": "<svg viewBox='0 0 256 256'><rect width='256' height='256' fill='#f0e8d8'/><path d='M0 32H256M0 96H256M0 160H256M0 224H256' stroke='#c02838' stroke-width='26'/></svg>" } },
+    "wear": [{ "n": "Hat", "on": "hat", "size": 1.2, "up": 0.03, "of": [
+      { "type": "cyl", "p": [0, 0.01, 0], "s": [0.17, 0.01, 0.17], "mat": { "a": "#20202a" } },
+      { "type": "cyl", "p": [0, 0.12, 0], "s": [0.11, 0.11, 0.11], "mat": { "a": "#20202a" } },
+      { "type": "cyl", "p": [0, 0.04, 0], "s": [0.114, 0.02, 0.114], "mat": { "a": "#b02030" } }] }] },
+  { "add": "Woman", "p": [-0.45, 0, 0], "ry": 10, "who": { "top": "tee", "low": "none", "shoe": "shoes", "hair": "tail" },
+    "cloth": { "top": { "a": "#f0f0f0", "logo": { "on": "front", "size": 0.5, "svg": "<svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='#e03030'/></svg>" } } },
+    "wear": [{ "n": "Skirt", "on": "low", "type": "turn", "s": [0.3, 0.25, 0.3], "mat": { "use": "Cotton", "a": "#2f5fa0" },
+      "turn": { "smooth": true, "p": [[1, -1], [0.9, -0.5], [0.75, 0], [0.55, 0.6], [0.45, 1]] } }] },
+  { "add": "Boy", "p": [0.45, 0, 0], "ry": 140, "who": { "top": "long", "low": "long", "shoe": "shoes" },
+    "wear": [{ "n": "Backpack", "of": [
+      { "type": "rbox", "p": [0, 1.25, 0.24], "s": [0.16, 0.22, 0.09], "edge": 0.5, "mat": { "a": "#2c7a50" } },
+      { "type": "rbox", "p": [0, 1.16, 0.35], "s": [0.12, 0.09, 0.04], "edge": 0.5, "mat": { "a": "#e0a030" } }] }] },
+  { "add": "Man", "p": [1.45, 0, 0], "ry": 150, "pose": "Run", "who": { "top": "long", "low": "long", "shoe": "shoes" },
+    "wear": [{ "n": "Cape", "type": "model", "round": 2, "mat": { "use": "Silk", "a": "#a01828" },
+      "points": [[-0.2, 1.47, 0.1], [0.2, 1.47, 0.1], [0.32, 0.9, 0.28], [-0.32, 0.9, 0.28], [0.42, 0.25, 0.38], [-0.42, 0.25, 0.38],
+        [-0.2, 1.47, 0.13], [0.2, 1.47, 0.13], [0.32, 0.9, 0.31], [-0.32, 0.9, 0.31], [0.42, 0.25, 0.41], [-0.42, 0.25, 0.41]],
+      "faces": [[0, 1, 2, 3], [3, 2, 4, 5], [6, 7, 8, 9], [9, 8, 10, 11], [0, 1, 7, 6], [5, 4, 10, 11], [0, 3, 9, 6], [3, 5, 11, 9], [1, 2, 8, 7], [2, 4, 10, 8]] },
+      { "n": "Belt", "type": "tube", "p": [0, 0.99, -0.02], "s": [0.19, 0.03, 0.16], "edge": 0.1, "mat": "Gold" }] }
+] } }
+```
+
+- **With `on`** it is put in place and made the right size by itself, so only its form matters. `on` is `hat` (on top of the head), `head` (around it, such as a helmet), `top`, `low`, `all` (the whole
+  body) or `feet` (both shoes). Change it with `size`, where 1 is as it fits, and `up`, `ahead` and `side` in meters. A hat that sits too high needs a lower `up`.
+- **Without `on`** it stays just where you make it, around a grown-up who stands straight at `[0, 0, 0]` and looks towards less `z`, with the arms down. Children get it smaller. Use it for bags, capes,
+  belts and badges. The top of the head is at `y` 1.8, the eyes 1.67, the shoulders 1.45, the chest 1.3, the waist 1, the hands 0.8, the knees 0.5. The chest goes 0.19 to
+  each side, back to `z` 0.11 and ahead to -0.17. The hands are at `x` 0.25 and -0.25.
+- It follows the body in every pose and movement. Always make it for the straight body, and not for the pose.
+- Leave 1 to 2 cm of air. If skin shows through, use `"looser": 0.15`.
+- A `turn` is good for skirts, since it has many points up and down and bends well. Use `low` `none` under a skirt. Close to the hands, keep it narrower than 0.2 from the middle, or it follows the hands.
+- Things with sleeves or legs are hard to make. Use the ready ones with `cloth` for shirts, sweaters, jackets, trousers and shorts.
+
 ## Animations
 
 Give `move` to a shape, a model, a group, a ready object or a person. It is a list of steps, and `sec` is the second it gets there:
@@ -229,7 +328,7 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
   (6.28 × radius). Turn the whole group with `ry`: 90 drives to the right in the picture, -90 to the left, 180 towards the camera and 0 away.
 - Inside a group, `p` is from the middle of the group, also in `move`. So a wheel turns by itself, and follows the car.
 - A shape or a model can also change its colors `a` and `b`, and its `glow`. Size cannot change.
-- People can have `act`: `walk`, `run`, `wave`, `dance`, `jump` or `talk`, all the time. `fast` is 0.2 to 3, where 1 is normal. Those who walk and run go the way they look by themselves, 1.3
+- People can change pose: a step can have `pose`, see below. Or they can have `act`: `walk`, `run`, `wave`, `dance`, `jump` or `talk`, all the time. `fast` is 0.2 to 3, where 1 is normal. Those who walk and run go the way they look by themselves, 1.3
   and 3.4 meters a second for a grown-up, unless they have `move`.
 - `film` is the camera at some seconds, with the same fields as `cam`. Leave it out for a camera that stands still.
 - `long` is how many seconds the video is. Without it, it ends at the last step. 5 to 12 seconds is good.
@@ -394,6 +493,8 @@ only on the first and the last. For something soft, such as a fish, a stone or a
 | It is twice as large           | `s` is half the size                                                                                   |
 | I cannot see it                | The camera is inside something, or `t` is not at it. Use a larger `dist`                               |
 | It faces the wrong way         | Turn it 180 with `ry`. People and ready objects face the camera                                          |
+| Skin shows through the clothes | Use `looser`, or the ready clothes with `cloth`                                                        |
+| The wrong arm moves            | `.l` and `.r` are the person's own sides, not those in the picture                                     |
 | It is too dark                 | Add a lamp, or a higher `salt`                                                                          |
 | The model has holes            | A side is missing, or two faces use different points where they should share them                       |
 | A wheel tumbles                | It must have `rz` 90 and turn with `rx`, in a group that is turned with `ry`                             |
