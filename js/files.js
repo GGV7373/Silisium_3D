@@ -164,6 +164,7 @@ function clean(q) {
   }
   w.planet = cl(w.planet, 0, 0.6);
   w.bars = Math.round(cl(w.bars, 0, 20));
+  w.city = cl(w.city, 0, 1.5);
   w.ft = Math.max(w.ft, 0.1);
   w.haze = cl(w.haze, 0, 3);
   return {

@@ -1,5 +1,5 @@
 //! Noise, and sky()
-use crate::{Floor, PI, V3, World, along, cl, dot, floor, max, min, mix, part};
+use crate::{Floor, PI, V3, World, along, cl, dot, floor, max, min, mix, part, scale};
 
 /// A fixed random number for square i, j
 pub fn dice(g: &[f32], i: i64, j: i64) -> f64 {
@@ -75,6 +75,57 @@ impl World<'_> {
             if y < h {
                 c = mix(k.m1, k.m2, cl(y / 0.09, 0.0, 1.0));
             }
+        }
+        if k.city > 0.0 && y > -0.03 && y < 0.5 { self.city(d, c) } else { c }
+    }
+    /// A city far away in front of color c: two rows of houses with windows, which are lit if the sky is dark
+    fn city(&self, [x, y, z]: V3, c: V3) -> V3 {
+        let k = self.scene;
+        let a = x.atan2(z) / (2.0 * PI) + 0.5;
+        // the height on a wall around us, so the houses have straight sides
+        let t = y / max(x.hypot(z), 1e-6);
+        // some parts of the city are higher, and it meets itself behind us
+        let high = |a: f64| {
+            let (p, q) = ((a * 6.0 * PI + 1.9).sin(), (a * 14.0 * PI + 0.6).sin());
+            0.25 + 0.75 * cl(0.45 + 0.4 * p + 0.25 * q, 0.0, 1.0)
+        };
+        let low = k.lut[cl(0.05 / 1.05 * 256.0, 0.0, 256.0) as usize];
+        let dark = cl(1.3 - 2.2 * (low[0] * 0.3 + low[1] * 0.6 + low[2] * 0.1), 0.0, 1.0);
+        // the front row first. How many pairs of houses there are, how much of the full height they can have, and how
+        // much of the air is before them
+        for (row, n, tall, air) in [(0, 150.0, 0.7, 0.12), (1, 190.0, 1.0, 0.4)] {
+            let place = a * n;
+            let i = floor(place) % n as i64;
+            let roll = |j: i64| dice(self.g, i * 2 + 17 * row, j + 60 * row);
+            // two beside each other, and no two are as wide
+            let (split, p) = (0.3 + 0.4 * roll(1), part(place));
+            let second = p > split;
+            let (from, wide) = if second { (split, 1.0 - split) } else { (0.0, split) };
+            let roll = |j: i64| roll(j + if second { 20 } else { 2 });
+            let q = (p - from) / wide;
+            let h = k.city * tall * (0.018 + 0.15 * (0.25 + 0.75 * roll(0) * roll(1)) * high((i as f64 + 0.5) / n));
+            // some get narrower at the top
+            let step = roll(2) > 0.55 && t > h * 0.8 && (q - 0.5).abs() > 0.3;
+            if t > h || step {
+                continue;
+            }
+            let wall = scale(mix(k.m1, k.m2, 0.35), (0.35 + 0.3 * roll(3)) * (1.0 - 0.5 * dark));
+            let wall = mix(wall, low, air);
+            // windows, a whole number beside each other
+            let across = (wide / n * 2.0 * PI / 0.0055).round().max(2.0);
+            let (u, v) = (q * across, t / 0.0065);
+            if t < 0.0 || !(0.25..0.75).contains(&part(u)) || !(0.25..0.8).contains(&part(v)) || t > h - 0.003 {
+                return wall;
+            }
+            let one = dice(self.g, floor(u) + i * 31 + 7 * second as i64, floor(v) + 97 * row);
+            let glass = mix(wall, low, 0.25);
+            if one < 0.62 - 0.25 * roll(4) {
+                return mix(glass, wall, dark);
+            }
+            // most are warm, and some houses have cold light
+            let light = if roll(5) > 0.75 { [0.75, 0.9, 1.0] } else { [1.0, 0.78 + 0.1 * roll(6), 0.45] };
+            let light = scale(light, 0.55 + 0.45 * part(one * 37.0));
+            return mix(glass, mix(light, low, air * 0.5), dark);
         }
         c
     }

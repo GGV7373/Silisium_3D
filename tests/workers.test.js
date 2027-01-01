@@ -1539,6 +1539,21 @@ for (const sharp of [true, false]) {
   assert.equal(flare(10, 10, [], { planet: 0.5, paz: 10, palt: 10 }), 0, "flare through the planet");
   assert(flare(190, 10, [{ ...D.O("sphere", [1, 2, 0], [0.3, 0.3, 0.3], "Neon"), light: 2 }]) > 0, "no flare from a lamp");
 }
+// a city far away: houses in front of the sky all the way around, with no seam, and lit windows only under a dark sky
+{
+  const look = (sky, city) => {
+    const K = D.comp({ w: D.W0({ sky, floor: "none", clouds: 0, stars: false, planet: 0, mount: 0, city }), o: [] });
+    return (turn, y) => D.rgb(K, [0, 1, 0], [Math.sin(turn) * Math.sqrt(1 - y * y), y, Math.cos(turn) * Math.sqrt(1 - y * y)]);
+  };
+  const turns = Array.from({ length: 1500 }, (_, i) => (i / 1500) * Math.PI * 2),
+    [none, night, day] = [look("night", 0), look("night", 1), look("day", 1)],
+    apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))),
+    houses = (y) => turns.filter((t) => apart(night(t, y), none(t, y)) > 0.005).length / 1500,
+    lit = (f) => turns.filter((t) => { const [r, , b] = f(t, 0.0165); return r > b + 0.15; }).length;
+  assert(houses(0.005) > 0.95 && houses(0.06) > 0.1 && houses(0.06) < 0.9 && houses(0.3) == 0, "the city is not in the sky: " + [0.005, 0.06, 0.3].map(houses));
+  assert(lit(night) > 100 && lit(day) == 0, "the windows are wrong: " + [lit(night), lit(day)]);
+  assert(Array.from({ length: 100 }, (_, i) => night(Math.PI - 0.1 + i / 500, 0.06)).some((c) => apart(c, none(0, 0.06)) > 0.005), "nothing behind us");
+}
 // star glints: on a highlight of something shiny, and not on what glows or is dull
 {
   const glint = (mat) => {

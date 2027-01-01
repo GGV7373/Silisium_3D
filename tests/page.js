@@ -63,6 +63,7 @@
     for (const type in TY)
       if (!["mesh", "fx", "land", "scat", "melt", "rope"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
     cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
+    cases["a city far away"] = [{ sky: "night", floor: "none", city: 1 }, []];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
     // the preview has no shapes in its reflections, so the floor must not mirror the ball
     cases.mirror = [{ refl: true, frefl: 0 }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Chrome")]];
@@ -1463,6 +1464,7 @@
       // a sun with stripes, where the sky shows through, and a grid that does not fade away
       {
         check(!(await open([{ type: "box" }], { w: { use: "Neon Sunset", bars: 6.2 } })).length && S.w.bars == 6 && S.w.floor == "neon", "a striped sun is not understood");
+        check(clean({ o: [] }).w.city == 0 && clean({ o: [], w: { city: 9 } }).w.city == 1.5, "an old scene gets a city");
         check(clean({ o: [] }).w.bars == 0 && clean({ o: [], w: { bars: 99 } }).w.bars == 20, "an old scene gets stripes");
         const up = (w) => {
             const K = comp({ ...S, w: { ...S.w, ...w }, o: [] }, true), d = skyHere(K, 1024, 256, 512), a = [];

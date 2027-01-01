@@ -47,7 +47,7 @@ parts! {
     }
     World {
         sky: Text, top: Text, mid: Text, low: Text, sunc: Text, sunp: Num, clouds: Num,
-        stars: Option<bool>, mount: Num, planet: Num, paz: Num, palt: Num, pcol: Text, ptop: Text, bars: Num, saz: Num,
+        stars: Option<bool>, mount: Num, city: Num, planet: Num, paz: Num, palt: Num, pcol: Text, ptop: Text, bars: Num, saz: Num,
         salt: Num, floor: Text, fa: Text, fb: Text, frefl: Num, ft: Num, deep: Num,
         refl: Option<bool>, shad: Option<bool>, soft: Num, rays: Num, haze: Num,
     }

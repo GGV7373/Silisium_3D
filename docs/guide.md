@@ -317,7 +317,7 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 
 ## Your own sky
 
-Under **World**, open **Sky, clouds and mountains** and set **Type** to **My own**. It starts with
+Under **World**, open **Sky, clouds, mountains and city** and set **Type** to **My own**. It starts with
 the colors you had. Change the color at the **Top**, in the **Middle** and at the **Horizon**, the
 color of the **Sunlight** and the **Sun strength**. A dark sky gives less light on everything, so
 gunfire, lamps and neon stand out more.

@@ -155,6 +155,7 @@ In `worlds`. Settings you leave out get the value in `world`.
 | `clouds`, `stars`       | Clouds from 0 to 1, and stars on or off                         |
 | `mount`                 | Mountain height, 0 to 1.5                                       |
 | `planet`, `pcol`        | Planet size, where 0 is no planet, and its color                |
+| `city`                  | Height of a city far away, 0 to 1.5, see `city()` in `rust/src/sky.rs` |
 | `bars`, `ptop`          | Stripes that make the planet a sun, 0 for none, and the color at its top |
 | `paz`, `palt`           | Planet direction, -180 to 180, and height, 0 to 60              |
 | `saz`, `salt`           | Sun direction, -180 to 180, and height, 3 to 88                 |

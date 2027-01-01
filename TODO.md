@@ -91,7 +91,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Skies**
 
-- [ ] ⭐ **City at night**: a skyline far away with lit windows, as a choice beside mountains (medium)
+- [x] ⭐ **City at night**: a skyline far away with lit windows, as a choice beside mountains (medium)
 - [x] **Sun with stripes** and a grid to the horizon (small)
 - [x] **Empty space with a color fade**, as in old computer graphics ads (small)
 

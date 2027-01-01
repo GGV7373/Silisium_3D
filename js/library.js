@@ -226,6 +226,7 @@ const LIBRARY = {
     "pcol": "#8cd0dc",
     "ptop": "#ffe14a",
     "bars": 0,
+    "city": 0,
     "saz": -132,
     "salt": 30,
     "floor": "check",

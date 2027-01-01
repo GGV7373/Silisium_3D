@@ -363,6 +363,7 @@ pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> R
             pc,
             ps,
             bars: num(w, "bars").round(),
+            city: num(w, "city"),
             pcol: hex(&w["pcol"]),
             ptop: hex(&w["ptop"]),
             sun: way(num(w, "saz"), num(w, "salt")),

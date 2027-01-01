@@ -940,6 +940,7 @@ void main() {
           w.clouds,
           w.stars,
           w.mount,
+          w.city,
           w.planet,
           w.paz,
           w.palt,

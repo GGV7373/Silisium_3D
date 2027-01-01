@@ -143,7 +143,7 @@ function sceneToRust(K, slot) {
   list(K.lamps, (q) => put(q.p, q.c, q.k, q.r, q.tan, q.soft, q.through));
   flat(K.lut, 3);
   flat(K.mt);
-  put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.bars, K.pcol, K.ptop, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, !!K.fade, K.hz);
+  put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.bars, K.city, K.pcol, K.ptop, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, !!K.fade, K.hz);
   kind("floor", K.fl);
   put(K.fa, K.fb, K.fr, K.ft, K.deep, !!K.refl, !!K.shad, K.soft, K.haze, K.rays, !!K.bare);
   const d = new Float32Array(K.fx.reduce((n, B) => n + B.d.length, 0));
@@ -206,7 +206,7 @@ function sceneFromRust(v, kept, things) {
   K.lut = flat(3);
   K.mt = flat();
   for (const k of ["P", "R", "U"]) K[k] = a3();
-  for (const k of ["pr", "pc", "ps", "bars"]) K[k] = n();
+  for (const k of ["pr", "pc", "ps", "bars", "city"]) K[k] = n();
   for (const k of ["pcol", "ptop", "sun", "amb", "sc", "cloud", "m1", "m2"]) K[k] = a3();
   K.clouds = n();
   K.stars = !!n();

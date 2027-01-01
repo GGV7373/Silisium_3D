@@ -72,6 +72,7 @@ With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave ou
 | `fa`, `fb`            | The two colors of the floor                                                    |
 | `frefl`               | How much the floor reflects, 0 to 1                                            |
 | `clouds`, `mount`     | Clouds 0 to 1, and height of the mountains far away 0 to 1.5                   |
+| `city`                | A city all the way around, far away: how high the houses are, 0 to 1.5. 0 is none. The windows are lit under a dark sky |
 | `stars`               | `true` or `false`                                                              |
 | `planet`, `pcol`      | Size of a planet in the sky 0 to 0.6, where 0 is none, and its color           |
 | `bars`, `ptop`        | Makes the planet a flat sun with so many stripes, 0 to 20, that goes from `pcol` at the bottom to `ptop` at the top |
@@ -79,6 +80,8 @@ With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave ou
 | `saz`, `salt`         | Direction of the sun, -180 to 180, and its height, 3 to 88                     |
 | `soft`, `rays`        | Soft shadows and rays from the sun, 0 to 1                                     |
 | `haze`                | How fast things fade far away, 0 to 3                                          |
+
+A city at night behind the scene: `"w": { "use": "Neon Street", "city": 0.8 }`. It stands in front of the mountains, and is highest in some directions, so try another `yaw` for the camera.
 
 An evening as in old video games: `"w": { "use": "Neon Sunset", "bars": 9, "ptop": "#ffe14a", "fa": "#20e0ff" }`.
 
