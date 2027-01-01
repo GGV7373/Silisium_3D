@@ -177,6 +177,29 @@ extern "C" fn face_tris(x: f64, y: f64, z: f64) -> *const [usize; 2] {
     q.fit();
     s.give([v.into(), if textured { uv } else { Vec::new() }.into(), q.pack(textured).into()])
 }
+/// Which way the corners of a model of this size face, from how it is without the edges that are chosen as sharp or soft
+#[unsafe(no_mangle)]
+extern "C" fn face_light(x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let mut q = s.faces();
+    let mut n = s.store.list::<i16>();
+    q.resize([x, y, z]);
+    for (n, to) in n.as_chunks_mut::<3>().0.iter_mut().zip(faces::facing(&q)) {
+        if let Some(to) = to {
+            *n = to.map(|v| (v * 32767.0).round() as i16);
+        }
+    }
+    s.give([n.into()])
+}
+/// Makes the edges in the list sharp (1), soft (2) or as they are by themselves (0). See mark_edges() in tools.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_mark(how: usize) -> *const [usize; 2] {
+    let s = state();
+    let on = s.store.list::<i32>();
+    let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
+    tools::mark_edges(&mut q, &on, [None, Some(true), Some(false)][how]);
+    s.give([q.pack(textured).into()])
+}
 /// The same faces in a mirror, see flipMesh() in build.js
 #[unsafe(no_mangle)]
 extern "C" fn face_flip() -> *const [usize; 2] {
@@ -196,18 +219,20 @@ impl State {
         View::read(&self.store.list(), &at)
     }
 }
-/// What edit.js draws: the two ends of each edge, how many corners each face has, the point at each corner, and the
-/// points around the holes
+/// What edit.js draws: the two ends of each edge, how many corners each face has, the point at each corner, the
+/// points around the holes, and for each edge 1 if it is chosen as sharp, 2 if soft and 0 if not
 #[unsafe(no_mangle)]
 extern "C" fn face_look() -> *const [usize; 2] {
     let s = state();
     let q = s.faces();
     let whole = |a: Vec<usize>| a.into_iter().map(|v| v as i32).collect::<Vec<i32>>();
+    let marks = edit::edges(&q).iter().map(|[a, b]| q.e.get(&[*a.min(b), *a.max(b)]).map_or(0, |sharp| 2 - *sharp as i32)).collect::<Vec<i32>>();
     s.give([
         whole(edit::edges(&q).concat()).into(),
         whole(q.f.iter().map(Vec::len).collect()).into(),
         whole(q.f.iter().flatten().map(|c| c.0).collect()).into(),
         whole(tools::holes(&q).iter().flatten().map(|c| c.0).collect()).into(),
+        marks.into(),
     ])
 }
 /// The pixel of every point, and what can be seen, or nothing for that with `through`. See seen() in edit.rs
@@ -359,7 +384,7 @@ extern "C" fn face_divide(times: usize, smooth: bool, most: usize) -> *const [us
     let mut on = s.store.list::<i32>();
     let (mut q, textured) = Faces::read(&s.store.list::<u32>()).expect("faces from here are never wrong");
     for _ in 0..times {
-        let mut next = Faces { p: q.p.clone(), f: q.f.clone() };
+        let mut next = q.clone();
         let new = tools::divide(&mut next, &on, smooth);
         if next.triangles() > most {
             break;
@@ -736,14 +761,15 @@ impl State {
         (Part { name: look["n"].as_str().unwrap_or("Shape").into(), look }, at)
     }
 }
-/// Adds a shape to the GLB file, from its triangles and their places in the picture. False if its numbers are not finite
+/// Adds a shape to the GLB file, from its triangles, their places in the picture, and its faces or nothing. False if its numbers are not finite
 #[unsafe(no_mangle)]
 extern "C" fn save_part() -> bool {
     let s = state();
     let (part, at) = s.part();
+    let q = Faces::read(&s.store.list::<u32>()).map(|q| q.0);
     let uv = s.store.list::<f32>();
     let p = s.store.list::<f64>();
-    s.save.add(part, p.as_chunks().0, &uv, &at).is_some()
+    s.save.add(part, p.as_chunks().0, &uv, q.as_ref(), &at).is_some()
 }
 /// Adds a shape to the OBJ file, from its faces
 #[unsafe(no_mangle)]

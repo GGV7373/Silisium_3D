@@ -613,7 +613,7 @@ mod tests {
     fn sheet() -> Faces {
         let p = (0..25).map(|i| [(i % 5) as f64, (i / 5) as f64, 0.0]).collect();
         let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec()).collect();
-        Faces { p, f }
+        Faces { p, f, ..Default::default() }
     }
     fn edge(q: &Faces, a: V3, b: V3) -> i32 {
         edges(q).iter().position(|e| e.map(|i| q.p[i]) == [a, b] || e.map(|i| q.p[i]) == [b, a]).unwrap() as i32
@@ -696,7 +696,7 @@ mod tests {
         a.extend([2.0, 1.0, 1.0]);
         let at = Place::read(&a);
         let lifted = |on: &[i32], soft: f64| {
-            let mut q = Faces { p: (0..11).map(|i| [i as f64 / 2.0, 0.0, 0.0]).collect(), f: Vec::new() };
+            let mut q = Faces { p: (0..11).map(|i| [i as f64 / 2.0, 0.0, 0.0]).collect(), f: Vec::new(), ..Default::default() };
             shift(&mut q, on, &at, &Move { by: &crate::rot_of(0.0, 0.0, 0.0), mid: [0.0; 3], d: [0.0, 2.0, 0.0], soft, mirror: None });
             q.p.iter().map(|p| p[1]).collect::<Vec<f64>>()
         };
@@ -715,7 +715,7 @@ mod tests {
         a.extend([2.0, 1.0, 3.0]);
         let at = Place::read(&a);
         // 5 x 3 points on a sheet, and the ones in the middle are number 2, 7 and 12
-        let sheet = || Faces { p: (0..15).map(|i| [(i % 5) as f64 / 2.0 - 1.0, (i / 5) as f64 - 1.0, 0.0]).collect(), f: Vec::new() };
+        let sheet = || Faces { p: (0..15).map(|i| [(i % 5) as f64 / 2.0 - 1.0, (i / 5) as f64 - 1.0, 0.0]).collect(), f: Vec::new(), ..Default::default() };
         let still = crate::rot_of(0.0, 0.0, 0.0);
         // d is a direction on the model here
         let go = |on: &[i32], by: &[f64; 9], d: V3, soft: f64| {

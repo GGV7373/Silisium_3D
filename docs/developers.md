@@ -393,6 +393,9 @@ one for each change, and undo works as usual. The limit is 50,000 triangles.
 `edit.js` has the mouse, the drawing and the buttons for changing them, and `edit.rs` finds what is under the pointer and
 moves the points. While something is dragged, each step starts from how the shape was when the button was pressed.
 
+`Faces::e` has the edges that are chosen to be sharp or soft. `facing()` tells how the corners there face, and `lightFaces()` gives that
+to a model. A tool that gives points other numbers, or divides edges, must take `e` along.
+
 With a mirror, `Move` in `edit.rs` moves both sides. Tools get both sides of the selection from `withTwins()`, or go through `both()` in
 `tools.rs` if they make one thing of all they get, such as Bridge.
 

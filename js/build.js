@@ -124,6 +124,7 @@ function flipMesh(k) {
   keepMesh(id, lists, I, M.dim, s && { ...s, t: null, ...uvOf(new Uint8Array(u.buffer), s.k) });
   if (M.nm) MESH[id].nm = nmFlip(M.nm, M.n);
   if (M.faces) [MESH[id].faces] = askRust("face_flip", [Uint32Array], [M.faces]);
+  lightFaces(MESH[id]);
   MESH[id].flip = k;
   return (M.flip = id);
 }

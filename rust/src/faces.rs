@@ -5,49 +5,68 @@
 //! keeps that list and saves it, but only this file knows what is in it. A face with n corners is always n - 2
 //! triangles, in the same order as the faces.
 use crate::{V3, along, cut::{cross, plane}, dot, len, sub};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// A point, by number, and its place in the picture
 pub type At = (usize, [f64; 2]);
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Faces {
     pub p: Vec<V3>,
     pub f: Vec<Vec<At>>,
+    /// edges that are chosen to be sharp, or soft if false. The lowest point comes first. Others depend on the angle. An
+    /// edge that is gone can still be here, until pack()
+    pub e: BTreeMap<[usize; 2], bool>,
 }
 impl Faces {
-    /// As one list: how many points and faces, 1 if there is a picture, the points, how many corners each face has, the
-    /// point at each corner, and the places in the picture. Numbers with decimals are f32
+    /// As one list: how many points and faces, 1 if there is a picture and 2 more if there are chosen edges, the points, how
+    /// many corners each face has, the point at each corner, the places in the picture, how many edges are chosen if there
+    /// are any, and two numbers for each of those: its points, where the first is doubled and has 1 more if it is sharp. Numbers with decimals are f32
     pub fn pack(&self, textured: bool) -> Vec<u32> {
         let corners = || self.f.iter().flatten();
         let real = |v: f64| (v as f32).to_bits();
-        let mut out = vec![self.p.len() as u32, self.f.len() as u32, textured as u32];
+        let mut e: Vec<_> = self.e.iter().collect();
+        if !e.is_empty() {
+            let side = |f: &Vec<At>, k: usize| (f[k].0, f[(k + 1) % f.len()].0);
+            let there: HashSet<[usize; 2]> = self.f.iter().flat_map(|f| (0..f.len()).map(move |k| side(f, k))).map(|(a, b)| [a.min(b), a.max(b)]).collect();
+            e.retain(|e| there.contains(e.0));
+        }
+        let mut out = vec![self.p.len() as u32, self.f.len() as u32, textured as u32 + if e.is_empty() { 0 } else { 2 }];
         out.extend(self.p.iter().flatten().map(|v| real(*v)));
         out.extend(self.f.iter().map(|f| f.len() as u32));
         out.extend(corners().map(|c| c.0 as u32));
         if textured {
             out.extend(corners().flat_map(|c| c.1).map(real));
         }
+        if !e.is_empty() {
+            out.push(e.len() as u32);
+        }
+        out.extend(e.into_iter().flat_map(|([a, b], sharp)| [(a * 2) as u32 + *sharp as u32, *b as u32]));
         out
     }
     /// The faces in such a list, and if there is a picture. None if something is wrong, since it can come from any file
     pub fn read(a: &[u32]) -> Option<(Faces, bool)> {
-        let (&[points, many, textured], a) = a.split_first_chunk()?;
+        let (&[points, many, has], a) = a.split_first_chunk()?;
+        let textured = has & 1;
         let real = |v: &u32| Some(f32::from_bits(*v) as f64).filter(|v| v.is_finite());
         let (p, a) = a.split_at_checked((points as usize).checked_mul(3)?)?;
         let p: Vec<V3> = p.iter().map(real).collect::<Option<Vec<f64>>>()?.as_chunks().0.to_vec();
         let (many, a) = a.split_at_checked(many as usize)?;
-        if many.is_empty() || textured > 1 || many.iter().any(|n| *n < 3) {
+        if many.is_empty() || has > 3 || many.iter().any(|n| *n < 3) {
             return None;
         }
         let corners = many.iter().try_fold(0usize, |s, n| s.checked_add(*n as usize))?;
-        let (i, uv) = a.split_at_checked(corners)?;
-        if i.iter().any(|i| *i >= points) || uv.len() != if textured == 1 { corners.checked_mul(2)? } else { 0 } {
+        let (i, a) = a.split_at_checked(corners)?;
+        let (uv, e) = a.split_at_checked(if textured == 1 { corners.checked_mul(2)? } else { 0 })?;
+        let (many_e, e) = if has > 1 { e.split_first().map(|(n, e)| (*n as usize, e))? } else { (0, e) };
+        let edges = e.as_chunks::<2>().0;
+        if i.iter().any(|i| *i >= points) || edges.len() != many_e || e.len() % 2 == 1 || edges.is_empty() == (has > 1) || edges.iter().any(|[a, b]| a / 2 >= *b || *b >= points) {
             return None;
         }
         let uv: Vec<f64> = uv.iter().map(real).collect::<Option<_>>()?;
         let mut at = i.iter().enumerate().map(|(k, i)| (*i as usize, uv.as_chunks().0.get(k).copied().unwrap_or_default()));
         let f = many.iter().map(|n| at.by_ref().take(*n as usize).collect()).collect();
-        Some((Faces { p, f }, textured == 1))
+        let e = edges.iter().map(|[a, b]| ([*a as usize / 2, *b as usize], a % 2 == 1)).collect();
+        Some((Faces { p, f, e }, textured == 1))
     }
     /// How many triangles they become
     pub fn triangles(&self) -> usize {
@@ -370,6 +389,64 @@ pub fn triangles(q: &Faces) -> [Vec<f64>; 2] {
     out
 }
 
+/// Which way the corners of triangles() look at the points where an edge is chosen to be sharp or soft, and None for the
+/// others. The faces around a point share the light where they meet in a soft edge, or in one that is nearly flat
+pub fn facing(q: &Faces) -> Vec<Option<V3>> {
+    if q.e.is_empty() {
+        return vec![None; q.triangles() * 3];
+    }
+    let marked: HashSet<usize> = q.e.keys().flatten().copied().collect();
+    let here: Vec<Vec<V3>> = q.f.iter().map(|f| f.iter().map(|c| q.p[c.0]).collect()).collect();
+    let ways: Vec<V3> = here.iter().map(|p| way(p)).collect();
+    // the corners at each of those points, as a face and a place in it
+    let mut at: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
+    for (i, f) in q.f.iter().enumerate() {
+        for (k, c) in f.iter().enumerate().filter(|(_, c)| marked.contains(&c.0)) {
+            at.entry(c.0).or_default().push((i, k));
+        }
+    }
+    let mut out: HashMap<(usize, usize), V3> = HashMap::new();
+    for (p, all) in at {
+        // the faces on each edge from here
+        let mut edges: HashMap<usize, Vec<usize>> = HashMap::new();
+        for (n, (i, k)) in all.iter().enumerate() {
+            let f = &q.f[*i];
+            for end in [f[(k + 1) % f.len()].0, f[(k + f.len() - 1) % f.len()].0] {
+                edges.entry(end).or_default().push(n);
+            }
+        }
+        // those that share the light get the same number
+        let mut group: Vec<usize> = (0..all.len()).collect();
+        for (end, on) in edges {
+            for w in on.windows(2) {
+                let flat = dot(ways[all[w[0]].0], ways[all[w[1]].0]) > 0.75;
+                if !q.e.get(&[p.min(end), p.max(end)]).map_or(flat, |sharp| !sharp) {
+                    continue;
+                }
+                let (a, b) = (group[w[0]], group[w[1]]);
+                group.iter_mut().filter(|g| **g == b).for_each(|g| *g = a);
+            }
+        }
+        // a face counts as much as the angle it has here
+        let mut sum = vec![[0.0; 3]; all.len()];
+        for (n, (i, k)) in all.iter().enumerate() {
+            let f = &here[*i];
+            let [a, b] = [1, f.len() - 1].map(|j| sub(f[(k + j) % f.len()], f[*k]));
+            let l = len(a) * len(b);
+            if l > 0.0 {
+                sum[group[n]] = along(sum[group[n]], ways[*i], (dot(a, b) / l).clamp(-1.0, 1.0).acos());
+            }
+        }
+        for (n, c) in all.into_iter().enumerate() {
+            let s = sum[group[n]];
+            let l = len(s);
+            out.insert(c, if l > 1e-9 { s.map(|v| v / l) } else { ways[c.0] });
+        }
+    }
+    let corners = here.iter().enumerate().flat_map(|(i, p)| divide(p).into_iter().flatten().map(move |k| (i, k)));
+    corners.map(|c| out.get(&c).copied()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -492,5 +569,45 @@ mod tests {
                 assert!((at[1] - p[1]).abs() < 1e-9 && (off - off.round()).abs() < 1e-9 || u == 0.5, "{p:?} {at:?}");
             }
         }
+    }
+    #[test]
+    fn chosen_edges_are_sharp_or_soft() {
+        let mut q = of(&facing_out("box"));
+        assert!(facing(&q).iter().all(Option::is_none) && facing(&q).len() == 36);
+        // every edge soft: each corner looks straight out from the middle
+        let all: Vec<[usize; 2]> = q.f.iter().flat_map(|f| (0..4).map(|k| [f[k].0, f[(k + 1) % 4].0])).filter(|[a, b]| a < b).collect();
+        q.e = all.iter().map(|e| (*e, false)).collect();
+        let v = triangles(&q)[0].clone();
+        for (p, n) in v.as_chunks::<3>().0.iter().zip(facing(&q)) {
+            assert!((dot(*p, n.unwrap()) / len(*p) - 1.0).abs() < 1e-9);
+        }
+        // and back from a list
+        let a = q.pack(false);
+        let (same, _) = Faces::read(&a).unwrap();
+        assert!(a[2] == 2 && same.e == q.e && a == same.pack(false) && same.e.len() == 12);
+        assert!((0..a.len()).all(|n| Faces::read(&a[..n]).is_none()), "a list that is too short");
+        for (at, v) in [(a.len() - 1, 8), (a.len() - 2, 99), (2, 0), (2, 4)] {
+            let mut a = a.clone();
+            a[at] = v;
+            assert!(Faces::read(&a).is_none());
+        }
+        // one soft edge: only the two faces beside it share the light, and only there
+        q.e = [(all[0], false)].into();
+        let n: Vec<V3> = facing(&q).into_iter().flatten().collect();
+        assert!(n.iter().any(|n| n.iter().filter(|v| v.abs() > 0.7).count() == 2) && n.iter().all(|n| n.iter().filter(|v| v.abs() > 0.1).count() < 3));
+        // sharp edges all around a part of a flat sheet do not change it, and a cylinder gets flat sides
+        let mut q = of(&facing_out("cyl"));
+        let up = |q: &Faces, a: usize, b: usize| q.p[a][0] == q.p[b][0] && q.p[a][2] == q.p[b][2];
+        q.e = q.f.iter().flat_map(|f| (0..f.len()).map(|k| [f[k].0, f[(k + 1) % f.len()].0])).filter(|[a, b]| a < b && up(&q, *a, *b)).map(|e| (e, true)).collect();
+        assert_eq!(q.e.len(), 64);
+        let v = triangles(&q)[0].clone();
+        for (t, n) in v.as_chunks::<9>().0.iter().zip(facing(&q).as_chunks::<3>().0) {
+            let w = way(&t.as_chunks::<3>().0[..]);
+            assert!(n.iter().all(|n| dot(n.unwrap(), w) > 0.99999));
+        }
+        // an edge that is not there any more is not kept
+        q.e.insert([0, 1000], true);
+        q.f.truncate(1);
+        assert!(Faces::read(&q.pack(false)).is_some());
     }
 }

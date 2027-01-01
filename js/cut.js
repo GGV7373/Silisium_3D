@@ -100,9 +100,14 @@ function wearFaces(o, q) {
   o.type = "mesh";
   wearTris(o, v, src && uv, src);
   MESH[o.mesh].faces = faces;
+  lightFaces(MESH[o.mesh]);
   if (!at) return;
   const d = turn3(back, sub3(o.p, p));
   o.at = Object.fromEntries(Object.entries(at).map(([i, a]) => [i, { ...a, p: turn3(rotOf({ ...o, ...a }), d).map((v, k) => v + a.p[k]) }]));
+}
+// Edges that are chosen to be sharp or soft are only in the faces, so the corners of a new model M must hear about them
+function lightFaces(M) {
+  if (M.faces) [M.N] = askRust("face_light", [Int16Array], [M.N, M.faces], ...M.dim);
 }
 // the faces of model M in a file, or nothing if they do not fit it
 function readFaces(text, M) {

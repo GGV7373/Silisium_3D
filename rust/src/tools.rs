@@ -60,7 +60,11 @@ fn apart(q: &mut Faces, on: &[usize], to: HashMap<usize, V3>, uv: impl Fn(usize,
             *c = new(*i, *c);
         }
     }
+    // an edge that is sharp is that at both ends
+    let on = |k: &usize| twin.get(k).copied().unwrap_or(*k);
+    let marks: Vec<_> = q.e.iter().map(|([a, b], sharp)| (key(on(a), on(b)), *sharp)).collect();
     q.f.extend(border.into_iter().map(|(i, a, b)| vec![a, b, new(i, b), new(i, a)]));
+    q.e.extend(marks);
 }
 fn pull(q: &mut Faces, on: &[usize], at: &Place, far: f64) {
     // which ways the faces around each point look. Two that look the same way count once, or they would pull more
@@ -187,7 +191,19 @@ fn tidy(q: &mut Faces) -> Vec<usize> {
     for c in q.f.iter_mut().flatten() {
         c.0 = to[c.0];
     }
+    let marks = std::mem::take(&mut q.e);
+    q.e = marks.into_iter().filter(|(e, _)| e.iter().all(|k| used.contains(k))).map(|([a, b], sharp)| (key(to[a], to[b]), sharp)).collect();
     to
+}
+/// Chooses the edges in `on` to be sharp, or soft if false. With None they depend on the angle again
+pub fn mark_edges(q: &mut Faces, on: &[i32], sharp: Option<bool>) {
+    let all = edit::edges(q);
+    for [a, b] in on.iter().filter_map(|i| all.get(*i as usize)) {
+        match sharp {
+            Some(sharp) => q.e.insert(key(*a, *b), sharp),
+            None => q.e.remove(&key(*a, *b)),
+        };
+    }
 }
 /// Joins the points in `on` that are closer than `near` in the world, or all of them without it. They meet in the
 /// middle, and faces that have nothing left go away. Gives the numbers the points have now. Nothing changes if no points
@@ -216,7 +232,7 @@ pub fn join(q: &mut Faces, on: &[i32], at: &Place, near: Option<f64>) -> Vec<i32
             }
         }
     }
-    let mut new = Faces { p: q.p.clone(), f: Vec::new() };
+    let mut new = Faces { p: q.p.clone(), f: Vec::new(), ..Default::default() };
     let mut to: Vec<usize> = (0..q.p.len()).collect();
     let mut joined = HashSet::new();
     for (_, g) in groups.iter().filter(|g| g.1.len() > 1) {
@@ -270,6 +286,7 @@ pub fn join(q: &mut Faces, on: &[i32], at: &Place, near: Option<f64>) -> Vec<i32
     if new.f.is_empty() {
         return same;
     }
+    new.e = q.e.iter().map(|([a, b], sharp)| (key(to[*a], to[*b]), *sharp)).filter(|([a, b], _)| a != b).collect();
     let used: HashSet<usize> = new.f.iter().flatten().map(|c| c.0).collect();
     let now = tidy(&mut new);
     *q = new;
@@ -366,6 +383,13 @@ pub fn loop_cut(q: &mut Faces, edge: usize, many: usize, slide: f64) -> Vec<i32>
     for [a, b] in &cut {
         let (a, b) = (q.p[*a], q.p[*b]);
         q.p.extend((0..many).map(|i| crate::mix(a, b, part(i))));
+    }
+    // the parts of a chosen edge are like the whole
+    for (n, [a, b]) in cut.iter().enumerate() {
+        if let Some(sharp) = q.e.remove(&key(*a, *b)) {
+            let line: Vec<usize> = [*a].into_iter().chain((0..many).map(|i| old + n * many + i)).chain([*b]).collect();
+            q.e.extend(line.windows(2).map(|w| (key(w[0], w[1]), sharp)));
+        }
     }
     let between = |a: At, b: At, i: usize, n: usize| {
         let t = part(i);
@@ -468,7 +492,8 @@ pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
         for ((k, m), half) in cut.iter().zip(&new) {
             for i in k {
                 beside[*i][0].push(*half);
-                if m.len() != 2 {
+                // an edge that is chosen to be sharp stays like a border
+                if m.len() != 2 || q.e.get(k) == Some(&true) {
                     beside[*i][1].push(*half);
                 }
             }
@@ -489,8 +514,10 @@ pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
                 _ => p,
             });
         }
-        for (p, (_, m)) in new.iter_mut().zip(&cut) {
-            if let [a, b] = m[..] {
+        for (p, (k, m)) in new.iter_mut().zip(&cut) {
+            if let [a, b] = m[..]
+                && q.e.get(k) != Some(&true)
+            {
                 *p = crate::mix(*p, crate::mix(a, b, 0.5), 0.5);
             }
         }
@@ -502,6 +529,11 @@ pub fn divide(q: &mut Faces, on: &[i32], smooth: bool) -> Vec<i32> {
         q.p[..old].copy_from_slice(&moved);
     }
     let between = |a: At, b: At| number.get(&key(a.0, b.0)).map(|n| (old + n, [0, 1].map(|m| (a.1[m] + b.1[m]) / 2.0)));
+    for (n, (k, _)) in cut.iter().enumerate() {
+        if let Some(sharp) = q.e.remove(k) {
+            q.e.extend(k.map(|a| (key(a, old + n), sharp)));
+        }
+    }
     let gone: HashSet<usize> = on.into_iter().collect();
     let mut i = 0;
     q.f.retain(|_| {
@@ -627,7 +659,7 @@ pub fn both(q: &mut Faces, kind: Kind, on: &[i32], axis: Option<usize>, to: Kind
     }
     // they get other numbers on the way
     let other = edit::marks(q, kind, &other);
-    let was = Faces { p: q.p.clone(), f: q.f.clone() };
+    let was = q.clone();
     let size = |q: &Faces| (q.p.len(), q.f.len());
     let new = tool(q, on);
     let once = size(q);
@@ -809,7 +841,7 @@ mod tests {
         // two holes that meet in a point: squares on a flat sheet, all but two that touch at a corner
         let p = (0..25).map(|i| [(i % 5) as f64, (i / 5) as f64, 0.0]).collect();
         let f = (0..16).map(|i| i / 4 * 5 + i % 4).map(|k| [k, k + 1, k + 6, k + 5].map(|k| (k, [0.0; 2])).to_vec()).collect();
-        let mut q = Faces { p, f };
+        let mut q = Faces { p, f, ..Default::default() };
         delete(&mut q, Kind::Face, &[5, 10]);
         let mut n: Vec<usize> = holes(&q).iter().map(Vec::len).collect();
         n.sort();
@@ -900,7 +932,7 @@ mod tests {
         }
         // an L where the middle is outside, and the picture stays
         let p = [[0.0, 0.0], [9.0, 0.0], [9.0, 1.0], [1.0, 1.0], [1.0, 9.0], [0.0, 9.0]];
-        let mut q = Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: vec![p.iter().copied().enumerate().collect()] };
+        let mut q = Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: vec![p.iter().copied().enumerate().collect()], ..Default::default() };
         divide(&mut q, &[0], false);
         assert_eq!(q.f.len(), 12);
         for i in 0..q.f.len() {
@@ -908,6 +940,56 @@ mod tests {
             assert!(faces::way(&p)[2] > 0.99, "face {i} is turned over");
             assert!(q.f[i].iter().zip(&p).all(|(c, p)| len(sub([c.1[0], c.1[1], 0.0], *p)) < 1e-9));
         }
+    }
+    #[test]
+    fn chosen_edges_follow_the_tools() {
+        let at = place();
+        // the four edges around the top of a box
+        let lid = || {
+            let mut q = of("box");
+            let on: Vec<i32> = (0..).zip(edit::edges(&q)).filter(|(_, e)| e.iter().all(|k| q.p[*k][1] == 1.0)).map(|e| e.0).collect();
+            mark_edges(&mut q, &on, Some(true));
+            q
+        };
+        // how many there are, and how many of them are at this height
+        let count = |q: &Faces, y: f64| {
+            let q = Faces::read(&q.pack(false)).unwrap().0;
+            (q.e.len(), q.e.keys().filter(|e| e.iter().all(|k| (q.p[*k][1] - y).abs() < 1e-6)).count())
+        };
+        let top = facing(&of("box"), 1, 1.0);
+        assert_eq!(count(&lid(), 1.0), (4, 4));
+        let mut q = lid();
+        mark_edges(&mut q, &(0..12).collect::<Vec<_>>(), None);
+        assert!(q.e.is_empty());
+        let mut q = lid();
+        extrude(&mut q, &[top], &at, 1.0, false);
+        assert_eq!(count(&q, 1.0), (8, 4));
+        let mut q = lid();
+        inset(&mut q, &[top], &at, 0.5, false);
+        assert_eq!(count(&q, 1.0), (8, 8));
+        // a cut across two of them
+        let mut q = lid();
+        let e = edge(&q, |a, b| a[1] == 1.0 && b[1] == 1.0);
+        loop_cut(&mut q, e, 2, 0.0);
+        assert_eq!(count(&q, 1.0), (8, 8));
+        let mut q = lid();
+        divide(&mut q, &[top], false);
+        assert_eq!(count(&q, 1.0), (8, 8));
+        // points get other numbers
+        let mut q = lid();
+        delete(&mut q, Kind::Face, &[facing(&of("box"), 1, -1.0)]);
+        assert_eq!(count(&q, 1.0), (4, 4));
+        let mut q = lid();
+        let two: Vec<i32> = (0..8).filter(|i| q.p[*i as usize][1] == 1.0 && q.p[*i as usize][0] == 1.0).collect();
+        join(&mut q, &two, &at, None);
+        assert_eq!(count(&q, 1.0), (3, 3));
+        // smooth rounds the rest, and the lid stays flat
+        let mut q = lid();
+        divide(&mut q, &[], true);
+        divide(&mut q, &[], true);
+        assert_eq!(count(&q, 1.0), (16, 16));
+        let low = q.p.iter().map(|p| p[1]).fold(0.0, f64::min);
+        assert!(low > -0.99 && measure(&q, &at).0 == 0, "{low}");
     }
     #[test]
     fn a_model_gets_smooth() {
@@ -928,7 +1010,7 @@ mod tests {
         // an open sheet stays flat and keeps its border
         let p: Vec<V3> = (0..9).map(|i| [(i % 3) as f64, (i / 3) as f64, 0.0]).collect();
         let f = [0, 1, 3, 4].map(|k| [k, k + 1, k + 4, k + 3].map(|k| (k, [0.0; 2])).to_vec()).to_vec();
-        let mut q = Faces { p, f };
+        let mut q = Faces { p, f, ..Default::default() };
         divide(&mut q, &[], true);
         assert!(q.p.iter().all(|p| p[2] == 0.0) && len(sub(q.p[1], [1.0, 0.0, 0.0])) < 1e-9 && len(sub(q.p[4], [1.0, 1.0, 0.0])) < 1e-9);
     }
@@ -1032,7 +1114,7 @@ mod tests {
         let sheet = || {
             let p = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 3], [2, 3], [0, 4], [2, 4]].map(|[x, y]| [x as f64, y as f64, 0.0]).to_vec();
             let f = [[0, 1, 4, 3], [1, 2, 5, 4], [6, 7, 9, 8]].map(|f| f.map(|k| (k, [0.0; 2])).to_vec()).to_vec();
-            Faces { p, f }
+            Faces { p, f, ..Default::default() }
         };
         for (low, many) in [(vec![[3, 4]], 1), (vec![[3, 4], [4, 5]], 2)] {
             let mut q = sheet();
@@ -1124,7 +1206,7 @@ mod tests {
         // two squares beside each other, with the picture over both
         let p = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0]];
         let f = [[0, 1, 4, 3], [1, 2, 5, 4]].map(|f: [usize; 4]| f.map(|i| (i, p[i])).to_vec());
-        let sheet = || Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: f.to_vec() };
+        let sheet = || Faces { p: p.map(|[x, y]| [x, y, 0.0]).to_vec(), f: f.to_vec(), ..Default::default() };
         for (e, many) in [(0, 3), (1, 4), (3, 4)] {
             for slide in [0.0, 0.6] {
                 let mut q = sheet();
@@ -1138,7 +1220,7 @@ mod tests {
         // a band that is turned over once
         let p = (0..5).flat_map(|i| [[i as f64, 0.0, 0.0], [i as f64, 1.0, 0.0]]).collect();
         let f = (0..5).map(|i| (if i < 4 { [i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1] } else { [8, 1, 0, 9] }).map(|k| (k, [0.0; 2])).to_vec()).collect();
-        let mut q = Faces { p, f };
+        let mut q = Faces { p, f, ..Default::default() };
         let on = loop_cut(&mut q, 3, 2, 0.0);
         assert_eq!((q.p.len(), q.f.len(), on.len()), (20, 15, 10));
     }

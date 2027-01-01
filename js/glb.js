@@ -220,7 +220,7 @@ async function modelFile(name, n, kind) {
     }
     const lists =
       kind == "glb"
-        ? [F64.from(D ? D.P : baseTris(o)), own ? Float32Array.from(D.uv) : new Float32Array(0)]
+        ? [F64.from(D ? D.P : baseTris(o)), own ? Float32Array.from(D.uv) : new Float32Array(0), (!bent && D?.faces) || new Uint32Array(0)]
         : [(!bent && D?.faces) || askRust("faces", [Uint32Array], [cornersOf(o, o)], false, ...o.s)[0]];
     for (const a of [...lists, at.flat(), JSON.stringify(look)]) putIn(R, a);
     if (!R[kind == "glb" ? "save_part" : "save_faces"]()) throw Error("One of the shapes contains invalid numbers.");

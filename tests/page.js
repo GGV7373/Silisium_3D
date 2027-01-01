@@ -897,6 +897,33 @@
       check(un.length == 2, "the slider is not one step");
       while (un.length) $("undo").click();
       check(S.o[0].type == "box", "undo does not bring the box back after Smooth");
+      // sharp and soft edges: the light changes, but not the shape, and it is saved
+      start();
+      press("Edges", $("ff"));
+      click(where([1, 1, -1]));
+      const light = () => MESH[S.o[0].mesh].N.join();
+      press("Sharp", $("ff"));
+      const hard = light(),
+        pressed = (t) => [...$("ff").querySelectorAll("button")].find((b) => b.textContent == t).getAttribute("aria-pressed");
+      check(counts() == "8,6" && edit.on.size == 1 && un.length == 1 && pressed("Sharp") == "true" && pressed("Soft") == "false", "the edge is not sharp");
+      press("Soft", $("ff"));
+      const soft = light();
+      check(soft != hard && counts() == "8,6" && pressed("Soft") == "true", "the edge is not soft");
+      // 23170 is straight between the front and the side
+      check(soft.split(",").filter((v) => Math.abs(Math.abs(v) - 23170) < 9).length >= 8, "the light does not go over the soft edge");
+      {
+        const text = JSON.parse(sceneText()),
+          old = MESH[S.o[0].mesh];
+        meshes(text.mesh, text.S, text.paint);
+        const again = MESH[text.S.o[0].mesh];
+        check(again != old && again.N.join() == soft && again.faces.join() == old.faces.join(), "a soft edge is not saved");
+        check(MESH[flipMesh(S.o[0].mesh)].N.join() != soft && MESH[flipMesh(S.o[0].mesh)].N.filter((v) => Math.abs(Math.abs(v) - 23170) < 9).length >= 8, "a soft edge is lost in a mirror");
+      }
+      editNudge(edited(), [0.2, 0, 0]);
+      check(pressed("Soft") == "true" && light() != hard, "a soft edge is lost when it is moved");
+      $("undo").click();
+      press("Automatic", $("ff"));
+      check(pressed("Automatic") == "true" && light() == hard, "the edge is not as it was");
       // a mirror: one corner is dragged, and the one on the other side does the same the other way around
       start();
       choose($("ff"), "Mirror", "x");

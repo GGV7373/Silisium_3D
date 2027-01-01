@@ -26,8 +26,9 @@ pub struct Save {
     /// faces in the world, and which way each of their corners looks
     faced: Vec<(Part, Faces, Vec<Vec<[f32; 3]>>)>,
 }
-/// Which way the corners of some triangles look, where small angles are smooth, as in the picture
-fn ways(v: &[V3]) -> Option<Vec<[f32; 3]>> {
+/// Which way the corners of some triangles look, where small angles are smooth, as in the picture. `q` has the faces they
+/// are from, if some edges are chosen to be sharp or soft
+fn ways(v: &[V3], q: Option<&Faces>) -> Option<Vec<[f32; 3]>> {
     let (i, dim, ..) = build::pack(v.as_flattened(), &[])?;
     let n = build::build(&i, 1.0, dim).n;
     let flat = v.as_chunks::<3>().0.iter().flat_map(|t| [faces::way(t); 3]);
@@ -37,7 +38,13 @@ fn ways(v: &[V3]) -> Option<Vec<[f32; 3]>> {
         let n = [n, flat, [0.0, 1.0, 0.0]].into_iter().find(|n| len(*n) > 0.0).unwrap();
         scale(n, 1.0 / len(n)).map(|v| v as f32)
     };
-    Some(n.as_chunks::<3>().0.iter().zip(flat).map(one).collect())
+    let mut out: Vec<[f32; 3]> = n.as_chunks::<3>().0.iter().zip(flat).map(one).collect();
+    for (n, to) in out.iter_mut().zip(q.map(faces::facing).unwrap_or_default()) {
+        if let Some(to) = to {
+            *n = to.map(|v| v as f32);
+        }
+    }
+    Some(out)
 }
 /// The places in the picture for a triangle, as image() in surface.rs puts it on a shape of this kind
 fn picture(kind: &str, t: &[V3; 3], k: f64) -> [[f64; 2]; 3] {
@@ -75,9 +82,14 @@ fn picture(kind: &str, t: &[V3; 3], k: f64) -> [[f64; 2]; 3] {
     }
     at.map(|p| p.map(|v| (v - 0.5) * k + 0.5))
 }
+fn in_world(q: &Faces, at: &Place) -> Faces {
+    let mut q = q.clone();
+    q.p.iter_mut().for_each(|p| *p = at.world(*p));
+    q
+}
 impl Save {
     /// Adds the triangles `p` of a shape at all these places. They must have a size
-    pub fn add(&mut self, part: Part, p: &[V3], uv: &[f32], at: &[Place]) -> Option<()> {
+    pub fn add(&mut self, part: Part, p: &[V3], uv: &[f32], q: Option<&Faces>, at: &[Place]) -> Option<()> {
         let kind = part.look["around"].as_str();
         let k = part.look["k"].as_f64().unwrap_or(1.0);
         let uv: Vec<[f64; 2]> = match kind {
@@ -87,7 +99,7 @@ impl Save {
         let (mut corners, mut ids) = (Vec::new(), Vec::new());
         for at in at {
             let v: Vec<V3> = p.iter().map(|p| at.world(*p)).collect();
-            let n = ways(&v)?;
+            let n = ways(&v, q.map(|q| in_world(q, at)).as_ref())?;
             let mut known = HashMap::new();
             for t in 0..v.len() / 3 {
                 for i in [0, 2, 1].map(|k| t * 3 + k) {
@@ -115,7 +127,7 @@ impl Save {
             let here: Vec<Vec<V3>> = q.f.iter().map(|f| f.iter().map(|c| p[c.0]).collect()).collect();
             let cut: Vec<_> = here.iter().map(|f| faces::divide(f)).collect();
             let v: Vec<V3> = here.iter().zip(&cut).flat_map(|(f, t)| t.iter().flatten().map(|k| f[*k])).collect();
-            let n = ways(&v)?;
+            let n = ways(&v, Some(&in_world(q, at)))?;
             let mut n = n.iter();
             for (f, t) in here.iter().zip(&cut) {
                 let mut look = vec![[0.0, 1.0, 0.0]; f.len()];
@@ -322,8 +334,8 @@ mod tests {
         let mut s = Save::default();
         let red = json!({ "a": "#ff0000", "refl": 0.37, "glass": 0.5, "gloss": 0.8, "glow": 0.0, "bend": 1.5 });
         let at = [place([5.0, 3.0, -2.0], [2.0, 1.0, 3.0]), place([9.0, 3.0, -2.0], [0.5; 3])];
-        s.add(part("box \"1\"", red.clone()), &of("box"), &[], &at).unwrap();
-        s.add(part("ball", json!({ "a": "#00ff00", "gloss": 0.5, "glow": 1.0 })), &of("sphere"), &[], &at[..1]).unwrap();
+        s.add(part("box \"1\"", red.clone()), &of("box"), &[], None, &at).unwrap();
+        s.add(part("ball", json!({ "a": "#00ff00", "gloss": 0.5, "glow": 1.0 })), &of("sphere"), &[], None, &at[..1]).unwrap();
         let b = s.glb("two", &[]);
         assert_eq!(b.len() % 4, 0);
         assert_eq!(u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize, b.len());
@@ -344,8 +356,14 @@ mod tests {
         // the corners of a box are sharp, and a ball is smooth
         assert_eq!(s.solid[0].1.len(), 48);
         assert!(s.solid[1].1.len() < of("sphere").len() / 3, "{}", s.solid[1].1.len());
+        // the same box with soft edges has one corner for each point
+        let mut q = faces::faces(&of("box").iter().flat_map(|q| [q[0], q[1], q[2], 0.0, 0.0]).collect::<Vec<f64>>());
+        q.e = (0..8).flat_map(|a| (a + 1..8).map(move |b| ([a, b], false))).collect();
+        let p = faces::triangles(&q)[0].clone();
+        s.add(part("soft", red.clone()), p.as_chunks().0, &[], Some(&q), &at[..1]).unwrap();
+        assert_eq!(s.solid[2].1.len(), 8);
         // numbers that are not finite are not a model
-        assert!(s.add(part("x", red), &[[f64::NAN; 3]; 3], &[], &at).is_none());
+        assert!(s.add(part("x", red), &[[f64::NAN; 3]; 3], &[], None, &at).is_none());
     }
     #[test]
     fn an_obj_file_keeps_its_faces() {

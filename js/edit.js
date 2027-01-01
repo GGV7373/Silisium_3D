@@ -20,8 +20,8 @@ function edited() {
     edit.q = facesOf(o);
     edit.key = key;
     edit.seen = null;
-    const [e, n, i, open] = askRust("face_look", [Int32Array, Int32Array, Int32Array, Int32Array], [edit.q]);
-    edit.look = { N: edit.q[0], e, n, i, open }; // the first number in the faces is how many points there are
+    const [e, n, i, open, marks] = askRust("face_look", [Int32Array, Int32Array, Int32Array, Int32Array, Int32Array], [edit.q]);
+    edit.look = { N: edit.q[0], e, n, i, open, marks }; // the first number in the faces is how many points there are
     // another number of points or faces is another model. After Undo it has the selection it had then
     if (was && (was.N != edit.q[0] || was.n.length != n.length)) {
       const old = edit.marks.get(key);
@@ -262,6 +262,8 @@ const PUSH = { far: 0.5, each: false },
   JOIN_NEAR = { kind: 0, make: (on) => (q, place) => askRust("face_join", [Uint32Array, Int32Array], [q, withTwins(q, 0, on), place], MEET.near, -1) },
   AROUND = { kind: 2, make: (on) => (q) => [...askRust("face_turn", [Uint32Array], [q, withTwins(q, 2, on)]), on] },
   DIVIDE = { kind: 2, make: (on) => (q) => askRust("face_divide", [Uint32Array, Int32Array], [q, withTwins(q, 2, on)], GRID.times, false, MAX_FACED) },
+  // for each place in SHARP
+  MARKS = [0, 1, 2].map((how) => ({ kind: 1, make: (on) => (q) => [...askRust("face_mark", [Uint32Array], [q, withTwins(q, 1, on)], how), on] })),
   // all of it is new, so nothing is selected
   SMOOTH = { make: () => (q) => [askRust("face_divide", [Uint32Array, Int32Array], [q, new Int32Array(0)], ROUND.times, true, MAX_FACED)[0], []] },
   // between edges or faces
@@ -358,6 +360,17 @@ function turnFaces() {
   const on = asKind(2);
   if (!on.length) return say(NO_FACE);
   useTool(AROUND, on, "Turned around. Press it again to turn back.");
+}
+const SHARP = [
+  ["Automatic", "Sharp where the faces meet at a clear angle", "The edges are sharp where the faces meet at a clear angle."],
+  ["Sharp", "The light always breaks at these edges", "The edges are sharp."],
+  ["Soft", "The light goes evenly over these edges", "The edges are soft."],
+];
+function markEdges(how) {
+  const on = asKind(1);
+  if (!on.length) return say("Select one or more edges first. Press Edges, and click one in the picture.");
+  if (on.every((i) => edit.look.marks[i] == how)) return say("They are like that already.");
+  useTool(MARKS[how], on, SHARP[how][2]);
 }
 const TOO_MANY = "There would be more than " + MAX_FACED.toLocaleString("en") + " triangles, which is the limit.";
 // makes smaller faces of the selected ones
@@ -569,7 +582,17 @@ function editUI(F, o) {
     insetUI(F);
   }
   divideUI(F);
-  if (edit.kind == 1 && edit.on.size) loopUI(F);
+  if (edit.kind == 1 && edit.on.size) {
+    loopUI(F);
+    F.append(h2("Light on the edges"));
+    row(
+      ...SHARP.map(([n, title], how) => {
+        const b = button(n, () => markEdges(how), [...edit.on].every((i) => edit.look.marks[i] == how));
+        b.title = title;
+        return b;
+      }),
+    );
+  }
   if (edit.pts.length > 1 || isPushed(JOIN_NEAR)) joinUI(F);
   if (edit.pts.length) {
     const box = editBox,

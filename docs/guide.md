@@ -178,6 +178,11 @@ when it is turned. What is in the middle stays there, and the two sides never go
 sides change only where you work. To make the other half of something that is not there yet, use **Half the work** under
 [Recipes](#recipes) instead.
 
+**Sharp and soft edges.** Select one or more edges and press **Sharp** or **Soft** under **Light on the edges**. The light breaks at a
+sharp edge and goes evenly over a soft one, and the shape itself stays the same. **Automatic** goes back to how it was: sharp where
+the faces meet at a clear angle. **Smooth** does not round edges that you have made sharp, so a box with a sharp top gets a flat lid. Your
+choices go away if you bend, cut or simplify the model.
+
 **Turn around** makes the selected faces look the other way, for models where some of them are inside out.
 
 When you move something, the shape becomes a model, so its own settings, such as the rounding of a box, cannot be changed any
