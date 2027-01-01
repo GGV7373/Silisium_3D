@@ -13,7 +13,7 @@ anything about 3D. It works the same in the browser and in the app. Where they d
 3. In the **File** tab, press **Factory reset** to get an empty scene.
 
 The yellow numbers in the pictures match the numbers in the steps. If something goes wrong,
-press **Undo**. The pictures are from the browser version. The app has more buttons, and the ones you need have the same names.
+press **Undo**. The pictures are from the app, so in the browser you see fewer buttons.
 
 ## 1. Choose a world
 
@@ -83,7 +83,9 @@ Stop for a moment, and the preview gets sharper and shows real reflections.
 
 Press the red **Render** button at the top.
 
-Then press **Start render** and wait a few seconds.
+1. In the app, set **Bloom** to **Soft**. This gives the neon its halo. The browser version does not
+   have **Bloom**, so go straight to step 2 there. Your picture is the same, only without the halo.
+2. Press **Start render** and wait a few seconds.
 
 ![The render window with Start render marked](tutorial/7-render.png)
 
@@ -104,4 +106,4 @@ works in the browser too: press **Render**, set **Detail** to **Chunky pixels** 
 | ![A glass pyramid that looks like an old video](tutorial/try-vhs.jpg)<br>**A worn video tape** | ![The Chrome Ball scene in big pixels and 16 colors](tutorial/try-chunky.png)<br>**An old game look** |
 
 You can also [bring in your own 3D models](guide.md#your-own-files), in the browser and in the app. In the
-app you can also [make an animation](animate.md), which is the next tutorial.
+app you can [make a video](guide.md#recipes) that flies through your scene.
