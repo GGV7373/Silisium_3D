@@ -1260,6 +1260,10 @@
     };
     const tinted = await pixels({ tint: "#ff0000", tinted: 1 });
     check(tinted.some((v, i) => i % 4 == 0 && v > 60) && tinted.every((v, i) => i % 4 == 0 || i % 4 == 3 || !v), "the tint is not in the picture");
+    // dark corners and color edges change the corners, and not the middle
+    const [plain, lens] = [await pixels({}), await pixels({ corners: 2, edges: 2 })],
+      bright = (d, x, y) => { let s = 0; for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) for (let c = 0; c < 3; c++) s += d[((y + j) * 320 + x + i) * 4 + c]; return s; };
+    check(bright(lens, 0, 0) < bright(plain, 0, 0) * 0.6 && Math.abs(bright(lens, 150, 110) / bright(plain, 150, 110) - 1) < 0.05, "the corners are not dark, or the middle is");
     // a transparent picture
     Object.assign(OUT, { back: "clear", flare: 0 });
     // without workers the page draws the same itself

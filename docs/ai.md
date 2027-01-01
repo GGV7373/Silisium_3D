@@ -371,6 +371,7 @@ Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size
 `bold`. `cols` is the number of colors: 256, 64, 32, 16, 8, 4, or 0 for all.
 
 - `tint` is a color over the whole picture, and `tinted` how much of it, 0 to 1: `"OUT": { "tint": "#20b0c0", "tinted": 0.3 }`. 0.2 to 0.4 gives a mood, and with 1 no other color is left.
+- `corners` makes the corners dark, and `edges` lets red and blue come apart towards them, as in an old lens. Both are 0, 1 or 2: `"OUT": { "corners": 1, "edges": 1 }`.
 
 ## How to do it
 

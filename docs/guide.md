@@ -740,6 +740,8 @@ file. **File type** is beside
 | Bloom        | A halo around glowing and very bright things                             |
 | Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |
 | Star glints  | Small stars on the highlights of shiny shapes, such as chrome and gold   |
+| Dark corners | Less light towards the corners, as from an old lens                        |
+| Color edges  | Red and blue come a little apart towards the corners, as from an old lens |
 | Retro filter | Scan lines like an old screen, film grain, or a worn VHS tape            |
 | File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
 | Speed        | **Smart** uses fewer rays where the picture is even or blurry, and on soft shadows and blurry reflections far away. Very small details can get lost |
@@ -747,14 +749,14 @@ file. **File type** is beside
 | Reflections  | How many times light bounces. **Off** leaves out mirrors and glass. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Looks, the color tint, bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
+Looks, the color tint, bloom, lens flare, star glints, dark corners, color edges, retro filters, limited colors and dithering only show in the finished picture.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
 judge the light.
 
 A **Transparent** picture keeps its smooth edges, smoke and glow. Mirrors and glass still show the
-world around them, and shadows on the floor are gone with the floor. Retro filters and videos do not
+world around them, and shadows on the floor are gone with the floor. Dark corners, color edges, retro filters and videos do not
 use it.
 
 ### Render just one part

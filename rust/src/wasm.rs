@@ -679,6 +679,14 @@ extern "C" fn tint(r: f64, g: f64, b: f64, power: f64) -> *const [usize; 2] {
     painted(0, |d, _| post::tint(d, [r, g, b], power))
 }
 #[unsafe(no_mangle)]
+extern "C" fn dark_corners(w: usize, power: f64) -> *const [usize; 2] {
+    painted(w, |d, w| post::corners(d, w, power))
+}
+#[unsafe(no_mangle)]
+extern "C" fn color_edges(w: usize, power: f64) -> *const [usize; 2] {
+    painted(w, |d, w| post::color_edges(d, w, power))
+}
+#[unsafe(no_mangle)]
 extern "C" fn retro(w: usize, frame: f64) -> *const [usize; 2] {
     let kind = state().store.text();
     painted(w, |d, w| post::retro(d, w, &kind, frame))

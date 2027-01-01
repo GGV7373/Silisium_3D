@@ -216,6 +216,43 @@ pub fn tint(d: &mut [Pixel], c: V3, power: f64) {
         (0..3).for_each(|i| p[i] = byte(crate::mix(v, c.map(|k| k * light), power)[i]));
     }
 }
+/// Darkens the picture towards the corners, as an old lens does. `power` is how much of the light is gone in the corner
+pub fn corners(d: &mut [Pixel], wide: usize, power: f64) {
+    let (w, h) = (wide as f64, (d.len() / wide) as f64);
+    for (y, line) in d.chunks_exact_mut(wide).enumerate() {
+        let v = (2.0 * y as f64 + 1.0) / h - 1.0;
+        for (x, p) in line.iter_mut().enumerate() {
+            let u = (2.0 * x as f64 + 1.0) / w - 1.0;
+            // from 0 in the middle to 1 in the corner
+            let r = (u * u + v * v) / 2.0;
+            let k = 1.0 - power * r * r.sqrt();
+            (0..3).for_each(|c| p[c] = byte(p[c] as f64 * k));
+        }
+    }
+}
+/// Colors that come apart towards the corners, as in an old lens: green and even more red are spread a little. `power` is
+/// how far, where 1 is the way from the middle to the corner
+pub fn color_edges(d: &mut [Pixel], wide: usize, power: f64) {
+    let old = d.to_vec();
+    let high = d.len() / wide;
+    // where line or column i comes from, as two beside each other and how far between them. It is never outside
+    let from = |i: usize, n: usize, k: f64| {
+        let m = (n - 1) as f64 / 2.0;
+        let u = m + (i as f64 - m) * k;
+        (u as usize, (u as usize + 1).min(n - 1), u.fract())
+    };
+    for (c, k) in [(0, 1.0 - power), (1, 1.0 - power / 2.0)] {
+        let across: Vec<_> = (0..wide).map(|x| from(x, wide, k)).collect();
+        for (y, line) in d.chunks_exact_mut(wide).enumerate() {
+            let (j, j1, fy) = from(y, high, k);
+            let (up, low) = (&old[j * wide..][..wide], &old[j1 * wide..][..wide]);
+            for (p, (i, i1, fx)) in line.iter_mut().zip(&across) {
+                let mix = |l: &[Pixel]| l[*i][c] as f64 * (1.0 - fx) + l[*i1][c] as f64 * fx;
+                p[c] = byte(mix(up) * (1.0 - fy) + mix(low) * fy);
+            }
+        }
+    }
+}
 /// Scan lines, film grain or VHS on the finished picture. Everything is measured from the size of the picture. The noise
 /// only depends on the number of the frame in a video
 pub fn retro(d: &mut [Pixel], wide: usize, kind: &str, frame: f64) {
@@ -393,6 +430,28 @@ mod tests {
             100, 0,   0, 99,
         ];
         assert_eq!(highlights(hot.to_vec(), 4), [1.0, 3.0, 8.0, 1.0]);
+    }
+    #[test]
+    fn an_old_lens_changes_the_corners_and_not_the_middle() {
+        let (w, h) = (41, 31);
+        let gray: Vec<Pixel> = vec![[200, 200, 200, 255]; w * h];
+        let mut d = gray.clone();
+        corners(&mut d, w, 0.5);
+        assert_eq!(d[15 * w + 20], gray[0]);
+        assert!(d[0][0] < 115 && d[0] == d[w * h - 1] && d[0][3] == 255 && d[10][0] > d[0][0], "{:?}", d[0]);
+        // an even picture has no edges to color
+        let mut d = gray.clone();
+        color_edges(&mut d, w, 0.1);
+        assert!(d == gray);
+        // a white line far out is red outside it and blue where it was, and one in the middle stays white
+        let line = |x: usize| {
+            let mut d: Vec<Pixel> = (0..w * h).map(|i| if i % w == x { [255; 4] } else { [0, 0, 0, 255] }).collect();
+            color_edges(&mut d, w, 0.1);
+            d[15 * w..][..w].to_vec()
+        };
+        assert_eq!(line(20)[20], [255; 4]);
+        let far = line(36);
+        assert!(far[38][0] > 100 && far[38][2] == 0 && far[36][2] == 255 && far[36][0] < 50, "{:?}", &far[34..]);
     }
     #[test]
     fn a_tint_keeps_black_and_how_solid_it_is() {

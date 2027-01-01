@@ -53,7 +53,7 @@ async function render(film, area) {
   fit();
   glc.className = "now off";
   const me = ++job,
-    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, retro } = OUT,
+    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = OUT,
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     px = sharp ? 1 : scale,
@@ -189,6 +189,8 @@ async function render(film, area) {
     if (bare) unmix(im.data);
     if (look != "none") addLook(im.data, look);
     if (tinted) addTint(im.data, tint, tinted);
+    if (!bare && edges) addEdges(im, edges);
+    if (!bare && corners) addCorners(im, corners);
     if (!bare && retro != "none") addRetro(im, retro, f);
     if (area) {
       // bloom and retro filters are measured from the whole picture, but the colors are
@@ -386,6 +388,10 @@ function addGlints(im, hot, c, power) {
 const addLook = (d, kind) => paintOn("looks", d, [kind]);
 // Colors the whole picture with #rrggbb, where power 1 leaves no other color
 const addTint = (d, color, power) => paintOn("tint", d, [], ...hex(color), power);
+// An old lens: colors that come apart towards the corners, and corners that are dark
+// shortcut: a part of a picture gets a thin edge in other colors, since nothing is drawn around it
+const addEdges = (im, power) => paintOn("color_edges", im.data, [], im.width, power * 0.004);
+const addCorners = (im, power) => paintOn("dark_corners", im.data, [], im.width, power * 0.4);
 // Scan lines, film grain or VHS. The noise only depends on the number of the frame in a video
 const addRetro = (im, kind, frame = 0) => paintOn("retro", im.data, [kind], im.width, frame);
 // leaves only n colors

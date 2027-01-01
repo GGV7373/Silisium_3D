@@ -68,6 +68,8 @@ let S,
     look: "none", // the colors of the whole picture
     tint: "#20b0c0", // a color over the whole picture
     tinted: 0, // and how much of it, 0 to 1
+    corners: 0, // dark corners, as from an old lens
+    edges: 0, // and colors that come apart towards them
     retro: "none", // old screen, film or video tape
     type: "image/png",
     fps: 24, // pictures for each second of a video
@@ -98,6 +100,8 @@ const OPT = {
   flare: { 0: "Off", 1: "Soft", 2: "Strong", 3: "Soft, only from the sun", 4: "Strong, only from the sun" },
   glint: { 0: "Off", 1: "Soft", 2: "Strong" },
   look: { none: "Normal", bw: "Black and white", sepia: "Sepia, like an old photo", warm: "Warm", cool: "Cool", bold: "Strong contrast" },
+  corners: { 0: "Off", 1: "Soft", 2: "Strong" },
+  edges: { 0: "Off", 1: "Soft", 2: "Strong" },
   retro: { none: "None", scan: "Scan lines", grain: "Film grain", vhs: "VHS tape" },
   fps: { 12: "12, like a drawn film", 24: "24, like in the cinema", 30: "30", 60: "60, very smooth" },
   move: { 0: "Off", 50: "Standard", 100: "Strong" },

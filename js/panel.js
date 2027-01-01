@@ -1309,6 +1309,8 @@ function panel() {
   some(Y, "Bloom", "bloom");
   some(Y, "Lens flare", "flare");
   some(Y, "Star glints", "glint");
+  some(Y, "Dark corners", "corners");
+  some(Y, "Color edges", "edges");
   some(Y, "Retro filter", "retro");
   outUI(Z, "File type", "type");
   const D = sec(Y, "Quality", "More render settings");
