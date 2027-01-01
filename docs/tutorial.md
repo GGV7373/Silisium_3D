@@ -103,4 +103,4 @@ works in the browser too: press **Render**, set **Detail** to **Chunky pixels** 
 | ![A glass pyramid that looks like an old video](tutorial/try-vhs.jpg)<br>**A worn video tape** | ![The Chrome Ball scene in big pixels and 16 colors](tutorial/try-chunky.png)<br>**An old game look** |
 
 You can also [bring in your own 3D models](guide.md#your-own-files), in the browser and in the app. In the
-app you can [make a video](guide.md#recipes) that flies through your scene.
+app you can also [make an animation](animate.md), which is the next tutorial.
