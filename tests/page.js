@@ -68,6 +68,7 @@
     cases.mirror = [{ refl: true, frefl: 0 }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Chrome")]];
     cases["blurry mirror with no floor"] = [{ refl: true, floor: "none" }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Brushed steel")]];
     cases.glow = [{ sky: "night" }, three(mat({ glow: 0.8 }))];
+    cases["oil"] = [{}, three(mat({ oil: 1, a: "#101014" }))];
     cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
     cases.haze = [{ haze: 3 }, three(mat())];
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];

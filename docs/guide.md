@@ -436,6 +436,9 @@ smaller hexagons. **Northern lights** belongs far away, so move it back with **D
 **Underwater** looks best in a blue world with no floor. **Floating shapes** are real chrome shapes
 in a group, so you change them under **Texture**.
 
+**Oil and soap colors** is a slider under **Texture**, **More surface settings**. It gives colors of the rainbow that change with the angle you
+see them from. The materials **Oil** and **Soap bubble** use it.
+
 **Neon flicker** is a slider under **Texture**. It makes parts of a glowing shape go dark, like a
 broken sign. Which parts depends on where the shape is, so move it a little to change them.
 

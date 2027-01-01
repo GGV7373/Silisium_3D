@@ -605,6 +605,7 @@ impl<'a> Tracer<'a> {
         // a shape has these, and the floor does not
         let (mut gl, mut glow, mut bend, mut blur) = (0.0, 0.0, 1.0, 0.0);
         let mut bumps = None;
+        let (mut oil, mut film) = (0.0, [1.0; 3]);
         let (mut c, mut refl, gs, wet);
         let (on_shape, fades);
         match &what {
@@ -619,6 +620,7 @@ impl<'a> Tracer<'a> {
                 refl = m.refl * (1.0 - 0.7 * print);
                 gl = m.glass * (1.0 - print);
                 glow = m.glow;
+                oil = m.oil * (1.0 - print);
                 // a broken sign: some places along it are dark
                 if m.flick != 0.0 {
                     let q = self.noise(p[0] * 2.3 + p[2] * 1.7 + 40.0, p[1] * 2.3 + p[2] * 0.9 + 40.0);
@@ -638,7 +640,7 @@ impl<'a> Tracer<'a> {
                 (n, refl, gs, c, wet) = (g.n, g.refl, g.gs, g.c, g.wet);
             }
         }
-        let own = c;
+        let mut own = c;
         let mut dn = dot(d, n);
         let ins = dn > 0.0;
         if ins {
@@ -657,6 +659,17 @@ impl<'a> Tracer<'a> {
             n = along(scale(n, l), d, -over);
             n = scale(n, 1.0 / len(n));
             dn = dot(d, n);
+        }
+        if let What::Shape(at) = &what
+            && oil != 0.0
+        {
+            film = self.w.film(at, min(-dn, 1.0));
+            own = mix(own, film, oil * (1.0 - gl));
+            c = own;
+            // what is seen through mirrors more, or the colors of a soap bubble would be too weak
+            if gl > 0.02 {
+                refl += (1.0 - refl) * oil * 0.35;
+            }
         }
         let e = 1e-3;
         let out = along(p, n, e);
@@ -735,6 +748,7 @@ impl<'a> Tracer<'a> {
                     self.trace(out, a, dep + 1);
                 }
                 let tint = if on_shape && refl > 0.3 && gl < 0.02 { own } else { [1.0; 3] };
+                let tint = mix(tint, scale(film, 1.5), oil);
                 c = [0, 1, 2].map(|i| c[i] * (1.0 - refl) + self.c[i] * refl * tint[i]);
             }
         }

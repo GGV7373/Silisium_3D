@@ -117,7 +117,7 @@ Every shape can also have `twist` and `curve`, which twist and bend it in degree
 `mat` is a name: `Chrome`, `Gold`, `Copper`, `Brushed steel`, `Glass`, `Crystal`, `Marble`, `Black marble`, `Wood`, `Granite`, `Plastic`,
 `Checker`, `Stripes`, `Clouds`, `Water`, `Fire`, `Lava`, `Ice`, `Neon`, `Bark`, `Scales`, `Brick`, `Tiles`, `Rusty metal`, `Carbon`,
 `Circuit board`, `Cotton`, `Denim`, `Knitted wool`, `Silk`, `Leaves`, `Lacquered wood`, `Brass`,
-`Smoked glass`, `Leather` or `Carpet`. To change some of it, use `{ "use": "Neon", "a": "#30ff80" }`, or `{ "use": "Carpet", "a": "#2f5a48", "b": "#16302a" }` for a green carpet. For your
+`Smoked glass`, `Leather`, `Carpet`, `Oil` or `Soap bubble`. To change some of it, use `{ "use": "Neon", "a": "#30ff80" }`, or `{ "use": "Carpet", "a": "#2f5a48", "b": "#16302a" }` for a green carpet. For your
 own, leave out `use`:
 
 | Field           | Meaning                                                                                 |
@@ -130,10 +130,13 @@ own, leave out `use`:
 | `glass`         | How much you see through it, 0 to 1                                                     |
 | `glow`          | How much it glows, 0 to 1. It does not light up other things, see `light`               |
 | `blur`          | Blurry reflections, 0 to 1                                                              |
+| `oil`           | Colors of the rainbow that change with the angle, as on oil, soap and beetles, 0 to 1 |
 | `bump`, `rise`  | `none`, `scratches`, `bark`, `scales` or `folds`, and how high it is, 0 to 1            |
 
 For the style of the 1920s, take a dark color and gold: `"mat": { "tex": "fans", "a": "#0e3b3a", "b": "#d8a94a", "gloss": 0.8, "refl": 0.12 }`. One fan is 1 unit
 wide, so use `k` 2 or 4 on small things, and sizes that fit a whole number of them.
+
+`oil` works on any material: `"mat": { "use": "Chrome", "oil": 0.5 }` is steel that has been hot, and `Oil` on a flat `cyl` is a puddle under a car.
 
 ### Materials with a name
 

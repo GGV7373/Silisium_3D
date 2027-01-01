@@ -1028,6 +1028,7 @@ function materialUI(T, a, own) {
   pick(D, "Bump", BUMPS, () => M.bump || "none", all("bump"));
   if (BUMPS[M.bump] && M.bump != "none") prop(D, "Bump height", a, "rise", [0, 1, 0.01], [0, 1], 0.5);
   slider(D, "Bend light", 1, 2.5, 0.01, () => M.bend || BEND, (v) => all("bend")(cl(v, 1, 3)));
+  prop(D, "Oil and soap colors", a, "oil", [0, 1, 0.05], [0, 1]);
   prop(D, "Neon flicker", a, "flick", [0, 1, 0.05], [0, 1]);
   logoUI(T, a);
 }

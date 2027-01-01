@@ -124,7 +124,7 @@ function sceneToRust(K, slot) {
         put(model(o.mesh), o.p, o.br, o.s, o.R, o.lit, o.clear);
         kind("tex", m.tex);
         kind("bump", m.bump);
-        put(m.a, m.b, m.c, m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise || 0, m.rock, m.snow);
+        put(m.a, m.b, m.c, m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise || 0, m.rock, m.snow, m.oil);
         put(m.img ? pic(m.img, Math.sqrt(m.img.length / 4)) : -1);
         if (g) put(pic(g.px.d, LS), g.n, g.u, g.v);
         else put(-1);
@@ -177,7 +177,7 @@ function sceneFromRust(v, kept, things) {
       at++; // the pattern
       const m = {
           tex: M.tex, bump: n() ? M.bump : "", a: a3(), b: a3(), c: a3(),
-          refl: n(), glass: n(), gloss: n(), k: n(), glow: n(), flick: n(), bend: n(), blur: n(), rise: n(), rock: n(), snow: n(),
+          refl: n(), glass: n(), gloss: n(), k: n(), glow: n(), flick: n(), bend: n(), blur: n(), rise: n(), rock: n(), snow: n(), oil: n(),
           img: thing(), logo: null, paint: null,
         },
         px = thing();

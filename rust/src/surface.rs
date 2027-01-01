@@ -133,6 +133,14 @@ impl World<'_> {
         }
         ([0, 1, 2].map(|i| c[i] * (1.0 - sum[3]) + sum[i]), sum[3])
     }
+    /// The color of a thin film of oil or soap, which is not as thick everywhere. `face` is 1 where the eye looks straight
+    /// at it, and the light goes a shorter way in it there than it does to the side
+    pub(crate) fn film(&self, at: &At, face: f64) -> V3 {
+        let [x, y, z] = at.place();
+        let thick = 1.1 + 2.4 * self.fbm(x * 0.9 + z * 0.6 + 20.0, y * 0.9 - z * 0.5 + 20.0, 3);
+        let way = thick * (1.0 - (1.0 - face * face) / 1.77).sqrt();
+        [1.0, 1.22, 1.5].map(|f| 0.5 - 0.5 * (2.0 * PI * way * f).cos())
+    }
     /// Puts the paint and the logo on top of color c. Also tells how solid they are there
     pub(crate) fn stamp(&self, at: &At, c: V3) -> (V3, f64) {
         let (c, under) = self.painted(at, c);

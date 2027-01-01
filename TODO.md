@@ -99,7 +99,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] **Deco patterns**: fans, sunbursts, steps and thin gold lines (small)
 - [x] **Lacquered wood, brass, smoked glass, leather and carpet** as materials (small)
 - [ ] **Screens**: green or amber text, charts and a ticker that moves (medium)
-- [ ] **Oil and soap colors** that change with the angle (small)
+- [x] **Oil and soap colors** that change with the angle (small)
 
 **Effects**
 

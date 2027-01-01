@@ -266,7 +266,7 @@ uniform vec2 lim;
 uniform mat3 M;
 uniform float rise;
 uniform int bk;
-uniform float refl, blr, gla, glo, k, glw, flk, own, bnd;
+uniform float refl, blr, gla, glo, k, glw, flk, own, bnd, oil;
 uniform int tx, ty, mode;
 // see across() in surface.rs
 vec2 acr(vec3 q) {
@@ -423,6 +423,12 @@ vec3 tex() {
     t = thr(q);
   return mix(ca, cb, t);
 }
+// see film() in surface.rs
+vec3 flm(float c) {
+  vec3 q = L * SZ * k;
+  float w = (1.1 + 2.4 * fbm(q.x * .9 + q.z * .6 + 20., q.y * .9 - q.z * .5 + 20., 3)) * sqrt(1. - (1. - c * c) / 1.77);
+  return .5 - .5 * cos(6.2831853 * w * vec3(1, 1.22, 1.5));
+}
 // bumps: see height() and bump() in surface.rs
 float hgt(vec3 q) {
   if (bk == 1) {
@@ -520,7 +526,14 @@ void main() {
     c = c * (1. - lg.a) + lg.rgb * (tx > 18 && tx < 22 ? 1. - .45 * thr(L * SZ * k) : 1.);
     prt = 1. - (1. - prt) * (1. - lg.a);
   }
-  float rfl = refl * (1. - .7 * prt), gls = gla * (1. - prt);
+  float rfl = refl * (1. - .7 * prt), gls = gla * (1. - prt), ol = oil * (1. - prt);
+  vec3 fm = vec3(1);
+  if (ol > 0.) {
+    fm = flm(min(-dot(d, n), 1.));
+    c = mix(c, fm, ol * (1. - gls));
+    if (gls > .02)
+      rfl += (1. - rfl) * ol * .35;
+  }
   vec3 b = c * (amb * (.75 + .25 * n.y) + sc * max(dot(n, sun), 0.) + ll);
   b = mix(
       b, c * 1.15,
@@ -538,7 +551,7 @@ void main() {
     b = mix(b, eg * c, gls);
     rf += (1. - rf) * pow(1. + dot(d, n), 4.) * .6;
   }
-  b = mix(b, er * (rfl > .3 && gls < .02 ? c : vec3(1)), rf * ro);
+  b = mix(b, er * mix(rfl > .3 && gls < .02 ? c : vec3(1), fm * 1.5, ol), rf * ro);
   b += pow(max(dot(n, normalize(sun - d)), 0.), sh) * gs * step(0., dot(n, sun)) + lh;
   b = mix(b, hz, 1. - exp(-pow(length(W - es) * far * own / 60., 1.5)));
   if (mode == 3) {
@@ -1026,6 +1039,7 @@ void main() {
           g.uniform1f(u.k, M.k);
           g.uniform1f(u.glw, M.glow);
           g.uniform1f(u.flk, M.flick);
+          g.uniform1f(u.oil, M.oil);
           g.uniform1f(u.bnd, M.bend);
           g.uniform1f(u.own, o.clear ? 0 : 1);
           const im = M.tex == "image",

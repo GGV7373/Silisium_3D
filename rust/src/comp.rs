@@ -141,6 +141,7 @@ fn mat(r: &mut Read, bend: f64) -> Mat {
         rise,
         rock: or(r.n(), 0.5),
         snow: or(r.n(), 0.8),
+        oil: number(r),
         img: r.maybe(),
         logo: None,
         paint: None,
@@ -421,7 +422,7 @@ mod tests {
         v.extend([x, 1.0, 0.0, 0.5, 1.0, 0.5, 0.0, 0.0, 0.0]);
         // light, unseen, clear, pattern, bump and the colors
         v.extend([NO, 0.0, 0.0, Tex::Marble as u8 as f64, 0.0, 0xff0000 as f64, 0x00ff80 as f64, NO]);
-        v.extend([NO, NO, NO, 1.0, NO, NO, NO, NO, NO, NO, NO, -1.0]);
+        v.extend([NO, NO, NO, 1.0, NO, NO, NO, NO, NO, NO, NO, NO, -1.0]);
         for (k, n) in more {
             v[*k] = *n;
         }

@@ -75,6 +75,7 @@ const cleanMat = (M) => ({
   k: num(M.k, 0.05, 20, 1),
   glow: num(M.glow, 0, 1, 0),
   flick: num(M.flick, 0, 1, 0),
+  ...(M.oil > 0 ? { oil: num(M.oil, 0, 1, 0) } : {}),
   bend: num(M.bend, 1, 3, BEND),
   blur: num(M.blur, 0, 1, 0),
   bump: Object.hasOwn(BUMPS, M.bump) ? M.bump : "none",

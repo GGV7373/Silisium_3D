@@ -67,6 +67,8 @@ pub struct Mat {
     pub rise: f64,
     pub rock: f64,
     pub snow: f64,
+    /// how much of the color comes from a thin film of oil or soap
+    pub oil: f64,
     pub img: Option<usize>,
     pub logo: Option<Logo>,
     pub paint: Option<Paint>,
@@ -216,6 +218,7 @@ impl<'a> Read<'a> {
             rise: self.n(),
             rock: self.n(),
             snow: self.n(),
+            oil: self.n(),
             img: self.maybe(),
             logo: self.maybe().map(|pic| Logo { pic, n: self.all(), u: self.all(), v: self.all() }),
             paint: self.maybe().map(|pic| Paint { pic, n: self.all(), c: self.all(), h: self.all() }),
@@ -311,7 +314,7 @@ impl Write {
     fn mat(&mut self, m: &Mat) {
         self.all(&[m.tex as u8 as f64, m.bump as u8 as f64]);
         self.all([m.a, m.b, m.c].as_flattened());
-        self.all(&[m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow]);
+        self.all(&[m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow, m.oil]);
         self.n(m.img.map_or(-1.0, |i| i as f64));
         match &m.logo {
             Some(l) => {

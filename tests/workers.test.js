@@ -1587,6 +1587,17 @@ for (const sharp of [true, false]) {
   assert(Math.abs(under[0]) < 1e-9 && Math.abs(under[2] + 1 / Math.cos(Math.PI / 6)) < 1e-6, "the hole is not on the surface");
   assert.equal(D.holeAt([5, 3, 0, 0, -1, 0]), null, "a hole in the floor");
 }
+// oil: a white ball gets other colors, which change with the angle. 0 leaves it alone
+{
+  const K = (oil) => D.comp({ w: D.W0({ shad: false, refl: false }), o: [D.O("box", [0, 1, 0], [1, 1, 1], { ...D.MATS.Plastic, a: "#ffffff", refl: 0, gloss: 0, glow: 1, oil })] }),
+    // the same place, seen straight on and from the side
+    look = (oil, x) => { const l = Math.hypot(x, 3); return D.rgb(K(oil), [-x, 1.2, -4], [x / l, 0, 3 / l]); },
+    gray = (c) => Math.max(...c) - Math.min(...c);
+  assert.deepEqual(look(0, 0), look(undefined, 0));
+  assert(gray(look(0, 0)) < 0.01 && gray(look(1, 0)) > 0.2, "oil has no colors");
+  assert(look(1, 0).some((v, i) => Math.abs(v - look(1, 5)[i]) > 0.15), "the colors of oil do not change with the angle");
+  assert(look(0, 0).every((v, i) => Math.abs(v - look(0, 5)[i]) < 0.01), "without oil they change");
+}
 // neon flicker: some of the sign is dark and some is not, and 0 leaves it alone
 {
   const line = (flick) => {
@@ -1645,6 +1656,7 @@ for (const sharp of [true, false]) {
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  assert.deepEqual([0.4, 7, 0, undefined].map((oil) => P.clean({ o: [{ type: "box", mat: { oil } }] }).o[0].mat.oil), [0.4, 1, undefined, undefined]);
   assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
   assert.deepEqual((({ lc, reach }) => [lc, reach])(P.clean({ o: [{ type: "box", lc: "#0000ff", reach: 900 }] }).o[0]), ["#0000ff", 200]);
   // settings of the shapes that are made from them

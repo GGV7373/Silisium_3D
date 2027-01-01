@@ -107,7 +107,9 @@ const LIBRARY = {
     "Brass": { "a": "#d8b04c", "b": "#7a5a1e", "refl": 0.45, "gloss": 0.9, "blur": 0.12 },
     "Smoked glass": { "a": "#6b625c", "refl": 0.16, "glass": 0.75, "gloss": 1, "bend": 1.5 },
     "Leather": { "tex": "granite", "a": "#6a3b22", "b": "#4a2614", "refl": 0.04, "gloss": 0.45, "k": 4, "bump": "bark", "rise": 0.12 },
-    "Carpet": { "tex": "knit", "a": "#7c2430", "b": "#3a0f18", "refl": 0, "gloss": 0, "k": 2.5 }
+    "Carpet": { "tex": "knit", "a": "#7c2430", "b": "#3a0f18", "refl": 0, "gloss": 0, "k": 2.5 },
+    "Oil": { "a": "#101014", "refl": 0.35, "gloss": 1, "oil": 0.7 },
+    "Soap bubble": { "a": "#ffffff", "refl": 0.05, "glass": 0.96, "gloss": 1.2, "bend": 1, "oil": 1 }
   },
   "outlines": {
     "vase": { "n": "Vase", "h": 1.5, "p": [[0.45, -1], [0.85, -0.55], [1, -0.1], [0.6, 0.45], [0.4, 0.7], [0.6, 1], [0.5, 1], [0.3, 0.7], [0.5, 0.4], [0.85, -0.1], [0.7, -0.5], [0, -0.85]] },
