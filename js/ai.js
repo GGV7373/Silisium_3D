@@ -3,6 +3,7 @@
 // An AI makes fewer mistakes with short names than with hundreds of numbers, so a scene file can also have:
 //   "w": "Meadow"                      a world by its name, or { "use": "Meadow", … } to change some of it
 //   "mat": "Gold"                      a material, or { "use": "Gold", … }
+//   "mats": { "Hull": { "use": "Copper", … } }   materials of its own, which "mat": "Hull" uses
 //   { "type": "fx", "fx": "smoke" }    an effect with its usual size and colors
 //   { "add": "Pine", "p": … }          a ready object or person, with p in the middle of its underside
 //   { "type": "model", "points": …, "faces": … }   a model of its own, see written.rs
@@ -33,6 +34,7 @@ async function easy(S) {
       const { use, ...more } = typeof q == "string" ? { use: q } : q || {};
       return use == null ? more : { ...list[find(list, use, what)], ...more };
     },
+    mats = { ...MATS }, // and those the scene has made itself
     people = { Person: {}, ...PEOPLE },
     // where shapes are at each second: { secs, at(second) } gives { p, R }. And the colors of some: [{ sec, mat }]
     ways = new Map(),
@@ -226,7 +228,7 @@ async function easy(S) {
           if (!["top", "low", "shoe"].includes(k)) wrong.push(`"cloth" has "top", "low" and "shoe", and not "${k}".`);
           else if (a[0].who[k] == "none") wrong.push(`There is nothing that "cloth" can color, since "${k}" in "who" is "none".`);
           else {
-            const mat = material({ gloss: 0.05, ...using(c[k], MATS, "material") });
+            const mat = material({ gloss: 0.05, ...using(c[k], mats, "material") });
             for (const q of a) if (q.limb.k.split(".")[0] == { top: "chest", low: "hips", shoe: "foot" }[k]) dyed.push([q, mat]);
           }
         }
@@ -321,7 +323,7 @@ async function easy(S) {
         o = { ...fxObj(k), id: o.id, ...o, fx: fx0(k) };
       }
       if (o.mat != null) {
-        o.mat = material(using(o.mat, MATS, "material"));
+        o.mat = material(using(o.mat, mats, "material"));
       }
       colors(o, ["lc"]);
       for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = shapes(o[k].of);
@@ -345,6 +347,12 @@ async function easy(S) {
       }
       return [o];
     });
+  // One can build on those before it, and takes the place of a ready one with the same name
+  for (const [n, q] of Object.entries(Object(S.mats))) {
+    const own = using(q, mats, "material");
+    mats[Object.keys(mats).find((k) => k.toLowerCase() == n.toLowerCase()) ?? n] = own;
+  }
+  delete S.mats; // each shape gets all of its material
   S.w = using(S.w, WORLDS, "world");
   known(S.w, "sky", SKIES, "sky");
   known(S.w, "floor", FL, "floor");

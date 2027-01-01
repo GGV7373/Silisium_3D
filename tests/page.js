@@ -1435,6 +1435,19 @@
         const bad = await open([{ add: "Man", act: "walk", move: [{ sec: 1, pose: "Sit" }] }, { add: "Pine", move: [{ sec: 1, pose: "Sit" }] }, { add: "Man", move: [{ sec: 1, pose: "Fly" }] }]);
         for (const t of ["act", "Pine", "Fly"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
       }
+      // materials by name: one that builds on another, one that takes the place of a ready one, and one that is changed where it is used
+      check(
+        !(await open(
+          [{ type: "box", mat: "hull" }, { type: "box", mat: { use: "Old hull", gloss: 0.3 } }, { type: "box", mat: "Gold" }, { group: "G", of: [{ type: "scat", scat: { num: 2, of: [{ type: "box", mat: "Hull" }] } }] }, { add: "Man", who: { top: "tee", low: "long", shoe: "shoes" }, cloth: { top: "Hull" } }],
+          { mats: { Hull: { use: "Copper", a: "#112233" }, "Old hull": { use: "Hull", tex: "rust" }, gold: { a: "#00ff00" } } },
+        )).length,
+        "materials with a name are not understood",
+      );
+      const [hull, worn, gold, kit] = S.o;
+      check(hull.mat.a == "#112233" && hull.mat.refl == MATS.Copper.refl && worn.mat.a == "#112233" && worn.mat.tex == "rust" && worn.mat.gloss == 0.3 && hull.mat.gloss == MATS.Copper.gloss, "a material with a name is wrong " + JSON.stringify([hull.mat, worn.mat]));
+      check(gold.mat.a == "#00ff00" && kit.scat.of[0].mat.a == "#112233" && S.o.some((o) => o.limb?.k == "chest" && o.mat.a == "#112233") && !S.mats, "a material with a name is not used everywhere");
+      check(MATS.Gold.a == "#ffbd33" && !(await open([{ type: "box", mat: "Gold" }])).length && S.o[0].mat.a == "#ffbd33", "the next scene has the materials of the one before");
+      check((await open([{ type: "box", mat: "Hull" }], { mats: { Deck: { use: "Cheese" } } })).length == 2, "a wrong name in mats is not told");
       // drawings
       const svg = "<svg viewBox='0 0 2 2'><rect width='1' height='2' fill='#ff0000'/></svg>",
         pixel = async (src, x) => { const i = new Image(); i.src = src; await i.decode(); const c = el("canvas", { width: i.width, height: i.height }).getContext("2d"); c.drawImage(i, 0, 0); return [...c.getImageData(i.width * x, 9, 1, 1).data]; };

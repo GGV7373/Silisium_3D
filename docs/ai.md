@@ -122,6 +122,21 @@ own, leave out `use`:
 | `blur`          | Blurry reflections, 0 to 1                                                              |
 | `bump`, `rise`  | `none`, `scratches`, `bark`, `scales` or `folds`, and how high it is, 0 to 1            |
 
+### Materials with a name
+
+What you use more than once can be written once, in `mats` beside `o`, and then used by its name as the others. It can build on a ready one, or on one before it
+in the list, and a shape can still change some of it. A name that is there already, such as `Gold`, is replaced in this scene.
+
+```json
+{ "silisium": 1, "S": { "name": "Two towers", "w": "Desert", "cam": { "yaw": 20, "pitch": 6, "dist": 9, "t": [0, 1.6, 0] },
+  "mats": { "Wall": { "use": "Brick", "a": "#c9a06a", "k": 1.5 }, "Old wall": { "use": "Wall", "b": "#6a5a48" }, "Roof": { "a": "#2f6f8f", "gloss": 0.9 } }, "o": [
+  { "type": "cyl", "p": [-1.3, 1.2, 0], "s": [0.8, 1.2, 0.8], "mat": "Wall" },
+  { "type": "cone", "p": [-1.3, 2.9, 0], "s": [1, 0.5, 1], "mat": "Roof" },
+  { "type": "cyl", "p": [1.3, 1, 0.5], "s": [0.8, 1, 0.8], "mat": "Old wall" },
+  { "type": "cone", "p": [1.3, 2.5, 0.5], "s": [1, 0.5, 1], "mat": { "use": "Roof", "a": "#8f3f2f" } }
+] } }
+```
+
 ### Textures you draw
 
 Draw your own texture as SVG, in `svg`. It is made into a picture of 256 × 256 pixels.
