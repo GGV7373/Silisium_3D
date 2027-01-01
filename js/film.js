@@ -17,6 +17,9 @@ function eyesAt(keys, at, still) {
     [d] = askRust("film_eyes", [F64], [T, v, at]);
   return at.map((_, i) => ({ ...Object.fromEntries(CAM_KEYS.map((k, j) => [k, d[i * 9 + j]])), t: Array.from(d.subarray(i * 9 + 6, i * 9 + 9)) }));
 }
+// How a step can get where it goes. ease() gives how far it has come after a part t of the time
+const HOWS = { soft: 1, straight: 1, drop: 1, bounce: 1, spring: 1 },
+  ease = (how, t) => (how ? askRust("film_ease", [F64], [how], t)[0][0] : t);
 // the camera of every picture from one second to another, with n for each second
 const flight = (f, n, from = 0, to = f.long, still) => eyesAt(f.cam, Array.from({ length: Math.floor((to - from) * n + 1e-6) + 1 }, (_, i) => from + i / n), still);
 // The same for a render: each camera has the one it moves to while the shutter is open.

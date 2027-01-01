@@ -41,7 +41,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Animation**
 
-- [ ] **Choose how a step moves**: soft, straight, drop, bounce or spring (small)
+- [x] **Choose how a step moves**: soft, straight, drop, bounce or spring (small)
 - [x] **Repeat**: `"again": true`, for wheels, waving and blinking lamps (small)
 - [ ] **Change size in a video** (medium)
 - [ ] **Wind in trees and grass**, also for what is scattered (large)

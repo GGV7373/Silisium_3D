@@ -173,6 +173,13 @@ extern "C" fn film_eyes() -> *const [usize; 2] {
     let [at, v, t] = [0, 1, 2].map(|_| s.store.list::<f64>());
     s.give([film::eyes(&t, v.as_chunks().0, &at).into_flattened().into()])
 }
+/// How far a step has come after a part t of its time, see ease() in js/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_ease(t: f64) -> *const [usize; 2] {
+    let s = state();
+    let how = s.store.text();
+    s.give([vec![film::ease(&how, t)].into()])
+}
 /// Where the shapes are at second s, see placesAt() in js/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_places(at: f64) -> *const [usize; 2] {

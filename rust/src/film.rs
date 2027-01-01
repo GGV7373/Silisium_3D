@@ -42,6 +42,29 @@ pub fn eyes(t: &[f64], v: &[Eye], at: &[f64]) -> Vec<Eye> {
         .collect()
 }
 
+/// How far something has come after a part t of its time, both from 0 to 1, when it moves as `how` says. A spring goes past
+/// the end and back
+pub fn ease(how: &str, t: f64) -> f64 {
+    let t = cl(t, 0.0, 1.0);
+    match how {
+        "soft" => t * t * (3.0 - 2.0 * t),
+        // faster and faster, until it hits
+        "drop" => t * t,
+        // it falls, and comes up three times, lower each time. The numbers are where it hits, in parts of 2.75
+        "bounce" => {
+            let (from, up) = match t * 2.75 {
+                v if v < 1.0 => (0.0, 0.0),
+                v if v < 2.0 => (1.5, 0.75),
+                v if v < 2.5 => (2.25, 0.9375),
+                _ => (2.625, 0.984375),
+            };
+            (t * 2.75 - from).powi(2) + up
+        }
+        "spring" => 1.0 - (1.0 - t) * (-6.0 * t).exp() * (4.0 * std::f64::consts::PI * t).cos(),
+        _ => t,
+    }
+}
+
 // ---------- turns ----------
 fn flip(a: &[f64; 9]) -> [f64; 9] {
     std::array::from_fn(|i| a[i % 3 * 3 + i / 3])
@@ -206,6 +229,17 @@ mod tests {
         assert!(a[1][0] > 170.0 && a[1][0] < 190.0);
         // one key stands still
         near(&eyes(&[2.0], &v[..1], &[0.0, 7.0])[1], &v[0]);
+    }
+    #[test]
+    fn every_way_to_move_gets_there() {
+        for how in ["soft", "straight", "drop", "bounce", "spring"] {
+            near(&[ease(how, -1.0), ease(how, 0.0), ease(how, 1.0), ease(how, 2.0)], &[0.0, 0.0, 1.0, 1.0]);
+            // and never jumps on the way
+            let far = (0..1000).map(|i| (ease(how, (i + 1) as f64 / 1e3) - ease(how, i as f64 / 1e3)).abs()).fold(0.0, f64::max);
+            assert!(far < 0.01, "{how} jumps {far}");
+        }
+        near(&[ease("straight", 0.3), ease("drop", 0.5), ease("bounce", 1.0 / 2.75), ease("bounce", 1.5 / 2.75)], &[0.3, 0.25, 1.0, 0.75]);
+        assert!(ease("spring", 0.25) > 1.1 && ease("spring", 0.5) < 1.0);
     }
     #[test]
     fn a_part_of_a_turn() {

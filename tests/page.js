@@ -1301,7 +1301,7 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS },
         // those that only the panel can make
         not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
@@ -1486,6 +1486,34 @@
       check(!(await open([{ type: "box" }], { cam: { yaw: 0, pitch: 0, dist: 6, fov: 0.5, t: [0, 1, 0] }, film: [{ sec: 0, fov: 1 }, { sec: 4, fov: 0.5 }] })).length && S.cam.fov == 0.5, "fov is not understood: " + S.cam.fov);
       check(Math.abs(wide(0.5) / wide(1) - 2) < 1e-6, "half the fov does not make things twice as large");
       check(flight(S.film, FPS)[0].fov == 1 && flight(S.film, FPS).at(-1).fov == 0.5, "the camera does not zoom in a video");
+      // how a step gets there, for places, groups, colors, poses and the camera
+      {
+        const to = (how, more) => ({ sec: 2, how, ...more }),
+          all = Object.keys(HOWS);
+        check(
+          !(await open(
+            [
+              ...all.map((how, i) => ({ type: "box", p: [0, 0, i * 3], mat: { glow: 0 }, move: [{ sec: 1 }, to(how, { p: [4, 0, i * 3], glow: 1 }), { sec: 3 }] })),
+              { group: "G", p: [0, 0, -5], move: [to("Drop", { p: [4, 0, -5], ry: 90 })], of: [{ type: "box", p: [1, 0, 0] }] },
+              { add: "Man", p: [-5, 0, 0], who: { top: "tee", low: "long", shoe: "shoes" }, move: [to("bounce", { pose: "Cheer" })] },
+            ],
+            { film: [{ sec: 0, dist: 10 }, { sec: 2, dist: 20, how: "drop" }], long: 4 },
+          )).length,
+          "how is not understood",
+        );
+        const was = [0.1, 0.25, 0.5, 0.8].map((t) => [t, shapesAt(S.o, 1 + t), shapesAt(S.o, t * 2)]);
+        for (const [t, a, b] of was) {
+          all.forEach((how, i) => {
+            check(Math.abs(a[i].p[0] / 4 - ease(how, t)) < 0.03, `${how} is at ${a[i].p[0] / 4} after ${t}`);
+            check(Math.abs(a[i].mat.glow - cl(ease(how, t), 0, 1)) < 0.03, `${how} glows ${a[i].mat.glow} after ${t}`);
+          });
+          const e = t * t, c = Math.cos(e * Math.PI / 2), s = Math.sin(e * Math.PI / 2);
+          check(about(b[all.length].p, [4 * e + c, 0, -5 - s], 0.03), "a group does not drop: " + b[all.length].p);
+        }
+        check(Math.abs(flight(S.film, 10)[10].dist - 12.5) < 0.1, "the camera does not drop: " + flight(S.film, 10)[10].dist);
+        check(S.o.every((o) => shapesAt([o], 2)[0].p.every((v, i) => Math.abs(v - shapesAt([o], 3.5)[0].p[i]) < 0.02)), "something is not there in time");
+        check((await open([{ type: "box", move: [{ sec: 1, how: "fly" }] }])).some((w) => w.includes("fly")), "a wrong how is not told");
+      }
       // steps that start over: a wheel that goes on, a ball up and down, a lamp that blinks, something that jumps back, and somebody who waves
       check(
         !(await open(

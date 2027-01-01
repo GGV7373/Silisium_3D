@@ -10,6 +10,7 @@
 //   { "group": "Car", "of": [ … ] }    shapes that belong together
 //   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
+//   "how": "bounce"                    in such a step, how it gets there, see HOWS in film.js
 //   "again": true                      the steps in "move" start over until the video ends
 //   "film": [{ "sec": 0, "yaw": … }]   the same for the camera, and "long": 6 for the length of the video
 // easy() makes ordinary shapes of them before clean(). The AI reads about it in docs/ai.md.
@@ -55,6 +56,7 @@ async function easy(S) {
     const turns = ["rx", "ry", "rz"],
       step = (sec, q, was) => ({
         sec,
+        how: q.how,
         p: [0, 1, 2].map((i) => num(q.p?.[i], -200, 200, was.p[i])),
         ...Object.fromEntries(turns.map((k) => [k, num(q[k], -1e5, 1e5, was[k])])),
       }),
@@ -65,13 +67,14 @@ async function easy(S) {
       keys.push(k);
     }
     return {
+      fine: keys.some((k) => k.how),
       // a turn takes the shortest way from one moment to the next, so a whole one needs several
       secs: toEnd(o, between(keys, (a, b) => Math.max(...turns.map((k) => Math.abs(b[k] - a[k]))) / most)),
       at(s) {
         const i = Math.max(0, keys.findLastIndex((k) => k.sec <= s)),
           a = keys[i],
           b = keys[i + 1] || a,
-          t = b == a ? 0 : (s - a.sec) / (b.sec - a.sec),
+          t = b == a ? 0 : ease(b.how, (s - a.sec) / (b.sec - a.sec)),
           mid = (p, q) => p + (q - p) * t;
         return { p: a.p.map((v, k) => mid(v, b.p[k])), R: rotOf(Object.fromEntries(turns.map((k) => [k, mid(a[k], b[k])]))) };
       },
@@ -81,6 +84,7 @@ async function easy(S) {
   function inTime(a, name) {
     const good = a.filter((q) => q?.sec >= 0 && q.sec <= 3600);
     if (good.length < a.length) wrong.push(`Each step in "${name}" needs "sec", the second it happens, 0 to 3600.`);
+    for (const q of good) if (q.how != null) q.how = find(HOWS, q.how, "way to move");
     return good.sort((p, q) => p.sec - q.sec);
   }
   // The steps in o.move. With "again" they start over until the video ends. What turned all the way around goes on from
@@ -122,7 +126,7 @@ async function easy(S) {
     for (const q of a) {
       const own = ways.get(q) || still({ ...q, p: [...q.p] }),
         on = (O, I) => ({ p: turn3(O.R, I.p).map((v, i) => v * k + O.p[i]), R: mul3(O.R, I.R) });
-      if (way || ways.has(q)) ways.set(q, { secs: [...own.secs, ...(way?.secs || [])], at: (s) => on(way ? way.at(s) : here, own.at(s)) });
+      if (way || ways.has(q)) ways.set(q, { fine: own.fine || way?.fine, secs: [...own.secs, ...(way?.secs || [])], at: (s) => on(way ? way.at(s) : here, own.at(s)) });
       const now = on(here, own.at(0));
       Object.assign(q, { p: now.p, s: q.s.map((v) => v * k) }, anglesOf(now.R));
     }
@@ -202,7 +206,7 @@ async function easy(S) {
     for (const q of stepsOf(o)) {
       const name = JSON.stringify(q.pose);
       if (q.pose != null && !bodies.has(name)) bodies.set(name, standing(q.pose));
-      const k = { sec: q.sec, b: q.pose == null ? keys.at(-1).b : bodies.get(name) };
+      const k = { sec: q.sec, how: q.how, b: q.pose == null ? keys.at(-1).b : bodies.get(name) };
       if (q.sec - keys.at(-1).sec < SAME_TIME) k.sec = keys.pop().sec;
       keys.push(k);
     }
@@ -215,7 +219,7 @@ async function easy(S) {
         if (made.has(s)) return made.get(s);
         const n = Math.max(0, secs.findLastIndex((v) => v <= s)),
           [A, B] = [keys[n].b, (keys[n + 1] || keys[n]).b],
-          t = A == B ? 0 : (s - secs[n]) / (secs[n + 1] - secs[n]),
+          t = A == B ? 0 : ease(keys[n + 1].how, (s - secs[n]) / (secs[n + 1] - secs[n])),
           b = placesAt(body.map((q, i) => ({ ...q, at: { 0: stance(A[i]), 1: stance(A[i]), 2: stance(B[i]), 3: stance(B[i]) } })), t + 1).map((q) => ({ ...q, p: [...q.p] }));
         if (low.has(n)) move(b, 0, -lowest(b), 0);
         made.set(s, b);
@@ -231,7 +235,8 @@ async function easy(S) {
       extra.push(...mid);
     }
     made.clear();
-    a.forEach((q, i) => ways.set(q, { secs: toEnd(o, [...secs, ...extra].sort((p, q) => p - q)), at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
+    extra.push(...between(keys, () => 1).filter((s) => !secs.includes(s)));
+    a.forEach((q, i) => ways.set(q, { fine: keys.some((k) => k.how), secs: toEnd(o, [...secs, ...extra].sort((p, q) => p - q)), at: (s) => ({ p: then(s)[i].p, R: rotOf(then(s)[i]) }) }));
   }
   function ready(o) {
     const n = find({ ...PARTS, ...people }, o.add, "object or person");
@@ -341,11 +346,20 @@ async function easy(S) {
   function colorsToEnd(o, steps) {
     const i = steps.findIndex((q) => q.sec > until);
     if (!o.again || i < 1) return steps;
-    const [A, B] = [steps[i - 1], steps[i]],
-      t = (until - A.sec) / (B.sec - A.sec),
-      color = (k) => toHex(mix3(hex(A.mat[k]), hex(B.mat[k]), t));
-    return [...steps.slice(0, i), { sec: until, mat: { ...B.mat, a: color("a"), b: color("b"), glow: A.mat.glow + (B.mat.glow - A.mat.glow) * t } }];
+    return [...steps.slice(0, i), colorAt(steps[i - 1], steps[i], until)];
   }
+  // the colors at second s, between the steps A and B
+  function colorAt(A, B, s, how) {
+    const t = ease(how, (s - A.sec) / (B.sec - A.sec)),
+      color = (k) => toHex(mix3(hex(A.mat[k]), hex(B.mat[k]), t));
+    return { sec: s, mat: { ...B.mat, a: color("a"), b: color("b"), glow: cl(A.mat.glow + (B.mat.glow - A.mat.glow) * t, 0, 1) } };
+  }
+  // colors go straight from one step to the next, so those that do not have more steps
+  const colorsBetween = (a) =>
+    a.flatMap((q, i) => {
+      const b = a[i + 1];
+      return b?.how && b.sec > q.sec ? [q, ...between([q, b], () => 1).slice(1, -1).map((s) => colorAt(q, b, s, b.how))] : [q];
+    });
   const shapes = (a) =>
     a.flatMap((o) => {
       if (!o || typeof o != "object") return [];
@@ -383,9 +397,9 @@ async function easy(S) {
         let m = cleanMat(o.mat || {});
         const steps = stepsOf(way).map((q) => {
           colors(q, ["a", "b"]);
-          return { sec: q.sec, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
+          return { sec: q.sec, how: q.how, mat: (m = { ...m, a: hx6(q.a, m.a), b: hx6(q.b, m.b), glow: num(q.glow, 0, 1, m.glow) }) };
         });
-        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, colorsToEnd(way, [{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps]));
+        if (way.move.some((q) => q?.a || q?.b || q?.glow != null)) hues.set(o, colorsToEnd(way, colorsBetween([{ sec: 0, mat: cleanMat(o.mat || {}) }, ...steps])));
       }
       return [o];
     });
@@ -415,7 +429,7 @@ async function easy(S) {
     const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
     if (S.way?.length) {
       let was = { ...S.cam };
-      let film = inTime(S.way, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec }));
+      let film = inTime(S.way, "film").map((q) => ({ ...cleanCam((was = { ...was, ...q })), sec: q.sec, how: q.how }));
       film = film.filter((c, i) => !i || c.sec - film[i - 1].sec >= SAME_TIME);
       if (film.length) S.cam ||= cleanCam(film[0]);
       for (const k in keys) delete keys[k];
@@ -423,14 +437,14 @@ async function easy(S) {
       for (const s of between(film, (a, b) => Math.abs(b.yaw - a.yaw) / 90)) {
         const i = film.findLastIndex((c) => c.sec <= s),
           [a, b] = [film[i], film[i + 1]],
-          t = b ? (s - a.sec) / (b.sec - a.sec) : 0,
+          t = b ? ease(b.how, (s - a.sec) / (b.sec - a.sec)) : 0,
           mid = (p, q) => p + (q - p) * t,
           c = !t ? a : { ...a, ...Object.fromEntries(["yaw", "pitch", "dist", "fov", "lens"].map((k) => [k, mid(a[k], b[k])])), focus: a.focus || b.focus ? mid(a.focus || a.dist, b.focus || b.dist) : 0, t: a.t.map((v, k) => mid(v, b.t[k])) };
         keys[secOf(s)] = cleanCam(c);
       }
     }
     // those that are almost at the same second are one
-    const apart = (a) => [...new Set(a)].sort((p, q) => p - q).reduce((a, s) => (a.length && s - a.at(-1) < SAME_TIME ? a : [...a, s]), []),
+    const apart = (a, least) => [...new Set(a)].sort((p, q) => p - q).reduce((a, s) => (a.length && s - a.at(-1) < least ? a : [...a, s]), []),
       enough = (a) => {
         if (a.length > MAX_KEYS) wrong.push(`Something moves in ${a.length} steps, and there is room for ${MAX_KEYS}. Use fewer steps, and turn things fewer times around.`);
         return a.slice(0, MAX_KEYS).map(secOf);
@@ -442,7 +456,7 @@ async function easy(S) {
     // pieces of a group move as one, so they need their places at the same seconds
     const together = Object.groupBy(moving.filter((o) => ways.has(o)), (o) => (o.g ? "g" + o.g : "o" + S.o.indexOf(o)));
     for (const a of Object.values(together)) {
-      const stops = enough(apart([0, ...a.flatMap((o) => ways.get(o).secs)]));
+      const stops = enough(apart([0, ...a.flatMap((o) => ways.get(o).secs)], a.some((o) => ways.get(o).fine) ? FINE_TIME / 2 : SAME_TIME));
       for (const o of a[0].g ? S.o.filter((o) => o.g == a[0].g && !o.worn) : a) {
         const way = ways.get(o) || still({ ...o, p: [...o.p] }),
           at = (s) => {
@@ -458,11 +472,22 @@ async function easy(S) {
 }
 // steps that are closer than this, in seconds, are the same one
 const SAME_TIME = 0.1;
-// the seconds of the steps a, with more between two where parts(one, next) is more than 1
+// and a step that bounces or the like is split in parts as long as this, but not in more than MOST_PARTS
+const FINE_TIME = 1 / 24,
+  MOST_PARTS = 48;
+// the seconds of the steps a, with more between two where parts(one, next) is more than 1, or where the next has a `how`
 const between = (a, parts) =>
   a.flatMap((q, i) => {
     const b = a[i + 1],
-      // no closer than two steps can be
+      far = b ? b.sec - q.sec : 0;
+    if (b?.how) {
+      const many = Math.ceil(parts(q, b)),
+        n = Math.max(1, Math.min(Math.floor(far / FINE_TIME), b.how == "straight" ? many : Math.max(MOST_PARTS, many * 3))),
+        secs = Array.from({ length: n }, (_, j) => q.sec + (far * j) / n);
+      // the first and the last part of a movement are soft, see film.rs, so they are short here
+      return b.how == "straight" && far > 4 * FINE_TIME ? [...secs, q.sec + FINE_TIME, b.sec - FINE_TIME].sort((p, q) => p - q) : secs;
+    }
+    const // no closer than two steps can be
       n = b ? Math.max(1, Math.min(Math.ceil(parts(q, b)), Math.floor((b.sec - q.sec) / SAME_TIME / 1.01))) : 1;
     return Array.from({ length: n }, (_, j) => (j ? q.sec + ((b.sec - q.sec) * j) / n : q.sec));
   });

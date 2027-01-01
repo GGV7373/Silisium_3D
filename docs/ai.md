@@ -344,6 +344,9 @@ Give `move` to a shape, a model, a group, a ready object or a person. It is a li
 - It starts at second 0 where the shape is. A step can have `p`, `rx`, `ry` and `rz`, and what you leave out stays as in the step before. To let something
   wait, give a step with only `sec`. Everything starts and stops softly.
 - Turns can be more than 360. `rz` is done first, then `rx` and then `ry`, whichever order you write them in.
+- **How it gets there**: a step can have `how`. `soft` starts and stops softly at just this step, `straight` goes evenly, `drop` goes faster and faster until it
+  hits, `bounce` falls and bounces three times, and `spring` goes a little too far and swings back:
+  `"move": [{ "sec": 0.8, "p": [0, 0.3, 0], "how": "drop" }]`. It works for places, turns, poses, colors and `film`.
 - **Repeat**: `"again": true` beside `move` lets the steps start over until the video ends, for wheels, waving and blinking lamps. Give the video a `long`:
   `{ "type": "cyl", "p": [0, 1, 0], "s": [1, 0.1, 1], "rz": 90, "again": true, "move": [{ "sec": 2, "rx": 360 }] }` turns once every 2 seconds. Let the last step be
   as the start, or a whole turn from it. If not, it jumps back. It starts softly the first time, and then goes evenly.
