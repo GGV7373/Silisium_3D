@@ -486,7 +486,7 @@ mod tests {
     use super::*;
 
     fn ask<'a>(kind: &'a str, set: &'a [f64], twist: f64, curve: f64) -> Asked<'a> {
-        let land = Land { kind: "", set: [1.0, 3.0, 0.5], paint: &[] };
+        let land = Land { kind: "", set: [1.0, 3.0, 0.5, 0.0], paint: &[] };
         Asked { kind, set, tris: &[], out: &[], uv: &[], land, rx: 0.5, rz: 0.4, twist, curve }
     }
     /// the volume, which is below 0 if the triangles face inwards

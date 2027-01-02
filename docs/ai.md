@@ -132,6 +132,8 @@ Every shape can also have `twist` and `curve`, which twist and bend it in degree
 - In `land`, `k` is `hills`, `mountains`, `dunes`, `island`, `canyon` or `flat`. `v` is a number that gives another variation, `n` the number of
   hills, 0.5 to 12, and `r` how rough it is, 0 to 1. The colors in `mat` are `a` low down, `b` on slopes and `c` on the tops.
   `rock` and `snow` are how high up, 0 to 1, rock and the color `c` start. With `snow` 1 there is none of `c`.
+  `slope` lets it slope gently down to its edges, 0 to 1, where 1 is all the way from the middle. Without it the edges are steep, and hills in the background
+  look like cliffs: `"land": { "k": "hills", "v": 3, "n": 4, "r": 0.5, "slope": 0.8 }`.
   You cannot know how high the ground is at one point, so give the terrain a name and use `on` for what stands there.
 
 ## Materials

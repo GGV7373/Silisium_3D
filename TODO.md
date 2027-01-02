@@ -64,7 +64,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] **Sharper drawn textures**: 512 or 1024 instead of 256 (small)
 - [ ] **Bumps from a drawing**, for panels, rivets and seams (medium)
 - [x] **Snow, dust or moss on top** of any shape, only where it faces up (medium)
-- [ ] **Softer edges on terrain**: `land` goes down so steeply at its edges that hills in the background look like cliffs. Let them slope gently to the ground, as a choice, so old scenes look the same (medium)
+- [x] **Softer edges on terrain**: `land` goes down so steeply at its edges that hills in the background look like cliffs. Let them slope gently to the ground, as a choice, so old scenes look the same (medium)
 - [ ] **Waves and whitecaps** on the open sea (medium)
 
 **Ready objects**

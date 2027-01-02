@@ -703,7 +703,7 @@ layer that new shapes go in.
 | `s`              | **Half** the width, height and length                                |
 | `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
-| `land`           | For terrain: `v` (variation), `n` (hills, 0.5 to 12), `k` (a key in `LANDS`), `r` (roughness, 0 to 1) and `h` (what is painted, in base64) |
+| `land`           | For terrain: `v` (variation), `n` (hills, 0.5 to 12), `k` (a key in `LANDS`), `r` (roughness, 0 to 1), `slope` (how far in from the edges it slopes gently, 0 to 1, or nothing for steep edges) and `h` (what is painted, in base64) |
 | `scat`           | For scatter: `num`, `size`, `vary` (0 to 1), `v` (pattern), `lean`, `on` (the `id` of each shape they stand on, or empty for the floor), `of` (the shapes to copy, with 0, 0, 0 in the middle of their underside) and `mask` (painted, in base64). On the floor, `p` and `s` are the area. `along` has the points of a path they stand along, where -1 to 1 goes across `p` and `s`, and `wide` its width in meters. `not` has the `id` of each shape they stay off |
 | `part`           | For parts: the name of one in the `own` list beside `S`, where each has `n` (what it is called), `of` (its shapes, with 0, 0, 0 in the middle) and `h` (half its size). `s` is `h` times how large this copy is |
 | `rope`           | For ropes: see the top of `rope.js`. `a` and `b` are the ends, such as `{ "on": 3, "at": [0, 1, 0] }` for the top of the shape with `id` 3. Without `line` it finds out how to hang |

@@ -478,6 +478,16 @@
     check(S.o[0].land.k == "dunes" && Math.abs(bnd(S.o[0])[0][1]) < 1e-6, "the kind of terrain does not change, or it leaves the floor");
     slide($("ff"), "Roughness", 0.8);
     check(S.o[0].land.r == 0.8, "Roughness does nothing");
+    {
+      // how high it is close to the edge
+      const edge = () => Math.max(...Array.from({ length: 41 }, (_, i) => landY(landHeights(S.o[0].land), i / 20 - 1, 0.95))) + 1,
+        was = edge();
+      check(!("slope" in clean(copy(S)).o[0].land), "old terrain gets soft edges");
+      slide($("ff"), "Soft edges", 1);
+      check(edge() < was * 0.1 && clean(copy(S)).o[0].land.slope == 1, "the edges are not soft, or it is lost when saving: " + [was, edge()]);
+      slide($("ff"), "Soft edges", 0);
+      check(edge() == was, "the edges are not as before");
+    }
     const rocks = build("Pine", 2);
     for (const q of rocks) q.p = [q.p[0] * 0.3 + 20, q.p[1] * 0.3, q.p[2] * 0.3];
     for (const q of rocks) q.s = q.s.map((v) => v * 0.3);

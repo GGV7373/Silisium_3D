@@ -125,10 +125,14 @@ fn plain(q: &Spot) -> f64 {
 pub struct Land<'a> {
     /// empty for terrain from older scenes
     pub kind: &'a str,
-    /// variation, number of hills and roughness
-    pub set: [f64; 3],
+    /// variation, number of hills, roughness, and how far in from the edges it slopes: 0 is not at all, and 1 is from the middle
+    pub set: [f64; 4],
     /// what is raised and lowered by painting, or nothing
     pub paint: &'a [i16],
+}
+/// How much of the height is left at a place, when the terrain slopes gently to its edges
+fn slope(far: f64, x: f64, z: f64) -> f64 {
+    if far > 0.0 { soft((1.0 - x.abs()) / far) * soft((1.0 - z.abs()) / far) } else { 1.0 }
 }
 fn place(i: usize, n: usize) -> f64 {
     i as f64 / n as f64 * 2.0 - 1.0
@@ -136,7 +140,7 @@ fn place(i: usize, n: usize) -> f64 {
 /// What stays from one terrain to the next
 #[derive(Default)]
 pub struct Lands {
-    base: Vec<(String, [f64; 3], Rc<Vec<f64>>)>,
+    base: Vec<(String, [f64; 4], Rc<Vec<f64>>)>,
     topo: Option<Rc<Topo>>,
 }
 impl Lands {
@@ -233,12 +237,12 @@ impl Lands {
             return (points(&|i, j| h[j * 2 * (FINE_N + 1) + i * 2]), h[h.len() - 1] * 2.0 - 1.0);
         }
         // hills that sink to the floor along the edges
-        let [v, many, _] = land.set;
+        let [v, many, _, far] = land.set;
         let h: Vec<f64> = (0..(n + 1) * (n + 1))
             .map(|k| {
                 let (x, z) = (place(k % (n + 1), n), place(k / (n + 1), n));
                 let hill = fbm(g, (x + 1.0) * many + v * 7.3, (z + 1.0) * many + v * 3.1, 5) - 0.25;
-                (0.04 + hill.max(0.0)) * (1.0 - x.powi(4)) * (1.0 - z.powi(4))
+                (0.04 + hill.max(0.0)) * (1.0 - x.powi(4)) * (1.0 - z.powi(4)) * slope(far, x, z)
             })
             .collect();
         let top = h.iter().fold(f64::MIN, |a, v| a.max(*v));
@@ -273,14 +277,14 @@ impl Lands {
 }
 fn base(land: &Land, g: &[f32]) -> Vec<f64> {
     let kind = KINDS.iter().find(|q| q.name == land.kind).unwrap_or_else(|| panic!("there is no terrain {}", land.kind));
-    let [v, many, r] = land.set;
+    let [v, many, r, far] = land.set;
     let mut h = Vec::with_capacity((FINE_N + 1) * (FINE_N + 1));
     let mut top: f64 = 1e-6;
     for j in 0..=FINE_N {
         for q in 0..=FINE_N {
             let (x, z) = (place(q, FINE_N), place(j, FINE_N));
             let up = (kind.up)(&Spot { x, z, u: (x + 1.0) * many + v * 7.3, w: (z + 1.0) * many + v * 3.1, r, g });
-            let up = if up > 0.0 { up * (1.0 - x.powf(kind.edge)) * (1.0 - z.powf(kind.edge)) } else { up };
+            let up = if up > 0.0 { up * (1.0 - x.powf(kind.edge)) * (1.0 - z.powf(kind.edge)) * slope(far, x, z) } else { up };
             h.push(up);
             top = top.max(up);
         }
@@ -392,13 +396,29 @@ mod tests {
             let mut paint = vec![0; (FINE_N + 1) * (FINE_N + 1)];
             let at = 40 * (FINE_N + 1) + 50;
             paint[at] = 8000;
-            let mut land = Land { kind: k.name, set: [5.0, 3.0, 0.7], paint: &[] };
+            let mut land = Land { kind: k.name, set: [5.0, 3.0, 0.7, 0.0], paint: &[] };
             let mut all = Lands::default();
             let (s, h) = all.model(&land, &g, 1.5, 1.0);
             assert!(s.built.p.iter().all(|v| v.is_finite()) && h.iter().all(|v| *v <= 1.0 && *v > -1.0), "{}", k.name);
             assert_eq!(h[0], h[h.len() - 1], "{}: the edge is not at the bottom", k.name);
             land.paint = &paint;
             assert!(all.heights(&land, &g)[at] > h[at] + 1.9, "{}: painting does nothing", k.name);
+        }
+    }
+    #[test]
+    fn the_edges_slope_gently_when_asked() {
+        let g: Vec<f32> = (0..65536u32).map(|i| crate::random(i) as f32).collect();
+        let n = FINE_N;
+        for k in KINDS {
+            let high = |far| Lands::default().heights(&Land { kind: k.name, set: [5.0, 3.0, 0.5, far], paint: &[] }, &g);
+            // the highest place on the way around, so many squares in from the edges
+            let around = |h: &[f64], d: usize| (d..=n - d).flat_map(|i| [(i, d), (i, n - d), (d, i), (n - d, i)]).map(|(i, j)| h[j * (n + 1) + i]).fold(0.0, f64::max);
+            let (steep, gentle) = (high(0.0), high(1.0));
+            assert!(around(&gentle, 2) < 0.01, "{}: there is still a cliff", k.name);
+            assert!(around(&gentle, 2) < around(&steep, 2) * 0.1, "{}: it does nothing", k.name);
+            // a short slope leaves the middle as it was, apart from how the top is moved to 1
+            let mid = |h: &[f64]| h[50 * (n + 1) + 40] / h[44 * (n + 1) + 55];
+            assert!((mid(&steep) - mid(&high(0.3))).abs() < 1e-9, "{}: the middle has changed", k.name);
         }
     }
 }

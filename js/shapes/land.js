@@ -4,6 +4,7 @@
 //   k     the kind, a key in LANDS. Terrain from older scenes has none and stays as it was
 //   v, n  variation and number of hills
 //   r     roughness, 0 to 1
+//   slope how far in from the edges it slopes gently, 0 to 1. Without it the edges are steep
 //   h     what is raised and lowered by painting, see brush.js
 const LAND = () => ({ v: 1, n: 3 }),
   FINE_N = 96, // and of the kinds in LANDS
@@ -58,7 +59,7 @@ const groundMat = (k) => {
 };
 const paintOf = (land) => (land.h ? new Int16Array(un64(land.h).buffer) : null);
 const askLand = (name, kinds, land, ...numbers) =>
-  askRust(name, kinds, [land.k, paintOf(land) || new Int16Array(0)], land.v, land.n, land.r ?? 0.5, ...numbers);
+  askRust(name, kinds, [land.k, paintOf(land) || new Int16Array(0)], land.v, land.n, land.r ?? 0.5, land.slope || 0, ...numbers);
 // The heights of all the points before painting, where 1 is the top, and after it. The last number of those is the
 // underside
 const landBase = (land) => askLand("heights", [F64], land)[0],

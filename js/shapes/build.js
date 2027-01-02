@@ -19,7 +19,7 @@ const outline = (turn) => outlineOf("turn", turn);
 // For each type: its settings, and those as numbers for Asked in shapes.rs. `tris` gives the triangles and which way
 // the corners face, if Rust cannot make them from the settings.
 const BUILT = {
-  land: { set: (o) => o.land || LAND(), numbers: (t) => [t.v, t.n, t.r ?? 0.5] },
+  land: { set: (o) => o.land || LAND(), numbers: (t) => [t.v, t.n, t.r ?? 0.5, t.slope || 0] },
   melt: { set: (o) => o.melt, numbers: (t) => t.b, tris: meltTris },
   tube: { set: (o) => o.edge ?? EDGE_W, numbers: (e) => [e] },
   dome: { set: () => 0, numbers: () => [] },

@@ -105,6 +105,7 @@ island, a canyon, flat with hills, or flat to paint on.
 
 - **Hills** sets how many there are, and **Roughness** goes from soft to rugged
 - **Variation** gives you another landscape, and **Height** makes it steeper
+- **Soft edges** lets it slope gently down to the ground around it, so hills in the background do not look like cliffs
 - **Automatic grass, rock and snow** colors it by height and slope. Change the colors, and how high
   up the rock and snow start, under **Texture**
 

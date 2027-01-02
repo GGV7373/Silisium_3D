@@ -227,6 +227,7 @@ const cleanMelt = (t) => ({
 const cleanLand = (t) => ({
   v: num(t?.v, 1, 999, 1),
   n: num(t?.n, 0.5, 12, 3),
+  ...(num(t?.slope, 0, 1, 0) ? { slope: num(t.slope, 0, 1, 0) } : {}),
   ...(Object.hasOwn(LANDS, t?.k)
     ? { k: t.k, r: num(t.r, 0, 1, 0.5), ...(goodText(t.h, (FINE_N + 1) ** 2 * 2) ? { h: t.h } : {}) }
     : {}),

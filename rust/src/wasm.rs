@@ -602,20 +602,20 @@ extern "C" fn dust() -> *const [usize; 2] {
 }
 /// The heights of a terrain before and after painting, see landHeights() in land.js
 #[unsafe(no_mangle)]
-extern "C" fn heights(v: f64, n: f64, r: f64) -> *const [usize; 2] {
+extern "C" fn heights(v: f64, n: f64, r: f64, slope: f64) -> *const [usize; 2] {
     let s = state();
     let paint = s.store.list();
-    let land = Land { kind: &s.store.text(), set: [v, n, r], paint: &paint };
+    let land = Land { kind: &s.store.text(), set: [v, n, r, slope], paint: &paint };
     let base = s.lands.base(&land, s.store.dice()).to_vec();
     let h = s.lands.heights(&land, s.store.dice());
     s.give([base.into(), h.into()])
 }
 /// The terrain as a model, see landModel() in land.js
 #[unsafe(no_mangle)]
-extern "C" fn land(v: f64, n: f64, r: f64, rx: f64, rz: f64) -> *const [usize; 2] {
+extern "C" fn land(v: f64, n: f64, r: f64, slope: f64, rx: f64, rz: f64) -> *const [usize; 2] {
     let s = state();
     let paint = s.store.list();
-    let land = Land { kind: &s.store.text(), set: [v, n, r], paint: &paint };
+    let land = Land { kind: &s.store.text(), set: [v, n, r, slope], paint: &paint };
     let (shape, h) = s.lands.model(&land, s.store.dice(), rx, rz);
     s.give([h.into()].into_iter().chain(shape_lists(shape)))
 }
@@ -631,7 +631,7 @@ fn with_shape(s: &mut State, [rx, rz, twist, curve]: [f64; 4], f: impl FnOnce(&A
     let name = s.store.text();
     // terrain has its kind after its type
     let (kind, terrain) = name.split_once(' ').unwrap_or((&name, ""));
-    let land = Land { kind: terrain, set: if kind == "land" { [set[0], set[1], set[2]] } else { [0.0; 3] }, paint: &paint };
+    let land = Land { kind: terrain, set: if kind == "land" { [set[0], set[1], set[2], set[3]] } else { [0.0; 4] }, paint: &paint };
     let (tris, out) = (tris.as_chunks().0, out.as_chunks().0);
     let a = Asked { kind, set: &set, tris, out, uv: &uv, land, rx, rz, twist, curve };
     let lists = f(&a, &mut s.lands, s.store.dice());

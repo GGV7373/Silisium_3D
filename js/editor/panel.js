@@ -672,6 +672,7 @@ function landUI(F, o) {
   });
   prop(F, "Hills", [L], "n", [0.5, 8, 0.1], [0.5, 12]);
   slider(F, "Roughness", 0, 1, 0.01, () => L.r ?? 0.5, (v) => Object.assign(L, renew(), { r: cl(v, 0, 1) }));
+  slider(F, "Soft edges", 0, 1, 0.01, () => L.slope || 0, (v) => (L.slope = cl(v, 0, 1)));
   slider(F, "Variation", 1, 50, 1, () => L.v, (v) => (L.v = Math.round(cl(v, 1, 999))));
   check(F, "Automatic grass, rock and snow", () => o.mat.tex == "ground", (v) => {
     o.mat = v ? groundMat(L.k || "hills") : copy(MATS.Leaves);

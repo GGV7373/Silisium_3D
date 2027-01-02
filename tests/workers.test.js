@@ -874,6 +874,19 @@ for (const k in D.LANDS) {
     if (h) assert(30 - D.hit(K, [(50 / 48 - 1) * 3, 30, (40 / 48 - 1) * 2], [0, -1, 0]).t > 2, `terrain ${k}: painting does nothing`);
   }
 }
+// soft edges: what is seen goes down gently, also when it is bent, and 0 is as before
+{
+  const see = (land, more) => {
+      const K = D.comp({ w: D.W0({ floor: "none" }), o: [{ ...D.O("land", [0, 0, 0], [3, 1, 2], D.groundMat("hills")), ...more, land: { v: 5, n: 3, ...land } }] });
+      return [-0.95, -0.9, 0.9, 0.95].map((x) => 31 - (D.hit(K, [x * 3, 30, 0], [0, -1, 0])?.t ?? 31));
+    };
+  for (const land of [{ k: "hills", r: 0.5 }, {}]) {
+    const old = see(land);
+    assert.deepEqual(see({ ...land, slope: 0 }), old, "old terrain changed");
+    assert(Math.max(...see({ ...land, slope: 1 })) < Math.max(...old) * 0.3, "the edges are still steep");
+  }
+  assert(Math.max(...see({ k: "hills", r: 0.5, slope: 1 }, { twist: 1 })) < Math.max(...see({ k: "hills", r: 0.5 }, { twist: 1 })) * 0.3, "the edges are steep when it is bent");
+}
 // melted shapes: closed, on the surface of a single ball, and one piece where two are close
 {
   const ball = (x) => D.O("sphere", [x, 1, 0], [0.5, 0.5, 0.5], "Gold"),
