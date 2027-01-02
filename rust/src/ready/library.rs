@@ -1,4 +1,4 @@
-//! data/library.json: the patterns, shapes, materials and worlds that js/scenes.js has too.
+//! data/library.json: the patterns, shapes, materials and worlds that js/scene/scenes.js has too.
 //! Not in the WebAssembly file, since the page sends the workers a finished scene.
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -55,7 +55,7 @@ parts! {
     }
 }
 pub fn library() -> serde_json::Result<Library> {
-    serde_json::from_str(include_str!("../../data/library.json"))
+    serde_json::from_str(include_str!("../../../data/library.json"))
 }
 
 #[test]

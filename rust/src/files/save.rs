@@ -1,4 +1,4 @@
-//! Writing shapes as GLB and OBJ files for other programs, see saveModel() in js/glb.js.
+//! Writing shapes as GLB and OBJ files for other programs, see saveModel() in js/shapes/glb.js.
 //!
 //! In those files z points toward the viewer, and here it points away. So z is turned over, and the corners of each face
 //! come in the opposite order.

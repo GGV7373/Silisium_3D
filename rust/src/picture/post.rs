@@ -1,4 +1,4 @@
-//! What is done to a finished picture: bloom, flares, stars, looks, retro filters and fewer colors. See js/render.js
+//! What is done to a finished picture: bloom, flares, stars, looks, retro filters and fewer colors. See js/draw/render.js
 use crate::{V3, cl};
 
 /// Red, green, blue and how solid it is, for each pixel
@@ -179,7 +179,7 @@ pub fn stars(d: &mut [Pixel], wide: usize, stars: &[[f64; 3]]) {
         });
     }
 }
-/// Changes the colors of the finished picture, see `look` in OPT in js/scenes.js
+/// Changes the colors of the finished picture, see `look` in OPT in js/scene/scenes.js
 pub fn look(d: &mut [Pixel], kind: &str) {
     let tint = match kind {
         "sepia" => [1.12, 0.96, 0.74],

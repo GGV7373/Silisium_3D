@@ -1,6 +1,6 @@
 "use strict";
 // ---------- ropes and strings, and what hangs from them ----------
-// rust/src/rope.rs has the physics, and tied.rs works out everything around it. This file has the buttons and the panel, and
+// rust/src/models/rope.rs has the physics, and tied.rs works out everything around it. This file has the buttons and the panel, and
 // gathers the shapes for them. Ropes are made in the program only, but the website shows them. A shape of type "rope" has in `rope`:
 //   len, r   how long it is, and its radius
 //   lay      true if it is made of strands, as a rope, and not smooth as a string

@@ -29,11 +29,21 @@ Find the heading with `grep -n "^#"`, and read only that part.
 - `js/editor/`: panel, toolbar, mouse, keyboard, timeline
 - `js/made/`: made by a script
 
+`rust/src/` is sorted too, and a file is still called `crate::trace` in the code.
+- `ready/`: makes a scene ready to draw, and animation
+- `picture/`: rays, surfaces, sky, and the filters on the finished picture
+- `models/`: shapes, terrain, effects, text, ropes
+- `files/`: GLB, OBJ and STL
+- `body/`: people and clothes
+- `editing/`: points, edges and faces
+
+`examples/` has files to try in the program. Nothing is built from them.
+
 Start here:
 - `js/scene/ai.js`: the short names in scene files, `easy()`
-- `js/scene/comp.js` and `rust/src/comp.rs`: make a scene ready to draw
-- `js/draw/rust.js` and `rust/src/scene.rs`: move a scene to Rust
-- `rust/src/trace.rs`, `surface.rs`, `sky.rs`: the final picture
+- `js/scene/comp.js` and `rust/src/ready/comp.rs`: make a scene ready to draw
+- `js/draw/rust.js` and `rust/src/picture/scene.rs`: move a scene to Rust
+- `rust/src/picture/trace.rs`, `surface.rs`, `sky.rs`: the final picture
 - `js/draw/webgl.js`: the quick preview
 - `js/scene/files.js`: `clean()`, when a scene is opened
 - `js/editor/panel.js`: buttons and sliders
@@ -48,7 +58,7 @@ Start here:
 - All JS files share one scope. Search before you name something at the top level.
 - Add new names and settings for scene files to `docs/ai.md`.
 - A new JS file goes in the folder that fits, in `demo.html`, and in the table in `docs/developers.md`.
-- Comments in `rust/src/` may say `js/rust.js` without the folder. Look for the name.
+- A new Rust file goes in the folder that fits, in the list in `rust/src/lib.rs`, and in the table in `docs/developers.md`.
 - Commit the generated files together with the change that made them.
 
 ## After a change

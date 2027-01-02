@@ -1,6 +1,6 @@
 "use strict";
 // ---------- simpler models far away, and normal maps ----------
-// rust/src/detail.rs does the work.
+// rust/src/models/detail.rs does the work.
 // Moves all corners in the same small box to one place, and drops the triangles that disappear.
 // The boxes divide each side in `g` steps. Every corner keeps its own direction and place in
 // the picture. P and N have 3 numbers for each corner, and uv 2 if there is any.
@@ -80,7 +80,7 @@ function nmGrid(n) {
     q = Math.min(Math.floor(NM_SIZE / cols), 32);
   return { cols, q, R: q - 4, W: cols * q, H: Math.ceil(n / 2 / cols) * q };
 }
-// what rust/src/detail.rs needs to know of a normal map
+// what rust/src/models/detail.rs needs to know of a normal map
 const nmNumbers = ({ cols, q, W, R }) => [cols, q, W, R];
 // the place in the picture for each corner, for the preview
 const nmPlaces = (m, n) => askRust("nm_places", [Float32Array], [], ...nmNumbers(m), m.H, n)[0];

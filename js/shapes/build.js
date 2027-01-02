@@ -1,6 +1,6 @@
 "use strict";
 // ---------- building tools: triangles, bend and twist, shapes that are made ----------
-// rust/src/shapes.rs works out the triangles.
+// rust/src/models/shapes.rs works out the triangles.
 // Every simple shape: its corners, which way they face, and the corners again with every triangle facing out
 const SIMPLE = ["sphere", "torus", "cyl", "cone", "box", "pyr", "octa"],
   READY = {},
@@ -42,7 +42,7 @@ function fitTurn(o) {
   o.p = o.p.map((v, k) => v + R[k * 3 + 1] * mid * o.s[1]);
   o.s = [o.s[0] * r, o.s[1] * h, o.s[2] * r];
 }
-// Asks rust/src/shapes.rs about shape o. rx and rz are its width and length compared to its height
+// Asks rust/src/models/shapes.rs about shape o. rx and rz are its width and length compared to its height
 function askShape(name, kinds, o, rx, rz, tris, out, uv, ...more) {
   const B = BUILT[o.type],
     set = B?.set(o),

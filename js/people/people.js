@@ -75,7 +75,7 @@ const loadBody = () =>
         };
         document.head.append(s);
       }));
-// rust/src/people.rs, figure.rs and clothes.rs keep the body in a memory of their own, with the people and clothes
+// rust/src/body/people.rs, figure.rs and clothes.rs keep the body in a memory of their own, with the people and clothes
 // that were made last
 let PEOPLE_RUST = null,
   bodyBox; // the lowest and the highest corner of the body, for paint

@@ -1,4 +1,4 @@
-//! Makes the undershirts and long johns in undertoy/ and the everyday clothes in clothes/, cut out of the grown-up
+//! Makes the undershirts and long johns in undertoy/ and the everyday clothes in examples/clothes/, cut out of the grown-up
 //! bodies in models/people/body.js. In meters, facing +z as GLB files do. Run with:
 //!   cargo run --release --manifest-path rust/Cargo.toml --example clothes [another folder]
 use serde_json::{Value, json};
@@ -73,10 +73,10 @@ fn garments() -> Vec<Garment> {
         new("ulltroye", "undertoy", "m", "#2b3550", "#3d4a6c", None, shirt(1.9, 1.0, HEM)),
         new("stillongs-herre", "undertoy", "m", "#2b3550", "#3d4a6c", Some("#e9e6df"), legs(1.96, 0.29)),
         new("stillongs-dame", "undertoy", "f", "#7c2f40", "#a04858", Some("#5c2230"), legs(1.91, 0.28)),
-        new("shirt", "clothes", "m", "#a02020", "#801818", None, shirt(1.9, 0.95, HEM)),
-        new("crop-top", "clothes", "f", "#c8a030", "#a08020", None, shirt(0.5, 0.93, 0.5)),
-        new("trousers", "clothes", "m", "#30486e", "#26395a", None, legs(1.96, 0.29)),
-        new("shorts", "clothes", "m", "#6b5a3a", "#5a4a30", None, legs(0.8, 0.2)),
+        new("shirt", "examples/clothes", "m", "#a02020", "#801818", None, shirt(1.9, 0.95, HEM)),
+        new("crop-top", "examples/clothes", "f", "#c8a030", "#a08020", None, shirt(0.5, 0.93, 0.5)),
+        new("trousers", "examples/clothes", "m", "#30486e", "#26395a", None, legs(1.96, 0.29)),
+        new("shorts", "examples/clothes", "m", "#6b5a3a", "#5a4a30", None, legs(0.8, 0.2)),
     ]
 }
 

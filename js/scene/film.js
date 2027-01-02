@@ -2,7 +2,7 @@
 // ---------- an animation: a length in seconds, and what moves in it ----------
 // S.film is { long, cam }, and it is not there in a scene without an animation. Everything that moves has keys of its own,
 // by their second: `cam` has the camera at some of them, { "0": camera, "2.5": camera }, and a shape has `at` with its
-// places and `hue` with its colors. rust/src/film.rs works out what is between them.
+// places and `hue` with its colors. rust/src/ready/film.rs works out what is between them.
 const FPS = 24, // pictures for each second where nothing else is chosen
   LONG = 5, // seconds in a new animation
   CAM_KEYS = ["yaw", "pitch", "dist", "fov", "lens", "focus"];

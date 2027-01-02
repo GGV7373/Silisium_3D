@@ -3,7 +3,7 @@
 // An effect is an object in the scene with type "fx". Its particles are worked
 // out from the settings in o.fx, so the same settings always give the same picture.
 // ADD AN EFFECT: add one entry to FX, and a function with the same name that makes the particles in
-// rust/src/effects.rs. Then run node rust/build.js. It gets its own button.
+// rust/src/models/effects.rs. Then run node rust/build.js. It gets its own button.
 // Check your changes with: node tests/data.test.js
 
 const GLOW = 1; // the kind of particle that adds light. effects.rs has all kinds

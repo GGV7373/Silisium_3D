@@ -1,5 +1,5 @@
-//! The particles of effects. js/effects.js has their names, icons, colors and sizes.
-//! ADD AN EFFECT: write a function here, add it to make(), and add an entry to FX in js/effects.js.
+//! The particles of effects. js/shapes/effects.js has their names, icons, colors and sizes.
+//! ADD AN EFFECT: write a function here, add it to make(), and add an entry to FX in js/shapes/effects.js.
 use crate::{
     PI, V3, cl, mix, scale,
     scene::{Lamp, Read},
@@ -1226,7 +1226,7 @@ fn own_effect(
     }
 }
 /// ADD A MOVEMENT: gets random numbers and the spread from 0 to 1, and gives where a dot is at time t from 0 to 1.
-/// Its name goes in MOVES in js/effects.js.
+/// Its name goes in MOVES in js/shapes/effects.js.
 fn movement(way: &str, q: &impl Fn() -> f64, w: f64) -> Box<dyn Fn(f64) -> V3> {
     match way {
         "burst" => {

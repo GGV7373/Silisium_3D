@@ -1,4 +1,4 @@
-//! Models that someone wrote as points and faces, such as an AI. See js/ai.js.
+//! Models that someone wrote as points and faces, such as an AI. See js/scene/ai.js.
 //!
 //! Who writes a model by hand often lists the corners of a face the wrong way around, or a point that is not there. The
 //! first is put right here, and the second is told.

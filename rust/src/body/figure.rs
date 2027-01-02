@@ -172,7 +172,7 @@ pub fn each_corner<T: Copy>(t: &[u32], p: &[T]) -> Vec<T> {
 }
 
 // ---------- what a person looks like ----------
-/// The names of the parts. js/figure.js has the same order
+/// The names of the parts. js/people/figure.js has the same order
 pub const NAMES: [&str; 8] = ["skin", "top", "low", "shoe", "skirt", "hair", "lips", "lash"];
 /// A part: the piece it belongs to, its name, and as in Surface. `rest` is r for each corner
 pub struct Part {

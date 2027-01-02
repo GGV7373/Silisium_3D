@@ -8,7 +8,7 @@
 const LAND = () => ({ v: 1, n: 3 }),
   FINE_N = 96, // and of the kinds in LANDS
   H_STEP = 4000; // whole numbers in `h` for the full height of the terrain
-// ADD A KIND OF TERRAIN: add one entry to LANDS, and a function that gives its heights in rust/src/land.rs. Then run
+// ADD A KIND OF TERRAIN: add one entry to LANDS, and a function that gives its heights in rust/src/models/land.rs. Then run
 // node rust/build.js
 // n:    name in the menu
 // tall: height compared to the width, when it is chosen

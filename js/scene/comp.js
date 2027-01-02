@@ -130,7 +130,7 @@ function fxOf(o, light, lamps) {
 // as in comp.rs: only the strongest lamps count, and how far one shines if nothing else is chosen
 const LAMPS = 8,
   REACH = 20;
-// rust/src/comp.rs makes the scene ready, for the ray tracer and the preview. It gets the settings of the shapes, and
+// rust/src/ready/comp.rs makes the scene ready, for the ray tracer and the preview. It gets the settings of the shapes, and
 // what only the page knows: which pictures are loaded, how large the models are, and where copies stand.
 // Shapes are sent as numbers, and the order is that of shape() and shining() in comp.rs. A missing number is NaN
 const colorNo = (h) => (h ? parseInt(h.slice(1), 16) : NaN),

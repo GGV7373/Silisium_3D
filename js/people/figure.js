@@ -1,6 +1,6 @@
 "use strict";
 // ---------- drawing people ----------
-// How a person is drawn. smoothPeople() puts a body around the pieces of each one. rust/src/figure.rs makes it.
+// How a person is drawn. smoothPeople() puts a body around the pieces of each one. rust/src/body/figure.rs makes it.
 // how the pieces of a person stand, seen from the hips
 function standOf(hips, by) {
   const T = flip3(rotOf(hips));

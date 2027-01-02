@@ -1,4 +1,4 @@
-//! Paint: the cells around a shape, see js/paint.js. A cell is 4 bytes, and here one whole number
+//! Paint: the cells around a shape, see js/shapes/paint.js. A cell is 4 bytes, and here one whole number
 
 /// This and higher is a row of cells with the same color, and lower is how many follow as they are
 const SAME: u32 = 0x8000_0000;

@@ -1,4 +1,4 @@
-//! The body of a person: its shape for an age and a size, and where its pieces are. js/people.js puts the pieces
+//! The body of a person: its shape for an age and a size, and where its pieces are. js/people/people.js puts the pieces
 //! together, figure.rs draws the body around them, and clothes.rs ties clothes to it.
 use crate::{V3, along, cl, dot, figure::Look, len, mix, rot_of, sub, times, turn};
 use std::{collections::HashMap, rc::Rc};
@@ -6,7 +6,7 @@ use std::{collections::HashMap, rc::Rc};
 pub type M3 = [f64; 9];
 pub const ONE: M3 = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
 
-/// What was chosen for a person, see WHO in js/people.js
+/// What was chosen for a person, see WHO in js/people/people.js
 #[derive(Clone, PartialEq)]
 pub struct Who {
     pub age: f64,

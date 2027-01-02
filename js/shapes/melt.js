@@ -6,7 +6,7 @@
 //   soft  how softly they flow over in each other, 0 to 1
 //   fine  how many steps the longest side is divided into
 //   own   true if small shapes get narrower joints. Older scenes do not have it, and look as before
-// rust/src/melt.rs finds the surface.
+// rust/src/models/melt.rs finds the surface.
 const MELTS = ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "tube", "dome", "rbox", "turn"],
   MAX_MELT = 60, // shapes in one
   FINE = 44,
@@ -17,7 +17,7 @@ function filled(L) {
     i = L.findIndex((q) => q[1] == top);
   return [...L.slice(0, i + 1), [0, top]];
 }
-// What rust/src/melt.rs needs to know about shape o: the number of its kind, and the numbers for that
+// What rust/src/models/melt.rs needs to know about shape o: the number of its kind, and the numbers for that
 function meltKind(o) {
   const [a, b, c] = o.s,
     wide = (a + c) / 2;

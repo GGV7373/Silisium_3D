@@ -1,5 +1,5 @@
-//! Terrain. js/land.js has the names, colors and sizes of the kinds.
-//! ADD A KIND OF TERRAIN: write a function here, add it to KINDS, and add an entry to LANDS in js/land.js.
+//! Terrain. js/shapes/land.js has the names, colors and sizes of the kinds.
+//! ADD A KIND OF TERRAIN: write a function here, add it to KINDS, and add an entry to LANDS in js/shapes/land.js.
 use crate::{
     cl,
     shapes::Shape,

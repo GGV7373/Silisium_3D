@@ -78,7 +78,7 @@ function cutSelected() {
   say("Cut. Undo brings the other shape back.");
 }
 // ---------- faces with shared points ----------
-// rust/src/faces.rs does the work, and only it knows what is in a list of faces
+// rust/src/editing/faces.rs does the work, and only it knows what is in a list of faces
 const MAX_FACED = 50000; // triangles in a model that can be changed by hand
 // the faces of shape o. Times o.s, they have its size
 function facesOf(o) {
@@ -123,7 +123,7 @@ function readFaces(text, M) {
   } catch {}
 }
 // ---------- fewer triangles ----------
-// The triangles P, and uv if there is a picture, as about `goal` triangles. rust/src/cut.rs tells how
+// The triangles P, and uv if there is a picture, as about `goal` triangles. rust/src/models/cut.rs tells how
 function fewer(P, uv, goal) {
   const [v, at] = askRust("fewer", [Float64Array, Float64Array], [Float64Array.from(P), Float64Array.from(uv || [])], goal);
   return { v: Array.from(v), uv: uv && Array.from(at) };

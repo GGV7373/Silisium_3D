@@ -11,7 +11,12 @@ const fs = require("fs"),
 // the same for the same code, also if Git has changed the line endings
 function stamp() {
   const h = crypto.createHash("sha256");
-  for (const f of ["Cargo.toml", "Cargo.lock", ...fs.readdirSync(path.join(__dirname, "src")).sort().map((f) => "src/" + f)])
+  const all = fs
+    .readdirSync(path.join(__dirname, "src"), { recursive: true })
+    .filter((f) => f.endsWith(".rs"))
+    .map((f) => "src/" + f.replaceAll("\\", "/"))
+    .sort();
+  for (const f of ["Cargo.toml", "Cargo.lock", ...all])
     h.update(fs.readFileSync(path.join(__dirname, f), "utf8").replace(/\r\n/g, "\n"));
   return h.digest("hex").slice(0, 16);
 }

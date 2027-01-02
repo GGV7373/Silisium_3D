@@ -8,7 +8,7 @@ const PAINT = {}, // { n: cells each way, c: the middle, h: half the size, z: th
   CELLS = new Map(), // unpacked, the ones used last
   MAX_CELLS = 1.2e6;
 let paintNo = 0;
-// Whole cells in rows of the same color, or as they are. rust/src/paint.rs does the work here
+// Whole cells in rows of the same color, or as they are. rust/src/models/paint.rs does the work here
 const packCells = (px) => new Uint8Array(askRust("pack_cells", [Uint32Array], [new Uint32Array(px.buffer, px.byteOffset, px.byteLength >> 2)])[0].buffer);
 // null if it does not have exactly `cells` cells
 function unpackCells(z, cells) {

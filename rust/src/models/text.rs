@@ -1,4 +1,4 @@
-//! 3D letters from a picture of them, see js/text.js
+//! 3D letters from a picture of them, see js/shapes/text.js
 use crate::{V3, shapes::drop_empty};
 use std::collections::HashMap;
 

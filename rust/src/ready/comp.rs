@@ -1,4 +1,4 @@
-//! comp(): makes a scene, as it is saved, ready for the ray tracer and the preview. js/comp.js tells what only the page
+//! comp(): makes a scene, as it is saved, ready for the ray tracer and the preview. js/scene/comp.js tells what only the page
 //! knows: which pictures are loaded, how large the models are and where the copies of a scatter stand.
 //!
 //! The world comes as JSON. The shapes come as numbers, since there can be thousands, and this is done for every picture
@@ -423,7 +423,7 @@ pub mod tests {
 
     /// a scene in a world from the library
     fn world(finished: bool) -> Value {
-        let all: Value = serde_json::from_str(include_str!("../../data/library.json")).unwrap();
+        let all: Value = serde_json::from_str(include_str!("../../../data/library.json")).unwrap();
         json!({ "w": all["world"], "sky": all["skies"]["sunset"], "final": finished, "bend": 1.35, "one": all["oneColor"] })
     }
     fn ready(finished: bool, v: &[Vec<f64>], at: &[f64]) -> Ready {
@@ -538,7 +538,7 @@ pub mod tests {
     }
     #[test]
     fn every_name_in_the_library_is_known() {
-        let all: Value = serde_json::from_str(include_str!("../../data/library.json")).unwrap();
+        let all: Value = serde_json::from_str(include_str!("../../../data/library.json")).unwrap();
         let names = |k: &str| all[k].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         for n in names("patterns") {
             assert!(Tex::named(&n).is_some(), "pattern {n}");

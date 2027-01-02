@@ -1,6 +1,6 @@
 "use strict";
 // ---------- GLB models with colors ----------
-// rust/src/glb.rs reads the file, and tris.rs sorts its triangles into parts: those with the same
+// rust/src/files/glb.rs reads the file, and tris.rs sorts its triangles into parts: those with the same
 // texture, and those with similar colors. Each part is an ordinary "mesh" shape with its own
 // material, so render, preview and saving just work.
 // A file has a memory of its own there, so it can be let go with everything in it.
@@ -175,7 +175,7 @@ async function readGLB(buf, name, choose, fit) {
   }
 }
 // ---------- saving shapes for other programs ----------
-// rust/src/save.rs writes the file. Patterns, bumps, paint and logos are worked out while the picture is drawn, so
+// rust/src/files/save.rs writes the file. Patterns, bumps, paint and logos are worked out while the picture is drawn, so
 // they are not in it.
 // the picture at `src` as { type, bytes } that every program can read
 async function plainPicture(src) {

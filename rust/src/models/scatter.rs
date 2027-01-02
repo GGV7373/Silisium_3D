@@ -1,4 +1,4 @@
-//! Where the copies of a scatter stand, see js/scatter.js
+//! Where the copies of a scatter stand, see js/shapes/scatter.js
 use crate::{
     PI, Tracer, V3, World, cl,
     prepare::{Around, Tree, tree},
@@ -11,7 +11,7 @@ const MASK_N: usize = 48;
 /// A place that is taken: x, z and radius
 type Spot = [f64; 3];
 
-/// What js/scatter.js tells
+/// What js/shapes/scatter.js tells
 pub struct Asked<'a> {
     pub pattern: f64,
     pub num: f64,

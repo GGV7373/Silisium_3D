@@ -114,7 +114,7 @@ function spread(o, all = S.o) {
   if (SPREAD.size > 24) SPREAD.delete(SPREAD.keys().next().value);
   return L;
 }
-// rust/src/scatter.rs finds the places
+// rust/src/models/scatter.rs finds the places
 function placeAll(q, A, on, others, before) {
   const solid = q.of.filter((t) => t.type != "fx"),
     kit = roomsOf(solid.length ? solid : q.of),

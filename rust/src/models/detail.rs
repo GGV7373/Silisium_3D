@@ -1,5 +1,5 @@
 //! Simpler models for far away, and the pictures that keep the details of a finer model: normal maps. See
-//! js/detail.js
+//! js/shapes/detail.js
 use crate::{NormalMap, Numbers, cl, len};
 use std::collections::HashSet;
 

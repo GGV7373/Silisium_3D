@@ -1,4 +1,4 @@
-//! Triangles from a file that is imported, on their way to become shapes: js/glb.js, js/mesh.js and js/pose.js.
+//! Triangles from a file that is imported, on their way to become shapes: js/shapes/glb.js, js/shapes/mesh.js and js/shapes/pose.js.
 //! Every file has a memory of its own, which is let go together with it.
 use crate::{V3, bounds, cl, len, sub};
 use std::collections::HashMap;

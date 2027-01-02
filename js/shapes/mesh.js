@@ -42,7 +42,7 @@ function picOf(src) {
 const uvOf = (u, k) => ({ u, k, uv: Float32Array.from(new Int16Array(u.buffer, 0, u.byteLength >> 1), (v) => (v / 32767) * k) }),
   skinOf = (u, k, src) => ({ ...uvOf(u, k), pic: picOf(src) });
 // What Rust gives for a model: the corners as ordinary numbers, the way each one faces, where 32767 is 1, the tree and the
-// edges. See Built in rust/src/build.rs
+// edges. See Built in rust/src/models/build.rs
 const MESH_LISTS = [Float32Array, Int16Array, Int32Array, Float32Array, Int32Array, Int32Array];
 // the lines to draw: some of the edges, or some triangles if there are few
 function edgeLines(P, edges) {

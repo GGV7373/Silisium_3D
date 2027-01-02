@@ -1,4 +1,4 @@
-//! Keeps the models, pictures and scenes that js/rust.js moves here.
+//! Keeps the models, pictures and scenes that js/draw/rust.js moves here.
 //!
 //! JavaScript fills some rooms with numbers, and then mesh(), pic() and scene() take them over as they
 //! are, without another copy.

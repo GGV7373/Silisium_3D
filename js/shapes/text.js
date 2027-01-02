@@ -5,7 +5,7 @@
 const WORD_PX = 160, // height of the letters in that picture
   WORD_FONTS = { Michroma: "Wide", "IBM Plex Sans": "Plain", serif: "Classic", monospace: "Typewriter" };
 // Triangles for the letters in a picture of w x h numbers, where over 0.5 is solid and the outermost lines are empty.
-// They are `deep` thick, with edges cut off by `cut`. Everything is in pixels, with y up. See rust/src/text.rs
+// They are `deep` thick, with edges cut off by `cut`. Everything is in pixels, with y up. See rust/src/models/text.rs
 const letterTris = (f, w, h, deep, cut) => askRust("letters", [F64], [f], w, h, deep, cut)[0];
 // a model of a word, ready for insert()
 async function wordShape(text, font, edges) {

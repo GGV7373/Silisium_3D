@@ -1,5 +1,5 @@
 //! Ropes as shapes of the scene: where their ends are tied, and where everything is after the physics in rope.rs.
-//! js/rope.js calls this. It only gathers the shapes, and puts the new places on them.
+//! js/shapes/rope.js calls this. It only gathers the shapes, and puts the new places on them.
 use crate::{Told, V3, along, angles_of, len, mix, rope, rot_of, scale, sub, times, turn, unturn};
 
 /// A shape in the world
@@ -69,7 +69,7 @@ fn nodes(length: f64) -> usize {
 fn long(p: &[V3]) -> f64 {
     p.windows(2).map(|w| len(sub(w[1], w[0]))).sum()
 }
-/// What js/rope.js tells: the ropes, and all the shapes they have to do with
+/// What js/shapes/rope.js tells: the ropes, and all the shapes they have to do with
 pub struct Knots {
     floor: f64,
     bodies: Vec<Body>,

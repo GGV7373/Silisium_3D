@@ -1,4 +1,4 @@
-//! What the workers and the page call, see js/rust.js. What they do is explained in store.rs.
+//! What the workers and the page call, see js/draw/rust.js. What they do is explained in store.rs.
 //!
 //! Every worker has a memory of its own with one thread, so nothing else can touch it.
 use crate::{
@@ -76,7 +76,7 @@ struct State {
     places: Vec<[usize; 2]>,
 }
 impl State {
-    /// Gives lists to askRust() in js/rust.js: a place with where each one is, and how long
+    /// Gives lists to askRust() in js/draw/rust.js: a place with where each one is, and how long
     fn give(&mut self, lists: impl IntoIterator<Item = List>) -> *const [usize; 2] {
         self.made = lists.into_iter().collect();
         self.places = self.made.iter().map(List::place).collect();
@@ -139,7 +139,7 @@ extern "C" fn melt(x: f64, y: f64, z: f64, fine: f64) -> *const [usize; 2] {
     let a = s.store.list();
     s.give(melt::melt(&a, [x, y, z], fine).map(List::from))
 }
-/// How ropes and what hangs from them are in each picture, see Knots::hang() and askHang() in js/rope.js
+/// How ropes and what hangs from them are in each picture, see Knots::hang() and askHang() in js/shapes/rope.js
 #[unsafe(no_mangle)]
 extern "C" fn hang(frames: usize, each: f64, rest: bool, calm: f64, x: f64, z: f64, fresh: bool) -> *const [usize; 2] {
     let s = state();
@@ -166,14 +166,14 @@ extern "C" fn rope_near(most: f64) -> *const [usize; 2] {
     let v = s.store.list::<f64>();
     s.give([vec![tied::near(v.as_chunks().0, most)].into()])
 }
-/// The camera at some seconds of an animation, see eyesAt() in js/film.js
+/// The camera at some seconds of an animation, see eyesAt() in js/scene/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_eyes() -> *const [usize; 2] {
     let s = state();
     let [at, v, t] = [0, 1, 2].map(|_| s.store.list::<f64>());
     s.give([film::eyes(&t, v.as_chunks().0, &at).into_flattened().into()])
 }
-/// The camera that has some points in the picture, see lookAt() in js/ai.js
+/// The camera that has some points in the picture, see lookAt() in js/scene/ai.js
 #[unsafe(no_mangle)]
 extern "C" fn film_frame(fill: f64) -> *const [usize; 2] {
     let s = state();
@@ -181,21 +181,21 @@ extern "C" fn film_frame(fill: f64) -> *const [usize; 2] {
     let d = |i: usize| [c[i], c[i + 1], c[i + 2]];
     s.give([film::frame(points.as_chunks().0, [d(0), d(3), d(6)], [c[9], c[10]], fill).to_vec().into()])
 }
-/// How far a step has come after a part t of its time, see ease() in js/film.js
+/// How far a step has come after a part t of its time, see ease() in js/scene/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_ease(t: f64) -> *const [usize; 2] {
     let s = state();
     let how = s.store.text();
     s.give([vec![film::ease(&how, t)].into()])
 }
-/// How much a lamp that blinks shines at second s, see blinksAt() in js/film.js
+/// How much a lamp that blinks shines at second s, see blinksAt() in js/scene/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_blink(at: f64, seed: f64) -> *const [usize; 2] {
     let s = state();
     let how = s.store.text();
     s.give([vec![film::blink(&how, at, seed)].into()])
 }
-/// Where the shapes are at second s, see placesAt() in js/film.js
+/// Where the shapes are at second s, see placesAt() in js/scene/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_places(at: f64) -> *const [usize; 2] {
     let s = state();
@@ -257,7 +257,7 @@ extern "C" fn face_light(x: f64, y: f64, z: f64) -> *const [usize; 2] {
     }
     s.give([n.into()])
 }
-/// The number of the surface of each face, see `mats` in js/files.js
+/// The number of the surface of each face, see `mats` in js/scene/files.js
 #[unsafe(no_mangle)]
 extern "C" fn face_surfaces() -> *const [usize; 2] {
     let s = state();
@@ -680,7 +680,7 @@ extern "C" fn simple() -> *const [usize; 2] {
     let (p, n) = shapes::simple(&kind);
     s.give([p, n, shapes::facing_out(&kind)].map(|a| a.into_flattened().into()))
 }
-/// What is done to a finished picture, see js/render.js. The picture is in the first room and is changed there
+/// What is done to a finished picture, see js/draw/render.js. The picture is in the first room and is changed there
 fn painted(w: usize, change: impl FnOnce(&mut [[u8; 4]], usize)) -> *const [usize; 2] {
     let s = state();
     let d = s.store.paint();
@@ -739,7 +739,7 @@ extern "C" fn retro(w: usize, frame: f64) -> *const [usize; 2] {
 extern "C" fn fewer_colors(w: usize, n: usize, dither: f64) -> *const [usize; 2] {
     painted(w, |d, w| post::fewer_colors(d, w, n, dither != 0.0))
 }
-/// The triangles of letters in a picture that is `w` wide, see js/text.js
+/// The triangles of letters in a picture that is `w` wide, see js/shapes/text.js
 #[unsafe(no_mangle)]
 extern "C" fn letters(w: usize, h: usize, deep: f64, cut: f64) -> *const [usize; 2] {
     let s = state();
@@ -784,7 +784,7 @@ extern "C" fn nm_unpack() -> *const [usize; 2] {
     let px = s.store.list();
     s.give([detail::unpack(&px).into()])
 }
-// ---------- paint, see js/paint.js ----------
+// ---------- paint, see js/shapes/paint.js ----------
 #[unsafe(no_mangle)]
 extern "C" fn pack_cells() -> *const [usize; 2] {
     let s = state();
@@ -808,7 +808,7 @@ extern "C" fn mix_cells(t: u32) -> *const [usize; 2] {
 fn tree_lists(t: Tree) -> [List; 3] {
     [t.id.into(), t.bb.into(), t.nd.into()]
 }
-// ---------- importing files: js/glb.js and js/mesh.js ----------
+// ---------- importing files: js/shapes/glb.js and js/shapes/mesh.js ----------
 /// The last list is what went wrong, or empty
 fn or_error<const N: usize>(r: Result<[List; N], String>) -> impl Iterator<Item = List> {
     let (lists, e) = match r {
@@ -948,7 +948,7 @@ extern "C" fn holes() -> *const [usize; 2] {
     s.give([vec![yes as u8].into()])
 }
 
-// ---------- files for other programs: saveModel() in js/glb.js ----------
+// ---------- files for other programs: saveModel() in js/shapes/glb.js ----------
 impl State {
     /// A shape to save from 2 rooms: where it stands, 15 numbers for each copy of it, and its name and material
     fn part(&mut self) -> (Part, Vec<Place>) {
@@ -994,7 +994,7 @@ extern "C" fn save_obj() -> *const [usize; 2] {
     s.give([t.into_bytes().into()])
 }
 
-// ---------- people: js/people.js, js/figure.js and js/clothes.js ----------
+// ---------- people: js/people/people.js, js/people/figure.js and js/people/clothes.js ----------
 impl State {
     fn people(&mut self) -> &mut People {
         self.people.as_mut().unwrap()
@@ -1132,7 +1132,7 @@ extern "C" fn body_obj(f: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
     s.give([text.into_bytes().into()])
 }
 
-/// Makes a scene ready. See comp() in comp.rs, and in js/comp.js for what it gives: the scene, which shapes are in it,
+/// Makes a scene ready. See comp() in comp.rs, and in js/scene/comp.js for what it gives: the scene, which shapes are in it,
 /// and the light from the sky, how visible the lamps are and the effects
 #[unsafe(no_mangle)]
 extern "C" fn comp() -> *const [usize; 2] {
@@ -1238,7 +1238,7 @@ extern "C" fn find(i: usize, floor: bool, x: f64, y: f64, z: f64, dx: f64, dy: f
     s.store.scene_mut(i).fl = was;
     s.found.as_ptr()
 }
-/// What floats and what is inside something in scene `i`, with n things: see troubles() in js/ai.js
+/// What floats and what is inside something in scene `i`, with n things: see troubles() in js/scene/ai.js
 #[unsafe(no_mangle)]
 extern "C" fn check(i: usize, n: usize) -> *const [usize; 2] {
     let s = state();

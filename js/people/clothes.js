@@ -66,7 +66,7 @@ function cleanWorn(q) {
 const wearers = () => S.o.filter((o) => o.who && o.limb && !o.limb.up),
   wornBy = (hips) => S.o.filter((o) => o.worn && o.g == hips.g);
 let wearer = 0; // the hips of the person that clothes are for
-// where clothes go. is_there() in rust/src/clothes.rs knows which points of the body that is
+// where clothes go. is_there() in rust/src/body/clothes.rs knows which points of the body that is
 const PLACES = {
   top: "Upper body",
   low: "Lower body",

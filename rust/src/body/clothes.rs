@@ -1,5 +1,5 @@
 //! Clothes of one's own. Any model can be worn: every point of it is tied to the body near it, so it bends with the
-//! arms and legs and fits another age. See js/clothes.js
+//! arms and legs and fits another age. See js/people/clothes.js
 use crate::{
     Numbers, V3, along, bounds, cl, dot,
     figure::{Boxed, Tailor, blend, out_of},
@@ -254,7 +254,7 @@ fn closest(
 }
 
 // ---------- finding the place ----------
-/// Where the clothes go and how large they are, see PLACES in js/clothes.js
+/// Where the clothes go and how large they are, see PLACES in js/people/clothes.js
 pub struct Fit<'a> {
     pub on: &'a str,
     pub size: f64,

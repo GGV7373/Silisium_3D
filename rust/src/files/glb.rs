@@ -1,4 +1,4 @@
-//! GLB models: their triangles in any pose, with one look each. See js/glb.js
+//! GLB models: their triangles in any pose, with one look each. See js/shapes/glb.js
 //!
 //! shortcut: only the color and glow textures are drawn, and shine is one value for each part, until the ray tracer
 //! can read more textures. Textures that should not repeat, or are turned, do not follow that.

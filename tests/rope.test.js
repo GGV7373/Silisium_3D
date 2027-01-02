@@ -1,6 +1,6 @@
 "use strict";
 // Checks ropes and what hangs from them: tying, settling, dragging, undo, files and videos. The physics itself is tested
-// in rust/src/rope.rs. Run with: node tests/rope.test.js
+// in rust/src/models/rope.rs. Run with: node tests/rope.test.js
 const assert = require("assert");
 global.Image = class {};
 const read = require("./code.js"),

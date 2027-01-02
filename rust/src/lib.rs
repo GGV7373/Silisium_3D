@@ -1,80 +1,86 @@
-//! The ray tracer, for the website and for the program in app/. comp.rs prepares the scene, and js/webgl.js
+//! The ray tracer, for the website and for the program in app/. comp.rs prepares the scene, and js/draw/webgl.js
 //! draws the quick preview, which must look the same. tests/workers.test.js checks the pictures.
 // the tests do not use all that the WebAssembly file does
 #![cfg_attr(test, allow(dead_code))]
 // colors and noise use rounded numbers that must stay as they are, and NaN has to count as a hit
 #![allow(clippy::approx_constant, clippy::neg_cmp_op_on_partial_ord)]
+/// What a ray hits, and the finished picture
+mod picture {
+    pub mod camera;
+    pub mod dust;
+    pub mod mesh;
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub mod post;
+    pub mod scene;
+    pub mod sky;
+    pub mod store;
+    pub mod surface;
+    pub mod trace;
+}
+/// Makes a scene ready to draw, also in an animation
+mod ready {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub mod check;
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub mod comp;
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub mod film;
+    #[cfg(not(target_arch = "wasm32"))]
+    pub mod library;
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub mod prepare;
+}
+/// What a scene is made of
 #[cfg(any(test, target_arch = "wasm32"))]
-mod bevel;
+mod models {
+    pub mod build;
+    pub mod cut;
+    pub mod detail;
+    pub mod drawn;
+    pub mod effects;
+    pub mod land;
+    pub mod melt;
+    pub mod paint;
+    pub mod rope;
+    pub mod scatter;
+    pub mod shapes;
+    pub mod text;
+    pub mod tied;
+}
+/// Models from files, and for other programs
 #[cfg(any(test, target_arch = "wasm32"))]
-mod build;
-mod camera;
+mod files {
+    pub mod glb;
+    pub mod save;
+    pub mod tris;
+    pub mod written;
+}
+/// People and clothes
+mod body {
+    pub mod clothes;
+    pub mod figure;
+    pub mod people;
+}
+/// Changing a model by hand
 #[cfg(any(test, target_arch = "wasm32"))]
-mod check;
-pub mod clothes;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod comp;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod cut;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod detail;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod drawn;
-mod dust;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod edit;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod effects;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod faces;
-pub mod figure;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod film;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod glb;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod knife;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod land;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod library;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod melt;
-mod mesh;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod paint;
-pub mod people;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod post;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod prepare;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod rope;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod save;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod scatter;
-mod scene;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod sculpt;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod shapes;
-mod sky;
-mod store;
-mod surface;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod text;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod tied;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod tools;
-mod trace;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod tris;
+mod editing {
+    pub mod bevel;
+    pub mod edit;
+    pub mod faces;
+    pub mod knife;
+    pub mod sculpt;
+    pub mod tools;
+}
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+
+// so the other files can say crate::trace, whichever folder it is in. No two files have the same name
+pub use body::{clothes, figure, people};
+#[cfg(not(target_arch = "wasm32"))]
+pub use ready::library;
+use picture::*;
 #[cfg(any(test, target_arch = "wasm32"))]
-mod written;
+use {editing::*, files::*, models::*, ready::*};
 
 pub use camera::{Cam, Job, Picture, draw};
 pub use dust::Dust;

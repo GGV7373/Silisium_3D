@@ -340,7 +340,7 @@ const seen = (K, c) => {
       }
   // only grown-ups have the shape of a man or a woman, and everybody has the suit, underwear or clothes on
   {
-    // rust/src/people.rs also tests the shape of the body
+    // rust/src/body/people.rs also tests the shape of the body
     for (const age of [3, 17, 18, 40])
       for (const sex of ["m", "f"]) {
         const a = D.smoothPeople(D.person({ age, sex }, 1, "x")),
@@ -1313,7 +1313,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       }
       return n * o.s[0] * o.s[1] * o.s[2];
     },
-    // the lists that Faces::pack() in rust/src/faces.rs puts in one. The points are at the size of o
+    // the lists that Faces::pack() in rust/src/editing/faces.rs puts in one. The points are at the size of o
     look = (o, a = D.facesOf(o)) => {
       const [points, many] = a,
         n = a.subarray(3 + points * 3).subarray(0, many),

@@ -1,4 +1,4 @@
-//! Ropes and strings, and what hangs from them. js/rope.js calls this.
+//! Ropes and strings, and what hangs from them. js/shapes/rope.js calls this.
 //!
 //! A rope is a chain of points with a fixed distance between them. What hangs is a stiff body with a weight, which can turn.
 //! Everything is solved together in every step, so a thin string holds a heavy thing without being pulled out.
@@ -106,7 +106,7 @@ struct Link {
     hard: f64,
 }
 
-// ---------- the ropes and bodies as js/rope.js tells about them ----------
+// ---------- the ropes and bodies as js/shapes/rope.js tells about them ----------
 /// The end of a rope
 #[derive(Clone, Copy)]
 enum End {

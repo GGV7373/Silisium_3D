@@ -1,6 +1,6 @@
 "use strict";
 // ---------- changing points, edges and faces ----------
-// While `edit` is on, the mouse selects parts of one shape and moves them. rust/src/edit.rs finds what is under the
+// While `edit` is on, the mouse selects parts of one shape and moves them. rust/src/editing/edit.rs finds what is under the
 // pointer and moves the points. The shape is not changed before something moves, and then it becomes a model.
 // { id, scene, hand: what the mouse does instead of selecting, a key in HANDS, line: where the knife goes, tip: where the brush
 // is, kind: a place in ELEMENTS, on: what is selected, pts: the points of that, q: the faces, key: what they were made

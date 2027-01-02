@@ -1,4 +1,4 @@
-//! Shapes as triangles: the simple ones, those made from settings, and what bend and twist do to them. js/build.js
+//! Shapes as triangles: the simple ones, those made from settings, and what bend and twist do to them. js/shapes/build.js
 //! calls this. A shape goes from -1 to 1, and rx and rz are its width and length compared to its height.
 use crate::{
     PI, V3,
@@ -28,7 +28,7 @@ pub struct Shape {
     /// for a bent shape: which triangle each one is a piece of
     pub from: Vec<i32>,
 }
-/// What js/build.js tells about a shape
+/// What js/shapes/build.js tells about a shape
 #[derive(Default)]
 pub struct Asked<'a> {
     pub kind: &'a str,

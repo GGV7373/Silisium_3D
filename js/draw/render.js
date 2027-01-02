@@ -593,7 +593,7 @@ function leave() {
   ui();
 }
 // ---------- what is done to the finished picture ----------
-// rust/src/post.rs does the work. Here is what needs the scene: which lights and highlights the camera sees
+// rust/src/picture/post.rs does the work. Here is what needs the scene: which lights and highlights the camera sees
 const paintOn = (name, d, lists, ...numbers) => void askRust(name, [d], [d, ...lists], ...numbers);
 // soft halo around the pixels marked in `hot`
 const addBloom = (im, hot, power) => paintOn("bloom", im.data, [hot], im.width, power);

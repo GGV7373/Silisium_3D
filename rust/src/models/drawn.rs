@@ -1,5 +1,5 @@
 //! Models from outlines, so nobody has to write a list of faces: a flat drawing with a thickness, a pipe along a path, and
-//! a hull between several outlines. See js/ai.js. All of them are rings of points with a skin between them, and
+//! a hull between several outlines. See js/scene/ai.js. All of them are rings of points with a skin between them, and
 //! written.rs makes the model from that.
 use crate::{PI, V3, along, cut::cross, dot, len, scale, sub};
 
