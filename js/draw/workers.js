@@ -69,7 +69,12 @@ function copyBytes(meshes, shapes) {
 }
 const COPY_ROOM = 5e8, // bytes for the copies in all workers together
   // one core is left for the page itself
-  cores = () => cl((navigator.hardwareConcurrency || 2) - 1, 1, 16),
+  cores = () => {
+    const n = cl((navigator.hardwareConcurrency || 2) - 1, 1, 16),
+      part = { half: 2, few: 4 }[SET.cores] || 1;
+    // with only one, the page would have to draw by itself
+    return Math.max(Math.min(n, 2), Math.round(n / part));
+  },
   // fewer workers for a large scene, or the memory could run out
   crewSize = (bytes, most) => Math.min(most, Math.max(2, Math.floor(COPY_ROOM / Math.max(bytes, 1))));
 let crew = [],

@@ -820,7 +820,7 @@ summary {
 }
 
 /* ---------- help and render windows ---------- */
-:is(#rend, #pose, #word) .foot {
+:is(#rend, #pose, #word, #prefs) .foot {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -831,7 +831,7 @@ summary {
   background: var(--pan);
   border-top: 2px solid var(--lo);
 }
-:is(#rend, #pose, #word) p {
+:is(#rend, #pose, #word, #prefs) p {
   margin: 0;
 }
 dialog {
@@ -846,8 +846,13 @@ dialog {
 }
 #rend,
 #pose,
-#word {
+#word,
+#prefs {
   padding-bottom: 0;
+}
+/* longer names than in the panel */
+#prefs .f.w {
+  grid-template-columns: 160px minmax(0, 1fr);
 }
 #posec {
   display: block;

@@ -752,6 +752,26 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
   current view, and give it a name. **Show** goes back to it. They are saved with the
   scene, up to 100 of them.
 
+## Settings
+
+Press **Settings** at the top. What you choose is kept on this computer and works in every scene. It is not saved in the scene
+file, and the finished picture stays the same. For the picture itself, see [Image settings](#image-settings).
+
+| Setting             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| Pixels              | How sharp the 3D view is. **Automatic** uses fewer pixels if the graphics card is slow. The line above tells how many there are |
+| Large models        | Simpler models far away make the view quicker. **All details** is best if something looks rough |
+| When nothing moves  | How good the ray-traced preview is. **Keep the quick picture** turns it off, which saves power |
+| Ray trace after     | How long it waits after you stop                                    |
+| Processor cores     | Use fewer if the computer gets hot or other programs are slow. A render takes longer then |
+| Turning the view, Zoom, Walking | How fast the camera moves                               |
+| Up and down         | Turns the other way when you drag up or down                        |
+| Snap and arrow keys | The size of the grid that shapes snap to, and of one step with the arrow keys |
+| Turn in steps of    | For the rings of the **Turn** button                                |
+| Sound               | Two soft notes when a picture or a video is finished                |
+
+**Standard settings** puts all of it back. **Factory reset** under **File** does not change these.
+
 ## Image settings
 
 Press **Render** to see these. They are remembered until next time, and saved in the scene

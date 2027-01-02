@@ -613,6 +613,39 @@
     fit();
     check(glc.width >= ov.width * (dense ? 2 / Math.min(devicePixelRatio, 2) : 1) - 1, "the moving preview has too few pixels");
     check(!noCrew, "the workers do not draw the still preview");
+    // ---------- settings ----------
+    {
+      const was = { ...SET },
+        set = (n, v) => {
+          const i = [...$("fset").querySelectorAll("label")].find((l) => l.textContent == n).control;
+          i.value = v;
+          i.dispatchEvent(new Event("change"));
+        };
+      $("setb").click();
+      check($("prefs").open && $("fset").querySelector("select").options[0].value == "auto", "the settings do not open, or are in the wrong order");
+      for (const k in PREFS) check(Object.hasOwn(PREFS[k].o, PREFS[k].d), "the standard value is not a choice: " + k);
+      set("Pixels", "0.5");
+      const few = glc.width;
+      set("Pixels", "2.0");
+      check(Math.abs(glc.width - few * 4) < 5 && $("setpx").textContent.includes(glc.width + " × "), "the preview does not get the pixels that are chosen");
+      check(await until(() => glc.className == "off" && cv.width == glc.width), "the still preview does not get them");
+      const all = cores();
+      set("Processor cores", "few");
+      check(cores() <= all && cores() >= Math.min(all, 2), "wrong number of cores");
+      set("When nothing moves", "off");
+      await new Promise((r) => setTimeout(r, 900));
+      check(glc.className == "now", "the still preview cannot be turned off");
+      set("Large models", "full");
+      set("Snap and arrow keys", "1.0");
+      check(JSON.parse(localStorage.getItem("silisium-set")).grid == "1.0", "the settings are not kept");
+      useSettings({ px: "nonsense", grid: "0.5" });
+      check(SET.px == "auto" && SET.grid == "0.5", "a setting that is unknown is not put right");
+      $("setstd").click();
+      check(Object.keys(PREFS).every((k) => SET[k] == PREFS[k].d), "the standard settings do not come back");
+      $("prefs").close();
+      useSettings(was);
+      keepSettings();
+    }
     // the graphics card is lost for a moment
     const lose = glc.getContext("webgl2")?.getExtension("WEBGL_lose_context");
     if (lose) {

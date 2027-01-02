@@ -9,7 +9,7 @@ const fs = require("fs"),
   { spawnSync } = require("child_process");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "silisium-")),
   D = new Function(
-    ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "film"]
+    ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "settings", "workers", "film"]
       .map(require("./code.js"))
       .join("\n") + "\nreturn { DEMO, OUT0, comp, cam, drawHere };",
   )(),

@@ -43,11 +43,11 @@ function fit() {
     home = ph ? view : $("under");
   if (fly.parentNode != home) home.append(fly);
   fly.hidden = busy || shown || !persp();
-  view.className = L + ((!busy && !shown) || OUT.sharp ? " sharp" : "");
+  view.className = L + ((!busy && !shown ? SET.px == "auto" : OUT.sharp) ? " sharp" : "");
   const d = Math.min(devicePixelRatio || 1, 2);
   for (const c of [ov, $("gl"), ...Object.values(OC)]) {
     const side = q && c != ov && c != $("gl"),
-      e = c == $("gl") && dense ? 2 : d,
+      e = c != $("gl") ? d : SET.px != "auto" ? Math.min(+SET.px, 8192 / w) : dense ? 2 : d,
       cw = Math.round((side ? col : w) * e),
       ch = Math.round((side ? (h - 4) / 3 : h) * e);
     if (c.width != cw || c.height != ch) {
@@ -102,7 +102,7 @@ function touch() {
       cx.putImageData(new ImageData(drawHere({ K, W: w, H: h, cs: [c], MD: 1, aa: 1 }, 0, h).data, w, h), 0, 0);
       glc.className = "now off";
     }
-    fine = setTimeout(refine, 450);
+    fine = setTimeout(refine, +SET.wait);
   });
 }
 function refine() {
@@ -113,12 +113,13 @@ function refine() {
     [W, H] = wh();
   // ponytail: a slow graphics card gets fewer pixels until the page is loaded again
   // The first draw after a pause is slow on any card, so it must be slow three times.
-  if (GLS?.ok && dense && tried != S && [1, 2, 3].every(() => GLS.time(quick(inView()), cam(eye(), W / H)) > 40)) {
+  if (GLS?.ok && dense && SET.px == "auto" && tried != S && [1, 2, 3].every(() => GLS.time(quick(inView()), cam(eye(), W / H)) > 40)) {
     dense = false;
     fit();
     GLS.draw(quick(inView()), cam(eye(), W / H));
   }
   tried = S;
+  if (SET.still == "off") return;
   K = comp({ w: sight(), o: inView(), all: S.o });
   if (GLS?.ok) GLS.finest(K);
   const c = { ...cam(eye(), W / H), n: 8 }, // fewer lens rays than the final picture
@@ -126,10 +127,10 @@ function refine() {
     // copying large models to every core would make the page stop for a moment
     here = noCrew || cores() < 2 || (!APP && copyBytes([], shapesIn(k)) > 2e7),
     // every pixel on the screen, or the size of the picture on one core
-    im = here ? new ImageData(W, H) : new ImageData(ov.width, ov.height),
+    im = here ? new ImageData(W, H) : SET.px == "auto" ? new ImageData(ov.width, ov.height) : new ImageData(glc.width, glc.height),
     { width: w, height: h } = im;
   let left = h;
-  crewRender({ G, K: forWorker(k), MD: 3, W: w, H: h, cs: [c], sharp: true, aa: 2, from: 0, to: h, here }, (y0, d) => {
+  crewRender({ G, K: forWorker(k), W: w, H: h, cs: [c], sharp: true, ...STILL[SET.still], from: 0, to: h, here }, (y0, d) => {
     if (me != job || busy) return;
     im.data.set(d, y0 * w * 4);
     left -= d.length / w / 4;
@@ -151,7 +152,8 @@ const quick = (all) => {
   // the scene for the quick preview: what is seen, with simpler models far away
   const K = comp({ w: sight(), o: all, all: S.o }),
     [W, H] = wh();
-  return { ...lighter(K, [cam(eye(), W / H)], ov.height || H, 0.7, false), fx: K.fx };
+  if (SET.far == "full") return K;
+  return { ...lighter(K, [cam(eye(), W / H)], ov.height || H, SET.far == "low" ? 3 : 0.7, false), fx: K.fx };
 };
 const LN = (() => {
   const q = (y, r) => [

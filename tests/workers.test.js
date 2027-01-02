@@ -5,7 +5,7 @@ const fs = require("fs"),
   path = require("path"),
   assert = require("assert"),
   code = require("./code.js");
-const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "rope", "history"];
+const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "settings", "workers", "program", "render", "film", "rope", "history"];
 // a part of a file, when the rest of it needs the page
 function cutOut(f, a, b) {
   const t = code(f);

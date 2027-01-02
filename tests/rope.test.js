@@ -9,7 +9,7 @@ const read = require("./code.js"),
     assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);
     return t.slice(t.indexOf(a), t.indexOf(b));
   },
-  files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "rope", "history"];
+  files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "settings", "workers", "program", "render", "film", "rope", "history"];
 // the parts of the page that are needed, with the rest of it left out
 const P = new Function(
   files.map(read).join("\n") +

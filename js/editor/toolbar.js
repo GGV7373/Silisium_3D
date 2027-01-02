@@ -720,4 +720,9 @@ $("animate").onclick = () => {
   showPeople(false);
   showTime(!timeOn);
 };
+$("setb").onclick = openSettings;
+$("setstd").onclick = () => {
+  useSettings();
+  settingsUI();
+};
 $("helpb").onclick = () => $("help").showModal();

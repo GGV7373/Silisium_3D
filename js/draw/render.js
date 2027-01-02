@@ -367,6 +367,7 @@ async function render(film, area, sheet, on, draft) {
       } catch {}
     }
     shown = true;
+    ping();
     i.id = "res";
     if (film && !sheet) i.setAttribute("aria-label", "Finished video");
     else i.alt = sheet ? "Finished contact sheet" : "Finished render";

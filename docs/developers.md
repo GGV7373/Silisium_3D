@@ -344,6 +344,7 @@ A new file goes in the folder that fits, and in `demo.html`. The tests find it b
 | `panel.js`      | The tabs and the image settings                                      |
 | `toolbar.js`    | The buttons under the picture                                        |
 | `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
+| `settings.js`   | The Settings window: the preview, the mouse and the keys. Kept on the computer, not in the scene |
 | `layers.js`     | The list of layers and shapes, hiding and locking                    |
 | `timeline.js`   | The timeline: a row of keys for the camera and for each thing that moves. Only the program has the button for it |
 | `input.js`      | Mouse, touch and keyboard                                            |

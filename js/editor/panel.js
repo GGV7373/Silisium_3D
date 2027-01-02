@@ -1465,6 +1465,7 @@ function ui() {
   $("toscene").disabled = $("topeople").disabled = busy;
   $("undo").disabled = !un.length || busy;
   $("redo").disabled = !re.length || busy;
+  $("setb").disabled = busy;
   $("render").textContent = busy ? "Stop" : "Render";
   $("done").hidden = !shown;
   $("savepng").textContent = pic instanceof Blob ? "Save video" : "Save image";

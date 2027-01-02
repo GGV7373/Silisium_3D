@@ -19,8 +19,8 @@ function slide(dx, dy) {
 function look(dx, dy) {
   const e = cc().e,
     c = eye();
-  c.yaw = ((c.yaw + dx * 0.25 + 540) % 360) - 180;
-  c.pitch = cl(c.pitch + dy * 0.25, -60, 85);
+  c.yaw = ((c.yaw + dx * 0.25 * SET.turn + 540) % 360) - 180;
+  c.pitch = cl(c.pitch + dy * 0.25 * SET.turn * SET.flip, -60, 85);
   const f = cc().f;
   c.t = e.map((v, i) => v + f[i] * c.dist);
 }
@@ -38,7 +38,7 @@ let flyT = 0,
   flyFast = false;
 function walk(sec) {
   const y = (eye().yaw * PI) / 180,
-    q = cl(eye().dist * 0.45, 1.5, 9) * (flyFast ? 3 : 1) * sec,
+    q = cl(eye().dist * 0.45, 1.5, 9) * (flyFast ? 3 : 1) * SET.walk * sec,
     m = [0, 0, 0];
   for (const k of held) FLY[k].forEach((v, i) => (m[i] += v * q));
   shift([m[0] * C(y) + m[2] * Si(y), m[1], m[2] * C(y) - m[0] * Si(y)]);
@@ -269,7 +269,7 @@ function snapMove(ax, d, thr, free) {
     return d + q[0];
   }
   const f = ax == 1 ? lo : (lo + hi) / 2;
-  return Math.round((f + d) * 4) / 4 - f;
+  return Math.round((f + d) / SET.grid) * SET.grid - f;
 }
 function begin() {
   const ed = edited();
@@ -515,9 +515,9 @@ view.addEventListener("pointermove", (e) => {
     }
   }
   if (mode == "orbit") {
-    eye().yaw = ((eye().yaw + dx * 0.35 + 540) % 360) - 180;
+    eye().yaw = ((eye().yaw + dx * 0.35 * SET.turn + 540) % 360) - 180;
     eye().pitch = cl(
-      eye().pitch + dy * 0.3,
+      eye().pitch + dy * 0.3 * SET.turn * SET.flip,
       Math.min(-8, eye().pitch),
       85,
     );
@@ -561,7 +561,7 @@ view.addEventListener("pointermove", (e) => {
       t = (dx * ux + dy * uy) / Math.max(ux * ux + uy * uy, (g.len * 0.4) ** 2);
     q.a += t;
     q.deg += (t * 180) / PI;
-    const deg = snap && !free ? Math.round(q.deg / 15) * 15 : Math.round(q.deg);
+    const deg = snap && !free ? Math.round(q.deg / SET.deg) * SET.deg : Math.round(q.deg);
     if (dr.ed) editBy(dr.ed, deg % 360 && rotOf({ rx: 0, ry: 0, rz: 0, [["rx", "ry", "rz"][q.i]]: deg }), q.m);
     else {
       put([0, 0, 0]);
@@ -717,17 +717,17 @@ view.addEventListener(
     e.preventDefault();
     const v = paneOf(e);
     if (v == "p") {
-      eye().dist = cl(eye().dist * Math.exp(e.deltaY * 0.001), 2, 40);
+      eye().dist = cl(eye().dist * Math.exp(e.deltaY * 0.001 * SET.zoom), 2, 40);
       change();
     } else if (v) {
-      OV.s = cl(OV.s * Math.exp(e.deltaY * 0.001), 0.5, 30);
+      OV.s = cl(OV.s * Math.exp(e.deltaY * 0.001 * SET.zoom), 0.5, 30);
       overlay();
     }
   },
   { passive: false },
 );
 addEventListener("keydown", (e) => {
-  if ($("help").open || $("rend").open || $("pose").open || $("projects").open || $("ask").open || $("word").open) return;
+  if ($("help").open || $("prefs").open || $("rend").open || $("pose").open || $("projects").open || $("ask").open || $("word").open) return;
   const k = e.key.toLowerCase(),
     plain = !(e.ctrlKey || e.metaKey || e.altKey);
   if (part) {
@@ -793,7 +793,7 @@ addEventListener("keydown", (e) => {
     !e.target.closest("[role=tablist]")
   ) {
     e.preventDefault();
-    const q = e.altKey ? 0.05 : 0.25,
+    const q = e.altKey ? 0.05 : +SET.grid,
       n = selO(),
       s = k == "arrowup" || k == "arrowright" ? q : -q,
       // in the 3D view, arrows follow the way the camera looks
