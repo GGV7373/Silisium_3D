@@ -120,6 +120,65 @@ function appCrew(n) {
 // ---------- files ----------
 const PATHS = new Map(), // where each opened scene is saved, by S.id
   baseOf = (p) => p.split(/[\\/]/).pop();
+// ---------- a scene file that another program changes ----------
+// An AI or an editor can save the file of the scene that is open. Then it is opened again by itself
+const STAMPS = new Map(), // what each file was when it was read or saved here, see stamp_of() in files.rs
+  fileStamp = (path) => APP.invoke("stamp", { path }).catch(() => null);
+let looking = false,
+  lastStamp = null, // what the file was the last time, since it may still be on its way
+  toldOf = null; // the change that the user knows about
+// after the scene is saved in the file
+async function savedIn(path) {
+  camWritten = JSON.stringify(S.cam);
+  STAMPS.set(path, await fileStamp(path));
+}
+async function lookAtFile() {
+  const path = PATHS.get(S.id);
+  if (!path) $("again").hidden = true;
+  if (looking || !path || busy || shown || dr || timeOn || studio || placing || document.querySelector("dialog[open]")) return;
+  looking = true;
+  try {
+    const now = await fileStamp(path),
+      { id } = S,
+      was = STAMPS.get(path);
+    if (!now || PATHS.get(id) != path || busy || dr) return;
+    if (!was) STAMPS.set(path, now);
+    if (!was || now == was) return void ($("again").hidden = true);
+    if (now != lastStamp) return void (lastStamp = now);
+    // what the user has done is not thrown away
+    if (unsaved()) {
+      $("again").hidden = false;
+      if (toldOf != now) say(baseOf(path) + " was changed by another program, and you have changes that are not saved. To use the file instead, press Open the changed file in the File tab.");
+      toldOf = now;
+      return;
+    }
+    await openAgain(path, now);
+  } finally {
+    looking = false;
+  }
+}
+// Opens the file of the scene again. You see it from the same place, unless the camera in the file is another one
+async function openAgain(path, now) {
+  const { cam, id } = S,
+    was = camWritten,
+    add = $("addto").checked;
+  // one that cannot be read is told about once
+  STAMPS.set(path, now);
+  $("again").hidden = true;
+  $("addto").checked = false;
+  try {
+    await openPath(path);
+  } finally {
+    $("addto").checked = add;
+  }
+  if (S.id == id) return;
+  if (camWritten == was) {
+    for (const k of ORBIT) S.cam[k] = cam[k];
+    settle();
+  }
+  // it says so itself if something is wrong in the file
+  if (!/ But /.test($("stat").textContent)) say(baseOf(path) + " was changed by another program, so it is opened again. Undo brings back the scene from before.");
+}
 // Asks where to put a file, and gives the path, or null
 async function saveAs(name, data) {
   try {
@@ -143,6 +202,7 @@ async function saveScene(asNew) {
       await call("save", new TextEncoder().encode(text), { path: encodeURIComponent(path) });
       keptNow();
       store();
+      await savedIn(path);
       return say("Saved " + baseOf(path) + "." + large);
     } catch (e) {
       return say("The scene was not saved. " + e);
@@ -159,6 +219,7 @@ async function saveScene(asNew) {
   if (!p) return;
   PATHS.set(id, p);
   if (S.id == id) keptNow();
+  await savedIn(p);
   store();
   projectUI();
   if (large) say("Saved " + baseOf(p) + "." + large);
@@ -170,16 +231,19 @@ async function saveWeb() {
   commit();
   const old = S.o,
     size = (o) => MESH[o.mesh].n;
-  if (!S.o.flatMap((o) => (o.scat ? [o, ...o.scat.of] : o)).some((o) => o.type == "mesh" && size(o) > WEB_TRI))
+  if (!allIn(S.o).some((o) => o.type == "mesh" && size(o) > WEB_TRI))
     return say("The website can open this scene as it is, so press Save scene.");
   say("Making the models smaller. This can take some minutes …");
   await new Promise((r) => setTimeout(r, 30));
   if (busy || S.o != old) return say("The scene changed, so no copy was made.");
-  const made = [];
+  const made = [],
+    parts = { ...OWN };
   let text;
   try {
     S.o = copy(old);
-    for (const o of S.o.flatMap((o) => (o.scat ? [o, ...o.scat.of] : o)))
+    // a part never changes, so these are others with the same names
+    for (const k in OWN) OWN[k] = copy(OWN[k]);
+    for (const o of new Set(allIn(S.o)))
       if (o.type == "mesh" && size(o) > WEB_TRI) {
         simplify([o], WEB_TRI / size(o), true);
         made.push(o.mesh);
@@ -190,6 +254,7 @@ async function saveWeb() {
     return say("No copy was made. " + (e.message || e));
   } finally {
     S.o = old;
+    Object.assign(OWN, parts);
     for (const id of made) delete MESH[id];
   }
   await saveAs(fn() + "-website.silisium.json", text);
@@ -197,7 +262,9 @@ async function saveWeb() {
 // `near` has the files that may belong to an OBJ model
 async function openPath(path, near = []) {
   try {
-    const file = async (p) => new File([await APP.invoke("read", { path: p })], baseOf(p)),
+    // from before it is read, so a change after that is seen
+    const now = await fileStamp(path),
+      file = async (p) => new File([await APP.invoke("read", { path: p })], baseOf(p)),
       f = await file(path),
       more = /\.obj$/i.test(path) ? await Promise.all(near.filter((p) => /\.(mtl|png|jpe?g|webp|bmp)$/i.test(p)).map(file)) : [],
       { id } = S,
@@ -213,6 +280,7 @@ async function openPath(path, near = []) {
     // models are added to the scene that is there
     if (S.id != id) {
       PATHS.set(S.id, path);
+      STAMPS.set(path, now);
       keptNow();
       store();
       projectUI();
@@ -236,21 +304,74 @@ async function showRecent() {
   );
   $("recenth").hidden = !$("recent").children.length;
 }
-// silisium-3d --render: draws the scene and closes the program
-async function renderOnly(path) {
+// silisium-3d --check: tells what is wrong in the scene, and closes the program
+async function checkOnly() {
+  try {
+    const [path] = await APP.invoke("waiting"),
+      text = new TextDecoder().decode(await APP.invoke("read", { path }));
+    let j;
+    try {
+      j = JSON.parse(text);
+    } catch (e) {
+      throw "The file is not complete JSON. " + e.message;
+    }
+    const wrong = await openScene(j, baseOf(path)),
+      maybe = troubles(wrong.names),
+      costs = S.o.length ? [["A picture", null], ...(S.film ? [["The video", []]] : [])] : [],
+      cost = [],
+      list = (title, a) => (a.length ? [title, ...a.map((t) => "- " + t)] : []);
+    for (const [n, film] of costs) cost.push(`${n}: ${costText(await costOf(film, undefined, wrong.names))}`);
+    await APP.invoke("rendered", {
+      said: [...list("Wrong, and must be corrected:", wrong), ...list("Look at this. It can be as it should:", maybe), ...(wrong.length || maybe.length ? [] : ["Nothing is wrong."]), ...list("What it costs on this computer:", cost)].join("\n"),
+      bad: wrong.length > 0,
+    });
+  } catch (e) {
+    await APP.invoke("rendered", { error: String(e?.message || e) });
+  }
+}
+// The frames of a video that is not finished, in a file beside where it will be. Each part is the length of a text, the
+// text, and the frames. The last part can be cut off, so one that goes on writes all of it again
+function fileKeeper() {
+  let there = null; // what was in the file
+  return {
+    async about() {
+      if (there) return there;
+      const b = await call("kept"),
+        v = new DataView(b),
+        frames = [];
+      let q = null;
+      for (let at = 0; at + 4 <= b.byteLength; ) {
+        const start = at + 4 + v.getUint32(at, true);
+        if (start > b.byteLength) break;
+        const { sizes, ...about } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, at + 4, start - at - 4)));
+        at = start + sizes.reduce((s, [n]) => s + n, 0);
+        if (at > b.byteLength) break;
+        let from = start;
+        for (const [n, key] of sizes) frames.push({ d: new Uint8Array(b, from, n), key: !!key }), (from += n);
+        q = about;
+      }
+      return (there = q && { ...q, frames });
+    },
+    all: async () => ({ frames: there.frames, parts: 0, kept: 0 }),
+    async put(number, part, about) {
+      const text = new TextEncoder().encode(JSON.stringify({ ...about, sizes: part.map((f) => [f.d.length, +f.key]) })),
+        size = new Uint8Array(4);
+      new DataView(size.buffer).setUint32(0, text.length, true);
+      await call("keep", new Uint8Array(await new Blob([size, text, ...part.map((f) => f.d)]).arrayBuffer()), { number: "" + number });
+    },
+  };
+}
+// silisium-3d --render, --draft and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
+async function renderOnly(path, how) {
+  if (how == "--check") return checkOnly();
   try {
     await openWaiting();
     if (!PATHS.get(S.id)) throw $("stat").textContent;
-    const film = /\.webm$/i.test(path);
-    if (film && !S.film) throw "There is no animation in the scene.";
-    if (/\.jpe?g$/i.test(path)) OUT.type = "image/jpeg";
-    else if (/\.png$/i.test(path)) OUT.type = "image/png";
-    await render(film && []);
-    while (busy) await new Promise((r) => setTimeout(r, 50));
-    if (!shown) throw $("stat").textContent;
+    // one that was stopped goes on by itself
+    keeper = fileKeeper();
+    const b = await renderAs(path, how);
     // crewRender() goes on without the program if that fails, and then nobody would find out
     if (noCrew) throw "The program could not draw, so the page did.";
-    const b = film ? pic : await new Promise((r) => pic.toBlob(r, OUT.type, 0.95));
     await call("rendered", new Uint8Array(await b.arrayBuffer()));
   } catch (e) {
     await APP.invoke("rendered", { error: String(e?.message || e) });
@@ -316,12 +437,16 @@ async function startProgram() {
   $("saveas").onclick = () => saveScene(true);
   $("saveweb").onclick = saveWeb;
   $("savejson").onclick = () => saveScene();
+  $("again").onclick = async () => {
+    const path = PATHS.get(S.id);
+    if (path && !busy) openAgain(path, await fileStamp(path));
+  };
   $("open").onclick = (e) => {
     e.preventDefault();
     chooseScene();
   };
   const out = await APP.invoke("rendering");
-  if (out) return renderOnly(out);
+  if (out) return renderOnly(...out);
   askNew();
   projectUI();
   // the scene from last time may not be saved. One that nobody has changed needs no question
@@ -333,4 +458,5 @@ async function startProgram() {
   const files = await openWaiting();
   showRecent();
   if (!files) showProjects();
+  setInterval(lookAtFile, 1000);
 }

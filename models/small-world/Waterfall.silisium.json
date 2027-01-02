@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 22,
 "button": {"icon":"<path d=\"M3 4h8v14H3zM17 4h8v14h-8zM11 6q3-2 6 0M12 8v11M14 7v12M16 8v11M3 23q3-3 6 0t6 0 6 0 4 0\"/>"},
+"colors": {"Water": "#2f9fe6", "Foam": "#f4fbff", "Plants": "#2f8f4a", "Stones": "#b9adb4"},
 "S": { "name": "Waterfall", "o": [
   {"type":"rbox","g":1,"gn":"Waterfall","p":[0,0.75,0.6],"s":[0.65,0.75,0.45],"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3,"bump":"bark"}},
   {"type":"rbox","g":1,"gn":"Waterfall","p":[-0.78,0.89,0.35],"s":[0.375,0.89,0.475],"ry":12,"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3,"bump":"bark"}},

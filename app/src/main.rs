@@ -4,6 +4,9 @@
 //!     silisium-3d [files]                       opens them
 //!     silisium-3d --render scene.json out.png   makes a picture with the settings in the scene, or
 //!                                               a video if the name ends with .webm
+//!     silisium-3d --draft scene.json out.png    the same, but small and quick, to see if it is right
+//!     silisium-3d --sheet scene.json out.png    makes 12 small pictures of its animation in one
+//!     silisium-3d --check scene.json            tells what is wrong in the scene
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod draw;
 mod files;
@@ -14,33 +17,69 @@ use files::Files;
 use std::path::{Path, PathBuf};
 use tauri::{
     AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
-    ipc::{InvokeBody, Request},
+    ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_opener::OpenerExt;
 
-/// Where the picture goes with --render
-struct Output(Option<PathBuf>);
+/// Where the picture goes, and which of --render, --draft, --sheet and --check it is. The last one makes no picture
+struct Output(Option<(PathBuf, String)>);
 
 #[tauri::command]
-fn rendering(out: State<'_, Output>) -> Option<String> {
-    out.0.as_ref().map(|p| p.to_string_lossy().into())
+fn rendering(out: State<'_, Output>) -> Option<(String, String)> {
+    out.0.as_ref().map(|(p, how)| (p.to_string_lossy().into(), how.clone()))
 }
 #[tauri::command]
 fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
-/// The end of --render: the picture, or a text about what went wrong
+/// The end of --render: the picture, or a text about what went wrong. For --check it is what was found
 #[tauri::command]
 fn rendered(q: Request<'_>, out: State<'_, Output>, app: AppHandle) {
-    let Some(path) = &out.0 else { return };
+    let Some((path, _)) = &out.0 else { return };
+    if let InvokeBody::Json(v) = q.body()
+        && let Some(said) = v["said"].as_str()
+    {
+        println!("{said}");
+        return app.exit(v["bad"].as_bool().unwrap_or(true).into());
+    }
     let done = match q.body() {
         InvokeBody::Raw(b) => std::fs::write(path, b).map_err(|e| e.to_string()),
         InvokeBody::Json(v) => Err(v["error"].as_str().unwrap_or("no picture").to_string()),
     };
-    if let Err(e) = &done {
-        eprintln!("{e}");
+    match (&done, beside(&out)) {
+        (Err(e), _) => eprintln!("{e}"),
+        // the video is there, so its parts are not needed
+        (_, Ok(p)) if matches!(q.body(), InvokeBody::Raw(_)) => drop(std::fs::remove_file(p)),
+        _ => {}
     }
     app.exit(done.is_err().into());
+}
+
+/// Where the finished pictures of a video are kept until it is ready, see fileKeeper() in program.js
+fn beside(out: &Output) -> Result<PathBuf, String> {
+    let Some((path, how)) = &out.0 else { return Err("no video".into()) };
+    if how != "--render" || !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("webm")) {
+        return Err("no video".into());
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(".kept");
+    Ok(name.into())
+}
+#[tauri::command]
+fn kept(out: State<'_, Output>) -> Result<Response, String> {
+    Ok(Response::new(std::fs::read(beside(&out)?).unwrap_or_default()))
+}
+/// Number 0 takes the place of what was there, and the others come after it
+#[tauri::command]
+fn keep(q: Request<'_>, out: State<'_, Output>) -> Result<(), String> {
+    use std::io::Write;
+    let (to, b) = (beside(&out)?, files::data(&q)?);
+    let done = if files::header(&q, "number")? == "0" {
+        files::put(&to, b)
+    } else {
+        std::fs::OpenOptions::new().append(true).open(&to).and_then(|mut f| f.write_all(b))
+    };
+    done.map_err(|e| e.to_string())
 }
 
 fn paths(args: &[String], folder: &Path) -> Vec<PathBuf> {
@@ -51,12 +90,22 @@ fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let folder = std::env::current_dir().unwrap_or_default();
     let mut out = None;
-    if args.first().is_some_and(|a| a == "--render") {
-        if args.len() != 3 || paths(&args[1..2], &folder).is_empty() {
-            eprintln!("Write: silisium-3d --render scene.json picture.png");
+    if let Some(how @ "--check") = args.first().map(String::as_str) {
+        if args.len() != 2 || paths(&args[1..], &folder).is_empty() {
+            eprintln!("Write: silisium-3d --check scene.json");
             std::process::exit(2);
         }
-        out = args.pop().map(|p| folder.join(p));
+        out = Some((PathBuf::new(), how.into()));
+    } else if let Some(how @ ("--render" | "--draft" | "--sheet")) = args.first().map(String::as_str) {
+        let sheet = how == "--sheet";
+        // a contact sheet is never a video
+        let good = args.len() == 3 && !(sheet && args[2].to_lowercase().ends_with(".webm"));
+        if !good || paths(&args[1..2], &folder).is_empty() {
+            eprintln!("Write: silisium-3d {how} scene.json picture.png");
+            std::process::exit(2);
+        }
+        let how = how.to_string();
+        out = args.pop().map(|p| (folder.join(p), how));
     }
     let quiet = out.is_some();
     let files = Files::default();
@@ -89,11 +138,11 @@ fn main() {
         .manage(Output(out))
         .invoke_handler(tauri::generate_handler![
             draw::begin, draw::frame, draw::strip, draw::stop,
-            files::save_as, files::save, files::choose, files::read, files::recent, files::waiting,
+            files::save_as, files::save, files::choose, files::read, files::stamp, files::recent, files::waiting,
             projects::projects, projects::project_home, projects::pick_folder, projects::new_project,
             projects::open_project, projects::forget_project, projects::project_file, projects::show_project,
             update::can_update, update::update,
-            rendering, rendered, version,
+            rendering, rendered, version, keep, kept,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

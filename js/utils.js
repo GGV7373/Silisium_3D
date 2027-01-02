@@ -1,6 +1,7 @@
 "use strict";
-// custom images are stored as TS x TS pixels; must be a power of two
+// custom images are stored as TS x TS pixels, or as many as `px` in the material says; must be a power of two
 const TS = 256,
+  FINER_PX = [512, 1024],
   LS = 512; // logos are sharper, since they are often small on a large shape
 // calls the Rust code of the program, see program.js. Not there on the website
 const APP = globalThis.__TAURI__?.core;

@@ -21,7 +21,14 @@
     "lava": "Lava",
     "image": "Custom image",
     "ground": "Grass, rock and snow",
-    "own": "From model"
+    "own": "From model",
+    "fans": "Deco fans",
+    "burst": "Sunbursts",
+    "steps": "Deco steps",
+    "lines": "Thin lines",
+    "text": "Screen with text",
+    "chart": "Screen with a chart",
+    "ticker": "Ticker"
   },
   "bumps": {
     "none": "None",
@@ -29,6 +36,19 @@
     "bark": "Bark",
     "scales": "Scales",
     "folds": "Soft folds"
+  },
+  "shines": {
+    "none": "The same everywhere",
+    "wet": "Wet spots",
+    "prints": "Fingerprints",
+    "worn": "Worn edges",
+    "inlay": "Polished color 2"
+  },
+  "covers": {
+    "none": "Nothing",
+    "snow": "Snow",
+    "dust": "Dust and dirt",
+    "moss": "Moss"
   },
   "cloth": ["weave", "denim", "knit"],
   "oneColor": ["plain", "image", "own"],
@@ -49,7 +69,8 @@
     "turn": "Turned shape",
     "melt": "Melted shape",
     "scat": "Scatter",
-    "rope": "Rope"
+    "rope": "Rope",
+    "part": "Part"
   },
   "material": {
     "tex": "plain",
@@ -96,7 +117,19 @@
     "Denim": { "tex": "denim", "a": "#2c4674", "b": "#c9d3e2", "refl": 0, "gloss": 0.08, "bump": "folds" },
     "Knitted wool": { "tex": "knit", "a": "#b8393f", "b": "#4f1218", "refl": 0, "gloss": 0.05 },
     "Silk": { "a": "#a8264f", "refl": 0.12, "gloss": 0.7, "blur": 0.7, "bump": "folds" },
-    "Leaves": { "tex": "granite", "a": "#2f8f4a", "b": "#174f33", "gloss": 0.15 }
+    "Leaves": { "tex": "granite", "a": "#2f8f4a", "b": "#174f33", "gloss": 0.15 },
+    "Lacquered wood": { "tex": "wood", "a": "#8a2a18", "b": "#3c0f0a", "refl": 0.2, "gloss": 1.3 },
+    "Brass": { "a": "#d8b04c", "b": "#7a5a1e", "refl": 0.45, "gloss": 0.9, "blur": 0.12 },
+    "Smoked glass": { "a": "#6b625c", "refl": 0.16, "glass": 0.75, "gloss": 1, "bend": 1.5 },
+    "Leather": { "tex": "granite", "a": "#6a3b22", "b": "#4a2614", "refl": 0.04, "gloss": 0.45, "k": 4, "bump": "bark", "rise": 0.12 },
+    "Carpet": { "tex": "knit", "a": "#7c2430", "b": "#3a0f18", "refl": 0, "gloss": 0, "k": 2.5 },
+    "Oil": { "a": "#101014", "refl": 0.35, "gloss": 1, "oil": 0.7 },
+    "Soap bubble": { "a": "#ffffff", "refl": 0.05, "glass": 0.96, "gloss": 1.2, "bend": 1, "oil": 1 },
+    "Green screen": { "tex": "text", "a": "#03140a", "b": "#4dff88", "refl": 0.05, "gloss": 0.8, "glow": 0.95 },
+    "Amber screen": { "tex": "text", "a": "#170b02", "b": "#ffae2b", "refl": 0.05, "gloss": 0.8, "glow": 0.95 },
+    "Green chart": { "tex": "chart", "a": "#03140a", "b": "#4dff88", "refl": 0.05, "gloss": 0.8, "glow": 0.95 },
+    "Amber chart": { "tex": "chart", "a": "#170b02", "b": "#ffae2b", "refl": 0.05, "gloss": 0.8, "glow": 0.95 },
+    "Ticker": { "tex": "ticker", "a": "#140602", "b": "#ff9a1f", "refl": 0.03, "gloss": 0.5, "glow": 1, "run": 8 }
   },
   "outlines": {
     "vase": { "n": "Vase", "h": 1.5, "p": [[0.45, -1], [0.85, -0.55], [1, -0.1], [0.6, 0.45], [0.4, 0.7], [0.6, 1], [0.5, 1], [0.3, 0.7], [0.5, 0.4], [0.85, -0.1], [0.7, -0.5], [0, -0.85]] },
@@ -146,6 +179,7 @@
       "m2": "#17506a"
     },
     "own": { "n": "My own", "r": [[0, "#4a5f9c"], [1, "#05060f"]], "amb": [0.2, 0.2, 0.25], "sun": [1, 1, 1], "cloud": "#8090b0", "m1": "#304070", "m2": "#101830" },
+    "fade": { "n": "Color fade", "r": [[0, "#8a5fc0"], [1, "#14123c"]], "amb": [0.3, 0.3, 0.35], "sun": [1, 1, 1], "cloud": "#c0b0e0", "m1": "#705090", "m2": "#302050" },
     "studio": {
       "n": "Black studio",
       "r": [[-0.05, "#17171c"], [0, "#17171c"], [0.4, "#060608"], [1, "#000000"]],
@@ -185,6 +219,7 @@
     "snow": "Snow",
     "street": "Wet street",
     "clear": "Clear water",
+    "neon": "Neon grid",
     "none": "None"
   },
   "floorColors": {
@@ -192,7 +227,8 @@
     "grass": { "fa": "#6d9c3f", "fb": "#1f4a20", "frefl": 0 },
     "snow": { "fa": "#c9d8ec", "fb": "#f8faff", "frefl": 0.04 },
     "street": { "fa": "#4a4d57", "fb": "#14151b", "frefl": 0.6 },
-    "clear": { "fa": "#ecd9a6", "fb": "#16a0ae", "frefl": 0.5 }
+    "clear": { "fa": "#ecd9a6", "fb": "#16a0ae", "frefl": 0.5 },
+    "neon": { "fa": "#ff4fd8", "fb": "#14062c", "frefl": 0.2 }
   },
   "world": {
     "sky": "sunset",
@@ -208,6 +244,9 @@
     "paz": 23,
     "palt": 17,
     "pcol": "#8cd0dc",
+    "ptop": "#ffe14a",
+    "bars": 0,
+    "city": 0,
     "saz": -132,
     "salt": 30,
     "floor": "check",
@@ -220,7 +259,8 @@
     "shad": true,
     "soft": 0,
     "rays": 0,
-    "haze": 0
+    "haze": 0,
+    "halo": 0
   },
   "worlds": {
     "Sunset": {},
@@ -235,6 +275,8 @@
     "Meadow": { "sky": "day", "floor": "grass", "fa": "#6d9c3f", "fb": "#1f4a20", "frefl": 0, "planet": 0, "mount": 0.9, "stars": false },
     "Winter Night": { "sky": "night", "floor": "snow", "fa": "#c9d8ec", "fb": "#f8faff", "frefl": 0.04, "planet": 0.1, "paz": 20, "palt": 20, "pcol": "#e8e4d8", "mount": 1.2, "clouds": 0.3 },
     "Neon Street": { "sky": "night", "floor": "street", "fa": "#4a4d57", "fb": "#14151b", "frefl": 0.6, "planet": 0, "mount": 0, "clouds": 0.4 },
-    "Studio": { "sky": "studio", "floor": "check", "fa": "#d9d9de", "fb": "#15151a", "frefl": 0.4, "planet": 0, "mount": 0, "clouds": 0, "stars": false, "salt": 55 }
+    "Studio": { "sky": "studio", "floor": "check", "fa": "#d9d9de", "fb": "#15151a", "frefl": 0.4, "planet": 0, "mount": 0, "clouds": 0, "stars": false, "salt": 55 },
+    "Neon Sunset": { "sky": "own", "top": "#08031c", "mid": "#4a1470", "low": "#ff5a9a", "sunc": "#ffd0e8", "sunp": 0.9, "floor": "neon", "fa": "#ff4fd8", "fb": "#14062c", "frefl": 0.2, "ft": 1, "planet": 0.24, "paz": 0, "palt": 8, "pcol": "#ff3f8f", "ptop": "#ffe14a", "bars": 7, "mount": 0, "clouds": 0, "salt": 35 },
+    "Color Fade": { "sky": "fade", "top": "#14123c", "mid": "#8a5fc0", "low": "#ffc8a8", "sunc": "#fff4e8", "sunp": 1, "floor": "none", "planet": 0, "mount": 0, "clouds": 0, "stars": false, "salt": 50 }
   }
 }

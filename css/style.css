@@ -404,13 +404,16 @@ main {
 }
 #bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   margin: 10px 0 6px;
 }
 #sets {
   display: flex;
   flex: none;
+  max-width: 100%;
+  overflow-x: auto;
 }
 #done {
   margin-top: 8px;
@@ -536,15 +539,10 @@ main {
     width: 100%;
   }
   #bar {
-    flex-wrap: wrap;
     gap: 6px;
   }
   #bar strong {
     display: none;
-  }
-  #sets {
-    max-width: 100%;
-    overflow-x: auto;
   }
   /* the search takes space from the picture, so only the long page has it */
   #find {
@@ -822,7 +820,7 @@ summary {
 }
 
 /* ---------- help and render windows ---------- */
-:is(#rend, #pose, #word) .foot {
+:is(#rend, #pose, #word, #prefs) .foot {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -833,7 +831,7 @@ summary {
   background: var(--pan);
   border-top: 2px solid var(--lo);
 }
-:is(#rend, #pose, #word) p {
+:is(#rend, #pose, #word, #prefs) p {
   margin: 0;
 }
 dialog {
@@ -848,8 +846,13 @@ dialog {
 }
 #rend,
 #pose,
-#word {
+#word,
+#prefs {
   padding-bottom: 0;
+}
+/* longer names than in the panel */
+#prefs .f.w {
+  grid-template-columns: 160px minmax(0, 1fr);
 }
 #posec {
   display: block;

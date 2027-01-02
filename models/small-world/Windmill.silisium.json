@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 19,
 "button": {"icon":"<path d=\"M10 25l1-12h6l1 12zM14 11L6 3M14 11l8-8M14 11l-8 8M14 11l8 8\"/>"},
+"colors": {"Walls": "#f4ead6", "Roof": "#2f6f8f", "Sails": "#fff3dc", "Wood": "#b9743a", "Base": "#a4492f", "Trim": "#fbf6ea", "Windows": "#ffd76a", "Knob": "#ffbd33"},
 "S": { "name": "Windmill", "o": [
   {"type":"cyl","g":1,"gn":"Windmill","p":[0,0.1,0],"s":[0.56,0.1,0.56],"mat":{"tex":"brick","a":"#a4492f","b":"#cfc4b4","refl":0,"gloss":0.1}},
   {"type":"turn","g":1,"gn":"Windmill","p":[0,0.875,0],"s":[0.5,0.675,0.5],"turn":{"p":[[1,-1],[0.82,-0.3],[0.68,1]],"smooth":false},"mat":{"a":"#f4ead6","b":"#808080","refl":0.02,"gloss":0.2}},

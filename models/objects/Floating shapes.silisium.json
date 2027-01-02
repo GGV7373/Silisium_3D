@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 8,
 "button": {"air":true,"icon":"<circle cx=\"7\" cy=\"8\" r=\"4\"/><path d=\"M20 3l5 9H15zM4 18l5-2 5 2v6l-5 2-5-2zM4 18l5 2 5-2M9 20v6\"/><circle cx=\"21\" cy=\"20\" r=\"3\"/>"},
+"colors": {"Gold": "#ffbd33", "Chrome": "#e6edff"},
 "S": { "name": "Floating shapes", "o": [
   {"type":"sphere","g":1,"gn":"Floating shapes","p":[0.9,0.59,0],"s":[0.09,0.09,0.09],"mat":{"a":"#ffbd33","b":"#a06010","refl":0.38,"gloss":0.9}},
   {"type":"cone","g":1,"gn":"Floating shapes","p":[-1.2167,2.51,1.1146],"s":[0.14,0.14,0.14],"ry":40,"rx":25,"rz":15,"mat":{"a":"#e6edff","b":"#808080","refl":0.86,"gloss":1}},

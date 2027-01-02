@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 13,
 "button": {"icon":"<path d=\"M3 15Q4 4 14 4t11 11zM11 15v9h6v-9M9 10h2M15 8h2M19 12h2\"/>"},
+"colors": {"Caps": "#d42f2f", "Stems": "#f7f0e0", "Grass": "#4f9a45"},
 "S": { "name": "Mushroom", "o": [
   {"type":"turn","g":1,"gn":"Mushroom","p":[0,0.3707,0],"s":[0.2,0.3707,0.2],"turn":{"p":[[1,-1],[0.95,-0.75],[0.66,-0.2],[0.6,0.5],[0.72,1]],"smooth":true},"mat":{"a":"#f7f0e0","b":"#808080","refl":0.02,"gloss":0.2}},
   {"type":"torus","g":1,"gn":"Mushroom","p":[0,0.4151,0],"s":[0.225,0.028,0.225],"mat":{"a":"#f7f0e0","b":"#808080","refl":0.02,"gloss":0.2}},

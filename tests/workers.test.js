@@ -3,18 +3,21 @@
 // pixels as the page itself. Run with: node tests/workers.test.js
 const fs = require("fs"),
   path = require("path"),
-  assert = require("assert");
-const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "rope", "history"];
+  assert = require("assert"),
+  code = require("./code.js");
+const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "settings", "workers", "program", "render", "film", "rope", "history"];
 // a part of a file, when the rest of it needs the page
 function cutOut(f, a, b) {
-  const t = fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8");
+  const t = code(f);
   assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);
   return t.slice(t.indexOf(a), t.indexOf(b));
 }
 const src = files
-  .map((f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"))
+  .map(code)
   .join("\n") + cutOut("files", "const num =", "// Puts the shapes of scene q");
 global.Image = class {}; // pictures are put in by hand below
+// the same number of workers on every computer, also one with two cores
+Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
 const D = new Function(
   src +
     `
@@ -23,11 +26,11 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, addTint, addCorners, addEdges, cleanOut, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lighterFilm, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, OWN, newPart, partShapes, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
-assert.equal(D.WASM_OF, require("../rust/build.js")(), "js/wasm.js is old. Run: node rust/build.js");
+assert.equal(D.WASM_OF, require("../rust/build.js")(), "js/made/wasm.js is old. Run: node rust/build.js");
 // Small versions of pictures from before, so a change in the ray tracer that nobody meant is found.
 // After one that was meant, look at the pictures and run: node tests/workers.test.js --keep
 const KEPT = path.join(__dirname, "pictures.json"),
@@ -69,7 +72,7 @@ Object.keys(D.TX).forEach((t, i) =>
 );
 o.find((q) => q.mat.tex == "plain").mat.glass = 0.8;
 Object.keys(D.TY)
-  .filter((t) => !["fx", "scat", "melt", "rope"].includes(t))
+  .filter((t) => !["fx", "scat", "melt", "rope", "part"].includes(t))
   .forEach((t, i) => {
     const q = D.O(t, [i * 1.2 - 4, 1.8, 3], [0.5, 0.5, 0.5], "Chrome", 20, 10);
     if (t == "mesh") q.mesh = mesh;
@@ -82,7 +85,9 @@ for (const twist of [0, 60])
     mesh: skinned,
     twist,
   });
-for (const k in D.FX) o.push(D.fxObj(k));
+// those that came later have a picture of their own, so the others keep theirs
+const LATER = ["papers", "curl", "motes"];
+for (const k in D.FX) if (!LATER.includes(k)) o.push(D.fxObj(k));
 // copies of a lamp, an effect and a model, terrain with everything, and melted shapes
 const scatter = (of, on, more) => ({ ...D.O("scat", [0, 0, 0], [4, 1, 4], "Plastic"), scat: { ...D.SCAT(), of, on: on.map((q) => q.id), ...more } });
 {
@@ -138,6 +143,7 @@ const W = 48,
     same("light rays and a normal map", [o[0], ball], "plain", sharp, 0, 0.5);
     same("shapes", solid, "check", sharp);
     same("effects", [...o.slice(0, 2), ...fx], "plain", sharp);
+    for (const k of LATER) same("effect " + k, [o[0], D.fxObj(k)], "plain", sharp);
     for (const floor in D.FL) same("a few shapes", few, floor, sharp, floor == "check" ? 0.5 : 0);
   }
 }
@@ -268,6 +274,25 @@ for (const aa of [1, 4]) {
       assert.deepEqual(some.slice(((y - 12) * W + 9) * 4, ((y - 12) * W + 31) * 4), whole.slice((y * W + 9) * 4, (y * W + 31) * 4), `smart part, line ${y}`);
   }
 }
+// fewer rays for soft shadows: nearly the same picture, and the same in the workers. Without soft shadows nothing changes
+for (const soft of [0, 0.8]) {
+  const ball = (x, z) => D.O("sphere", [x, 1, z], [0.6, 0.6, 0.6], "Plastic"),
+    K = D.comp({ w: D.W0({ soft }), o: [ball(0, 0), ball(1, 9), ball(3, 25), { ...D.O("sphere", [-2, 3, -2], [0.1, 0.1, 0.1], "Neon"), light: 3 }] }),
+    view = D.cam(D.CAM({ pitch: 15 }), W / H),
+    job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, sharp: true, aa: 2 },
+    [full, less] = [0, view.focus].map((quick) => D.drawHere({ ...job, K, cs: [{ ...view, quick }] }, 0, H).data),
+    off = full.reduce((s, v, i) => s + Math.abs(v - less[i]), 0) / full.length;
+  assert(soft ? off > 0 && off < 0.5 : off == 0, `fewer shadow rays are ${off} away from the full picture`);
+  let got;
+  const send = worker((m) => (got = m.d));
+  // a camera that moves too, since its numbers come after
+  const cs = [{ ...view, quick: view.focus, to: { ...view, e: [view.e[0] + 0.1, view.e[1], view.e[2]] } }];
+  send(structuredClone({ ...job, cs }));
+  send({ y0: 0, y1: H });
+  assert.deepEqual(got, D.drawHere({ ...job, K, cs }, 0, H).data, "fewer shadow rays in a worker");
+}
+assert.equal(D.cleanOut({}).shade, 0);
+assert.equal(D.cleanOut({ shade: 1 }).shade, 1);
 // the frames of a video are the same as single pictures, each with its own camera
 {
   const K = D.comp({ w: D.W0(), o: o.slice(0, 3) }),
@@ -336,7 +361,7 @@ const seen = (K, c) => {
       }
   // only grown-ups have the shape of a man or a woman, and everybody has the suit, underwear or clothes on
   {
-    // rust/src/people.rs also tests the shape of the body
+    // rust/src/body/people.rs also tests the shape of the body
     for (const age of [3, 17, 18, 40])
       for (const sex of ["m", "f"]) {
         const a = D.smoothPeople(D.person({ age, sex }, 1, "x")),
@@ -635,7 +660,7 @@ const seen = (K, c) => {
 }
 // bent, twisted and terrain models are closed, face outward and stay inside their radius
 {
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope", "part"].includes(t)))
     for (const [twist, curve] of [[0, 0], [200, 0], [0, 70], [-120, -90]]) {
       const o = Object.assign(D.O(type, [0, 0, 0], [0.5, 1, 0.4], "Gold"), { twist, curve }),
         M = D.made(o),
@@ -754,6 +779,19 @@ const seen = (K, c) => {
       [p, q] = [a, b].map((o) => D.spread(o, [a, b]).spots);
     for (const [x, z, r] of p) for (const [u, w, t] of q) assert(Math.hypot(x - u, z - w) >= (r + t) * 0.9 - 1e-9, "two scatters overlap");
   }
+  // along a path, which follows when the scatter is moved, turned and made larger
+  {
+    const path = { along: [[-1, 0, -1], [1, 0, -1], [1, 0, 1]], wide: 1, num: 30 },
+      put = (more, opt) => D.spread(Object.assign(scatter(rock, [], { ...path, ...opt }), more), []).spots;
+    const a = put({});
+    assert(a.length > 8 && a.every(([x, z]) => (Math.abs(z + 4) <= 0.5 && Math.abs(x) <= 4) || (Math.abs(x - 4) <= 0.5 && Math.abs(z) <= 4)), "the copies are not along the path: " + a);
+    assert(a.some(([, z]) => z > 0) && a.some(([x]) => x < 0), "a part of the path has nothing");
+    assert(put({ p: [20, 0, 0], ry: 90 }).every(([x, z]) => Math.abs(x - 16) <= 0.5 || Math.abs(z + 4) <= 0.5), "the path does not turn with the scatter");
+    // and they stay off a flat road, also with their sides
+    const road = D.O("box", [0, 0.01, 0], [1, 0.01, 9], "Marble"),
+      near = (opt) => run([], [road], { num: 60, ...opt }).filter((q) => Math.abs(q.p[0]) < 1 + q.s[0] * 0.9).length;
+    assert(near() > 3 && near({ not: [road.id] }) == 0, `${near()} and ${near({ not: [road.id] })} copies are on the road`);
+  }
   // they follow terrain that is changed, turned and moved, and stand on the ground there
   const land = { ...D.O("land", [1, 1, 2], [5, 1, 4], "Leaves", 30), land: { k: "hills", v: 2, n: 3, r: 0.5 } },
     w = D.W0({ floor: "none" });
@@ -801,6 +839,30 @@ const seen = (K, c) => {
     assert(off < 8, `copies look different from separate shapes: ${off}`);
   }
 }
+// Parts of its own: drawn as the ordinary shapes would be, also turned, in another size and by a worker, and each is a
+// shape to click on
+{
+  const of = [D.O("box", [0, 0, 0.1], [0.5, 0.7, 0.05], "Wood"), D.O("cyl", [0.2, 0.1, -0.05], [0.1, 0.3, 0.1], "Chrome", 10, 20), { ...D.fxObj("smoke"), p: [0, 0.3, 0], s: [0.1, 0.2, 0.1] }],
+    h = [0.5, 0.7, 0.2],
+    part = D.newPart({ n: "Window", h, of }),
+    put = (id, x, f, ry, rx = 0) => ({ ...D.O("part", [x, 1.2, 0], h.map((v) => v * f), "Plastic", ry, rx), id, part }),
+    o = [put(7, -1.5, 1, 0), put(8, 0, 0.6, 40, 20), put(9, 1.6, 1.4, -30)],
+    w = D.W0(),
+    [A, B] = [o, o.flatMap(D.partShapes)].map((o) => D.comp({ w, o })),
+    W = 90,
+    H = 60,
+    c = D.cam(D.CAM({ yaw: 15, pitch: 8, dist: 6, t: [0, 1.2, 0] }), W / H),
+    draw = (K) => D.drawHere({ K, W, H, cs: [c], MD: 3, aa: 1 }, 0, H).data,
+    [a, b] = [A, B].map(draw);
+  assert.equal(A.sets.length, 1, "equal parts are stored more than once");
+  assert.equal(A.o.length, 0);
+  assert(a.filter((v, i) => Math.abs(v - b[i]) > 6).length < a.length * 0.002, "parts look different from ordinary shapes");
+  for (const { id, p } of o) assert.equal(D.hit(A, [p[0], 1.2, -9], [0, 0, 1])?.id, id, "the wrong part is hit");
+  assert.deepEqual([...new Set(A.fx.map((q) => q.id))], [7, 8, 9], "the effects belong to the wrong parts");
+  // one that is moved gives a new place, and the others stay
+  const K = D.comp({ w, o: [o[0], { ...o[1], p: [0, 3, 0] }, o[2]] });
+  assert(D.hit(K, [0, 3, -9], [0, 0, 1])?.id == 8 && D.hit(K, [-1.5, 1.2, -9], [0, 0, 1])?.id == 7, "a part that is moved is not there");
+}
 // every kind of terrain: closed, facing out, and the quick tree finds what is there
 for (const k in D.LANDS) {
   const p = new Int16Array((D.FINE_N + 1) ** 2);
@@ -830,6 +892,19 @@ for (const k in D.LANDS) {
     }
     if (h) assert(30 - D.hit(K, [(50 / 48 - 1) * 3, 30, (40 / 48 - 1) * 2], [0, -1, 0]).t > 2, `terrain ${k}: painting does nothing`);
   }
+}
+// soft edges: what is seen goes down gently, also when it is bent, and 0 is as before
+{
+  const see = (land, more) => {
+      const K = D.comp({ w: D.W0({ floor: "none" }), o: [{ ...D.O("land", [0, 0, 0], [3, 1, 2], D.groundMat("hills")), ...more, land: { v: 5, n: 3, ...land } }] });
+      return [-0.95, -0.9, 0.9, 0.95].map((x) => 31 - (D.hit(K, [x * 3, 30, 0], [0, -1, 0])?.t ?? 31));
+    };
+  for (const land of [{ k: "hills", r: 0.5 }, {}]) {
+    const old = see(land);
+    assert.deepEqual(see({ ...land, slope: 0 }), old, "old terrain changed");
+    assert(Math.max(...see({ ...land, slope: 1 })) < Math.max(...old) * 0.3, "the edges are still steep");
+  }
+  assert(Math.max(...see({ k: "hills", r: 0.5, slope: 1 }, { twist: 1 })) < Math.max(...see({ k: "hills", r: 0.5 }, { twist: 1 })) * 0.3, "the edges are steep when it is bent");
 }
 // melted shapes: closed, on the surface of a single ball, and one piece where two are close
 {
@@ -876,6 +951,30 @@ for (const k in D.LANDS) {
     }
     assert(n > 80 && off < n * 0.13, `${type} looks wrong when it melts: ${off} of ${n}`);
   }
+}
+// screens: something is on them, they move with the time when they should, and the same in copies and after saving
+{
+  const shot = (mat, now) => {
+      const box = { ...D.O("box", [0, 1, 0], [1, 1, 0.1], "Green screen"), id: 1 };
+      Object.assign(box.mat, mat);
+      const K = D.comp({ w: D.W0({ floor: "none" }), o: [box], now }, true);
+      return D.drawHere({ K, W: 64, H: 64, cs: [D.cam(D.CAM({ yaw: 0, pitch: 0, dist: 3, t: [0, 1, 0] }), 1)], MD: 1, aa: 1 }, 0, 64).data;
+    },
+    same = (a, b) => a.every((v, i) => v == b[i]);
+  for (const tex of ["text", "chart", "ticker"]) {
+    const words = "GOLD 82 MARS 14",
+      still = shot({ tex, words, run: 0 }, 0);
+    assert(!same(still, shot({ tex: "plain" }, 0)), `nothing is on a screen with ${tex}`);
+    assert(!same(still, shot({ tex, words: "SOMETHING ELSE", run: 0 }, 0)), `${tex} does not care about the words`);
+    assert(same(still, shot({ tex, words, run: 0 }, 2)), `${tex} moves when it should stand still`);
+    assert(same(still, shot({ tex, words, run: 3 }, 0)), `${tex} has moved before it starts`);
+    assert(!same(still, shot({ tex, words, run: 3 }, 1)), `${tex} does not move`);
+  }
+  const keep = (mat) => D.clean({ w: {}, cam: {}, o: [{ type: "box", p: [0, 1, 0], s: [1, 1, 1], mat }] }).o[0].mat,
+    kept = keep({ tex: "ticker", words: "x".repeat(2000), run: 900 });
+  assert.deepEqual([kept.words.length, kept.run], [1000, 50]);
+  const old = keep({ tex: "wood", words: "no", run: 3 });
+  assert(!("words" in old) && !("run" in old), "wood has become a screen");
 }
 // a normal map gives a simple model the light of the fine one, also after saving and mirroring
 {
@@ -943,6 +1042,25 @@ for (const k in D.LANDS) {
       [p, q] = [K, L].map((k) => D.hit(k, from, [0, 0, 1]));
     assert(!p == !q && (!p || Math.abs(p.t - q.t) < 0.12), "the simpler model is somewhere else");
   }
+  // in a video where shapes move, only what stands still gets it, in every frame
+  const put = (o, p) => ({ ...o, p }),
+    still = put(fine, [0, 0, 0]),
+    goes = { ...put(fine, [5, 0, 0]), id: 9001 },
+    // one that is not known to move, such as something on a rope
+    hangs = { ...put(fine, [-5, 0, 0]), id: 9002 },
+    kit = { ...D.O("scat", [60, 0, 0], [9, 1, 9], "Plastic"), id: 9003, scat: { ...D.SCAT(), of: [put(fine, [0, 1, 0])], num: 5 } },
+    frame = (x) => D.comp({ w, o: [still, put(goes, [5 + x, 0, 0]), put(hangs, [-5 - x, 0, 0]), kit] }),
+    cs = [cam(900), cam(880)],
+    first = frame(0),
+    simpler = D.lighterFilm(first, cs, 480, new Set([goes.id])),
+    [A, B] = [first, frame(1)].map(simpler),
+    full = D.MESH[id];
+  assert(A.o[0].mesh.n < full.n / 2 && A.o[0].mesh == B.o[0].mesh, "what stands still is not simpler in all frames");
+  assert(A.o[1].mesh == full && B.o[1].mesh == full, "what moves is simpler");
+  assert(A.o[2].mesh != full && B.o[2].mesh == full, "something is simpler where nobody looked");
+  assert(A.sets[0].kit.o[0].mesh.n < full.n / 2 && A.sets[0].kit.o[0].mesh == B.sets[0].kit.o[0].mesh, "copies are not simpler");
+  assert.equal(D.lighterFilm(first, [cam(900), cam(4)], 480, new Set())(first).o[0].mesh, full, "a camera that comes close is forgotten");
+  assert(B.o.every((o, i) => o.p[0] == frame(1).o[i].p[0]), "something is moved");
 }
 // every look changes the colors, and not how solid they are
 for (const kind of Object.keys(D.OPT.look).filter((k) => k != "none")) {
@@ -952,6 +1070,27 @@ for (const kind of Object.keys(D.OPT.look).filter((k) => k != "none")) {
   assert.notDeepEqual(d, old, `${kind} does nothing`);
   assert.deepEqual([d[3], d[7], ...d.slice(8)], [255, 128, 0, 0, 0, 0], `${kind}: see-through`);
   if (kind == "bw") assert(d[0] == d[1] && d[1] == d[2] && d[4] == d[6], "black and white has colors");
+}
+// the tint is off unless a scene asks for it, and its color alone is enough
+{
+  assert.equal(D.cleanOut({ look: "warm" }).tinted, 0);
+  assert.deepEqual([{ tint: "#ff0000" }, { tint: "#ff0000", tinted: 9 }, { tint: "red" }, { tint: "#ff0000", tinted: 0 }].map((q) => D.cleanOut(q)).map((q) => [q.tint, q.tinted]), [["#ff0000", 0.5], ["#ff0000", 1], [D.OUT.tint, 0], ["#ff0000", 0]]);
+  const d = Uint8ClampedArray.from([200, 200, 200, 255, 0, 0, 0, 128]);
+  D.addTint(d, "#800000", 1);
+  assert.deepEqual([...d], [200, 0, 0, 255, 0, 0, 0, 128]);
+}
+// an old lens is off unless a scene asks for it, and a stronger one does more
+for (const [k, add] of [["corners", D.addCorners], ["edges", D.addEdges]]) {
+  assert.equal(D.cleanOut({ look: "warm" })[k], 0);
+  assert.equal(D.cleanOut({ [k]: 2 })[k], 2);
+  const old = Uint8ClampedArray.from({ length: 320 * 240 * 4 }, (_, i) => (i % 4 == 3 ? 255 : ((i >> 2) % 320 >> 4) % 2 ? 240 : 20)),
+    off = [1, 2].map((power) => {
+      const im = { width: 320, height: 240, data: old.slice() };
+      add(im, power);
+      assert(im.data.every((v, i) => i % 4 != 3 || v == 255), `${k}: see-through`);
+      return im.data.reduce((s, v, i) => s + Math.abs(v - old[i]), 0);
+    });
+  assert(off[0] > 0 && off[1] > off[0] * 1.5, `${k}: ${off}`);
 }
 // every choice for smooth edges has its rays, and limited colors are never more than chosen
 {
@@ -1001,7 +1140,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   const w = D.W0({ floor: "none" }),
     // a crooked model with nothing the same on both sides
     odd = D.addMesh([-1, -1, 0, 1, -0.6, 0.2, 0.3, 1, -0.4, -1, -1, 0, 0.3, 1, -0.4, -0.2, 0.1, 0.9]);
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt", "rope"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "land", "scat", "melt", "rope", "part"].includes(t)))
     for (const bent of [{}, { twist: 70, curve: 50 }]) {
       const o = { ...D.O(type, [2, 1, 0.5], [0.8, 1.1, 0.5], "Marble", 35, 20), rz: 15, ...bent, ...(type == "mesh" ? { mesh: odd } : {}) },
         K = D.comp({ w, o: [o] });
@@ -1058,6 +1197,50 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       assert(Math.abs(-f[2] - out[0]) < 1e-9 && Math.abs(-f[8] - out[1]) < 1e-9, "faces the wrong way");
     });
   }
+}
+// the air around lamps: off in old scenes, more near the lamp, not through a wall, and a beam from a spotlight
+{
+  const lamp = (more) => ({ ...D.O("sphere", [0, 5, 20], [0.1, 0.1, 0.1], "Neon"), light: 1.5, lc: "#ffffff", ...more }),
+    see = (halo, x, y, more, others = []) => {
+      const K = D.comp({ w: D.W0({ sky: "night", stars: false, clouds: 0, floor: "none", halo }), o: [lamp(more), ...others] }, true),
+        d = [x, y - 5, 20],
+        l = Math.hypot(...d);
+      return D.at(K, [0, 5, 0], d.map((v) => v / l));
+    },
+    // how much it adds in the direction of a place beside the lamp
+    adds = (halo, ...a) => see(halo, ...a) - see(0, ...a);
+  assert.equal(D.W0().halo, 0);
+  const near = adds(1, 0.5, 5);
+  assert(near > 0.3, "no glow around a lamp: " + near);
+  assert(adds(0.3, 0.5, 5) > 0.05 && adds(0.3, 0.5, 5) < near, "the strength does nothing");
+  assert(adds(1, 3, 5) < near * 0.5 && adds(1, 3, 5) > 0, "it is not weaker farther away");
+  assert(adds(1, 0, 60) < 0.01, "it fills the sky");
+  // a wall between the eye and the lamp
+  const wall = D.O("box", [0, 5, 18], [9, 9, 0.2], "Plastic");
+  assert(adds(1, 0.5, 5, {}, [wall]) < 0.01, "the glow goes through a wall: " + adds(1, 0.5, 5, {}, [wall]));
+  // it shines straight down, 40 degrees wide
+  const spot = { light: 6, reach: 40, spot: { wide: 40, soft: 0.2 } };
+  assert(adds(1, 0, 2, spot) > 0.05 && Math.abs(adds(1, 0, 7, spot)) < 1e-9 && Math.abs(adds(1, 3, 3, spot)) < 1e-9, "the beam is in the wrong place: " + [adds(1, 0, 2, spot), adds(1, 0, 7, spot), adds(1, 3, 3, spot)]);
+}
+// a flat lamp: nothing comes out of its back, the shadow of a box is softer than that of an ordinary lamp, and dark in the
+// middle. Without a side it is the same as before
+{
+  const see = (panel, x, light = 3, more = []) => {
+      const K = D.comp({ w: D.W0({ sky: "night", stars: false, clouds: 0, floor: "plain", fa: "#808080", refl: false }), o: [{ ...D.O("box", [0, 4, 0], [1, 0.05, 1], "Neon"), light, panel, lc: "#ffffff" }, ...more] }, true),
+        d = [0, -3, 0.01],
+        l = Math.hypot(...d);
+      return D.at(K, [x, 3, 0], d.map((v) => v / l));
+    },
+    box = D.O("box", [0, 1, 0], [0.6, 0.02, 0.6], "Plastic"),
+    lit = (panel, x, more) => see(panel, x, 3, more) - see(panel, x, 0, more),
+    shade = (panel, x) => lit(panel, x, [box]) / lit(panel, x, []);
+  // weaker far out to the side
+  assert(lit("bottom", 2) > 0.05 && lit("bottom", 6) > 0 && lit("bottom", 6) < 0.8 * lit(undefined, 6), "a flat lamp has the wrong strength: " + [lit("bottom", 2), lit("bottom", 6), lit(undefined, 6)]);
+  assert(Math.abs(lit("top", 2)) < 1e-9, "light comes out of the back");
+  // the edge of the shadow, from dark to light
+  const at = [0.5, 0.7, 0.9, 1.1, 1.3].map((x) => [shade("bottom", x), shade(undefined, x)]);
+  const between = (i) => at.filter((q) => q[i] > 0.02 && q[i] < 0.98).length;
+  assert(between(0) >= 2 && between(0) > between(1), "the shadow is not soft: " + at.join(" "));
 }
 // light rays: none behind a wall, some beside it, and off changes nothing
 {
@@ -1192,7 +1375,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   // side by side, with a side in common, nothing happens
   assert.equal(D.cutShape(flat, [put("box", [2, 0, 0], [1, 1, 1])]), flat);
   // what is cut away and what is left are the whole, for all shapes, turned
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t))) {
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope", "part"].includes(t))) {
     const by = put(type, [1.7, 2.6, 2.5], [0.7, 0.8, 0.6], 50),
       left = D.cutShape(box, [by]);
     assert.equal(left.type, "mesh");
@@ -1264,7 +1447,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       }
       return n * o.s[0] * o.s[1] * o.s[2];
     },
-    // the lists that Faces::pack() in rust/src/faces.rs puts in one. The points are at the size of o
+    // the lists that Faces::pack() in rust/src/editing/faces.rs puts in one. The points are at the size of o
     look = (o, a = D.facesOf(o)) => {
       const [points, many] = a,
         n = a.subarray(3 + points * 3).subarray(0, many),
@@ -1292,7 +1475,7 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
       return Array.from(v, (_, i) => o.p[i % 3] + [0, 1, 2].reduce((s, m) => s + R[(i % 3) * 3 + m] * v[i - (i % 3) + m], 0));
     },
     near = (a, b, far, name) => assert(a.length == b.length && a.every((v, i) => Math.abs(v - b[i]) < far), name);
-  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope"].includes(t)))
+  for (const type of Object.keys(D.TY).filter((t) => !["fx", "mesh", "scat", "melt", "rope", "part"].includes(t)))
     for (const twist of [0, 50]) {
       const o = Object.assign(D.O(type, [1, 2, 3], [0.5, 1, 0.4], "Gold", 30, 10), { twist }),
         name = `${type}, twist ${twist}`,
@@ -1433,12 +1616,16 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   assert.deepEqual(look({}, [0, 1, 0]), [1, 0, 0]);
   assert.deepEqual(look({}, [0, -1, 0]), [0, 0, 1]);
   assert(look({}, [0.968, 0.25, 0])[1] > 0.95);
+  // a fade goes evenly past the horizon, from the top to the bottom
+  const fade = (y) => look({ sky: "fade" }, [Math.sqrt(1 - y * y), y, 0]);
+  assert.deepEqual([fade(1), fade(-1)], [[1, 0, 0], [0, 0, 1]]);
+  assert(fade(0)[1] > 0.98 && Math.abs(fade(0.2)[0] - fade(-0.2)[2]) < 0.03 && fade(0.2)[0] > 0.3 && fade(0.2)[0] < 0.6, "the fade is not even");
   const lit = (q) => D.comp({ w: w(q), o: [] });
   assert.deepEqual(lit({ sunc: "#ff0000", sunp: 2 }).sc, [2, 0, 0]);
   assert(lit({ top: "#000000", mid: "#000000", low: "#000000" }).amb[2] < lit({}).amb[2], "a dark sky is as light");
 }
 // brick and the like have no seam around a cylinder and use both colors
-for (const tex of ["brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit"]) {
+for (const tex of ["brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "fans", "burst", "steps", "lines"]) {
   const K = D.comp({ w: D.W0({ floor: "none", shad: false, refl: false }), o: [D.O("cyl", [0, 0, 0], [0.83, 1, 0.71], { ...D.MATS.Plastic, tex, a: "#ff0000", b: "#0000ff", refl: 0, gloss: 0 })] }),
     c = Array.from({ length: 900 }, (_, i) => D.rgb(K, [(i % 30) / 25 - 0.6, Math.floor(i / 30) / 18 - 0.8, -5], [0, 0, 1])),
     part = c.map(([r, , b]) => b / (r + b));
@@ -1511,6 +1698,21 @@ for (const sharp of [true, false]) {
   assert.equal(flare(10, 10, [], { planet: 0.5, paz: 10, palt: 10 }), 0, "flare through the planet");
   assert(flare(190, 10, [{ ...D.O("sphere", [1, 2, 0], [0.3, 0.3, 0.3], "Neon"), light: 2 }]) > 0, "no flare from a lamp");
 }
+// a city far away: houses in front of the sky all the way around, with no seam, and lit windows only under a dark sky
+{
+  const look = (sky, city) => {
+    const K = D.comp({ w: D.W0({ sky, floor: "none", clouds: 0, stars: false, planet: 0, mount: 0, city }), o: [] });
+    return (turn, y) => D.rgb(K, [0, 1, 0], [Math.sin(turn) * Math.sqrt(1 - y * y), y, Math.cos(turn) * Math.sqrt(1 - y * y)]);
+  };
+  const turns = Array.from({ length: 1500 }, (_, i) => (i / 1500) * Math.PI * 2),
+    [none, night, day] = [look("night", 0), look("night", 1), look("day", 1)],
+    apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))),
+    houses = (y) => turns.filter((t) => apart(night(t, y), none(t, y)) > 0.005).length / 1500,
+    lit = (f) => turns.filter((t) => { const [r, , b] = f(t, 0.0165); return r > b + 0.15; }).length;
+  assert(houses(0.005) > 0.95 && houses(0.06) > 0.1 && houses(0.06) < 0.9 && houses(0.3) == 0, "the city is not in the sky: " + [0.005, 0.06, 0.3].map(houses));
+  assert(lit(night) > 100 && lit(day) == 0, "the windows are wrong: " + [lit(night), lit(day)]);
+  assert(Array.from({ length: 100 }, (_, i) => night(Math.PI - 0.1 + i / 500, 0.06)).some((c) => apart(c, none(0, 0.06)) > 0.005), "nothing behind us");
+}
 // star glints: on a highlight of something shiny, and not on what glows or is dull
 {
   const glint = (mat) => {
@@ -1562,6 +1764,53 @@ for (const sharp of [true, false]) {
   assert(Math.abs(under[0]) < 1e-9 && Math.abs(under[2] + 1 / Math.cos(Math.PI / 6)) < 1e-6, "the hole is not on the surface");
   assert.equal(D.holeAt([5, 3, 0, 0, -1, 0]), null, "a hole in the floor");
 }
+// shine that differs: some places on a box are another than without it, and not all. 0 of it changes nothing
+{
+  const at = (mat, half = 1) => {
+      const K = D.comp({ w: D.W0({ sky: "day", floor: "none" }), o: [D.O("box", [0, 0, 0], [half, half, half], { ...D.MATS.Plastic, a: "#803020", b: "#e0c060", refl: 0.1, ...mat })] });
+      return (x, y) => D.rgb(K, [x * half, y * half, -5], [0, 0, 1]);
+    },
+    places = Array.from({ length: 900 }, (_, i) => [((i % 30) + 0.5) / 15 - 1, (Math.floor(i / 30) + 0.5) / 15 - 1]),
+    changed = (mat, old = {}, where = () => true) => {
+      const [a, b] = [at({ ...old, ...mat }), at(old)],
+        all = places.filter((p) => where(...p));
+      return all.filter((p) => a(...p).some((v, i) => Math.abs(v - b(...p)[i]) > 0.02)).length / all.length;
+    },
+    edge = (x, y) => Math.max(Math.abs(x), Math.abs(y)) > 0.96;
+  for (const shine of ["wet", "prints", "worn", "inlay"]) {
+    const n = changed({ shine, much: 1 }, { tex: "stripes", ...(shine == "prints" ? { refl: 0.9 } : {}) });
+    assert(n > 0.04 && n < 0.9, `the shine ${shine} changes ${n}`);
+    assert.equal(changed({ shine, much: 0 }, { tex: "stripes" }), 0, `none of the shine ${shine} changes something`);
+  }
+  assert(changed({ shine: "worn", much: 1 }, {}, edge) > 0.6 && changed({ shine: "worn", much: 1 }, {}, (x, y) => !edge(x, y)) < 0.3, "the edges are not worn");
+  assert.equal(changed({ shine: "inlay", much: 1 }), 0, "one color has an inlay");
+}
+// snow, dust and moss lie on top of a ball, and not on its sides or below. 0 of it changes nothing
+{
+  const top = (mat, y) => {
+    const K = D.comp({ w: D.W0({ sky: "day", floor: "none", shad: false, refl: false }), o: [D.O("sphere", [0, 0, 0], [1, 1, 1], { ...D.MATS.Plastic, a: "#a02080", ...mat })] });
+    return Array.from({ length: 40 }, (_, i) => {
+      const a = (i / 40) * 2 * Math.PI, r = Math.sqrt(1 - y * y), n = [r * Math.cos(a), y, r * Math.sin(a)];
+      return D.rgb(K, n.map((v) => v * 3), n.map((v) => -v));
+    });
+  };
+  for (const cover of ["snow", "dust", "moss"]) {
+    const off = (lay, y) => { const [a, b] = [top({ cover, lay }, y), top({}, y)]; return a.filter((c, i) => c.some((v, k) => Math.abs(v - b[i][k]) > 0.05)).length; };
+    assert(off(0.8, 0.95) > 30 && off(0.8, -0.5) == 0 && off(0.5, 0) == 0, `${cover} is not on top: ${[off(0.8, 0.95), off(0.8, -0.5), off(0.5, 0)]}`);
+    assert(off(0.3, 0.95) < off(0.8, 0.95) && off(0, 1) == 0, `less ${cover} is not less`);
+  }
+}
+// oil: a white ball gets other colors, which change with the angle. 0 leaves it alone
+{
+  const K = (oil) => D.comp({ w: D.W0({ shad: false, refl: false }), o: [D.O("box", [0, 1, 0], [1, 1, 1], { ...D.MATS.Plastic, a: "#ffffff", refl: 0, gloss: 0, glow: 1, oil })] }),
+    // the same place, seen straight on and from the side
+    look = (oil, x) => { const l = Math.hypot(x, 3); return D.rgb(K(oil), [-x, 1.2, -4], [x / l, 0, 3 / l]); },
+    gray = (c) => Math.max(...c) - Math.min(...c);
+  assert.deepEqual(look(0, 0), look(undefined, 0));
+  assert(gray(look(0, 0)) < 0.01 && gray(look(1, 0)) > 0.2, "oil has no colors");
+  assert(look(1, 0).some((v, i) => Math.abs(v - look(1, 5)[i]) > 0.15), "the colors of oil do not change with the angle");
+  assert(look(0, 0).every((v, i) => Math.abs(v - look(0, 5)[i]) < 0.01), "without oil they change");
+}
 // neon flicker: some of the sign is dark and some is not, and 0 leaves it alone
 {
   const line = (flick) => {
@@ -1576,7 +1825,7 @@ for (const sharp of [true, false]) {
 // undo, opening files and dragging; these parts of the page are cut out, since the rest
 // of their files needs a browser
 {
-  const read = (f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"),
+  const read = code,
     cut = (f, a, b) => {
       const t = read(f);
       assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);
@@ -1620,6 +1869,9 @@ for (const sharp of [true, false]) {
   assert.deepEqual(P.clean(JSON.parse(JSON.stringify(P.S()))), (({ id, ...q }) => q)(P.S()), "layers are not saved");
   P.toLayer([P.S().o[2]]);
   assert.deepEqual(P.inView().map((o) => o.id), [1, 2, 3, 4], "a new shape is hidden");
+  assert.deepEqual([["wet", 9], ["worn"], ["none", 1], ["x", 1]].map(([shine, much]) => P.clean({ o: [{ type: "box", mat: { shine, much } }] }).o[0].mat).map((m) => [m.shine, m.much]), [["wet", 1], ["worn", 0.7], [undefined, undefined], [undefined, undefined]]);
+  assert.deepEqual([["moss", 9], ["snow"], ["none", 1], ["x", 1]].map(([cover, lay]) => P.clean({ o: [{ type: "box", mat: { cover, lay } }] }).o[0].mat).map((m) => [m.cover, m.lay]), [["moss", 1], ["snow", 0.6], [undefined, undefined], [undefined, undefined]]);
+  assert.deepEqual([0.4, 7, 0, undefined].map((oil) => P.clean({ o: [{ type: "box", mat: { oil } }] }).o[0].mat.oil), [0.4, 1, undefined, undefined]);
   assert.deepEqual([0.4, 7].map((flick) => P.clean({ o: [{ type: "box", mat: { flick } }] }).o[0].mat.flick), [0.4, 1]);
   assert.deepEqual((({ lc, reach }) => [lc, reach])(P.clean({ o: [{ type: "box", lc: "#0000ff", reach: 900 }] }).o[0]), ["#0000ff", 200]);
   // settings of the shapes that are made from them

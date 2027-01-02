@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 15,
 "button": {"icon":"<path d=\"M3 25l8-14h6l8 14zM11 11l2 5 2-3 1 4 1-6M14 8V3M10 7L8 4M18 7l2-3\"/>"},
+"colors": {"Mountain": "#2a1a1c", "Fire": ["#ffe257", "#ffd84a"], "Sparks": "#ff7a1c", "Smoke": ["#8a8590", "#a09ba6", "#b5b0ba", "#cac6ce"], "Stones": "#3a3034"},
 "S": { "name": "Volcano", "o": [
   {"type":"turn","g":1,"gn":"Volcano","p":[0,0.85,0],"s":[1.5,0.85,1.5],"turn":{"p":[[1,-1],[0.72,-0.66],[0.48,-0.05],[0.33,0.7],[0.31,1],[0.25,0.95],[0.18,0.55],[0,0.5]],"smooth":true},"mat":{"tex":"lava","a":"#2a1a1c","b":"#ff7a14","refl":0.02,"gloss":0.2,"glow":0.9}},
   {"type":"cyl","g":1,"gn":"Volcano","p":[0,1.41,0],"s":[0.33,0.05,0.33],"mat":{"tex":"fire","a":"#ffd84a","b":"#ff5a10","refl":0,"gloss":0,"glow":1}},

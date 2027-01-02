@@ -24,6 +24,7 @@
       </div>
       <div class="row">
         <button id="undo">Undo</button><button id="redo">Redo</button
+        ><button id="setb">Settings</button
         ><button id="helpb">Help</button
         ><button id="paint" aria-pressed="false" hidden>Paint</button
         ><button id="animate" aria-pressed="false" hidden>Animate</button
@@ -184,6 +185,7 @@
                 accept=".json,application/json"
             /></label>
           </div>
+          <button id="again" hidden>Open the changed file</button>
           <button id="saveas" hidden>Save scene as a new file</button>
           <button id="saveweb" hidden>Save a copy for the website</button>
           <button id="newask" hidden>Look for a new version</button>
@@ -230,10 +232,14 @@
     <dialog id="rend" aria-labelledby="rendh">
       <h2 id="rendh">Make the picture</h2>
       <p id="rendp">Choose how it should look, or just press Start render.</p>
+      <p id="cost" aria-live="polite"></p>
       <div id="fr"></div>
       <div class="foot">
         <button id="cancel">Cancel</button
         ><button id="partb">Only a part</button
+        ><button id="sheetb" title="12 small pictures in one, to check the movement before you make the video">Contact sheet</button
+        ><button id="draft" title="Small and quick, without smooth edges and soft shadows. Your settings stay as they are">Draft</button
+        ><button id="goon" hidden title="This video was stopped before it was finished. The pictures that were made are still here">Go on</button
         ><button id="go" class="hot" autofocus>Start render</button>
       </div>
     </dialog>
@@ -297,6 +303,15 @@
           <button type="button" id="wordno">Cancel</button
           ><button class="hot">Add text</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="prefs" aria-labelledby="prefsh">
+      <h2 id="prefsh">Settings</h2>
+      <p>They are kept on this computer, and do not change the finished picture.</p>
+      <div id="fset"></div>
+      <form method="dialog" class="foot">
+        <button type="button" id="setstd">Standard settings</button
+        ><button class="hot" autofocus>Done</button>
       </form>
     </dialog>
     <dialog id="help" aria-labelledby="helph">
@@ -373,49 +388,50 @@
     </dialog>
     <!-- Order matters: classic scripts sharing one scope, so the page also works from file:// -->
     <script src="js/utils.js"></script>
-    <script src="js/wasm.js"></script>
-    <script src="js/rust.js"></script>
-    <script src="js/library.js"></script>
-    <script src="js/effects.js"></script>
-    <script src="js/scenes.js"></script>
+    <script src="js/made/wasm.js"></script>
+    <script src="js/draw/rust.js"></script>
+    <script src="js/made/library.js"></script>
+    <script src="js/shapes/effects.js"></script>
+    <script src="js/scene/scenes.js"></script>
     <script src="js/web.js"></script>
-    <script src="js/mesh.js"></script>
-    <script src="js/glb.js"></script>
-    <script src="js/pose.js"></script>
-    <script src="js/paint.js"></script>
-    <script src="js/comp.js"></script>
-    <script src="js/land.js"></script>
-    <script src="js/melt.js"></script>
-    <script src="js/build.js"></script>
-    <script src="js/scatter.js"></script>
-    <script src="js/text.js"></script>
-    <script src="js/cut.js"></script>
-    <script src="js/detail.js"></script>
-    <script src="js/webgl.js"></script>
-    <script src="js/viewport.js"></script>
-    <script src="js/workers.js"></script>
-    <script src="js/timeline.js"></script>
+    <script src="js/shapes/mesh.js"></script>
+    <script src="js/shapes/glb.js"></script>
+    <script src="js/shapes/pose.js"></script>
+    <script src="js/shapes/paint.js"></script>
+    <script src="js/scene/comp.js"></script>
+    <script src="js/shapes/land.js"></script>
+    <script src="js/shapes/melt.js"></script>
+    <script src="js/shapes/build.js"></script>
+    <script src="js/shapes/scatter.js"></script>
+    <script src="js/shapes/text.js"></script>
+    <script src="js/shapes/cut.js"></script>
+    <script src="js/shapes/detail.js"></script>
+    <script src="js/draw/webgl.js"></script>
+    <script src="js/editor/viewport.js"></script>
+    <script src="js/editor/settings.js"></script>
+    <script src="js/draw/workers.js"></script>
+    <script src="js/editor/timeline.js"></script>
     <script src="js/program.js"></script>
-    <script src="js/render.js"></script>
-    <script src="js/film.js"></script>
-    <script src="js/rope.js"></script>
-    <script src="js/history.js"></script>
-    <script src="js/panel.js"></script>
-    <script src="js/brush.js"></script>
-    <script src="js/edit.js"></script>
-    <script src="js/layers.js"></script>
-    <script src="js/people.js"></script>
-    <script src="js/figure.js"></script>
-    <script src="js/moves.js"></script>
-    <script src="js/rig.js"></script>
-    <script src="js/clothes.js"></script>
-    <script src="js/toolbar.js"></script>
-    <script src="js/studio.js"></script>
-    <script src="js/project.js"></script>
-    <script src="js/files.js"></script>
-    <script src="js/ai.js"></script>
-    <script src="js/input.js"></script>
-    <script src="js/tutorial.js"></script>
+    <script src="js/draw/render.js"></script>
+    <script src="js/scene/film.js"></script>
+    <script src="js/shapes/rope.js"></script>
+    <script src="js/scene/history.js"></script>
+    <script src="js/editor/panel.js"></script>
+    <script src="js/editor/brush.js"></script>
+    <script src="js/editor/edit.js"></script>
+    <script src="js/editor/layers.js"></script>
+    <script src="js/people/people.js"></script>
+    <script src="js/people/figure.js"></script>
+    <script src="js/people/moves.js"></script>
+    <script src="js/people/rig.js"></script>
+    <script src="js/people/clothes.js"></script>
+    <script src="js/editor/toolbar.js"></script>
+    <script src="js/editor/studio.js"></script>
+    <script src="js/scene/project.js"></script>
+    <script src="js/scene/files.js"></script>
+    <script src="js/scene/ai.js"></script>
+    <script src="js/editor/input.js"></script>
+    <script src="js/editor/tutorial.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

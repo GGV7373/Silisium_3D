@@ -5,12 +5,12 @@ const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
 assert.equal(
-  fs.readFileSync(path.join(__dirname, "../js/library.js"), "utf8").replace(/\r\n/g, "\n"),
+  fs.readFileSync(path.join(__dirname, "../js/made/library.js"), "utf8").replace(/\r\n/g, "\n"),
   require("../data/build.js")(),
-  "js/library.js is old. Run: node data/build.js",
+  "js/made/library.js is old. Run: node data/build.js",
 );
 const src = ["utils", "wasm", "rust", "library", "effects", "scenes"]
-  .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
+  .map(require("./code.js"))
   .join("\n");
 const D = new Function(
   src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, KINDS, fxObj, askDust, bundles, PN };",
@@ -55,6 +55,12 @@ for (const [n, M] of Object.entries(D.MATS)) {
   color(M.a, `material ${n}`);
   color(M.b, `material ${n}`);
 }
+// those for an office, where only the smoked glass is see-through, and the lacquer is shinier than wood
+for (const n of ["Lacquered wood", "Brass", "Smoked glass", "Leather", "Carpet"]) {
+  has(D.MATS, n, "materials");
+  assert.equal(D.MATS[n].glass > 0, n == "Smoked glass", `material ${n}: glass`);
+}
+assert(D.MATS["Lacquered wood"].gloss > D.MATS.Wood.gloss && D.MATS["Lacquered wood"].refl > D.MATS.Wood.refl && D.MATS.Carpet.gloss == 0);
 const shape = (o, n) => {
   has(D.TY, o.type, n);
   nums(o.p, `${n} position`);
@@ -66,8 +72,19 @@ const shape = (o, n) => {
   has(D.TX, o.mat.tex, `${n}: material`);
   color(o.mat.a, `${n}: material`);
 };
+const AI_GUIDE = fs.readFileSync(path.join(__dirname, "../docs/ai.md"), "utf8");
 for (const [n, P] of Object.entries(D.PARTS)) {
   assert(P.icon, `object ${n}: needs an icon`);
+  // each piece has a name for "colors" in a scene file, and docs/ai.md has all of them
+  {
+    const o = (P.saved?.S || P).o,
+      used = Object.values(P.colors || {}).flat(),
+      line = AI_GUIDE.split("\n").find((l) => l.startsWith(`- \`${n}\`: `)) || "";
+    for (const q of o) assert(q.n || used.includes(q.mat.a), `object ${n}: what has the color ${q.mat.a} needs a name in "colors"`);
+    for (const c of used) assert(o.some((q) => !q.n && q.mat.a == c), `object ${n}: nothing has the color ${c}`);
+    assert.equal(new Set(used).size, used.length, `object ${n}: one color has two names`);
+    for (const k of new Set([...Object.keys(P.colors || {}), ...o.map((q) => q.n).filter(Boolean)])) assert(line.includes(`\`${k}\``), `docs/ai.md does not say that ${n} has ${k}`);
+  }
   if (P.saved) continue;
   for (const o of D.build(n, 1)) {
     shape(o, `object ${n}`);
@@ -115,6 +132,33 @@ for (const [k, f] of Object.entries(D.FX)) {
   const a = particles(D.fxObj("flash"), I, [1, 1, 1]).filter((p) => p[3] < 0.5),
     wide = [0, 1, 2].map((k) => Math.max(...a.map((p) => p[k])) - Math.min(...a.map((p) => p[k])));
   assert(wide.every((v) => Math.abs(v - wide[0]) < 1e-6), `flash is flat: ${wide}`);
+}
+// thin smoke goes straight up from one point, and is much wider at the top
+{
+  const a = particles(D.fxObj("curl"), I, [1, 1, 1]),
+    wide = (lo, hi) => Math.max(...a.filter((p) => p[1] > lo && p[1] < hi).map((p) => Math.hypot(p[0], p[2])));
+  assert(wide(0, 0.25) < 0.02 && wide(1, 1.5) > 0.1, `thin smoke is ${wide(0, 0.25)} and ${wide(1, 1.5)} wide`);
+}
+// dust in a beam stays in the beam, which starts narrow at the top
+{
+  const o = D.fxObj("motes"),
+    a = particles(o, I, [1, 1, 1]).filter((p) => p[3] < 0.1),
+    wide = (lo, hi) => Math.max(...a.filter((p) => p[1] > lo && p[1] < hi).map((p) => Math.hypot(p[0], p[2])));
+  assert(a.length == 260 && wide(3, 3.6) < 0.4 && wide(0, 0.4) > 0.6, `the beam is ${wide(3, 3.6)} and ${wide(0, 0.4)} wide`);
+}
+// sheets of paper are as large in a larger box, and some lie on the floor
+{
+  const sheets = (s, n) => {
+      const o = { ...D.fxObj("papers"), s };
+      o.fx.n = n;
+      return particles(o, I, [1, 1, 1]);
+    },
+    // the longest way across one sheet
+    wide = (a) => Math.max(...a.map((p) => Math.max(...a.map((q) => Math.hypot(...[0, 1, 2].map((k) => p[k] - q[k])))))),
+    [small, large] = [[3, 1.7, 2.5], [9, 4, 9]].map((s) => wide(sheets(s, 1 / 45))),
+    all = sheets([3, 1.7, 2.5], 1);
+  assert(small > 0.3 && small < 0.4 && Math.abs(small - large) < 0.01, `a sheet is ${small} or ${large} across`);
+  assert(all.length == 45 * 165 && Math.min(...all.map((p) => p[1])) < 0.1, "no paper on the floor");
 }
 // every own effect stays inside its box
 for (const m in D.MOVES)

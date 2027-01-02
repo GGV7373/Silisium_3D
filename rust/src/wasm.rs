@@ -1,11 +1,11 @@
-//! What the workers and the page call, see js/rust.js. What they do is explained in store.rs.
+//! What the workers and the page call, see js/draw/rust.js. What they do is explained in store.rs.
 //!
 //! Every worker has a memory of its own with one thread, so nothing else can touch it.
 use crate::{
     Floor, NormalMap, Picture, Store, Tracer, bevel,
     build::{self, Built},
     clothes::{Fit, Garment, Tied},
-    comp, cut, detail, draw,
+    check, comp, cut, detail, draw, drawn,
     edit::{self, Kind, Place, View},
     effects, faces::{self, Faces},
     figure::{Boxed, NAMES},
@@ -17,7 +17,7 @@ use crate::{
     people::{Body, People, Stand, Who},
     post, prepare::Tree, sculpt,
     save::{Part, Save},
-    scatter,
+    scatter, scene::{Read, Tex}, screen,
     shapes::{self, Asked, Shape},
     text, tied::{self, How, Knots}, tools,
     tris::{self, Pixels, Tris},
@@ -70,13 +70,13 @@ struct State {
     hills: comp::Hills,
     // the picture from the last strip(), sky() or normals(), and the answer of the last find() or look()
     im: Picture,
-    found: [f64; 11],
+    found: [f64; 12],
     // the lists that were given last, and where they are
     made: Vec<List>,
     places: Vec<[usize; 2]>,
 }
 impl State {
-    /// Gives lists to askRust() in js/rust.js: a place with where each one is, and how long
+    /// Gives lists to askRust() in js/draw/rust.js: a place with where each one is, and how long
     fn give(&mut self, lists: impl IntoIterator<Item = List>) -> *const [usize; 2] {
         self.made = lists.into_iter().collect();
         self.places = self.made.iter().map(List::place).collect();
@@ -139,7 +139,7 @@ extern "C" fn melt(x: f64, y: f64, z: f64, fine: f64) -> *const [usize; 2] {
     let a = s.store.list();
     s.give(melt::melt(&a, [x, y, z], fine).map(List::from))
 }
-/// How ropes and what hangs from them are in each picture, see Knots::hang() and askHang() in js/rope.js
+/// How ropes and what hangs from them are in each picture, see Knots::hang() and askHang() in js/shapes/rope.js
 #[unsafe(no_mangle)]
 extern "C" fn hang(frames: usize, each: f64, rest: bool, calm: f64, x: f64, z: f64, fresh: bool) -> *const [usize; 2] {
     let s = state();
@@ -166,14 +166,36 @@ extern "C" fn rope_near(most: f64) -> *const [usize; 2] {
     let v = s.store.list::<f64>();
     s.give([vec![tied::near(v.as_chunks().0, most)].into()])
 }
-/// The camera at some seconds of an animation, see eyesAt() in js/film.js
+/// The camera at some seconds of an animation, see eyesAt() in js/scene/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_eyes() -> *const [usize; 2] {
     let s = state();
     let [at, v, t] = [0, 1, 2].map(|_| s.store.list::<f64>());
     s.give([film::eyes(&t, v.as_chunks().0, &at).into_flattened().into()])
 }
-/// Where the shapes are at second s, see placesAt() in js/film.js
+/// The camera that has some points in the picture, see lookAt() in js/scene/ai.js
+#[unsafe(no_mangle)]
+extern "C" fn film_frame(fill: f64) -> *const [usize; 2] {
+    let s = state();
+    let (c, points) = (s.store.list::<f64>(), s.store.list::<f64>());
+    let d = |i: usize| [c[i], c[i + 1], c[i + 2]];
+    s.give([film::frame(points.as_chunks().0, [d(0), d(3), d(6)], [c[9], c[10]], fill).to_vec().into()])
+}
+/// How far a step has come after a part t of its time, see ease() in js/scene/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_ease(t: f64) -> *const [usize; 2] {
+    let s = state();
+    let how = s.store.text();
+    s.give([vec![film::ease(&how, t)].into()])
+}
+/// How much a lamp that blinks shines at second s, see blinksAt() in js/scene/film.js
+#[unsafe(no_mangle)]
+extern "C" fn film_blink(at: f64, seed: f64) -> *const [usize; 2] {
+    let s = state();
+    let how = s.store.text();
+    s.give([vec![film::blink(&how, at, seed)].into()])
+}
+/// Where the shapes are at second s, see placesAt() in js/scene/film.js
 #[unsafe(no_mangle)]
 extern "C" fn film_places(at: f64) -> *const [usize; 2] {
     let s = state();
@@ -235,7 +257,7 @@ extern "C" fn face_light(x: f64, y: f64, z: f64) -> *const [usize; 2] {
     }
     s.give([n.into()])
 }
-/// The number of the surface of each face, see `mats` in js/files.js
+/// The number of the surface of each face, see `mats` in js/scene/files.js
 #[unsafe(no_mangle)]
 extern "C" fn face_surfaces() -> *const [usize; 2] {
     let s = state();
@@ -527,6 +549,29 @@ extern "C" fn face_bridge(kind: usize, mirror: i32) -> *const [usize; 2] {
     let new = tools::both(&mut q, Kind::from(kind), &on, axis(mirror), Kind::Face, |q, on| tools::bridge(q, Kind::from(kind), on, &at));
     s.give([q.pack(textured).into(), new.into()])
 }
+/// The points and faces of a model from outlines. `kind` is 0 for a flat drawing that is as thick as `x`, 1 for a pipe
+/// that ends where it starts if `x` is 1, 2 for a hull, and 3 for a truss in `x` parts. See drawn.rs
+#[unsafe(no_mangle)]
+extern "C" fn face_drawn(kind: usize, x: f64) -> *const [usize; 2] {
+    let s = state();
+    let many = s.store.list::<i32>();
+    let v = s.store.list::<f64>();
+    let (points, corners) = match kind {
+        0 => drawn::flat(v.as_chunks().0, x),
+        1 => drawn::pipe(v.as_chunks().0, x == 1.0),
+        3 => drawn::truss([[v[0], v[1], v[2]], [v[3], v[4], v[5]]], [v[6], v[7]], v[8], many[0] as usize, x as usize),
+        _ => {
+            let mut rest = v.as_chunks::<3>().0;
+            let take = |n: &i32| {
+                let (a, b) = rest.split_at(*n as usize);
+                rest = b;
+                a.to_vec()
+            };
+            drawn::hull(&many.iter().map(take).collect::<Vec<_>>())
+        }
+    };
+    s.give([points.into(), corners.into()])
+}
 /// A model that someone wrote as points and faces: its middle and half its size, the faces, and the numbers of those that
 /// could not be used. The first two are empty if none of them could. See written() in written.rs
 #[unsafe(no_mangle)]
@@ -558,20 +603,20 @@ extern "C" fn dust() -> *const [usize; 2] {
 }
 /// The heights of a terrain before and after painting, see landHeights() in land.js
 #[unsafe(no_mangle)]
-extern "C" fn heights(v: f64, n: f64, r: f64) -> *const [usize; 2] {
+extern "C" fn heights(v: f64, n: f64, r: f64, slope: f64) -> *const [usize; 2] {
     let s = state();
     let paint = s.store.list();
-    let land = Land { kind: &s.store.text(), set: [v, n, r], paint: &paint };
+    let land = Land { kind: &s.store.text(), set: [v, n, r, slope], paint: &paint };
     let base = s.lands.base(&land, s.store.dice()).to_vec();
     let h = s.lands.heights(&land, s.store.dice());
     s.give([base.into(), h.into()])
 }
 /// The terrain as a model, see landModel() in land.js
 #[unsafe(no_mangle)]
-extern "C" fn land(v: f64, n: f64, r: f64, rx: f64, rz: f64) -> *const [usize; 2] {
+extern "C" fn land(v: f64, n: f64, r: f64, slope: f64, rx: f64, rz: f64) -> *const [usize; 2] {
     let s = state();
     let paint = s.store.list();
-    let land = Land { kind: &s.store.text(), set: [v, n, r], paint: &paint };
+    let land = Land { kind: &s.store.text(), set: [v, n, r, slope], paint: &paint };
     let (shape, h) = s.lands.model(&land, s.store.dice(), rx, rz);
     s.give([h.into()].into_iter().chain(shape_lists(shape)))
 }
@@ -587,7 +632,7 @@ fn with_shape(s: &mut State, [rx, rz, twist, curve]: [f64; 4], f: impl FnOnce(&A
     let name = s.store.text();
     // terrain has its kind after its type
     let (kind, terrain) = name.split_once(' ').unwrap_or((&name, ""));
-    let land = Land { kind: terrain, set: if kind == "land" { [set[0], set[1], set[2]] } else { [0.0; 3] }, paint: &paint };
+    let land = Land { kind: terrain, set: if kind == "land" { [set[0], set[1], set[2], set[3]] } else { [0.0; 4] }, paint: &paint };
     let (tris, out) = (tris.as_chunks().0, out.as_chunks().0);
     let a = Asked { kind, set: &set, tris, out, uv: &uv, land, rx, rz, twist, curve };
     let lists = f(&a, &mut s.lands, s.store.dice());
@@ -636,7 +681,7 @@ extern "C" fn simple() -> *const [usize; 2] {
     let (p, n) = shapes::simple(&kind);
     s.give([p, n, shapes::facing_out(&kind)].map(|a| a.into_flattened().into()))
 }
-/// What is done to a finished picture, see js/render.js. The picture is in the first room and is changed there
+/// What is done to a finished picture, see js/draw/render.js. The picture is in the first room and is changed there
 fn painted(w: usize, change: impl FnOnce(&mut [[u8; 4]], usize)) -> *const [usize; 2] {
     let s = state();
     let d = s.store.paint();
@@ -675,6 +720,18 @@ extern "C" fn looks() -> *const [usize; 2] {
     painted(0, |d, _| post::look(d, &kind))
 }
 #[unsafe(no_mangle)]
+extern "C" fn tint(r: f64, g: f64, b: f64, power: f64) -> *const [usize; 2] {
+    painted(0, |d, _| post::tint(d, [r, g, b], power))
+}
+#[unsafe(no_mangle)]
+extern "C" fn dark_corners(w: usize, power: f64) -> *const [usize; 2] {
+    painted(w, |d, w| post::corners(d, w, power))
+}
+#[unsafe(no_mangle)]
+extern "C" fn color_edges(w: usize, power: f64) -> *const [usize; 2] {
+    painted(w, |d, w| post::color_edges(d, w, power))
+}
+#[unsafe(no_mangle)]
 extern "C" fn retro(w: usize, frame: f64) -> *const [usize; 2] {
     let kind = state().store.text();
     painted(w, |d, w| post::retro(d, w, &kind, frame))
@@ -683,12 +740,25 @@ extern "C" fn retro(w: usize, frame: f64) -> *const [usize; 2] {
 extern "C" fn fewer_colors(w: usize, n: usize, dither: f64) -> *const [usize; 2] {
     painted(w, |d, w| post::fewer_colors(d, w, n, dither != 0.0))
 }
-/// The triangles of letters in a picture that is `w` wide, see js/text.js
+/// The triangles of letters in a picture that is `w` wide, see js/shapes/text.js
 #[unsafe(no_mangle)]
 extern "C" fn letters(w: usize, h: usize, deep: f64, cut: f64) -> *const [usize; 2] {
     let s = state();
     let f = s.store.list();
     s.give([text::letters(&f, w, h, deep, cut).into_flattened().into()])
+}
+/// How simple models can be far away, see lighter() in detail.js
+#[unsafe(no_mangle)]
+extern "C" fn far_steps(k: f64, most: f64) -> *const [usize; 2] {
+    let s = state();
+    let (shapes, eyes) = (s.store.list::<f64>(), s.store.list::<f64>());
+    s.give([detail::far_steps(eyes.as_chunks().0, shapes.as_chunks().0, k, most).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn far_copies(r: f64, k: f64, most: f64) -> *const [usize; 2] {
+    let s = state();
+    let [sizes, at, eyes] = [0; 3].map(|_| s.store.list::<f64>());
+    s.give([detail::far_copies(eyes.as_chunks().0, at.as_chunks().0, &sizes, r, k, most).into()])
 }
 /// A model with fewer corners, see rough() in detail.js
 #[unsafe(no_mangle)]
@@ -697,6 +767,13 @@ extern "C" fn rough(x: f64, y: f64, z: f64) -> *const [usize; 2] {
     let [uv, n, p] = [0, 1, 2].map(|_| s.store.list());
     let (p, n, uv) = detail::rough(&p, &n, &uv, [x, y, z]);
     s.give([p.into(), n.into(), uv.into()])
+}
+/// The picture of a screen, see screen.rs. `tex` is the number of the pattern
+#[unsafe(no_mangle)]
+extern "C" fn screen(tex: f64) -> *const [usize; 2] {
+    let s = state();
+    let words = s.store.text();
+    s.give([screen::picture(Tex::read(&mut Read::new(&[tex])), &words).into()])
 }
 /// Work on the normal map in the last room, see detail.js. These numbers are cols, q, W and R of it
 #[unsafe(no_mangle)]
@@ -728,7 +805,7 @@ extern "C" fn nm_unpack() -> *const [usize; 2] {
     let px = s.store.list();
     s.give([detail::unpack(&px).into()])
 }
-// ---------- paint, see js/paint.js ----------
+// ---------- paint, see js/shapes/paint.js ----------
 #[unsafe(no_mangle)]
 extern "C" fn pack_cells() -> *const [usize; 2] {
     let s = state();
@@ -752,7 +829,7 @@ extern "C" fn mix_cells(t: u32) -> *const [usize; 2] {
 fn tree_lists(t: Tree) -> [List; 3] {
     [t.id.into(), t.bb.into(), t.nd.into()]
 }
-// ---------- importing files: js/glb.js and js/mesh.js ----------
+// ---------- importing files: js/shapes/glb.js and js/shapes/mesh.js ----------
 /// The last list is what went wrong, or empty
 fn or_error<const N: usize>(r: Result<[List; N], String>) -> impl Iterator<Item = List> {
     let (lists, e) = match r {
@@ -892,7 +969,7 @@ extern "C" fn holes() -> *const [usize; 2] {
     s.give([vec![yes as u8].into()])
 }
 
-// ---------- files for other programs: saveModel() in js/glb.js ----------
+// ---------- files for other programs: saveModel() in js/shapes/glb.js ----------
 impl State {
     /// A shape to save from 2 rooms: where it stands, 15 numbers for each copy of it, and its name and material
     fn part(&mut self) -> (Part, Vec<Place>) {
@@ -938,7 +1015,7 @@ extern "C" fn save_obj() -> *const [usize; 2] {
     s.give([t.into_bytes().into()])
 }
 
-// ---------- people: js/people.js, js/figure.js and js/clothes.js ----------
+// ---------- people: js/people/people.js, js/people/figure.js and js/people/clothes.js ----------
 impl State {
     fn people(&mut self) -> &mut People {
         self.people.as_mut().unwrap()
@@ -1076,7 +1153,7 @@ extern "C" fn body_obj(f: f64, x: f64, y: f64, z: f64) -> *const [usize; 2] {
     s.give([text.into_bytes().into()])
 }
 
-/// Makes a scene ready. See comp() in comp.rs, and in js/comp.js for what it gives: the scene, which shapes are in it,
+/// Makes a scene ready. See comp() in comp.rs, and in js/scene/comp.js for what it gives: the scene, which shapes are in it,
 /// and the light from the sky, how visible the lamps are and the effects
 #[unsafe(no_mangle)]
 extern "C" fn comp() -> *const [usize; 2] {
@@ -1091,11 +1168,12 @@ extern "C" fn comp() -> *const [usize; 2] {
 }
 
 // ---------- the ray tracer ----------
-/// Where the copies of a scatter stand on the shapes in scene `on` and outside those in scene `out`, or -1 if there
-/// are none: see placeAll() in scatter.js
+/// Where the copies of a scatter stand on the shapes in scene `on`, outside those in scene `out` and never over or under
+/// those in scene `keep`, or -1 if there are none: see placeAll() in scatter.js
 #[unsafe(no_mangle)]
-extern "C" fn scatter(on: i32, out: i32) -> *const [usize; 2] {
+extern "C" fn scatter(on: i32, out: i32, keep: i32) -> *const [usize; 2] {
     let s = state();
+    let along = s.store.list::<f64>();
     let mask = s.store.list();
     let before = s.store.list::<f64>();
     let a = s.store.list::<f64>();
@@ -1114,12 +1192,21 @@ extern "C" fn scatter(on: i32, out: i32) -> *const [usize; 2] {
         hi: three(16),
         mask: &mask,
         before: before.as_chunks().0,
+        along: along.as_chunks().0,
+        wide: a[19],
     };
-    let [on, out] = [on, out].map(|i| (i >= 0).then(|| s.store.world(i as usize)));
-    let p = scatter::place(&q, on.as_ref(), out.as_ref());
+    let [on, out, keep] = [on, out, keep].map(|i| (i >= 0).then(|| s.store.world(i as usize)));
+    let p = scatter::place(&q, on.as_ref(), out.as_ref(), keep.as_ref());
     let tree = tree_lists(p.tree.unwrap_or(Tree { id: Vec::new(), bb: Vec::new(), nd: Vec::new() }));
     let first = [p.at.into_flattened().into(), p.spots.into_flattened().into(), vec![p.n].into()];
     s.give(first.into_iter().chain(tree))
+}
+/// The tree over the copies of a part, 13 numbers each, where half its size is x, y, z: see layParts() in scatter.js
+#[unsafe(no_mangle)]
+extern "C" fn copies(x: f64, y: f64, z: f64) -> *const [usize; 2] {
+    let s = state();
+    let at = s.store.list::<f64>();
+    s.give(tree_lists(scatter::around(at.as_chunks().0, [-x, -y, -z], [x, y, z])))
 }
 #[unsafe(no_mangle)]
 extern "C" fn pic(w: usize, h: usize) -> usize {
@@ -1161,7 +1248,7 @@ extern "C" fn sky(i: usize, w: usize, y0: usize, y1: usize) -> *const u8 {
     s.im.d = s.store.world(i).sky_rows(w, y0, y1);
     s.im.d.as_ptr()
 }
-/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 11 numbers from
+/// What a ray hits in scene `i`, with or without the floor. Gives the place of the 12 numbers from
 /// Tracer::find()
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -1174,6 +1261,17 @@ extern "C" fn find(i: usize, floor: bool, x: f64, y: f64, z: f64, dx: f64, dy: f
     s.found = Tracer::new(&s.store.world(i), 0).find([x, y, z], [dx, dy, dz]);
     s.store.scene_mut(i).fl = was;
     s.found.as_ptr()
+}
+/// What floats and what is inside something in scene `i`, with n things: see troubles() in js/scene/ai.js
+#[unsafe(no_mangle)]
+extern "C" fn check(i: usize, n: usize) -> *const [usize; 2] {
+    let s = state();
+    let (ends, thing) = (s.store.list::<f64>(), s.store.list::<u32>());
+    let ends: Vec<_> = ends.as_chunks::<5>().0.iter().map(|[a, k, x, y, z]| (*a as usize, *k as usize, [*x, *y, *z])).collect();
+    let thing: Vec<_> = thing.iter().map(|v| *v as usize).collect();
+    let found = check::check(&s.store.world(i), n, &thing, &ends);
+    let out = found.iter().flat_map(|q| [q.with as f64, q.stands.into(), q.gap, q.over.map_or(-1.0, |v| v as f64), q.inside, q.of as f64]).collect::<Vec<f64>>();
+    s.give([out.into()])
 }
 /// The color a ray gets in scene `i`, for the tests. Gives the place of red, green and blue
 #[unsafe(no_mangle)]

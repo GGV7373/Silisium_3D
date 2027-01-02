@@ -46,7 +46,7 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 - **The picture** shows the scene in 3D, with the top, front and side beside it. The buttons
   below it switch between all four views and just one. **Only selected** hides everything else in
   the top, front and side views.
-- **The row under the picture** adds things. Its pages are **Basic**, **Small world** and **Effects**. The app
+- **The row under the picture** adds things. Its pages are **Basic**, **Small world** and **Effects**. The app has **Office**, **Deco** and **Machines** too, and it
   also has **My effects**, **My models** and **Project**. **Search** looks through
   all of them, and in the app you can choose one kind of effects beside it. On a phone, both are under **Effects**.
 - **The panel** has five tabs:
@@ -105,6 +105,7 @@ island, a canyon, flat with hills, or flat to paint on.
 
 - **Hills** sets how many there are, and **Roughness** goes from soft to rugged
 - **Variation** gives you another landscape, and **Height** makes it steeper
+- **Soft edges** lets it slope gently down to the ground around it, so hills in the background do not look like cliffs
 - **Automatic grass, rock and snow** colors it by height and slope. Change the colors, and how high
   up the rock and snow start, under **Texture**
 
@@ -317,10 +318,16 @@ hidden while you work. Their light and shadows are hidden too, so the preview ma
 
 ## Your own sky
 
-Under **World**, open **Sky, clouds and mountains** and set **Type** to **My own**. It starts with
+Under **World**, open **Sky, clouds, mountains and city** and set **Type** to **My own**. It starts with
 the colors you had. Change the color at the **Top**, in the **Middle** and at the **Horizon**, the
 color of the **Sunlight** and the **Sun strength**. A dark sky gives less light on everything, so
 gunfire, lamps and neon stand out more.
+
+**Color fade** is the same without a horizon: the colors go from the **Top** to the **Bottom** of the picture. Use it with the floor **None**, or
+choose the world **Color Fade**, for something that floats in empty space.
+
+For a sun with stripes, as in old video games, choose the world **Neon Sunset**, or open **Planet** and turn up **Stripes, as a sun**. Its floor,
+**Neon grid**, has lines that go all the way to the horizon.
 
 ## Floors and rooms
 
@@ -364,6 +371,10 @@ browser only.
 **Cotton**, **Denim**, **Knitted wool** and **Silk** look like cloth. Set **Pattern** to **Woven
 cloth**, **Denim** or **Knitted** for other colors. **Density** makes the threads finer, and the
 **Soft folds** under **Bump** are the wrinkles.
+
+**Screens, in the app.** The materials **Green screen**, **Amber screen**, **Green chart**, **Amber chart** and **Ticker** turn a flat box into an old screen. Write what is on it
+under **Texture**, in **Text on the screen**. Short texts get large letters, and with no text it finds something itself. **Movement**, or **Lines a second** for text, sets how fast it
+goes by. It moves when you press **Play** under **Animate**, and in videos.
 
 ### Logos and marks
 
@@ -430,8 +441,22 @@ smaller hexagons. **Northern lights** belongs far away, so move it back with **D
 **Underwater** looks best in a blue world with no floor. **Floating shapes** are real chrome shapes
 in a group, so you change them under **Texture**.
 
+**Oil and soap colors** is a slider under **Texture**, **More surface settings**. It gives colors of the rainbow that change with the angle you
+see them from. The materials **Oil** and **Soap bubble** use it.
+
 **Neon flicker** is a slider under **Texture**. It makes parts of a glowing shape go dark, like a
 broken sign. Which parts depends on where the shape is, so move it a little to change them.
+
+**Spotlight**, under **Light** in the app, lets a lamp shine only one way, from its underside. Set the width and how soft the edge is, and use **Aim at** in the
+**Shape** tab to point it at something. Turn up **Light**, since a spotlight looks best when it is strong and the rest is dark.
+
+**Flat lamp**, under **Light** in the app, lets a lamp shine softly from one whole side, as a ceiling panel or a large screen. Choose the side, and use a flat box. Shadows get wide
+and soft in the finished picture. Turn up **Light** for a large one, since it spreads over more.
+
+**Shines through** lets the light of a spotlight go through **Blinds** or a **Window**, so it draws stripes or panes on the wall, as in an old detective film.
+
+**Blinking**, under **Light** in the app, lets a lamp or a sign go on and off, pulse slowly, or flicker as a broken tube. A group blinks as one. It shows when you press
+**Play** under **Animate**, and in videos. In a picture the lamp is on.
 
 **Flash** is a star from every side, so it does not have to be turned toward the camera.
 
@@ -519,6 +544,9 @@ A shape cannot change size on the way. The website plays these scenes too, but d
 **Make video** opens a window where you choose which seconds to draw, how many pictures there are in each second, and **Motion blur**, which only
 follows the camera. Try a short part in **Tiny** size first.
 
+**Contact sheet**, in the same window, makes 12 small pictures from the first second to the last in one picture, with the time on each. It is done in a moment, so use it to check
+the movement before you make the whole video.
+
 Saved cameras, under **World > Camera**, are only views to come back to. Older scenes had one for every step of an animation. When you open such a scene, the steps
 become keys, and only the cameras you gave a name stay in the list.
 
@@ -541,6 +569,9 @@ one after another, and **Again and again** repeats it.
 **Light rays.** Turn up **Light rays** under **World**, and turn the sun so that something stands in
 front of it: a window, columns or a tree. You see them best in a dark room with
 the camera inside, and only in the finished picture and in the preview when you stop moving. They make the render slower.
+
+**Glow around lamps.** Turn up **Glow around lamps** under **World** to give lamps a soft cloud of light, as on a foggy
+night, and spotlights a beam. It works best in a dark world. It makes the render slower.
 
 **A ring of columns.** Under **Basic**, add **Column**. Under **Shape**, open **Rows and circles**,
 choose **A circle**, set **How many** to 12 and press **Make the circle**. They are all selected, so
@@ -614,6 +645,9 @@ The app starts with a window where you choose a project. A project is a folder w
   and press **Look for new files** under **File**.
 - If the scene you have open is not saved, you are asked if you want to save it. A scene without a file is saved in the project that opens.
 - **Open a scene file** opens one `.json` file from anywhere, without a project.
+- If another program saves the file of the scene you have open, such as an AI or a text editor, the app opens it again by itself. You see it from
+  the same place, and **Undo** brings back the scene from before. If you have changes that are not saved, nothing happens until you press
+  **Open the changed file** under **File**.
 - To move everything to another computer, copy the folder and choose **Open a folder** there.
 
 **×** only takes a project off the list. The folder stays.
@@ -637,7 +671,7 @@ In the app, select anything you made, open **Save for other programs** at the bo
   each part, and no textures
 
 Faces with a surface of their own become a part each. Patterns such as wood and marble, bumps, paint and logos are not in the files, only the color of the shape. Effects, lamps and movement are not
-there either. A scatter becomes ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
+there either. A scatter and parts become ordinary copies. The model stands in the middle of the floor in the file, and it can have up to 1,000,000
 triangles.
 
 ## Saving your work
@@ -722,6 +756,26 @@ On a Mac, Cmd works like Ctrl for undo, redo and duplicate.
   current view, and give it a name. **Show** goes back to it. They are saved with the
   scene, up to 100 of them.
 
+## Settings
+
+Press **Settings** at the top. What you choose is kept on this computer and works in every scene. It is not saved in the scene
+file, and the finished picture stays the same. For the picture itself, see [Image settings](#image-settings).
+
+| Setting             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| Pixels              | How sharp the 3D view is. **Automatic** uses fewer pixels if the graphics card is slow. The line above tells how many there are |
+| Large models        | Simpler models far away make the view quicker. **All details** is best if something looks rough |
+| When nothing moves  | How good the ray-traced preview is. **Keep the quick picture** turns it off, which saves power |
+| Ray trace after     | How long it waits after you stop                                    |
+| Processor cores     | Use fewer if the computer gets hot or other programs are slow. A render takes longer then |
+| Turning the view, Zoom, Walking | How fast the camera moves                               |
+| Up and down         | Turns the other way when you drag up or down                        |
+| Snap and arrow keys | The size of the grid that shapes snap to, and of one step with the arrow keys |
+| Turn in steps of    | For the rings of the **Turn** button                                |
+| Sound               | Two soft notes when a picture or a video is finished                |
+
+**Standard settings** puts all of it back. **Factory reset** under **File** does not change these.
+
 ## Image settings
 
 Press **Render** to see these. They are remembered until next time, and saved in the scene
@@ -736,25 +790,37 @@ file. **File type** is beside
 | Colors       | From 256 down to 4 colors chosen to fit the picture, or all of them      |
 | Background   | **Transparent** leaves out the sky and the floor, for a logo or a website. It is always saved as PNG |
 | Look         | Black and white, sepia, warm, cool or strong contrast. Can be combined with a retro filter |
+| Ready look   | Sets colors, tint, bloom, glints, corners, edges, the retro filter and the light of the world in one go: **Corporate 1989**, **Tape machine** or **After hours**. You can change all of it afterwards. **Normal** takes all of it away again. **My own** is shown when you have changed something |
+| Color tint   | Colors the whole picture, from 0, which is off, to 1, where only **Tint color** is left |
 | Bloom        | A halo around glowing and very bright things                             |
 | Lens flare   | Circles and a glow from the sun and lamps that are in the picture        |
 | Star glints  | Small stars on the highlights of shiny shapes, such as chrome and gold   |
+| Dark corners | Less light towards the corners, as from an old lens                        |
+| Color edges  | Red and blue come a little apart towards the corners, as from an old lens |
 | Retro filter | Scan lines like an old screen, film grain, or a worn VHS tape            |
 | File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
 | Speed        | **Smart** uses fewer rays where the picture is even or blurry, and on soft shadows and blurry reflections far away. Very small details can get lost |
+| Soft shadows | **Faster** uses fewer rays for soft shadows far away and in mirrors, also without **Smart**. Shadows can get a little grainy there. Only in the app |
+| Models far away | **Simpler, not visible** draws large models with fewer triangles where nobody can see it. In the app this also helps videos where something moves: what stands still gets simpler |
 | Smooth edges | Extra rays along the edges. **Off** is fastest, **Smoothest** is slow     |
 | Reflections  | How many times light bounces. **Off** leaves out mirrors and glass. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |
 
-Looks, bloom, lens flare, star glints, retro filters, limited colors and dithering only show in the finished picture.
+Looks, the color tint, bloom, lens flare, star glints, dark corners, color edges, retro filters, limited colors and dithering only show in the finished picture.
 
 When you stop moving things, the preview is replaced after half a second with a
 ray-traced one. That one shows real shadows and reflections, so wait for it before you
 judge the light.
 
 A **Transparent** picture keeps its smooth edges, smoke and glow. Mirrors and glass still show the
-world around them, and shadows on the floor are gone with the floor. Retro filters and videos do not
+world around them, and shadows on the floor are gone with the floor. Dark corners, color edges, retro filters and videos do not
 use it.
+
+### Draft
+
+Press **Render** and then **Draft** for a small and quick picture, to see if everything is in the right place. It is in
+**Tiny** size, without smooth edges and soft shadows. Your scene and your settings stay as they are. **Make video** has
+it too, and a draft never takes the place of a stopped video that you can go on with.
 
 ### Render just one part
 
@@ -766,6 +832,21 @@ To test one thing, such as a helmet, you do not have to wait for the whole pictu
 It has the same size and quality as in the whole picture. Press Esc, or click once, to cancel.
 **Save image** saves only the part. Bloom from things outside the box is missing, and limited
 colors are chosen for the part alone, so they can differ a little.
+
+### Go on with a stopped video
+
+A video that takes a long time is kept piece by piece while it is made. If you stop it, close the window or
+lose the power, open the same scene and press **Make video** again. Then there is a button,
+**Go on from picture 120**. It is there only if the scene, the settings and the length are as they were. Of
+what was made last, up to about half a minute can be lost. The next long video takes the place of the old
+one.
+
+### What a render costs
+
+The window that **Render** and **Make video** open tells how many shapes and triangles there are, how much
+memory it takes, about how long, and what takes the most time. It is worked out again when you change a
+setting. The time is a guess from small pieces of the picture, and it gets better after the first renders on
+your computer.
 
 ### What makes a render slow
 
@@ -779,7 +860,7 @@ all cost time. Test with **Tiny** size or **Only a part**, and go up at the end.
 - Textures on models are at most 1024 pixels wide, or 512 if a model has more than three.
   Shine is the same all over a part, and bump textures are not used.
 - A scene can hold 1,000 shapes in the app. On the website you can add shapes until there are 60. A house with six pieces counts as six, also when you
-  duplicate it. A scatter counts as one, however many copies it has.
+  duplicate it. A scatter counts as one, however many copies it has. In a scene that an AI or you have written, a [part](ai.md#parts-of-your-own) counts as one for each copy, whatever it is made of.
 - Models with more than 10,000 triangles cannot be bent or twisted.
 
 ## Problems and fixes

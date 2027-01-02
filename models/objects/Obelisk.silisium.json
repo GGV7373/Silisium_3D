@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 7,
 "button": {"icon":"<path d=\"M14 2l3 4v16h-6V6zM8 22h12v4H8z\"/>","stretch":true},
+"colors": {"Stone": "#23222b", "Top": "#ffbd33"},
 "S": { "name": "Obelisk", "o": [
   {"type":"box","g":1,"gn":"Obelisk","p":[0,0.2,0],"s":[0.65,0.2,0.65],"mat":{"tex":"marble","a":"#23222b","b":"#cfc6b4","refl":0.16,"gloss":0.6}},
   {"type":"box","g":1,"gn":"Obelisk","p":[0,2.1,0],"s":[0.4,1.7,0.4],"mat":{"tex":"marble","a":"#23222b","b":"#cfc6b4","refl":0.16,"gloss":0.6}},

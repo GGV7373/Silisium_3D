@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 20,
 "button": {"icon":"<path d=\"M3 20h22l-4 5H7zM14 20V3M12 6v11H5zM16 5v12h7z\"/>"},
+"colors": {"Hull": "#b9743a", "Sail": "#fff6e6", "Front sail": "#ff7a4d", "Deck": "#c99258", "Trim": "#f7f0e0", "Windows": "#2f6f8f", "Flag": "#d42f2f"},
 "S": { "name": "Sailboat", "o": [
   {"type":"dome","g":1,"gn":"Sailboat","p":[0,0.25,0],"s":[1.1,0.25,0.42],"rx":180,"mat":{"tex":"wood","a":"#b9743a","b":"#6a3718","refl":0.04,"gloss":0.25}},
   {"type":"torus","g":1,"gn":"Sailboat","p":[0,0.495,0],"s":[1.12,0.045,0.44],"mat":{"a":"#f7f0e0","b":"#808080","refl":0.02,"gloss":0.2}},

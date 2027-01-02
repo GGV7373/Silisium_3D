@@ -1,5 +1,5 @@
 "use strict";
-// Turns data/library.json and the folder models/ into js/library.js, since a page opened from a folder cannot read a
+// Turns data/library.json and the folder models/ into js/made/library.js, since a page opened from a folder cannot read a
 // JSON file. Run after every change there:
 //   node data/build.js
 const fs = require("fs"),
@@ -23,9 +23,10 @@ function models(dir, f) {
     })
     .sort((a, b) => a[2] - b[2] || 0);
 }
-// A file with `button` is ready-made. One that was saved in the program is used as it is, with its own models and paint
+// A file with `button` is ready-made. One that was saved in the program, or has models or paint of its own, is used as it is
 const saved = ({ S, mesh, paint }) => ({ icon: ICON, saved: { S, mesh, paint } }),
-  object = (more) => (q) => ({ ...more, ...(q.button ? { ...q.button, o: q.S.o } : saved(q)) });
+  // `colors` has names for the pieces that have none, so a scene file can give them other colors
+  object = (more) => (q) => ({ ...more, ...(q.colors && { colors: q.colors }), ...(q.button && !q.mesh ? { ...q.button, o: q.S.o } : { ...saved(q), ...q.button }) });
 const lines = (a) => `{\n${a.map(([n, q]) => `    ${JSON.stringify(n)}: ${JSON.stringify(q)},\n`).join("")}  }`;
 const make = () => {
   const s = fs.readFileSync(path.join(__dirname, "library.json"), "utf8").replace(/\r\n/g, "\n");
@@ -35,13 +36,13 @@ const make = () => {
 const LIBRARY = ${s.trim()};
 const MODELS = {
   people: ${lines(models("people", (q) => q.who || saved(q)))},
-  objects: ${lines([...models("objects", object({})), ...models("small-world", object({ small: true }))])},
+  objects: ${lines([...models("objects", object({})), ...models("small-world", object({ small: true })), ...models("machines", object({ page: "Machines" })), ...models("office", object({ page: "Office" })), ...models("deco", object({ page: "Deco" }))])},
   scenes: ${lines(models("scenes", (q) => (q.mesh || q.paint ? saved(q) : q.S)))},
 };
 `;
 };
 module.exports = make;
 if (require.main === module) {
-  fs.writeFileSync(path.join(__dirname, "../js/library.js"), make());
-  console.log("js/library.js is made.");
+  fs.writeFileSync(path.join(__dirname, "../js/made/library.js"), make());
+  console.log("js/made/library.js is made.");
 }

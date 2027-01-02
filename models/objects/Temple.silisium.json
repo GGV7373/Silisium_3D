@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 4,
 "button": {"icon":"<path d=\"M14 3L3 9h22zM3 9h22v3H3zM6 12v10M11 12v10M17 12v10M22 12v10M2 22h24v3H2z\"/>","wide":true},
+"colors": {"Stone": "#eee1dc"},
 "S": { "name": "Temple", "o": [
   {"type":"box","g":1,"gn":"Temple","p":[0,0.125,0],"s":[2.7,0.125,2],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
   {"type":"box","g":1,"gn":"Temple","p":[0,0.375,0],"s":[2.5,0.125,1.8],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},

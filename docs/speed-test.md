@@ -205,7 +205,7 @@ One picture takes seconds to render, so this is hardly seen there. In a video it
 
 | | Before | After |
 | --- | --- | --- |
-| `js/wasm.js` | 291 kB | 1,251 kB |
+| `js/made/wasm.js` | 291 kB | 1,251 kB |
 | The same, compressed with gzip | 116 kB | 470 kB |
 | Opening the page in Firefox, from the same computer | 313 ms | 313 ms |
 

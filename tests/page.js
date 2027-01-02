@@ -58,24 +58,46 @@
       mat = (q) => ({ ...MATS.Plastic, ...flat, a: "#e0b040", b: "#204080", ...q }),
       cases = {};
     for (const tex in TX) if (tex != "image" && tex != "own") cases["pattern " + tex] = [{}, three(mat({ tex }))];
+    // large letters, since those of a full screen are smaller than a pixel here
+    cases["pattern text"] = [{}, three(mat({ tex: "text", words: "READY.\n> LOAD MARS\nFUEL 82%" }))];
     for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)
-      if (!["mesh", "fx", "land", "scat", "melt", "rope"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
+      if (!["mesh", "fx", "land", "scat", "melt", "rope", "part"].includes(type)) cases["shape " + type] = [{}, [O(type, [0, 1.2, 0], [1.2, 1, 0.9], mat(), 25, 15)]];
     cases["under clear water"] = [{ sky: "day", floor: "clear", ...FLOOR0.clear, refl: false }, three(mat()).map((o) => ({ ...o, p: [o.p[0], -0.4, o.p[2]] }))];
+    cases["a city far away"] = [{ sky: "night", floor: "none", city: 1 }, []];
     cases["sky with no floor"] = [{ floor: "none", mount: 1, planet: 0.5, paz: 0, palt: 4 }, []];
     // the preview has no shapes in its reflections, so the floor must not mirror the ball
     cases.mirror = [{ refl: true, frefl: 0 }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Chrome")]];
     cases["blurry mirror with no floor"] = [{ refl: true, floor: "none" }, [O("sphere", [0, 1.5, 0], [1, 1, 1], "Brushed steel")]];
     cases.glow = [{ sky: "night" }, three(mat({ glow: 0.8 }))];
+    const spot = { ...O("sphere", [0.5, 4, -2], [0.1, 0.1, 0.1], "Neon"), light: 4, lc: "#ffe0a0", reach: 40, spot: { wide: 40, soft: 0.4 }, rx: 30, rz: 8 };
+    for (const through of ["blinds", "window"]) cases["light through " + through] = [{ sky: "night" }, [...three(mat()), { ...spot, spot: { wide: 60, soft: 0.2, through } }]];
+    cases["spotlight"] = [{ sky: "night" }, [...three(mat()), spot]];
+    const sheet = { ...O("box", [0.5, 3.4, -1.6], [1.2, 0.03, 0.8], "Neon"), light: 3, lc: "#ffe0a0", panel: "bottom", rx: 20, rz: 8 };
+    cases["flat lamp"] = [{ sky: "night" }, [...three(mat({ gloss: 1 })), sheet]];
+    cases["flat lamp from the side"] = [{ sky: "night" }, [...three(mat()), { ...O("box", [-4.5, 1.2, 0], [0.05, 1, 1.5], "Neon"), light: 4, panel: "right" }]];
+    cases["flat lamp in the haze"] = [{ sky: "night", halo: 0.6, floor: "none" }, [sheet]];
+    cases["glow around a lamp"] = [{ sky: "night", halo: 0.6 }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
+    cases["beam in the haze"] = [{ sky: "night", halo: 0.6 }, [...three(mat()), spot]];
+    cases["beam through blinds"] = [{ sky: "night", halo: 0.6, floor: "none" }, [{ ...spot, spot: { wide: 60, soft: 0.2, through: "blinds" } }]];
+    cases["oil"] = [{}, three(mat({ oil: 1, a: "#101014" }))];
+    for (const shine in SHINES) if (shine != "none") cases["shine " + shine] = [{}, three(mat({ shine, much: 1, tex: "lines", a: "#701818", b: "#d8a94a", refl: 0.1 }))];
+    for (const cover in COVERS) if (cover != "none") cases["under " + cover] = [{}, three(mat({ cover, lay: 0.7, a: "#9a9590", refl: 0.1 }))];
     cases["neon flicker"] = [{ sky: "night" }, three(mat({ glow: 1, flick: 0.5 }))];
     cases.haze = [{ haze: 3 }, three(mat())];
     cases.lamp = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
     cases["lamp settings"] = [{ sky: "night" }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 2, lc: "#ff2040", reach: 7 }]];
+    cases["sky with a fade"] = [{ sky: "fade", top: "#102030", mid: "#a03060", low: "#ffd080", floor: "none" }, three(mat())];
     cases["own sky"] = [{ sky: "own", top: "#102030", mid: "#a03060", low: "#ffd080", sunc: "#80ffc0", sunp: 1.6 }, three(mat())];
     // copies, terrain, a melted shape and a normal map
     const kit = [O("box", [0, 0.4, 0], [0.3, 0.4, 0.3], mat({ tex: "stripes" }), 20), O("sphere", [0, 0.9, 0], [0.3, 0.2, 0.3], mat())];
     cases.copies = [{}, [{ ...O("scat", [0, 0, 1], [3, 1, 2], mat()), scat: { ...SCAT(), num: 12, of: kit, size: 1.4 } }]];
+    {
+      const part = newPart({ n: "Kit", h: [0.5, 0.55, 0.5], of: kit.map((o) => ({ ...o, p: [o.p[0], o.p[1] - 0.55, o.p[2]] })) }),
+        one = (x, f, ry, rx) => ({ ...O("part", [x, 1, 0], OWN[part].h.map((v) => v * f), mat(), ry, rx), part });
+      cases.parts = [{}, [one(-1.5, 1.4, 20, 0), one(0, 0.8, 70, 30), one(1.5, 1.7, -30, 0)]];
+    }
     for (const k in LANDS) cases["terrain " + k] = [{ sky: "day", salt: 60 }, [{ ...O("land", [0, 0.7, 1], [3, 0.7, 2.5], groundMat(k), 20), land: { k, v: 2, n: 2, r: 0.3 } }]];
     cases.melted = [{}, [melted([O("sphere", [-0.7, 1.2, 0], [0.8, 0.8, 0.8], mat()), O("cyl", [0.6, 1.2, 0], [0.5, 0.9, 0.5], mat(), 0, 30)])]];
     {
@@ -159,7 +181,7 @@
       };
     press("3D", $("vb"));
     // every button that adds something
-    for (const set of ["Basic", "Small world", "Effects"]) {
+    for (const set of ["Basic", "Small world", "Machines", "Effects"]) {
       press(set, $("sets"));
       for (const b of [...$("add").children]) {
         const n = b.textContent;
@@ -462,6 +484,16 @@
     check(S.o[0].land.k == "dunes" && Math.abs(bnd(S.o[0])[0][1]) < 1e-6, "the kind of terrain does not change, or it leaves the floor");
     slide($("ff"), "Roughness", 0.8);
     check(S.o[0].land.r == 0.8, "Roughness does nothing");
+    {
+      // how high it is close to the edge
+      const edge = () => Math.max(...Array.from({ length: 41 }, (_, i) => landY(landHeights(S.o[0].land), i / 20 - 1, 0.95))) + 1,
+        was = edge();
+      check(!("slope" in clean(copy(S)).o[0].land), "old terrain gets soft edges");
+      slide($("ff"), "Soft edges", 1);
+      check(edge() < was * 0.1 && clean(copy(S)).o[0].land.slope == 1, "the edges are not soft, or it is lost when saving: " + [was, edge()]);
+      slide($("ff"), "Soft edges", 0);
+      check(edge() == was, "the edges are not as before");
+    }
     const rocks = build("Pine", 2);
     for (const q of rocks) q.p = [q.p[0] * 0.3 + 20, q.p[1] * 0.3, q.p[2] * 0.3];
     for (const q of rocks) q.s = q.s.map((v) => v * 0.3);
@@ -583,6 +615,39 @@
     fit();
     check(glc.width >= ov.width * (dense ? 2 / Math.min(devicePixelRatio, 2) : 1) - 1, "the moving preview has too few pixels");
     check(!noCrew, "the workers do not draw the still preview");
+    // ---------- settings ----------
+    {
+      const was = { ...SET },
+        set = (n, v) => {
+          const i = [...$("fset").querySelectorAll("label")].find((l) => l.textContent == n).control;
+          i.value = v;
+          i.dispatchEvent(new Event("change"));
+        };
+      $("setb").click();
+      check($("prefs").open && $("fset").querySelector("select").options[0].value == "auto", "the settings do not open, or are in the wrong order");
+      for (const k in PREFS) check(Object.hasOwn(PREFS[k].o, PREFS[k].d), "the standard value is not a choice: " + k);
+      set("Pixels", "0.5");
+      const few = glc.width;
+      set("Pixels", "2.0");
+      check(Math.abs(glc.width - few * 4) < 5 && $("setpx").textContent.includes(glc.width + " × "), "the preview does not get the pixels that are chosen");
+      check(await until(() => glc.className == "off" && cv.width == glc.width), "the still preview does not get them");
+      const all = cores();
+      set("Processor cores", "few");
+      check(cores() <= all && cores() >= Math.min(all, 2), "wrong number of cores");
+      set("When nothing moves", "off");
+      await new Promise((r) => setTimeout(r, 900));
+      check(glc.className == "now", "the still preview cannot be turned off");
+      set("Large models", "full");
+      set("Snap and arrow keys", "1.0");
+      check(JSON.parse(localStorage.getItem("silisium-set")).grid == "1.0", "the settings are not kept");
+      useSettings({ px: "nonsense", grid: "0.5" });
+      check(SET.px == "auto" && SET.grid == "0.5", "a setting that is unknown is not put right");
+      $("setstd").click();
+      check(Object.keys(PREFS).every((k) => SET[k] == PREFS[k].d), "the standard settings do not come back");
+      $("prefs").close();
+      useSettings(was);
+      keepSettings();
+    }
     // the graphics card is lost for a moment
     const lose = glc.getContext("webgl2")?.getExtension("WEBGL_lose_context");
     if (lose) {
@@ -1246,6 +1311,24 @@
     $("back").click();
     check(!$("res") && !shown, "Back to scene does nothing");
     await wait(600); // the ray-traced preview
+    // the whole way from the settings to the pixels: a red tint leaves only red
+    const pixels = async (more) => {
+      const old = { ...OUT };
+      Object.assign(OUT, { bloom: 0, flare: 0, glint: 0, retro: "none", cols: 0 }, more);
+      render();
+      check(await until(() => $("res")?.complete && $("res").naturalWidth == 320), "the render does not finish: " + JSON.stringify(more));
+      const x = el("canvas", { width: 320, height: 240 }).getContext("2d");
+      x.drawImage($("res"), 0, 0);
+      $("back").click();
+      OUT = old;
+      return x.getImageData(0, 0, 320, 240).data;
+    };
+    const tinted = await pixels({ tint: "#ff0000", tinted: 1 });
+    check(tinted.some((v, i) => i % 4 == 0 && v > 60) && tinted.every((v, i) => i % 4 == 0 || i % 4 == 3 || !v), "the tint is not in the picture");
+    // dark corners and color edges change the corners, and not the middle
+    const [plain, lens] = [await pixels({}), await pixels({ corners: 2, edges: 2 })],
+      bright = (d, x, y) => { let s = 0; for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) for (let c = 0; c < 3; c++) s += d[((y + j) * 320 + x + i) * 4 + c]; return s; };
+    check(bright(lens, 0, 0) < bright(plain, 0, 0) * 0.6 && Math.abs(bright(lens, 150, 110) / bright(plain, 150, 110) - 1) < 0.05, "the corners are not dark, or the middle is");
     // a transparent picture
     Object.assign(OUT, { back: "clear", flare: 0 });
     // without workers the page draws the same itself
@@ -1283,9 +1366,9 @@
     {
       const AI_GUIDE = await (await fetch("docs/ai.md")).text(),
         told = new Set([...AI_GUIDE.replace(/```.*?```/gs, "").matchAll(/`([^`]+)`/g)].map((m) => m[1])),
-        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, SKIES, FL, TX, TY, BUMPS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES },
+        lists = { WORLDS, MATS, PARTS, PEOPLE, POSES, FX, THROUGH, SKIES, FL, TX, TY, BUMPS, SHINES, COVERS, HAIR, TOPS, LOWS, SHOES, FACES, ACTS, WORDED, PLACES, HOWS, BLINKS, STYLES },
         // those that only the panel can make
-        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "plain", "bust", "hips"];
+        not = ["own", "image", "ground", "mesh", "fx", "melt", "scat", "rope", "part", "plain", "bust", "hips"];
       for (const [n, list] of Object.entries(lists)) for (const k in list) check(told.has(k) || not.includes(k), `docs/ai.md does not have ${k} in ${n}`);
       const blocks = [...AI_GUIDE.matchAll(/```json\n(.*?)```/gs)].map((m) => m[1]);
       check(blocks.length > 2, "no scenes in docs/ai.md");
@@ -1323,6 +1406,19 @@
       const wrong = await open([{ type: "cube" }, { add: "Horse" }, { type: "box", mat: "Cheese" }, { type: "box", mat: { a: "red" } }, null], { w: "Moon" });
       for (const t of ["cube", "Horse", "Cheese", "red", "Moon"]) check(wrong.some((w) => w.includes(`"${t}"`)), "nothing is said about " + t);
       check(S.o.length == 2, "the good shapes are not there");
+      {
+        // ready objects with other colors, and what does nothing beside them
+        const mats = (n) => S.o.filter((o) => o.gn == n).map((o) => o.mat),
+          has = (n, a) => mats(n).filter((m) => m.a == a).length;
+        check(!(await open([{ add: "House", colors: { walls: "#c4452f", Roof: "#2040a0", Door: "Gold" } }, { add: "Bush", p: [3, 0, 0], colors: { Leaves: "#7a2a2c" } }, { add: "Pipes", p: [5, 0, 0], colors: { Pipes: "#2040a0", Wheel: { gloss: 0.9 } } }, { add: "Bush", p: [7, 0, 0] }])).length, "colors are not understood");
+        check(has("House", "#c4452f") == 2 && has("House", "#2040a0") == 2 && has("House", MATS.Gold.a) == 2, "the house has the wrong colors: " + mats("House").map((m) => m.a));
+        const [twigs, leaves, , usual] = mats("Bush");
+        check(twigs.a == "#54412f" && leaves.a == "#7a2a2c" && hex(leaves.b)[0] > hex(leaves.b)[1] * 2 && usual.a == "#5f7a35", "the bush has the wrong colors: " + JSON.stringify([twigs.a, leaves.a, leaves.b, usual.a]));
+        check(mats("Pipes")[0].a == "#2040a0" && mats("Pipes")[0].b == "#7c4526" && mats("Pipes")[1].a == "#a03226" && mats("Pipes")[1].gloss == 0.9, "the rust has another color, or the wheel");
+        const odd = await open([{ add: "Bush", mat: "Gold", s: 2 }, { add: "Bush", colors: { Leafs: "#7a2a2c", Twigs: "#12" } }, { add: "Bush", colors: "#7a2a2c" }, { add: "Man", colors: { Hair: "#7a2a2c" } }, { group: "G", mat: "Gold", of: [{ type: "box", size: 2 }] }]);
+        for (const t of ['"mat" does nothing beside "add": "Bush"', '"s" does nothing', 'no "Leafs"', '"#12" is not', "needs names", '"who"', 'beside "group"', '"size" does nothing']) check(odd.some((w) => w.includes(t)), `nothing is said about ${t}: ${odd}`);
+        check(odd.length == 8, "too much is said about colors: " + odd);
+      }
       await take(new File(['{ "S": { "o": [{ "add": "Horse" }] } }'], "horse.json"));
       check(/missing.*"Horse"/.test($("stat").textContent), "the user is not told what is missing");
       // a model of its own: the place is where 0, 0, 0 is, and faces with points that are not there are told
@@ -1333,6 +1429,15 @@
       check(S.o[0].type == "mesh" && S.o[0].mat.tex == "brick" && about(S.o[0].p, [3, 3, 0]) && about(S.o[0].s, [2, 2, 2]) && MESH[S.o[0].mesh].n == 6 && MESH[S.o[0].mesh].faces, "the model is wrong");
       check((await open([{ type: "model", n: "Roof", points: P, faces: [...F, [0, 1, 9]] }])).some((w) => /"Roof".*: 5\./.test(w)) && S.o.length == 1, "a wrong face is not told");
       check((await open([{ type: "model" }, { type: "model", points: [null], faces: [[0, 1, 2], null, ["a"]] }])).length == 3 && !S.o.length, "a broken model is not told");
+      // what is over 100 meters is squeezed, and that is told once for each
+      check(!(await open([{ type: "box", s: [50, 1, 1] }])).length, "something that is 100 meters is too large");
+      const large = await open([{ type: "box", n: "Wall", s: [60, 1, 1] }, { type: "model", n: "Hull", size: 60, points: P, faces: F }, { group: "Ship", size: 3, of: [{ type: "box", n: "Deck", s: [30, 1, 1] }, { type: "box", n: "Mast" }] }]);
+      check(large.length == 3 && ["Wall", "Hull", "Deck"].every((n, i) => large[i].includes(`"${n}" is ${[120, 120, 180][i]} meters`)), "what is squeezed is not told: " + large);
+      // models that are written the same are one, and each has its own place, size and material
+      check(!(await open([0, 1, 2].map((i) => ({ type: "model", n: "Roof " + i, p: [i * 3, 0, 0], size: i + 1, points: P, faces: i < 2 ? F : F.slice(1), mat: ["Gold", "Wood", "Brick"][i] })))).length, "equal models are not understood");
+      check(S.o[0].mesh == S.o[1].mesh && S.o[0].mesh != S.o[2].mesh && Object.keys(JSON.parse(sceneText()).mesh).length == 2, "equal models are not stored once: " + S.o.map((o) => o.mesh));
+      check(about(S.o[0].p, [0, 1, 0]) && about(S.o[1].p, [3, 2, 0]) && about(S.o[1].s, [2, 2, 2]) && S.o[1].n == "Roof 1" && S.o[1].mat.tex == "wood" && S.o[0].mat.tex == "plain", "equal models have the same place or material");
+      check((await open([1, 2].map((i) => ({ type: "model", n: "Bad " + i, points: P, faces: [...F, [0, 1, 9]] })))).length == 2, "a wrong face in two equal models is told once");
       // the model is still there after saving, also beside one in the file
       await open([{ type: "model", points: P, faces: F }]);
       const kept = JSON.parse(sceneText());
@@ -1412,6 +1517,66 @@
         const bad = await open([{ add: "Man", act: "walk", move: [{ sec: 1, pose: "Sit" }] }, { add: "Pine", move: [{ sec: 1, pose: "Sit" }] }, { add: "Man", move: [{ sec: 1, pose: "Fly" }] }]);
         for (const t of ["act", "Pine", "Fly"]) check(bad.some((b) => b.includes(`"${t}"`)), "nothing is said about " + t);
       }
+      // parts of its own: each copy is one shape at just the place that is written
+      {
+        const Window = [{ type: "box", p: [0, 1, 0], s: [0.5, 1, 0.1], mat: { svg: "<svg viewBox='0 0 2 2'><rect width='2' height='2' fill='#ff0000'/></svg>" } }, { type: "sphere", n: "Knob", p: [0.3, 1, -0.2], s: 0.1, mat: "Brass" }],
+          parts = { Window, Floor: [{ add: "window", p: [-1, 0, 0] }, { add: "Window", p: [1, 0, 0] }, { add: "Pine", p: [0, 0, 2] }] },
+          room = [
+            { add: "window", p: [3, 2, 1], row: { num: 300, step: [0, 0, 0.1] } },
+            { add: "Window", n: "Big", p: [0, 0, 0], size: 2, ry: 90, move: [{ sec: 2, p: [0, 5, 0] }] },
+            { add: "Floor", p: [-9, 0, 0] },
+            { type: "box", n: "Table", p: [20, 0.5, 0], s: [1, 0.5, 1] },
+            { add: "Window", on: "Table" },
+            { type: "sphere", on: "Big", p: [0, 0, 0], s: 0.1 },
+            { add: "Window", p: [30, 0, 0], cover: "moss" },
+            { type: "scat", p: [0, 0, 30], scat: { num: 3, of: [{ add: "Window" }] } },
+          ];
+        let wrong = await open(room, { parts, cam: { look: "Big" } });
+        check(!wrong.length, "parts are not understood: " + wrong);
+        const a = S.o.filter(isPart),
+          near = (p, q) => about(p, q, 0.001);
+        check(a.length == 303 && S.o.length == 308 && Object.keys(usedOwn()).length == 2, `each part is not one shape: ${a.length} of ${S.o.length}`);
+        const at = (o) => partShapes(o).map((q) => q.p);
+        check(near(at(a[0])[0], [3, 3, 1]) && near(at(a[0])[1], [3.3, 3, 0.8]) && near(at(a[299])[0], [3, 3, 30.9]), "a part is in the wrong place " + at(a[0]));
+        check(near(at(a[300])[1], [-0.4, 2, -0.6]) && near(at({ ...a[300], ...shapesAt(S.o, 2)[300] })[0], [0, 7, 0]), "a part is turned or moved wrong " + at(a[300]));
+        check(near(at(a[302])[0], [20, 2, 0]) && Math.abs(S.o[304].p[1] - 4.1) < 0.01, "parts on things are at the wrong height " + [at(a[302])[0], S.o[304].p]);
+        const floor = partShapes(a[301]);
+        check(floor.length > 4 && near(floor[0].p, [-10, 1, 0]) && near(floor[2].p, [-8, 1, 0]), "a part in a part is wrong");
+        check(a.every((o) => insideOf(o).filter((q) => q.mat.svg || (q.mat.tex == "image" && !q.mat.src)).length == 0) && insideOf(a[0])[0].mat.src, "a drawing in a part is lost");
+        check(S.o[306].mat.cover == "moss" && insideOf(S.o.at(-1)).length == 2, "a part with moss, or one that is scattered, is not ordinary shapes");
+        // saved and opened again, and the same after undo
+        const text = sceneText(),
+          places = JSON.stringify(a.slice(0, 302).map(at));
+        // in the window, twice in the floor, and in those that are ordinary shapes
+        check(text.split("data:image").length - 1 <= 5, "a part is stored many times: " + text.split("data:image").length);
+        for (const k in OWN) if (usedOwn()[k]) OWN[k] = { ...OWN[k], of: [] }; // the file has all of it
+        await openScene(JSON.parse(text), "test");
+        check(S.o.length == 308 && JSON.stringify(S.o.filter(isPart).slice(0, 302).map(at)) == places && nameOf(S.o[0]) == "Window", "a saved part is not as before");
+        commit();
+        select(S.o[0].id);
+        press("Make separate shapes", $("ff"));
+        check(S.o.length == 309 && S.o.filter(isPart).length == 302 && selO().length == 2 && near(S.o[0].p, [3, 3, 1]), "a part cannot be taken apart");
+        $("undo").click();
+        check(S.o.length == 308 && S.o.filter(isPart).length == 303, "undo does not bring a part back");
+        check(openGLB((await modelFile("x", [S.o[0]], "glb")).buffer), "a part cannot be saved as GLB");
+        await open([{ add: "Window", p: [0, 0, 0] }, { add: "Window", p: [0, 3, 0] }], { parts });
+        check(troubles().some((t) => /"Window" at .* floats/.test(t)) && !troubles().some((t) => /is under|completely/.test(t)), "a part that floats is not told: " + troubles());
+        wrong = await open([{ add: "A", p: [0, 0, 0] }, { add: "Windw" }, { type: "box" }], { parts: { A: [{ type: "box" }, { add: "B" }], B: [{ add: "A" }, { type: "cone", move: [{ sec: 1, p: [0, 1, 0] }] }], C: [] } });
+        for (const t of ["inside itself", "cannot move", '"C" needs', '"Windw"']) check(wrong.some((b) => b.includes(t)), `nothing is said about ${t}: ${wrong}`);
+      }
+      // materials by name: one that builds on another, one that takes the place of a ready one, and one that is changed where it is used
+      check(
+        !(await open(
+          [{ type: "box", mat: "hull" }, { type: "box", mat: { use: "Old hull", gloss: 0.3 } }, { type: "box", mat: "Gold" }, { group: "G", of: [{ type: "scat", scat: { num: 2, of: [{ type: "box", mat: "Hull" }] } }] }, { add: "Man", who: { top: "tee", low: "long", shoe: "shoes" }, cloth: { top: "Hull" } }],
+          { mats: { Hull: { use: "Copper", a: "#112233" }, "Old hull": { use: "Hull", tex: "rust" }, gold: { a: "#00ff00" } } },
+        )).length,
+        "materials with a name are not understood",
+      );
+      const [hull, worn, gold, kit] = S.o;
+      check(hull.mat.a == "#112233" && hull.mat.refl == MATS.Copper.refl && worn.mat.a == "#112233" && worn.mat.tex == "rust" && worn.mat.gloss == 0.3 && hull.mat.gloss == MATS.Copper.gloss, "a material with a name is wrong " + JSON.stringify([hull.mat, worn.mat]));
+      check(gold.mat.a == "#00ff00" && kit.scat.of[0].mat.a == "#112233" && S.o.some((o) => o.limb?.k == "chest" && o.mat.a == "#112233") && !S.mats, "a material with a name is not used everywhere");
+      check(MATS.Gold.a == "#ffbd33" && !(await open([{ type: "box", mat: "Gold" }])).length && S.o[0].mat.a == "#ffbd33", "the next scene has the materials of the one before");
+      check((await open([{ type: "box", mat: "Hull" }], { mats: { Deck: { use: "Cheese" } } })).length == 2, "a wrong name in mats is not told");
       // drawings
       const svg = "<svg viewBox='0 0 2 2'><rect width='1' height='2' fill='#ff0000'/></svg>",
         pixel = async (src, x) => { const i = new Image(); i.src = src; await i.decode(); const c = el("canvas", { width: i.width, height: i.height }).getContext("2d"); c.drawImage(i, 0, 0); return [...c.getImageData(i.width * x, 9, 1, 1).data]; };
@@ -1419,6 +1584,41 @@
       const M = S.o[0].mat;
       check(M.tex == "image" && about(await pixel(M.src, 0.2), [255, 0, 0, 255], 9) && about(await pixel(M.src, 0.8), [0, 0, 255, 255], 9), "the SVG picture is wrong");
       check(M.logo.on == "top" && (await pixel(M.logo.src, 0.2))[3] == 255 && (await pixel(M.logo.src, 0.8))[3] == 0, "the logo is not clear where nothing is drawn");
+      // a sun with stripes, where the sky shows through, and a grid that does not fade away
+      {
+        check(!(await open([{ type: "box" }], { w: { use: "Neon Sunset", bars: 6.2 } })).length && S.w.bars == 6 && S.w.floor == "neon", "a striped sun is not understood");
+        check(clean({ o: [] }).w.city == 0 && clean({ o: [], w: { city: 9 } }).w.city == 1.5, "an old scene gets a city");
+        check(clean({ o: [] }).w.bars == 0 && clean({ o: [], w: { bars: 99 } }).w.bars == 20, "an old scene gets stripes");
+        const up = (w) => {
+            const K = comp({ ...S, w: { ...S.w, ...w }, o: [] }, true), d = skyHere(K, 1024, 256, 512), a = [];
+            for (let y = 0; y < 256; y++) a.push([...d.slice((y * 1024 + 512) * 4, (y * 1024 + 512) * 4 + 3)]);
+            return a;
+          },
+          [sun, sky, planet] = [up({}), up({ planet: 0 }), up({ bars: 0 })],
+          same = sun.map((c, i) => about(c, sky[i], 1)),
+          size = planet.filter((c, i) => !about(c, sky[i], 1)).length;
+        let gaps = 0;
+        for (let i = 1; i < 256; i++) gaps += same[i - 1] && !same[i];
+        check(size > 20 && gaps >= 3 && gaps <= 7, `the sun has ${gaps} stripes of sky in ${size} lines`);
+      }
+      // sharper ones, in the finished picture and the preview
+      {
+        const lines = "<svg viewBox='0 0 512 512'><rect width='512' height='512' fill='#fff'/><path d='" + Array.from({ length: 256 }, (_, i) => `M${i * 2 + 0.5} 0V512`).join("") + "' stroke='#000'/></svg>",
+          jumps = async (px) => {
+            const bad = await open([{ type: "box", mat: { svg: lines, px } }]), m = S.o[0].mat;
+            while (!comp(S).o[0].m.img) await new Promise((r) => setTimeout(r, 20));
+            const d = comp(S).o[0].m.img, n = Math.sqrt(d.length / 4);
+            let k = 0;
+            for (let x = 1; x < n; x++) k += Math.abs(d[x * 4] - d[x * 4 - 4]) > 100;
+            GLS.draw(comp(S), cam(S.cam, 4 / 3));
+            drawHere({ K: comp(S), W: 8, H: 8, cs: [cam(S.cam, 1)], MD: 2, aa: 1 }, 0, 8);
+            return [bad.length, n, k, clean(copy(S)).o[0].mat.px];
+          },
+          [usual, sharp, odd] = [await jumps(), await jumps(512), await jumps(700)];
+        check(usual[0] == 0 && usual[1] == 256 && usual[2] < 20 && !usual[3], "a drawn texture is not as before: " + usual);
+        check(sharp[0] == 0 && sharp[1] == 512 && sharp[2] > 400 && sharp[3] == 512, "a drawn texture is not sharper: " + sharp);
+        check(odd[0] == 1 && odd[1] == 256, "a wrong px is not told: " + odd);
+      }
       check((await open([{ type: "box", mat: { svg: "<svg><rect></svg>" } }])).some((w) => /SVG/.test(w)), "a broken SVG is not told");
       // a car that drives two meters to the right while its wheel turns twice, and a camera that goes around
       check(
@@ -1444,6 +1644,366 @@
       check(then(3).find((o) => o.who).p[2] < then(0).find((o) => o.who).p[2] - 5, "nobody runs");
       const round = flight(S.film, FPS).map((c) => c.yaw);
       check(Math.abs(Math.abs(round.at(-1) - round[0]) - 360) < 1, "the camera does not go around: " + round.at(-1));
+      // the lens of the camera, and half of it makes things twice as large
+      const wide = (fov) => proj(cam({ ...S.cam, fov }, 4 / 3), [1, 1, 0])[0] - proj(cam({ ...S.cam, fov }, 4 / 3), [0, 1, 0])[0],
+        had = copy(S);
+      check(!(await open([{ type: "box" }], { cam: { yaw: 0, pitch: 0, dist: 6, fov: 0.5, t: [0, 1, 0] }, film: [{ sec: 0, fov: 1 }, { sec: 4, fov: 0.5 }] })).length && S.cam.fov == 0.5, "fov is not understood: " + S.cam.fov);
+      check(Math.abs(wide(0.5) / wide(1) - 2) < 1e-6, "half the fov does not make things twice as large");
+      check(flight(S.film, FPS)[0].fov == 1 && flight(S.film, FPS).at(-1).fov == 0.5, "the camera does not zoom in a video");
+      // how a step gets there, for places, groups, colors, poses and the camera
+      {
+        const to = (how, more) => ({ sec: 2, how, ...more }),
+          all = Object.keys(HOWS);
+        check(
+          !(await open(
+            [
+              ...all.map((how, i) => ({ type: "box", p: [0, 0, i * 3], mat: { glow: 0 }, move: [{ sec: 1 }, to(how, { p: [4, 0, i * 3], glow: 1 }), { sec: 3 }] })),
+              { group: "G", p: [0, 0, -5], move: [to("Drop", { p: [4, 0, -5], ry: 90 })], of: [{ type: "box", p: [1, 0, 0] }] },
+              { add: "Man", p: [-5, 0, 0], who: { top: "tee", low: "long", shoe: "shoes" }, move: [to("bounce", { pose: "Cheer" })] },
+            ],
+            { film: [{ sec: 0, dist: 10 }, { sec: 2, dist: 20, how: "drop" }], long: 4 },
+          )).length,
+          "how is not understood",
+        );
+        const was = [0.1, 0.25, 0.5, 0.8].map((t) => [t, shapesAt(S.o, 1 + t), shapesAt(S.o, t * 2)]);
+        for (const [t, a, b] of was) {
+          all.forEach((how, i) => {
+            check(Math.abs(a[i].p[0] / 4 - ease(how, t)) < 0.03, `${how} is at ${a[i].p[0] / 4} after ${t}`);
+            check(Math.abs(a[i].mat.glow - cl(ease(how, t), 0, 1)) < 0.03, `${how} glows ${a[i].mat.glow} after ${t}`);
+          });
+          const e = t * t, c = Math.cos(e * Math.PI / 2), s = Math.sin(e * Math.PI / 2);
+          check(about(b[all.length].p, [4 * e + c, 0, -5 - s], 0.03), "a group does not drop: " + b[all.length].p);
+        }
+        check(Math.abs(flight(S.film, 10)[10].dist - 12.5) < 0.1, "the camera does not drop: " + flight(S.film, 10)[10].dist);
+        check(S.o.every((o) => shapesAt([o], 2)[0].p.every((v, i) => Math.abs(v - shapesAt([o], 3.5)[0].p[i]) < 0.02)), "something is not there in time");
+        check((await open([{ type: "box", move: [{ sec: 1, how: "fly" }] }])).some((w) => w.includes("fly")), "a wrong how is not told");
+      }
+      // a spotlight that points at something, and dust that flies there
+      {
+        check(
+          !(await open([
+            { type: "cyl", p: [3, 4, 0], light: 2, spot: 30, to: [0, 1, 0] },
+            { group: "Stand", p: [5, 0, 0], ry: 90, of: [{ type: "cyl", p: [0, 3, 0], light: 2, spot: { wide: 500, soft: 0 }, to: [0, 0, 3] }] },
+            { type: "sphere", light: 2 },
+          ])).length,
+          "a spotlight is not understood",
+        );
+        const [a, b, c] = S.o,
+          down = (o) => { const R = rotOf(o); return [-R[1], -R[4], -R[7]]; };
+        check(a.spot.wide == 30 && a.spot.soft == 0.3 && b.spot.wide == 170 && b.spot.soft == 0 && !c.spot, "the spotlight has other settings");
+        check(about(down(a), [-Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01), "the spotlight points at " + down(a));
+        check(about(down(b), [Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01), "a spotlight in a group points at " + down(b));
+        check(!(await open([{ type: "box", light: 1, spot: { wide: 40, through: "Blinds" } }])).length && S.o[0].spot.through == "blinds" && S.o[0].spot.soft == 0.1 && comp(S).lamps[0].through == 1, "blinds are not understood");
+        check((await open([{ type: "box", light: 1, spot: { wide: 40, through: "cheese" } }])).length == 1 && !S.o[0].spot.through, "a wrong thing for the light to go through is not told");
+        check((await open([{ type: "box", light: 1, spot: 30, to: "x" }])).length == 1, "a wrong place to point at is not told");
+        // a flat lamp: its side points at the place, it is kept, and it is no spotlight
+        check(!(await open([{ type: "box", p: [3, 4, 0], s: [0.5, 0.1, 0.5], light: 2, panel: "Front", to: [0, 1, 0] }])).length && clean(JSON.parse(JSON.stringify(S))).o[0].panel == "front", "a flat lamp is not understood");
+        {
+          const [l] = comp(S).lamps;
+          check(about([-l.r[1], -l.r[4], -l.r[7]], [-Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01) && about(l.flat, [0.5, 0.1]), "a flat lamp points another way");
+        }
+        check((await open([{ type: "box", light: 1, panel: "bottom", spot: 30 }])).length == 1 && S.o[0].panel && !S.o[0].spot, "a flat lamp is a spotlight too");
+        check((await open([{ type: "box", light: 1, panel: "under" }])).length == 1 && !S.o[0].panel, "a wrong side is not told");
+        const made = (light) => comp({ ...S, o: [{ ...a, light, reach: 100 }], w: W0({ floor: "plain", fa: "#202020", refl: false }) }, true),
+          [on, off] = [made(2), made(0)],
+          // how much the lamp adds on the floor at x, seen from above
+          floor = (x) => {
+            const [p, q] = [on, off].map((K) => drawHere({ K, W: 1, H: 1, cs: [cam({ yaw: 0, pitch: 80, dist: 2, t: [x, 0, 0], fov: 0.01 }, 1)], MD: 1, aa: 1 }, 0, 1).data[1]);
+            return p - q;
+          };
+        check(floor(-1) > 20 && floor(3) == 0 && floor(8) == 0, `the lamp adds ${[floor(-1), floor(3), floor(8)]} in and beside its light`);
+      }
+      // things on other things, also on terrain and in groups, and whatever order they are in
+      {
+        const low = (i) => bnds([S.o[i]])[0][1];
+        check(
+          !(await open([
+            { type: "sphere", on: "book", s: 0.1 },
+            { type: "box", n: "Book", on: "Table", p: [3, 0, 0], s: [0.2, 0.05, 0.2] },
+            { type: "cyl", n: "Table", p: [3, 0.5, 0], s: [1, 0.5, 1] },
+            { type: "box", on: "Table", p: [3.5, 0.2, 0], s: [0.1, 0.1, 0.1], rz: 45 },
+            { type: "box", n: "Table", p: [-5, 1, 0], s: [1, 1, 1] },
+            { type: "sphere", on: "Table", p: [-5, 0, 0], s: 0.2, move: [{ sec: 2, p: [-5, 1, 0] }] },
+            { type: "sphere", on: "Table", p: [3, 0, 0.6], s: 0.1, light: 2, spot: 30, to: [0, 1.1, 0.6] },
+          ])).length,
+          "things on other things are not understood",
+        );
+        check(about([low(0), low(1), low(3), low(5)], [1.1, 1, 1.2, 2], 0.01) && about(S.o[0].p, [3, 1.2, 0]), "things are at the wrong height: " + [low(0), low(1), low(3), low(5)]);
+        check(Math.abs(shapesAt(S.o, 2)[5].p[1] - 3.2) < 0.01, "what is on something does not move from there");
+        check(-rotOf(S.o[6])[1] < -0.99, "a lamp on something points the wrong way");
+        check(!(await open([{ type: "land", n: "Hill", p: [0, 1, 0], s: [8, 2, 8], land: { k: "hills", v: 4, n: 2, r: 0.4 } }, ...[-3, 0, 3].map((x) => ({ add: "Man", on: "Hill", p: [x, 0, 1] })), { type: "scat", on: "Hill", scat: { num: 9, of: [{ type: "cone" }] } }])).length, "things on terrain are not understood");
+        const hill = made(S.o[0]) && S.o[0];
+        K = comp({ ...S, o: [hill] });
+        for (const x of [-3, 0, 3]) {
+          findHit(x, 50, 1, 0, -1, 0);
+          const feet = lowest(S.o.filter((o) => o.limb && Math.abs(o.p[0] - x) < 1));
+          check(Math.abs(feet - (50 - hT)) < 0.01, `a man on a hill at ${x} is at ${feet} and not ${50 - hT}`);
+        }
+        check(S.o.at(-1).scat.on[0] == hill.id && spread(S.o.at(-1)).n == 9, "a scatter does not stand on the hill");
+        check(!(await open([{ type: "box", p: [9, 0, 0] }, { group: "Set", p: [0, 2, 0], size: 2, of: [{ type: "box", n: "Desk", p: [0, 1, 0] }, { type: "box", n: "Cup", on: "Desk", s: 0.1 }] }])).length && Math.abs(low(2) - 6) < 0.01, "things on others in a group are wrong: " + low(2));
+        const bad = await open([{ type: "box", n: "A", on: "Nothing" }, { type: "box", n: "B", on: "C" }, { type: "box", n: "C", on: "B" }, { type: "box", on: "A", p: [50, 0, 0] }]);
+        check(bad.length == 3 && /"Nothing"/.test(bad.join()) && /not above "A"/.test(bad.join()) && S.o.length == 4, "what has nothing to be on is not told: " + bad);
+      }
+      // the camera looks at something by its name, also when it moves
+      {
+        const things = [{ type: "box", n: "Ship", p: [8, 2, 5], s: [3, 0.5, 1], move: [{ sec: 4, p: [-8, 2, 5] }] }, { add: "Man", p: [0, 0, 0] }, { type: "sphere", p: [0, 9, 0] }],
+          // where shape o is in the picture that camera c gives: the largest of its width and height, and its middle
+          seen = (o, c, a = 4 / 3) => {
+            const p = wpts(o, LN.box).flat().map((p) => proj(cam(c, a), p)),
+              [x, y] = [0, 1].map((i) => [Math.min(...p.map((q) => q[i])), Math.max(...p.map((q) => q[i]))]);
+            return { size: Math.max(x[1] - x[0], y[1] - y[0]) / 2, mid: Math.hypot(x[0] + x[1], y[0] + y[1]) / 2 };
+          },
+          good = (q, fill) => Math.abs(q.size - fill) < 0.04 && q.mid < 0.1;
+        check(!(await open(things, { cam: { look: "ship", fill: 0.6, yaw: 30, pitch: 10 } })).length && S.cam.yaw == 30 && good(seen(S.o[0], S.cam), 0.6), "the camera does not look at the ship: " + JSON.stringify([S.cam, seen(S.o[0], S.cam)]));
+        await openScene({ S: { o: things, cam: { look: "Ship", fill: 0.6 } }, OUT: { size: "480x640" } }, "test");
+        check(good(seen(S.o[0], S.cam, 3 / 4), 0.6), "the camera does not know how wide the picture is");
+        OUT = { ...OUT0 };
+        await open(things, { film: [{ sec: 0, look: "Ship", fill: 0.4 }, { sec: 2, yaw: 40 }, { sec: 4, fill: 0.8 }, { sec: 5, dist: 9 }, { sec: 6, look: ["Man", "Ship"] }] });
+        for (const [s, fill] of [[0, 0.4], [2, 0.4], [4, 0.8]]) check(good(seen(shapesAt(S.o, s)[0], S.film.cam[s]), fill), "the camera does not follow the ship at second " + s);
+        check(S.film.cam[5].dist == 9 && about(S.film.cam[5].t, S.film.cam[4].t), "a distance does not end what the camera looks at");
+        check(shapesAt(S.o, 6).filter((o) => o.type != "sphere" || o.limb).every((o) => o.p.every(Number.isFinite) && proj(cam(S.film.cam[6], 4 / 3), o.p)?.every((v) => Math.abs(v) < 0.75)), "the camera does not show both");
+        check((await open(things, { cam: { look: "Cow" } })).length == 1, "nothing is said about a name that is not there");
+      }
+      // copies along a path, and off a road
+      {
+        const of = [{ type: "box", p: [0, 0.1, 0], s: 0.1 }],
+          road = { type: "box", n: "Road", p: [0, 0.02, 0], s: [1, 0.02, 20] },
+          row = { type: "scat", along: [[-5, 0, 0], [5, 0, 10]], wide: 2, scat: { num: 20, of } },
+          off = ([x, z]) => Math.abs(z - x - 5) / Math.SQRT2;
+        check(!(await open([row, road, { ...row, along: [[0, 0, 0], [6, 0, 0]], p: [0, 3, -9], ry: 90, not: ["road"] }, { group: "G", p: [0, 0, 40], size: 2, of: [{ ...row, not: "Post" }, { type: "box", n: "Post", s: 0.2 }] }])).length, "a path is not understood");
+        const [a, , b, c] = S.o;
+        check(spread(a).n == 20 && spread(a).spots.every((p) => off(p) <= 1.01), "copies are not along the path: " + spread(a).spots);
+        check(b.scat.not[0] == S.o[1].id && Math.abs(pathOf(b)[1][2] + 15) < 0.01 && Math.abs(pathOf(b)[1][1] - 3) < 0.01, "a path that is turned goes to " + pathOf(b));
+        check(c.scat.not[0] == S.o[4].id && about(pathOf(c)[0], [-10, 0, 40]) && about(pathOf(c)[1], [10, 0, 60]), "a path in a group goes to " + pathOf(c));
+        const again = clean(copy(S));
+        check(JSON.stringify(again.o.map((o) => o.scat)) == JSON.stringify(S.o.map((o) => o.scat)), "a path is not saved as it was");
+        check(!(await open([{ type: "scat", p: [0, 0, 0], s: [5, 1, 5], not: "Road", scat: { num: 60, of } }, road])).length && spread(S.o[0]).spots.every(([x, , r]) => Math.abs(x) >= 1 + r * 0.9), "copies are on the road");
+        for (const [o, what] of [
+          [{ type: "box", along: [[0, 0, 0], [1, 0, 0]] }, /for a "scat"/],
+          [{ type: "box", not: "Road" }, /for a "scat"/],
+          [{ ...row, along: [[0, 0, 0]] }, /2 to 100 points/],
+          [{ ...row, along: [[0, 0, 0], [150, 0, 0]] }, /it can be 100/],
+          [{ ...row, s: [1, 1, 1] }, /"s" does nothing/],
+          [{ ...row, not: "River" }, /nothing solid called "River"/],
+          [{ ...row, scat: { ...row.scat, not: "Road" } }, /beside "scat"/],
+        ]) {
+          const bad = await open([o, road]);
+          check(bad.length == 1 && what.test(bad[0]), `${what} is not told: ` + bad);
+        }
+      }
+      // things at a place in the picture
+      {
+        const at = (o, c = S.cam, a = 4 / 3) => {
+            const e = cam(c, a),
+              m = midB(bnds([o].flat()));
+            return [...proj(e, m).slice(0, 2).map((v, i) => (i ? 1 - v : 1 + v) / 2), Math.hypot(...m.map((v, i) => v - e.e[i]))];
+          },
+          view = { yaw: 30, pitch: 10, dist: 12, t: [1, 2, 3] },
+          box = { type: "box", s: [0.3, 0.2, 0.3] },
+          good = (q, to, what) => check(about(q, to, 0.02), `${what} is at ${q} and not ${to}`);
+        check(!(await open([{ ...box, framed: [0.6, 0.5], away: 35 }, { ...box, framed: [0, 0], away: 9 }, { ...box, framed: [0.5, 0.5] }, { add: "Pine", framed: [0.2, 0.7], away: 20 }], { cam: view })).length, "places in the picture are not understood");
+        good(at(S.o[0]), [0.6, 0.5, 35], "a box");
+        good(at(S.o[1]), [0, 0, 9], "a box in the corner");
+        good(S.o[2].p, view.t, "a box in the middle");
+        good(at(S.o.slice(3)), [0.2, 0.7, 20], "a tree");
+        check(S.o.every((o) => !("framed" in o) && !("away" in o)), "framed is saved");
+        // another form of the picture, a camera that looks at something, and something on what is framed
+        await openScene({ S: { o: [{ ...box, framed: [0.9, 0.1], away: 15 }], cam: view }, OUT: { size: "480x640" } }, "test");
+        good(at(S.o[0], S.cam, 3 / 4), [0.9, 0.1, 15], "a box in a high picture");
+        OUT = { ...OUT0 };
+        check(!(await open([{ type: "sphere", on: "Table", s: 0.1 }, { ...box, n: "Table", framed: [0.3, 0.6], away: 10 }, { ...box, n: "Cup", on: "Desk" }, { ...box, n: "Desk", p: [4, 1, 0] }], { cam: { look: "Cup", fill: 0.2, yaw: 10 } })).length, "framed does not work beside look and on");
+        good(at(S.o[1]), [0.3, 0.6, 10], "a table");
+        good(S.o[0].p, S.o[1].p.map((v, i) => v + (i == 1 ? 0.3 : 0)), "a ball on a table");
+        // in a video, and a lamp that points at something
+        check(!(await open([{ ...box, framed: [0.4, 0.4], away: 8, move: [{ sec: 2, p: [0, 2, 0] }] }, { type: "sphere", s: 0.1, light: 1, spot: 30, framed: [0.5, 0.1], away: 6, to: [0, 0, 0] }], { cam: view, film: [{ sec: 0, yaw: -40 }, { sec: 3, yaw: 0 }] })).length, "framed is not understood in a video");
+        good(at(shapesAt(S.o, 0)[0], S.film.cam[0]), [0.4, 0.4, 8], "a box that moves");
+        good(shapesAt(S.o, 2)[0].p, shapesAt(S.o, 0)[0].p.map((v, i) => v + (i == 1 ? 2 : 0)), "a box that has moved");
+        const R = rotOf(S.o[1]), far = Math.hypot(...S.o[1].p);
+        good([-R[1], -R[4], -R[7]], S.o[1].p.map((v) => -v / far), "the light of a framed lamp");
+        // what is wrong
+        for (const [o, more, what] of [
+          [{ ...box, framed: [0.5, 0.5] }, {}, /Give the scene a "cam"/],
+          [{ ...box, n: "Ship", framed: [0.5, 0.5] }, { cam: { look: "Ship" } }, /The camera looks at "Ship"/],
+          [{ ...box, framed: [60, 50] }, { cam: view }, /needs two numbers/],
+          [{ ...box, framed: [0.5, 0.5], away: -2 }, { cam: view }, /"away" in "box"/],
+          [{ ...box, away: 5 }, { cam: view }, /nothing without "framed"/],
+          [{ ...box, framed: [0.5, 0.5], p: [1, 0, 0] }, { cam: view }, /"p" does nothing/],
+          [[{ ...box, n: "Table" }, { ...box, framed: [0.5, 0.5], on: "Table" }], { cam: view }, /both "framed" and "on"/],
+          [{ ...box, framed: [0.5, 0.5], away: 300 }, { cam: view }, /more than 200 meters/],
+          [{ ...box, framed: [0.5, 0.5], row: { num: 2, step: [1, 0, 0] } }, { cam: view }, /beside "row"/],
+          [{ group: "Set", of: [{ ...box, framed: [0.5, 0.5] }] }, { cam: view }, /inside something else/],
+        ]) {
+          const bad = await open([o].flat(), more);
+          check(bad.length == 1 && what.test(bad[0]) && S.o.length, `${what} is not told: ` + bad);
+        }
+      }
+      // rows, grids and rings
+      {
+        check(!(await open([{ type: "box", p: [1, 2, 3], s: 0.1, row: { num: 4, step: [2, 0, 0.5] } }])).length && S.o.length == 4 && about(S.o[0].p, [1, 2, 3]) && about(S.o[3].p, [7, 2, 4.5]), "a row is wrong");
+        check(!(await open([{ type: "box", s: 0.1, row: { num: [3, 2], step: [[1, 0, 0], [0, 2, 0]] } }])).length && S.o.length == 6 && new Set(S.o.map((o) => o.p + "")).size == 6 && about(S.o[5].p, [2, 2, 0]), "a grid is wrong");
+        const out = (o) => turn3(rotOf(o), [0, 0, -1]);
+        check(!(await open([{ type: "box", p: [5, 1, 0], s: 0.1, ring: { num: 4, r: 2 }, move: [{ sec: 2, p: [5, 1, -1] }] }])).length && S.o.length == 4 && about(S.o[0].p, [5, 1, -2]), "a ring is wrong");
+        for (const o of S.o) check(about(out(o), o.p.map((v, i) => (v - [5, 1, 0][i]) / 2)) && about(shapesAt([o], 2)[0].p, o.p.map((v, i) => v + out(o)[i])), "one in a ring does not look or move out: " + [o.p, out(o)]);
+        await open([{ add: "Man", ry: 180, ring: { num: 3, r: 2 } }, { type: "box", ring: { num: 3, r: 2, turn: false } }]);
+        check(S.o.filter((o) => o.who).every((o) => out(o)[0] * o.p[0] + out(o)[2] * o.p[2] < -1.7) && new Set(S.o.filter((o) => o.limb).map((o) => o.g)).size == 3 && S.o.slice(-3).every((o) => !o.ry), "people in a ring do not look in");
+        check(!(await open([{ type: "box", p: [0, 1, 0], s: [1, 1, 1], ring: { num: 6, r: 3 }, row: { num: 2, step: [0, 4, 0] } }, { type: "pyr", n: "Hill", s: [4, 2, 4], p: [20, 2, 0] }, { type: "sphere", on: "Hill", p: [20, 0, 0], s: 0.1, row: { num: 3, step: [1, 0, 0] } }])).length && S.o.length == 16, "a ring in a row is not understood");
+        check(about(S.o.slice(-3).map((o) => o.p[1]), [4.1, 3.1, 2.1]), "a row does not stand on a hill: " + S.o.slice(-3).map((o) => o.p[1]));
+        const bad = await open([{ type: "box", row: 5 }, { type: "box", row: { num: [2, 2], step: [1, 0, 0] } }, { type: "box", ring: { num: 3 } }, { type: "box", row: { num: 5000, step: [1, 0, 0] } }]);
+        check(bad.length == 3 && S.o.length == 4, "a wrong row is not told: " + bad);
+      }
+      // what looks like a mistake
+      {
+        const told = async (o, more) => troubles((await open(o, { w: "Studio", cam: { yaw: 0, pitch: 8, dist: 8, t: [0, 1, 0] }, ...more })).names),
+          table = { type: "box", n: "Table", p: [0, 0.5, 0], s: [1, 0.5, 0.6] },
+          dressed = { top: "tee", low: "long", shoe: "shoes" };
+        const good = await told([table, { type: "sphere", on: "Table", s: 0.1 }, { add: "Man", p: [2, 0, 0], who: dressed }, { add: "Woman", on: "Table", p: [0.4, 0, 0], who: dressed, wear: [{ on: "hat", type: "cyl", s: [0.1, 0.05, 0.1] }] }, { add: "House", p: [-3, 0, 2] }, { type: "fx", fx: "fire" in FX ? "fire" : "flames", p: [0, 3, 0] }]);
+        check(!good.length, "a good scene has faults: " + good);
+        const bad = await told([table, { type: "cyl", n: "Cup", p: [0.3, 1.4, 0], s: 0.1 }, { type: "sphere", n: "Coin", p: [-0.5, 0.6, 0], s: 0.1 }, { add: "Pine", p: [40, 0, 0] }, { type: "box", n: "Rock", p: [1, -3, 0] }, { add: "Man", p: [2, 0.5, 0] }]);
+        for (const t of [/^"Cup" at \[0.3, 1.4, 0\] floats 0.3 above "Table"/, /^"Coin".* completely inside "Table"/, /^"Pine".*outside the picture/, /^"Rock".*under the floor/, /^"Man".*floats 0.5 above the floor/]) check(bad.some((q) => t.test(q)), `${t} is not told: ` + bad);
+        check(!bad.some((t) => /^"Table"/.test(t)), "the table has faults: " + bad);
+        const row = await told([{ type: "box", n: "Lamp", p: [-2, 2, 0], s: 0.1, row: { num: 9, step: [0.5, 0, 0] } }]);
+        check(row.length == 4 && row[3].startsWith("6 more"), "a row is not told once: " + row);
+        check(!(await told([{ type: "box", p: [0, 2, 0] }], { w: "Color Fade" })).length, "something floats in empty space");
+        check(!(await told([{ type: "box", p: [30, 1, 0], move: [{ sec: 2, p: [0, 1, 0] }] }])).length, "what comes into the picture is told");
+      }
+      // ready looks, in a file and in the panel
+      {
+        const old = { ...OUT },
+          scene = (out, w) => openScene({ S: { o: [{ type: "box" }], w }, OUT: out }, "test");
+        check(!(await scene({ use: "tape machine", bloom: 2 }, { use: "Meadow", haze: 0.1 })).length, "a ready look is not understood");
+        check(OUT.retro == "vhs" && OUT.look == "warm" && OUT.bloom == 2 && S.w.soft == 0.6 && S.w.haze == 0.1 && S.w.floor == "grass", "a ready look has other settings: " + JSON.stringify([OUT, S.w]));
+        for (const [n, q] of Object.entries(STYLES)) {
+          const all = cleanOut({ use: n });
+          check(Object.entries(q.out).every(([k, v]) => all[k] === v) && Object.keys(q.out).every((k) => STYLED.includes(k)), "a setting in the look " + n + " is not there");
+          const w = clean({ o: [], w: { ...W0(), ...q.w } }).w;
+          check(Object.entries(q.w).every(([k, v]) => w[k] === v), "the light in the look " + n + " is wrong");
+        }
+        check((await scene({ use: "Cheese" })).length == 1, "a wrong look is not told");
+        await scene({}, { use: "Studio" });
+        const before = JSON.stringify(S.w);
+        commit();
+        panel();
+        const menu = () => [...document.querySelectorAll("select")].find((q) => [...q.options].some((o) => o.value == "After hours"));
+        check(!!menu() == !!FULL, "the menu with looks is in the wrong place");
+        if (menu()) {
+          const choose = (v) => {
+            const q = menu();
+            q.value = v;
+            q.onchange();
+          };
+          OUT.size = "512x512";
+          choose("After hours");
+          check(OUT.bloom == 2 && OUT.size == "512x512" && S.w.salt == 8, "the menu does not set the look");
+          check(menu().value == "After hours", "the menu does not show the look");
+          choose("Tape machine");
+          choose("None");
+          check(STYLED.every((k) => OUT[k] === OUT0[k]) && OUT.size == "512x512", "a look leaves something behind");
+          check(JSON.stringify(S.w) == before, "Normal does not give the old light back");
+          check(menu().value == "None" && menu().selectedOptions[0].textContent == "Normal", "the menu does not show Normal");
+          OUT.bloom = 1;
+          panel();
+          check(menu().value == "", "the menu shows a look that was changed");
+          commit();
+          choose("After hours");
+          commit();
+          step(un, re);
+          check(JSON.stringify(S.w) == before, "the old light does not come back");
+        }
+        OUT = old;
+        fit();
+      }
+      // nature and what has a page of its own is made of models, which are stored once however many there are
+      for (const n of ["Bare tree", "Bush", "Grass tuft", "Flowers", "Rock", ...Object.keys(PARTS).filter((n) => PARTS[n].page)]) {
+        const bad = await open([{ add: n, p: [3, 0, 1], size: 2 }, { add: n, p: [-3, 0, 0], ry: 40 }]),
+          half = S.o.length / 2,
+          [lo, hi] = bnds(S.o.slice(0, half));
+        check(!bad.length && half >= 1 && S.o.slice(0, half).every((o, i) => (o.type != "mesh" || MESH[o.mesh]) && o.mesh == S.o[i + half].mesh && o.g == S.o[0].g) && S.o[0].g != S.o[half].g, n + " is not ready: " + bad);
+        check(Math.abs(lo[1]) < 0.06 && hi[1] > (PARTS[n].page == "Office" ? 0.02 : 0.7) && Math.abs((lo[0] + hi[0]) / 2 - 3) < 1.5, n + " does not stand where it should: " + [lo, hi]);
+      }
+      // moss on all the parts of something ready, and on a shape
+      check(!(await open([{ add: "Column", cover: "Moss" }, { type: "box", cover: "snow", lay: 0.9, mat: "Gold" }, { type: "box", mat: { use: "Gold", cover: "dust" } }])).length && S.o.slice(0, -2).every((o) => o.mat.cover == "moss" && o.mat.lay == 0.6 && o.mat.tex == "marble") && S.o.at(-2).mat.lay == 0.9 && S.o.at(-2).mat.a == MATS.Gold.a && S.o.at(-1).mat.cover == "dust", "nothing lies on top");
+      check((await open([{ type: "box", cover: "mud" }])).some((t) => t.includes('"mud"')), "a wrong cover is not told");
+      // what a picture costs: what is large in it takes time, and what is a model has the triangles
+      {
+        await open([{ type: "box", p: [0, 1, 0], s: [30, 30, 0.1], mat: "Chrome" }, { type: "model", n: "Thing", flat: [[0, 0], [1, 0], [0, 1]], p: [0, 0, 3] }]);
+        const q = await costOf(null);
+        check(q.shapes == 2 && q.tris == 8 && q.slow.some(([n]) => n == '"Box"') && q.large[0][0] == '"Thing"' && q.secs > 0 && q.bytes > 1e5, "the cost is wrong: " + JSON.stringify(q));
+        check((await costOf(null, () => false)) === null, "it does not stop");
+      }
+      // models from outlines
+      {
+        const model = (q) => ({ type: "model", n: "Thing", ...q }),
+          gable = [[-1, 0], [1, 0], [1, 1], [0, 2], [-1, 1]],
+          ring = (z, r = 1) => [[-r, -r, z], [r, -r, z], [r, r, z], [-r, r, z]];
+        check(!(await open([model({ flat: gable, deep: 3, p: [5, 0, 0] }), model({ flat: [...gable, gable[0]], deep: 3 }), model({ pipe: [[0, 0, 0], [0, 2, 0], [0, 2, 0], [2, 2, 0]], r: 0.1 }), model({ pipe: [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 0, 0]], joined: true }), model({ hull: [ring(0), ring(2), [[0, 0, 4]]], size: 2, round: 1 })])).length && S.o.length == 5, "models from outlines are not understood");
+        check(about(S.o[0].p, [5, 1, 0]) && about(S.o[0].s, [1, 1, 1.5]) && MESH[S.o[0].mesh].faces && S.o[0].mesh == S.o[1].mesh, "a flat drawing is wrong: " + [S.o[0].p, S.o[0].s]);
+        check(about(S.o[2].p, [0.95, 1.05, 0], 0.03) && about(S.o[2].s, [1.05, 1.05, 0.1], 0.03), "a pipe is wrong: " + [S.o[2].p, S.o[2].s]);
+        const bad = [{ flat: [[0, 0], [1, 1]] }, { flat: gable, deep: -1 }, { flat: "x" }, { pipe: [[0, 0, 0]] }, { pipe: [[0, 0, 0], [0, 0, 0]] }, { pipe: [[0, 0, 0], [1, 0, 0]], r: [0.1] }, { hull: [ring(0)] }, { hull: [ring(0), ring(1).slice(1)] }, { hull: [ring(0), [[0, 0, 1]], ring(2)] }];
+        // a truss is one shape, as tall and wide as it says, and can be seen through
+        check(!(await open([model({ truss: [[0, 0, 0], [0, 20, 0]], wide: 1.2, p: [3, 0, 0] }), model({ truss: [[-4, 3, 0], [4, 3, 0]], wide: [1, 0.4], sides: 3, r: 0.05, num: 5 })])).length && S.o.length == 2, "a truss is not understood");
+        check(about(S.o[0].p, [3, 10, 0]) && about(S.o[0].s, [0.6, 10, 0.6], 0.01) && Math.abs(S.o[1].s[0] - 4) < 0.01, "a truss is wrong: " + [S.o[0].p, S.o[0].s, S.o[1].s]);
+        K = comp(S);
+        const through = Array.from({ length: 400 }, (_, i) => findHit(2.45 + (i % 20) * 0.058, 8 + i * 0.01, -9, 0, 0, 1)).filter(Boolean).length / 400;
+        check(through > 0.1 && through < 0.8, "the bars of a truss are not there, or there is nothing between them: " + through);
+        const line = [[0, 0, 0], [0, 2, 0]];
+        bad.push({ truss: line.slice(1) }, { truss: [line[0], line[0]] }, { truss: "x" }, { truss: line, wide: 0 }, { truss: line, wide: [1, 1, 1] }, { truss: line, r: 1 }, { truss: line, sides: 5 }, { truss: line, num: 0.5 });
+        for (const q of bad) check((await open([model(q)])).some((t) => t.includes('"Thing"')) && !S.o.length, "a wrong outline is not told: " + JSON.stringify(q));
+      }
+      // lamps that blink, alone and as a group
+      {
+        check(
+          !(await open(
+            [
+              { type: "sphere", light: 2, mat: { glow: 1 }, blink: "OnOff", fast: 2 },
+              { group: "Sign", blink: "broken", of: [{ type: "box", light: 1, mat: "Neon" }, { type: "box", mat: "Wood" }] },
+              { type: "sphere", light: 2, mat: { glow: 1 } },
+            ],
+            { long: 20 },
+          )).length,
+          "blink is not understood",
+        );
+        const lit = (s) => blinksAt(shapesAt(S.o, s), s),
+          [on, off] = [lit(0.1), lit(0.3)],
+          was = JSON.stringify(S.o),
+          sign = Array.from({ length: 200 }, (_, i) => lit(i / 10));
+        check(on[0].light == 2 && on[0].mat.glow == 1 && off[0].light == 0 && off[0].mat.glow == 0, "a lamp does not go on and off");
+        check(sign.some((n) => n[1].light < 0.5) && sign.some((n) => n[1].light == 1) && sign.every((n) => Math.abs(n[1].mat.glow / MATS.Neon.glow - n[1].light) < 1e-9 && n[2].mat.glow == 0), "a sign does not flicker as one");
+        check(off[3].light == 2 && off[3] == S.o[3] && JSON.stringify(S.o) == was, "a lamp that does not blink is changed, or the scene is");
+        check(comp({ ...S, o: off }, true).lamps.length == comp({ ...S, o: on }, true).lamps.length - 1, "a lamp that is off still shines");
+        // on the timeline the lamp is as it was made, or it would be saved as it is there
+        when = 0.3;
+        S.o = shapesAt(S.o, when);
+        check(S.o[0].light == 2, "the timeline turns a lamp off");
+        when = 0;
+        const back = clean(JSON.parse(JSON.stringify(S)));
+        check(back.o[0].blink.k == "onoff" && back.o[0].blink.fast == 2 && back.o[1].blink.fast == 1 && !back.o[3].blink && !cleanBlink({ k: "toString" }).blink, "blinking is not saved");
+        check((await open([{ type: "box", blink: "fly", mat: "Neon" }, { type: "box", blink: "pulse" }])).length == 2, "a wrong blink is not told");
+      }
+      // steps that start over: a wheel that goes on, a ball up and down, a lamp that blinks, something that jumps back, and somebody who waves
+      check(
+        !(await open(
+          [
+            { type: "cyl", again: true, move: [{ sec: 2, rx: 360 }] },
+            { type: "sphere", p: [5, 1, 0], again: true, move: [{ sec: 1, p: [5, 3, 0] }, { sec: 2, p: [5, 1, 0] }] },
+            { type: "box", p: [0, 0, 5], mat: { glow: 0 }, again: true, move: [{ sec: 0.5, glow: 1 }, { sec: 1, glow: 0 }] },
+            { group: "Jump", p: [0, 0, 9], again: true, move: [{ sec: 2, p: [4, 0, 9] }], of: [{ type: "box" }] },
+            { add: "Man", p: [-5, 0, 0], who: { top: "tee", low: "long", shoe: "shoes" }, again: true, move: [{ sec: 1, pose: "Wave" }, { sec: 2, pose: "Stand" }] },
+          ],
+          { long: 7 },
+        )).length,
+        "again is not understood",
+      );
+      const at7 = (s) => shapesAt(S.o, s),
+        hand = (s) => at7(s).find((o) => o.limb?.k == "hand.r").p[1],
+        facing = (s) => turn3(rotOf(at7(s)[0]), [0, 1, 0]);
+      check(Math.abs(filmLong() - 7) < 1e-6 && S.o.every((o) => [...secsOf(o.at), ...secsOf(o.hue)].every((s) => s <= 7)), "what goes again makes the video longer: " + filmLong());
+      check([2.5, 4.5].every((s) => about(facing(s), [0, 0, 1], 0.1)) && about(facing(7), [0, -1, 0], 0.02), "the wheel does not go on: " + [2.5, 4.5, 7].map(facing).join(" "));
+      check([1, 3, 5, 7].every((s) => Math.abs(at7(s)[1].p[1] - 3) < 0.01) && [2, 4, 6].every((s) => Math.abs(at7(s)[1].p[1] - 1) < 0.01), "the ball does not go up and down all the time");
+      check([0.5, 3.5, 6.5].every((s) => Math.abs(at7(s)[2].mat.glow - 1) < 0.01) && [1, 4, 7].every((s) => at7(s)[2].mat.glow < 0.01), "the lamp does not blink all the time");
+      check(Math.abs(at7(4)[3].p[0] - 4) < 0.02 && at7(4.2)[3].p[0] < 0.3 && Math.abs(at7(7)[3].p[0] - 2) < 0.2, "the box does not jump back: " + [4, 4.2, 7].map((s) => at7(s)[3].p[0]));
+      check(hand(3) > hand(2) + 0.4 && Math.abs(hand(3) - hand(5)) < 0.01 && Math.abs(hand(2) - hand(6)) < 0.01, "nobody waves again: " + [2, 3, 5, 6].map(hand));
+      check((await open([{ type: "box", again: true }, { type: "box", again: true, move: [{ sec: 0 }] }])).length == 2, "again without steps is not told");
+      load(had);
       // a new movement in a scene that has a video keeps what moved already
       const before = copy(S.o[0].at),
         again = JSON.parse(sceneText());
@@ -1847,6 +2407,37 @@
     check(S.film.long == 2 && when == 2 && keys() == "0,3,4", "the length does not change");
     showTime(false);
     check(!recording, "it still records");
+    // 12 small pictures of it in one, from the first second to the last
+    askRender(true);
+    check(!$("sheetb").hidden, "no button for a contact sheet");
+    // what the video will cost, which is worked out again for a part of it
+    check(await until(() => /shapes? and .* triangles?\. It takes about .* memory/.test($("cost").textContent), 20000) && told.pictures == 49, "the cost is not shown: " + $("cost").textContent);
+    {
+      const all = told.secs;
+      film[1] = 0.5;
+      showCost();
+      check(!told && (await until(() => told, 20000)) && told.pictures == 13 && told.secs < all, "a short video does not cost less: " + [told?.pictures, told?.secs, all]);
+      film[1] = 2;
+    }
+    $("sheetb").click();
+    check(await until(() => $("res")?.complete && $("res").naturalWidth, 60000), "no contact sheet: " + $("stat").textContent);
+    const [sw, sh] = wh().map((v) => Math.round(v / 2)),
+      sg = Math.ceil(sw / 60);
+    check($("res").tagName == "IMG" && $("res").naturalWidth == 4 * (sw + sg) + sg && $("res").naturalHeight == 3 * (sh + sg) + sg && $("savepng").textContent == "Save image", "the contact sheet has the wrong size: " + $("stat").textContent);
+    $("back").click();
+    askRender();
+    check($("sheetb").hidden, "a picture has a contact sheet");
+    {
+      // a draft is small, and changes neither the scene nor the settings
+      const scale = OUT.scale;
+      OUT.scale = 3;
+      const was = JSON.stringify([OUT, S.w]);
+      $("draft").click();
+      check((await until(() => !busy && $("res")?.naturalWidth, 60000)) && $("res").naturalWidth == wh()[0], "the draft is not small: " + $("stat").textContent);
+      check(JSON.stringify([OUT, S.w]) == was, "a draft changes the scene or the settings");
+      $("back").click();
+      OUT.scale = scale;
+    }
     // a part of it as a video
     askRender(true);
     check(film.join() == "0,2" && /^49 pictures/.test($("rendp").textContent), "the window for videos is wrong: " + $("rendp").textContent);
@@ -1857,6 +2448,42 @@
     if (await until(() => !busy, 60000) && $("res")?.tagName == "VIDEO") {
       check(await until(() => $("res").duration > 0.9 && $("res").duration < 1.3), "the video has the wrong length: " + $("res").duration);
       $("back").click();
+      // one that is stopped goes on, also after the scene is opened again
+      const was = KEEP,
+        wait = async (n) => until(() => movie?.parts > n || !busy, 30000);
+      KEEP = 0;
+      await forgetFilm();
+      render([0, 2]);
+      await wait(0);
+      const first = movie?.print;
+      stopRender("Stopped.");
+      check(/go on from there/.test($("stat").textContent), "nobody is told that the pictures are kept: " + $("stat").textContent);
+      let n = 0;
+      check(await until(() => (keptFrames([0, 2]).then((v) => (n = v)), n > 0)), "no pictures are kept: " + first + " " + filmPrint([0, 2]));
+      check(n < 49 && !(await keptFrames([0, 1])) && !(await keptFrames([0.5, 2])), "another part of the video has pictures: " + n);
+      const text = sceneText(),
+        long = S.film.long;
+      S.o[0].p[0] += 1;
+      if (!S.o[0].at) check(!(await keptFrames([0, 2])), "another scene has pictures");
+      S.o[0].p[0] -= 1;
+      load(clean(JSON.parse(text).S));
+      check((await keptFrames([0, 2])) == n && S.film.long == long, "the scene has no pictures after it is opened again");
+      askRender(true);
+      film = [0, 2];
+      showCost();
+      check((await until(() => !$("goon").hidden && /picture \d+$/.test($("goon").textContent), 20000)), "no button to go on");
+      $("goon").click();
+      check(await until(() => movie?.frames.length >= n || !busy, 20000), "it does not go on");
+      check((await until(() => !busy, 60000)) && $("res")?.tagName == "VIDEO" && (await until(() => $("res").duration > 1.9 && $("res").duration < 2.3)), "the video that went on has the wrong length: " + $("res")?.duration + " " + $("stat").textContent);
+      // the picture at the end can be seen, so the two parts fit together
+      $("res").pause();
+      $("res").currentTime = 1.9;
+      check(await until(() => !$("res").seeking && $("res").readyState >= 2 && !$("res").error), "the end cannot be played");
+      check((await keptFrames([0, 2])) == 49 && keptPic, "a finished video is not kept until it is saved");
+      $("back").click();
+      await forgetFilm();
+      check(!(await keptFrames([0, 2])), "the pictures are not forgotten");
+      KEEP = was;
     } else check(!window.VideoEncoder || /cannot make videos/.test($("stat").textContent), "no video: " + $("stat").textContent);
     }
     log.push("Buttons, mouse, keyboard, panel and render checked.");
@@ -1943,6 +2570,81 @@
       f.remove();
       log.push("The website has what it should.");
     }
+    // ---------- a file that another program changes ----------
+    {
+      const f = el("iframe", { src: "/program", width: 1100, height: 900 });
+      document.body.append(f);
+      check(await until(() => {
+        try {
+          return f.contentWindow.eval("!!S && S.name == 'One' && !!PATHS.get(S.id) && KEPT.has(S.id)");
+        } catch {}
+      }), "the program does not open its file");
+      for (const t of await f.contentWindow.eval(`(async () => {
+          const bad = [], check = (ok, t) => ok || bad.push("a changed file: " + t),
+            file = (o, cam = { yaw: 10, pitch: 5, dist: 9, t: [0, 1, 0] }) => { FILE.text = typeof o == "string" ? o : JSON.stringify({ S: { name: "Two", cam, o } }); FILE.stamp++; },
+            look = async (n = 2) => { for (let i = 0; i < n; i++) await lookAtFile(); },
+            box = { type: "box", p: [0, 1, 0] }, said = () => $("stat").textContent;
+          await until(() => $("recenth"));
+          const { id } = S;
+          await look();
+          check(S.id == id, "it is opened again though nobody has changed it");
+          // the user has turned the camera, and it stays there
+          Object.assign(S.cam, { yaw: 77, dist: 20 }); touch(); commit();
+          file([box, { ...box, p: [3, 1, 0] }]);
+          await look(1);
+          check(S.o.length == 1, "it is opened before it is finished");
+          await look(1);
+          check(S.o.length == 2 && /opened again/.test(said()), "it is not opened: " + said());
+          check(S.cam.yaw == 77 && S.cam.dist == 20, "the camera is moved to " + JSON.stringify(S.cam));
+          check(!unsaved() && PATHS.get(S.id) == "/scenes/a.json", "the scene is not that of the file");
+          // another camera in the file is used
+          file([box, box, box], { yaw: -40, pitch: 5, dist: 12, t: [0, 1, 0] });
+          await look();
+          check(S.o.length == 3 && S.cam.yaw == -40 && S.cam.dist == 12, "the new camera is not used");
+          step(un, re);
+          check(S.o.length == 2, "undo does not bring back the scene from before");
+          await look(3);
+          check(S.o.length == 2, "undo is undone by the file");
+          step(re, un);
+          check(S.o.length == 3, "redo does not bring back the scene of the file");
+          // changes that are not saved stay, until the button is pressed
+          S.o[0].p = [5, 5, 5]; commit();
+          file([box]);
+          await look(3);
+          check(S.o.length == 3 && !$("again").hidden && /not saved/.test(said()), "changes are thrown away: " + said());
+          $("again").click();
+          await until(() => S.o.length == 1);
+          check(S.o.length == 1 && $("again").hidden, "the button does not open the file");
+          // or it is saved, which is no change from outside
+          S.o[0].p = [1, 1, 1]; commit();
+          await saveScene();
+          const mine = S.id;
+          await look(3);
+          check(FILE.saved == 1 && S.id == mine && $("again").hidden, "it is opened again after it is saved");
+          // half a file changes nothing, and is told once
+          file('{ "S": {');
+          await look();
+          check(S.id == mine && S.o.length == 1 && /not a Silisium scene/.test(said()), "half a file: " + said());
+          say("x");
+          await look(3);
+          check(said() == "x", "half a file is told again");
+          file([{ ...box, mat: "Cheese" }, box]);
+          await look();
+          check(S.o.length == 2 && /Cheese/.test(said()), "what is wrong in it is not told: " + said());
+          // not in the middle of something
+          file([box]);
+          showTime(true);
+          await look(3);
+          check(S.o.length == 2, "it is opened while the timeline is open");
+          showTime(false);
+          await look(3);
+          check(S.o.length == 1, "it is not opened after the timeline is closed");
+          return bad;
+          async function until(f) { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 30)); }
+        })()`).catch((e) => ["a changed file: " + e.message])) check(false, t);
+      f.remove();
+      for (const k of ["silisium-at", "silisium-kept"]) localStorage.removeItem(k);
+    }
     // ---------- the program: one button for each thing ----------
     {
       const f = el("iframe", { src: "/app", width: 1100, height: 900 });
@@ -1980,6 +2682,17 @@
           $("render").click();
           check(!/Motion blur/.test($("fr").textContent), "a picture has motion blur");
           $("rend").close();
+          // a lamp gets its blinking in the panel, and something that does not shine has no choice for it
+          showTime(false); load(DEMO["Empty Scene"]());
+          S.o = [O("sphere", [0, 1, 0], [1, 1, 1], "Neon"), O("box", [3, 1, 0], [1, 1, 1], "Wood")]; delete S.film;
+          const menu = () => [...$("panel").querySelectorAll("label")].find((l) => l.textContent == "Blinking")?.parentElement.querySelector("select");
+          sel = S.o[1].id; ms.clear(); tab = "tex"; panel();
+          check(!menu(), "wood can blink");
+          sel = S.o[0].id; panel();
+          menu().value = "pulse"; menu().onchange();
+          check(S.o[0].blink?.k == "pulse" && S.film?.long > 0 && /Blinking speed/.test($("panel").textContent), "a lamp cannot be made to blink");
+          menu().value = ""; menu().onchange();
+          check(!S.o[0].blink && !/Blinking speed/.test($("panel").textContent), "a lamp does not stop blinking");
           $("look").value = "woman"; $("look").oninput();
           check($("add").children.length == 3, "people are not found by the search");
           check(!$("secPaint"), "paint is in two places");

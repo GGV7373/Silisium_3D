@@ -68,7 +68,7 @@ The website gets steps 1 to 3 and 6, and nothing in it waits for the program.
 - Small helpers that the page uses all the time, such as the camera and turning a point. Moving those would be slower,
   since going back and forth between the languages takes time too
 
-The price is a larger file: `js/wasm.js` grew from 291 to 1,251 kB, or from 116 to 470 kB as it is sent when compressed.
+The price is a larger file: `js/made/wasm.js` grew from 291 to 1,251 kB, or from 116 to 470 kB as it is sent when compressed.
 
 ## Decided on 30 December 2026
 

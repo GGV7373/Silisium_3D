@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 1,
 "button": {"icon":"<path d=\"M7 3h14v3H7zM7 22h14v3H7zM10 6v16M18 6v16M14 6v16\"/>","stretch":true},
+"colors": {"Stone": "#eee1dc"},
 "S": { "name": "Column", "o": [
   {"type":"box","g":1,"gn":"Column","p":[0,0.13,0],"s":[0.62,0.13,0.62],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
   {"type":"cyl","g":1,"gn":"Column","p":[0,0.33,0],"s":[0.52,0.07,0.52],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
