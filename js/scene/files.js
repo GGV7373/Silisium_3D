@@ -169,6 +169,7 @@ function clean(q) {
   w.city = cl(w.city, 0, 1.5);
   w.ft = Math.max(w.ft, 0.1);
   w.haze = cl(w.haze, 0, 3);
+  w.halo = cl(w.halo, 0, 1);
   return {
     name: String(q.name || "scene").slice(0, 60),
     w,

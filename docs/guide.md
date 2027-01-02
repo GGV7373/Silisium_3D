@@ -562,6 +562,9 @@ one after another, and **Again and again** repeats it.
 front of it: a window, columns or a tree. You see them best in a dark room with
 the camera inside, and only in the finished picture and in the preview when you stop moving. They make the render slower.
 
+**Glow around lamps.** Turn up **Glow around lamps** under **World** to give lamps a soft cloud of light, as on a foggy
+night, and spotlights a beam. It works best in a dark world. It makes the render slower.
+
 **A ring of columns.** Under **Basic**, add **Column**. Under **Shape**, open **Rows and circles**,
 choose **A circle**, set **How many** to 12 and press **Make the circle**. They are all selected, so
 press **Group** to keep them together.

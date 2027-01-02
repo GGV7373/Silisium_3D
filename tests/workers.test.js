@@ -1110,6 +1110,30 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
     });
   }
 }
+// the air around lamps: off in old scenes, more near the lamp, not through a wall, and a beam from a spotlight
+{
+  const lamp = (more) => ({ ...D.O("sphere", [0, 5, 20], [0.1, 0.1, 0.1], "Neon"), light: 1.5, lc: "#ffffff", ...more }),
+    see = (halo, x, y, more, others = []) => {
+      const K = D.comp({ w: D.W0({ sky: "night", stars: false, clouds: 0, floor: "none", halo }), o: [lamp(more), ...others] }, true),
+        d = [x, y - 5, 20],
+        l = Math.hypot(...d);
+      return D.at(K, [0, 5, 0], d.map((v) => v / l));
+    },
+    // how much it adds in the direction of a place beside the lamp
+    adds = (halo, ...a) => see(halo, ...a) - see(0, ...a);
+  assert.equal(D.W0().halo, 0);
+  const near = adds(1, 0.5, 5);
+  assert(near > 0.3, "no glow around a lamp: " + near);
+  assert(adds(0.3, 0.5, 5) > 0.05 && adds(0.3, 0.5, 5) < near, "the strength does nothing");
+  assert(adds(1, 3, 5) < near * 0.5 && adds(1, 3, 5) > 0, "it is not weaker farther away");
+  assert(adds(1, 0, 60) < 0.01, "it fills the sky");
+  // a wall between the eye and the lamp
+  const wall = D.O("box", [0, 5, 18], [9, 9, 0.2], "Plastic");
+  assert(adds(1, 0.5, 5, {}, [wall]) < 0.01, "the glow goes through a wall: " + adds(1, 0.5, 5, {}, [wall]));
+  // it shines straight down, 40 degrees wide
+  const spot = { light: 6, reach: 40, spot: { wide: 40, soft: 0.2 } };
+  assert(adds(1, 0, 2, spot) > 0.05 && Math.abs(adds(1, 0, 7, spot)) < 1e-9 && Math.abs(adds(1, 3, 3, spot)) < 1e-9, "the beam is in the wrong place: " + [adds(1, 0, 2, spot), adds(1, 0, 7, spot), adds(1, 3, 3, spot)]);
+}
 // light rays: none behind a wall, some beside it, and off changes nothing
 {
   const look = (rays, x) => D.rgb(D.comp({ w: D.W0({ sky: "night", floor: "none", saz: 90, salt: 3, clouds: 0, stars: false, planet: 0, mount: 0, rays }), o: [D.O("box", [2, 0, 5], [0.1, 9, 2], "Marble")] }), [x, 0, 0], [0, 0, 1])[0];

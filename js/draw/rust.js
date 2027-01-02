@@ -151,7 +151,7 @@ function sceneToRust(K, slot) {
   flat(K.mt);
   put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.bars, K.city, K.pcol, K.ptop, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, !!K.fade, K.hz);
   kind("floor", K.fl);
-  put(K.fa, K.fb, K.fr, K.ft, K.deep, !!K.refl, !!K.shad, K.soft, K.haze, K.rays, !!K.bare);
+  put(K.fa, K.fb, K.fr, K.ft, K.deep, !!K.refl, !!K.shad, K.soft, K.haze, K.rays, K.halo, !!K.bare);
   const d = new Float32Array(K.fx.reduce((n, B) => n + B.d.length, 0));
   let n = 0;
   for (const B of K.fx) {
@@ -222,7 +222,7 @@ function sceneFromRust(v, kept, things) {
   for (const k of ["fa", "fb"]) K[k] = a3();
   for (const k of ["fr", "ft", "deep"]) K[k] = n();
   for (const k of ["refl", "shad"]) K[k] = !!n();
-  for (const k of ["soft", "haze", "rays"]) K[k] = n();
+  for (const k of ["soft", "haze", "rays", "halo"]) K[k] = n();
   return K;
 }
 const camNumbers = (c) => [...c.e, ...c.f, ...c.R, ...c.U, c.h, c.v, c.lens, c.focus];

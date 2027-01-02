@@ -487,7 +487,61 @@ impl<'a> Tracer<'a> {
         let see = 1.0 - a * 0.75;
         self.c = [0, 1, 2].map(|i| self.c[i] * see + k.sc[i] * a * look);
     }
-    // the particles and light rays in front of what the ray hit
+    // Haze that the lamps shine on, seen along a ray that ends at `far`. hal() in webgl.js is the same without shadows
+    fn halos(&mut self, o: V3, d: V3, far: f64) {
+        let k = &self.w.scene;
+        // starts at another place for each ray, or there would be stripes
+        let any = part((d[0] * 1289.898 + d[1] * 7823.3 + d[2] * 3771.9).sin() * 43758.5453);
+        let mut sum = [0.0; 3];
+        for (j, lamp) in k.lamps.iter().enumerate() {
+            let to = sub(lamp.p, o);
+            let b = dot(to, d); // where the ray is nearest to the lamp
+            let near = max(dot(to, to) - b * b, 0.0);
+            let reach = 399.0 / lamp.k - near; // as where the light ends in trace()
+            if reach <= 0.0 {
+                continue;
+            }
+            let inside = lamp.inside(to, d);
+            let (from, end) = (max(b - reach.sqrt(), max(inside[0], 0.0)), min(b + reach.sqrt(), min(inside[1], far)));
+            if from >= end {
+                continue;
+            }
+            // the places are closer together near the lamp, where there is more light
+            let wide = (1.0 / lamp.k + near).sqrt();
+            let (a, z) = (((from - b) / wide).atan(), ((end - b) / wide).atan());
+            // much of it between blinds, and otherwise less
+            let n = if lamp.through != 0.0 { 24 } else { 8 };
+            let turn = part(any + j as f64 * 0.618);
+            let size = (z - a) / (n as f64 * lamp.k * wide);
+            let mut places = [([0.0; 3], [0.0; 3], 0.0, 0.0); 24];
+            for (i, place) in places[..n].iter_mut().enumerate() {
+                let p = along(o, d, b + wide * (a + (z - a) * (i as f64 + turn) / n as f64).tan());
+                let to = sub(lamp.p, p);
+                let q = dot(to, to);
+                let away = max(q.sqrt(), 1e-4);
+                let to = to.map(|v| v / away);
+                let less = 1.0 + q * lamp.k;
+                // a cloud around an ordinary lamp, and a long beam from a spotlight
+                let w = (1.0 - 0.0025 * less) * if lamp.tan > 0.0 { lamp.aimed(to) * 0.5 } else { 1.0 / less };
+                *place = (p, to, away, max(w, 0.0));
+            }
+            let all = places[..n].iter().map(|q| q.3).sum::<f64>();
+            let mut lit = all;
+            // or it is so weak that nobody sees if something is in the way
+            if 0.12 * k.halo * max(lamp.c[0], max(lamp.c[1], lamp.c[2])) * size * all > 0.004 {
+                lit = 0.0;
+                for &(p, to, away, w) in &places[..n] {
+                    if w > 0.0 {
+                        lit += w * self.shade(p, to, away, true);
+                    }
+                }
+            }
+            sum = along(sum, lamp.c, lit * size);
+        }
+        // it can fill the picture, but never goes past white
+        self.c = [0, 1, 2].map(|i| self.c[i] + max(1.0 - self.c[i], 0.0) * (1.0 - (-0.12 * k.halo * sum[i]).exp()));
+    }
+    // the particles, light rays and glow in front of what the ray hit
     fn air(&mut self, o: V3, d: V3, far: f64, beams: bool) {
         let k = &self.w.scene;
         if !self.w.dust.is_empty() {
@@ -498,6 +552,9 @@ impl<'a> Tracer<'a> {
         }
         if beams && k.rays != 0.0 {
             self.beams(o, d, far);
+        }
+        if beams && k.halo != 0.0 {
+            self.halos(o, d, far);
         }
     }
     // The floor where a ray in direction d hits it, `t` away

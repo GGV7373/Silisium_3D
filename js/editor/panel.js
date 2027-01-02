@@ -1210,6 +1210,7 @@ function worldUI(Q) {
   s(Q, "Soft shadows", "soft", [0, 1, 0.05], [0, 1]);
   s(Q, "Haze", "haze", [0, 3, 0.05], [0, 3]);
   s(Q, "Light rays", "rays", [0, 1, 0.05], [0, 1]);
+  s(Q, "Glow around lamps", "halo", [0, 1, 0.05], [0, 1]);
   let D = sec(Q, "Sky", "Sky, clouds, mountains and city");
   const names = Object.fromEntries(Object.entries(SKIES).map(([k, v]) => [k, v.n]));
   pick(D, "Type", names, () => w.sky, (v) => {

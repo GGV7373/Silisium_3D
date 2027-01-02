@@ -61,7 +61,7 @@ precision highp int;
 uniform sampler2D uG, uS, uI;
 uniform vec3 e, f, R, U, sun, amb, sc, fa, fb, hz;
 uniform vec2 hv;
-uniform float fr, ft, ro, far, dp;
+uniform float fr, ft, ro, far, dp, halo;
 uniform int fl, lnum;
 uniform vec3 lpos[${LAMPS}], lcol[${LAMPS}];
 uniform float lk[${LAMPS}];
@@ -257,6 +257,46 @@ vec3 enb(vec3 p, vec3 d, float b) {
   float T = -p.y / q.y;
   return mix(flo(p + q * T, q, T, min(vec2(T * s * 2. / ft + .01), vec2(3.))), k,
              smoothstep(-s * .7 - .001, s * .7 + .001, d.y));
+}
+// from where to where a ray is in the light of spotlight i. See inside() in scene.rs
+vec2 inside(int i, vec3 v, vec3 d) {
+  vec2 al = vec2(-1e9, 1e9);
+  float t = lcone[i].x * lcone[i].x * (lcone[i].z == 0. ? 1. : 2.);
+  if (t == 0.)
+    return al;
+  vec3 p = lrot[i] * v, q = lrot[i] * d;
+  float a = dot(q.xz, q.xz) - t * q.y * q.y;
+  a = abs(a) < 1e-6 ? 1e-6 : a;
+  float b = (dot(p.xz, q.xz) - t * p.y * q.y) / a, r = b * b - (dot(p.xz, p.xz) - t * p.y * p.y) / a;
+  if (r < 0.)
+    return a > 0. ? vec2(0) : al;
+  r = sqrt(r);
+  if (a < 0.)
+    return q.y > 0. ? vec2(-1e9, b - r) : vec2(b + r, 1e9);
+  return p.y - q.y * b > 0. ? vec2(b - r, b + r) : vec2(0);
+}
+// The glow of the lamps in the haze on top of color c, along l of a ray from o. See halos() in trace.rs
+vec3 hal(vec3 c, vec3 o, vec3 d, float l) {
+  vec3 s = vec3(0);
+  for (int i = 0; i < lnum; i++) {
+    vec3 v = lpos[i] - o;
+    float b = dot(v, d), h = max(dot(v, v) - b * b, 0.), r = 399. / lk[i] - h;
+    if (r <= 0.)
+      continue;
+    vec2 in2 = inside(i, v, d);
+    float t0 = max(b - sqrt(r), max(in2.x, 0.)), t1 = min(b + sqrt(r), min(in2.y, l));
+    if (t0 >= t1)
+      continue;
+    float w = sqrt(1. / lk[i] + h), a = atan((t0 - b) / w), z = atan((t1 - b) / w), g = 0.;
+    int n = lcone[i].z > 0. ? 24 : 8;
+    for (int j = 0; j < n; j++) {
+      vec3 q = lpos[i] - o - d * (b + w * tan(a + (z - a) * (float(j) + .5) / float(n)));
+      float m = dot(q, q), e = 1. + m * lk[i];
+      g += max(1. - .0025 * e, 0.) * (lcone[i].x > 0. ? .5 * aimed(i, q / max(sqrt(m), 1e-4)) : 1. / e);
+    }
+    s += lcol[i] * g / float(n) * (z - a) / (lk[i] * w);
+  }
+  return c + max(1. - c, 0.) * (1. - exp(-.12 * halo * s));
 }
 vec3 gm(vec3 c) {
   return pow(clamp(c, 0., 1.), vec3(.92));
@@ -657,6 +697,11 @@ void main() {
     vec3 q = mix(e, vec3(W.x, -W.y, W.z), e.y / max(e.y + W.y, 1e-4));
     al *= .25 + .75 * pud(q.xz / ft);
   }
+  if (halo > 0.) {
+    // what is in the mirror or under water has it only as far as the floor
+    vec3 q = mode == 0 ? W : mix(e, vec3(W.x, -abs(W.y), W.z), e.y / max(e.y + abs(W.y), 1e-4));
+    b = hal(b, e, normalize(q - e), length(q - e));
+  }
   O = vec4(gm(b), al);
 }
 `;
@@ -670,7 +715,10 @@ void main() {
       `uniform vec2 rs;
 void main() {
   vec2 u = gl_FragCoord.xy / rs * 2. - 1.;
-  O = vec4(gm(env(e, normalize(f + u.x * hv.x * R + u.y * hv.y * U))), 1);
+  vec3 d = normalize(f + u.x * hv.x * R + u.y * hv.y * U), c = env(e, d);
+  if (halo > 0.)
+    c = hal(c, e, d, d.y < -1e-4 && fl != 5 && e.y > 0. ? -e.y / d.y : 1e9);
+  O = vec4(gm(c), 1);
 }
 `;
   // particles: squares that face the camera; see haze() in dust.rs
@@ -1064,6 +1112,7 @@ void main() {
         g.uniform1f(u.dp, K.deep);
         g.uniform1f(u.ro, K.refl ? 1 : 0);
         g.uniform1f(u.far, K.haze);
+        g.uniform1f(u.halo, K.halo);
         g.uniform1i(u.fl, fi);
         g.uniform1i(u.uG, 0);
         g.uniform1i(u.uS, 1);

@@ -135,6 +135,34 @@ impl Lamp {
     pub fn read(r: &mut Read) -> Lamp {
         Lamp { p: r.all(), c: r.all(), k: r.n(), r: r.all(), tan: r.n(), soft: r.n(), through: r.n() }
     }
+    /// From where to where a ray in direction d is in the light of a spotlight. `to` goes from the start of it to the lamp.
+    /// inside() in webgl.js is the same
+    pub fn inside(&self, to: V3, d: V3) -> [f64; 2] {
+        let all = [-1e9, 1e9];
+        if self.tan == 0.0 {
+            return all;
+        }
+        let ([x, y, z], [u, v, w]) = (crate::unturn(&self.r, to), crate::unturn(&self.r, d));
+        // what light goes through is square, and this is the circle around it
+        let t = self.tan * self.tan * if self.through == 0.0 { 1.0 } else { 2.0 };
+        // where x² + z² = t y², when the ray has gone so far
+        let a = u * u + w * w - t * v * v;
+        let a = if a.abs() < 1e-9 { 1e-9 } else { a };
+        let b = (x * u + z * w - t * y * v) / a;
+        let root = b * b - (x * x + z * z - t * y * y) / a;
+        if root < 0.0 {
+            return if a > 0.0 { [0.0, 0.0] } else { all };
+        }
+        let (from, end) = (b - root.sqrt(), b + root.sqrt());
+        if a < 0.0 {
+            // in the light all the way from or to far away
+            if v > 0.0 { [-1e9, from] } else { [end, 1e9] }
+        } else if y - v * b > 0.0 {
+            [from, end]
+        } else {
+            [0.0, 0.0]
+        }
+    }
     /// How much of its light goes to a place, 0 to 1. `to` is the direction from there to the lamp. aimed() in webgl.js is
     /// the same
     pub fn aimed(&self, to: V3) -> f64 {
@@ -206,6 +234,8 @@ pub struct Scene {
     pub soft: f64,
     pub haze: f64,
     pub rays: f64,
+    /// how much the air around lamps glows
+    pub halo: f64,
     /// a transparent background
     pub bare: bool,
 }
@@ -350,6 +380,7 @@ impl Scene {
             soft: r.n(),
             haze: r.n(),
             rays: r.n(),
+            halo: r.n(),
             bare: r.yes(),
         };
         assert!(r.v.next().is_none(), "the scene is too long");
@@ -455,7 +486,7 @@ impl Scene {
         w.all(&[self.fr, self.ft, self.deep]);
         w.n(self.refl);
         w.n(self.shad);
-        w.all(&[self.soft, self.haze, self.rays]);
+        w.all(&[self.soft, self.haze, self.rays, self.halo]);
         w.n(self.bare);
         std::mem::take(&mut w.0)
     }

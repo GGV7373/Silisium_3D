@@ -390,6 +390,7 @@ pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> R
             soft: cl(num(w, "soft"), 0.0, 1.0),
             haze: cl(num(w, "haze"), 0.0, 3.0),
             rays: cl(num(w, "rays"), 0.0, 1.0),
+            halo: cl(num(w, "halo"), 0.0, 1.0),
             bare: false,
         },
     }
@@ -484,8 +485,18 @@ pub mod tests {
     fn a_spotlight_shines_one_way() {
         let mut lamp = Lamp { p: [0.0; 3], c: [1.0; 3], k: 1.0, r: rot_of(0.0, 0.0, 0.0), tan: 0.0, soft: 0.0, through: 0.0 };
         assert_eq!(lamp.aimed([0.0, -1.0, 0.0]), 1.0, "a usual lamp does not shine up");
+        assert_eq!(lamp.inside([0.0, 2.0, 0.0], [1.0, 0.0, 0.0]), [-1e9, 1e9]);
         // 90 degrees wide. The direction goes to the lamp
         lamp.tan = 1.0;
+        let same = |a: [f64; 2], b: [f64; 2]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3);
+        // across the light two meters below, straight down through it, and beside, above and away from it
+        assert!(same(lamp.inside([5.0, 2.0, 0.0], [1.0, 0.0, 0.0]), [3.0, 7.0]));
+        let down = lamp.inside([0.0, -3.0, 0.0], [0.0, -1.0, 0.0]);
+        assert!((down[0] - 3.0).abs() < 1e-3 && down[1] == 1e9, "{down:?}");
+        let up = lamp.inside([0.0, 3.0, 0.0], [0.0, 1.0, 0.0]);
+        assert!((up[1] - 3.0).abs() < 1e-3 && up[0] == -1e9, "{up:?}");
+        assert_eq!(lamp.inside([5.0, 2.0, 9.0], [1.0, 0.0, 0.0]), [0.0, 0.0]);
+        assert_eq!(lamp.inside([5.0, -2.0, 0.0], [1.0, 0.0, 0.0]), [0.0, 0.0]);
         let to = |lamp: &Lamp, a: f64| lamp.aimed([(a * PI / 180.0).sin(), (a * PI / 180.0).cos(), 0.0]);
         assert_eq!([0.0, 43.0, 46.0, 90.0, 180.0].map(|a| to(&lamp, a)), [1.0, 1.0, 0.0, 0.0, 0.0]);
         lamp.soft = 0.5;

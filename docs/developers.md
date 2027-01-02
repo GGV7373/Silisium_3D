@@ -169,6 +169,7 @@ In `worlds`. Settings you leave out get the value in `world`.
 | `ft`, `deep`            | Tile size, and how deep clear water is                          |
 | `refl`, `shad`          | Reflections on shapes and floor, and shadows                    |
 | `soft`, `rays`          | How soft shadow edges are, and light rays from the sun, 0 to 1  |
+| `halo`                  | How much the air around lamps glows, 0 to 1                     |
 | `haze`                  | How fast shapes fade with distance, 0 to 3. The floor always fades as if this is 1 or more |
 
 A new sky goes in `skies`. Use its key as `sky` in a world. `n` is the name in the menu, and `r` the colors

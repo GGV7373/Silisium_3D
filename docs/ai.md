@@ -87,6 +87,7 @@ With a list, `"look": ["Man", "Ship"]`, all of them are in the picture. Leave ou
 | `saz`, `salt`         | Direction of the sun, -180 to 180, and its height, 3 to 88                     |
 | `soft`, `rays`        | Soft shadows and rays from the sun, 0 to 1                                     |
 | `haze`                | How fast things fade far away, 0 to 3                                          |
+| `halo`                | How much the air around lamps glows, 0 to 1. 0 is off, see [Glow in the air](#glow-in-the-air) |
 
 A new `floor` keeps the colors of the world, so give it `fa` and `fb` too, or the sand is green. These fit: `sand` `#e3c48f` and `#b48a55`, `grass` `#6d9c3f` and `#1f4a20`,
 `snow` `#c9d8ec` and `#f8faff`, `street` `#4a4d57` and `#14151b` with `frefl` 0.6, `clear` `#ecd9a6` and `#16a0ae` with `frefl` 0.5, `neon` `#ff4fd8` and `#14062c`.
@@ -232,6 +233,23 @@ level when the lamp shines at a wall. Put the lamp 4 to 8 meters away, where a w
 In a video, a lamp can have `blink`: `onoff` is on and off once a second, `pulse` goes slowly up and down, and `broken` flickers now and then as an old tube. `fast` is 0.1 to 10,
 where 1 is normal: `{ "type": "cyl", "p": [0, 3, 0], "s": [0.05, 1, 0.05], "rz": 90, "light": 2, "mat": "Neon", "blink": "broken", "fast": 1.5 }`. A `group` with `blink` blinks as one, and
 its parts that do not glow stay as they are.
+
+### Glow in the air
+
+`"halo"` in `w` gives every lamp a soft cloud of light around it, and every spotlight a beam, as in haze, smoke or rain. 0.3 is a little, 0.6 is much, and without it there is none:
+
+```json
+{ "silisium": 1, "S": { "name": "Street lamps in the haze", "w": { "use": "Neon Street", "halo": 0.6, "haze": 0.5 }, "cam": { "yaw": 15, "pitch": 4, "dist": 13, "t": [0, 2, 0] }, "o": [
+  { "type": "cyl", "p": [-3, 1.6, 0], "s": [0.06, 1.6, 0.06], "mat": "Chrome" },
+  { "type": "sphere", "p": [-3, 3.4, 0], "s": 0.2, "light": 1.5, "lc": "#ffb060", "mat": { "a": "#ffb060", "glow": 1 } },
+  { "type": "cyl", "p": [2, 5, 1], "s": [0.15, 0.2, 0.15], "light": 5, "reach": 40, "lc": "#c0d8ff", "spot": 35, "to": [2, 0, 0] },
+  { "add": "Man", "p": [2, 0, 0] }
+] } }
+```
+
+- A higher `light` glows more, and a longer `reach` makes the cloud larger. Shapes in the way make shadows in it in the finished picture.
+- It shows best in a dark world. It is not seen in mirrors or through glass, and makes the render slower.
+- It has nothing to do with `haze`, which fades what is far away. Use both for a foggy night.
 
 ## Ready objects
 

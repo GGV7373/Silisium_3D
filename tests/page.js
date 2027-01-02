@@ -72,6 +72,9 @@
     const spot = { ...O("sphere", [0.5, 4, -2], [0.1, 0.1, 0.1], "Neon"), light: 4, lc: "#ffe0a0", reach: 40, spot: { wide: 40, soft: 0.4 }, rx: 30, rz: 8 };
     for (const through of ["blinds", "window"]) cases["light through " + through] = [{ sky: "night" }, [...three(mat()), { ...spot, spot: { wide: 60, soft: 0.2, through } }]];
     cases["spotlight"] = [{ sky: "night" }, [...three(mat()), spot]];
+    cases["glow around a lamp"] = [{ sky: "night", halo: 0.6 }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
+    cases["beam in the haze"] = [{ sky: "night", halo: 0.6 }, [...three(mat()), spot]];
+    cases["beam through blinds"] = [{ sky: "night", halo: 0.6, floor: "none" }, [{ ...spot, spot: { wide: 60, soft: 0.2, through: "blinds" } }]];
     cases["oil"] = [{}, three(mat({ oil: 1, a: "#101014" }))];
     for (const shine in SHINES) if (shine != "none") cases["shine " + shine] = [{}, three(mat({ shine, much: 1, tex: "lines", a: "#701818", b: "#d8a94a", refl: 0.1 }))];
     for (const cover in COVERS) if (cover != "none") cases["under " + cover] = [{}, three(mat({ cover, lay: 0.7, a: "#9a9590", refl: 0.1 }))];

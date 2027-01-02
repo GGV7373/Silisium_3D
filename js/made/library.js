@@ -253,7 +253,8 @@ const LIBRARY = {
     "shad": true,
     "soft": 0,
     "rays": 0,
-    "haze": 0
+    "haze": 0,
+    "halo": 0
   },
   "worlds": {
     "Sunset": {},
