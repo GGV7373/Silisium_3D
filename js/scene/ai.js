@@ -127,10 +127,26 @@ async function easy(S, out) {
     const at = { p: q.p, R: rotOf({ rx: num(q.rx, -360, 360, 0), ry: num(q.ry, -360, 360, 0), rz: num(q.rz, -360, 360, 0) }) };
     return { secs: [], at: () => at };
   };
+  // Tells once that shape q is larger than clean() lets it be, when it is k times as large as it says. A part keeps its
+  // form as long as one of its sides has room, and it has more room after it is made larger
+  const tight = new Set();
+  function room(q, name, k = 1) {
+    if (tight.has(q) || !Array.isArray(q.s)) return;
+    const s = q.s.map((v) => (Number.isFinite(v) ? v * k : 0)),
+      long = Math.max(...s),
+      part = q.type == "part",
+      most = part && k != 1 ? 200 : 50;
+    if (part ? partSize({ ...q, s: s.map((v) => Math.min(v, most)) }) > partSize({ ...q, s }) * 0.999 : long < most * 1.001) return;
+    tight.add(q);
+    wrong.push(`"${name}" is ${no(long * 2)} meters, and it can be ${most * 2}. It is squeezed to that. Make it from several after each other, or make all of the scene smaller.`);
+  }
   // Puts the shapes a, made around 0, 0, 0, where o says, and lets them move as o does
   function place(a, o) {
     const k = num(o.size, 0.01, 50, 1),
-      here = { p: v3(o.p, -200, 200, 0), R: rotOf({ rx: num(o.rx, -360, 360, 0), ry: num(o.ry, -360, 360, 0), rz: num(o.rz, -360, 360, 0) }) },
+      called = (q) => q.n || o.n || o.add || o.group || q.type;
+    // `size` stops at 50 too
+    for (const q of a) for (const by of [1, o.size > 50 ? o.size : k]) room(q, called(q), by);
+    const here = { p: v3(o.p, -200, 200, 0), R: rotOf({ rx: num(o.rx, -360, 360, 0), ry: num(o.ry, -360, 360, 0), rz: num(o.rz, -360, 360, 0) }) },
       // what is left out gets the same as in clean()
       middle = a.reduce((m, q) => (Object.assign(q, { p: v3(q.p, -200, 200, 0), s: v3(q.s, 1e-5, 50, 1) }), m.map((v, i) => v + q.p[i] / a.length)), [0, 0, 0]),
       // the middle goes straight from one moment to the next, so what goes around something needs more of them
@@ -611,6 +627,7 @@ async function easy(S, out) {
       aim(o, o.to);
       delete o.to;
     }
+    room(o, o.n || o.type);
     for (const k of ["scat", "melt"]) if (Array.isArray(o[k]?.of)) o[k].of = split(() => shapes(o[k].of));
     let way;
     if (own) {

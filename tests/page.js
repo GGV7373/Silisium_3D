@@ -1364,6 +1364,10 @@
       check(S.o[0].type == "mesh" && S.o[0].mat.tex == "brick" && about(S.o[0].p, [3, 3, 0]) && about(S.o[0].s, [2, 2, 2]) && MESH[S.o[0].mesh].n == 6 && MESH[S.o[0].mesh].faces, "the model is wrong");
       check((await open([{ type: "model", n: "Roof", points: P, faces: [...F, [0, 1, 9]] }])).some((w) => /"Roof".*: 5\./.test(w)) && S.o.length == 1, "a wrong face is not told");
       check((await open([{ type: "model" }, { type: "model", points: [null], faces: [[0, 1, 2], null, ["a"]] }])).length == 3 && !S.o.length, "a broken model is not told");
+      // what is over 100 meters is squeezed, and that is told once for each
+      check(!(await open([{ type: "box", s: [50, 1, 1] }])).length, "something that is 100 meters is too large");
+      const large = await open([{ type: "box", n: "Wall", s: [60, 1, 1] }, { type: "model", n: "Hull", size: 60, points: P, faces: F }, { group: "Ship", size: 3, of: [{ type: "box", n: "Deck", s: [30, 1, 1] }, { type: "box", n: "Mast" }] }]);
+      check(large.length == 3 && ["Wall", "Hull", "Deck"].every((n, i) => large[i].includes(`"${n}" is ${[120, 120, 180][i]} meters`)), "what is squeezed is not told: " + large);
       // models that are written the same are one, and each has its own place, size and material
       check(!(await open([0, 1, 2].map((i) => ({ type: "model", n: "Roof " + i, p: [i * 3, 0, 0], size: i + 1, points: P, faces: i < 2 ? F : F.slice(1), mat: ["Gold", "Wood", "Brick"][i] })))).length, "equal models are not understood");
       check(S.o[0].mesh == S.o[1].mesh && S.o[0].mesh != S.o[2].mesh && Object.keys(JSON.parse(sceneText()).mesh).length == 2, "equal models are not stored once: " + S.o.map((o) => o.mesh));

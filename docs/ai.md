@@ -39,7 +39,7 @@ These are instructions for an AI. You make a scene for Silisium 3D, a ray tracer
 - `p` is the **center** of a shape, `[x, y, z]`.
 - `s` is **half** the width, height and length. A box that is 2 wide, 1 high and 4 long has `"s": [1, 0.5, 2]`.
 - **Nothing can be more than 100 meters** wide, high or long, since `s` stops at 50. This is also so for one `model`, and after `size`. What is larger is squeezed to 100 that way,
-  without a warning. Make a longer thing, such as a ship or a bridge, from several shapes or models after each other in a `group`, or make all of the scene smaller.
+  and you are told when the scene is opened or [checked](#check-the-scene). Make a longer thing, such as a ship or a bridge, from several shapes or models after each other in a `group`, or make all of the scene smaller.
 - `p` is within 200 meters of the middle of the scene, each way.
 - A shape stands on the floor when the `y` of `p` is the same as the `y` of `s`. To put it on something, add the height of that.
 - `"on": "Table"` finds that height by itself. Then the `y` of `p` is how far above it is, usually 0. See [Things on other things](#things-on-other-things).
@@ -616,7 +616,7 @@ If you can run the program, this tells what is wrong in a scene, without making 
 silisium-3d --check scene.silisium.json
 ```
 
-- **Wrong, and must be corrected** is names that are not there, models with faces that do not fit, and the like. Then the program ends with code 1, and otherwise with 0.
+- **Wrong, and must be corrected** is names that are not there, models with faces that do not fit, what is over 100 meters, and the like. Then the program ends with code 1, and otherwise with 0.
 - **Look at this** is things that float above the floor, are inside something else, are under the floor, or are never in the picture. It can be as it should, such as a lamp
   in the air. Each has its name and the middle of it, so give things a name with `n`. What is in the same `group` is not compared with each other, and what moves is only
   checked for being in the picture.
