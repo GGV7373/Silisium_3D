@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 5,
 "button": {"icon":"<path d=\"M3 24h22V6h-5v4h-5v5h-5v4H3z\"/>"},
+"colors": {"Stone": "#b9adb4"},
 "S": { "name": "Stairs", "o": [
   {"type":"box","g":1,"gn":"Stairs","p":[0,0.15,0],"s":[1.2,0.15,0.25],"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},
   {"type":"box","g":1,"gn":"Stairs","p":[0,0.3,0.5],"s":[1.2,0.3,0.25],"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},

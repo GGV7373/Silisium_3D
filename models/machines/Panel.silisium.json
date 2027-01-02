@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 1,
 "button": {"icon":"<path d=\"M4 4h20v20H4zM7 7h10v9H7zM7 19h10v2H7zM20 7h1M20 10h1M20 13h1M20 16h1M20 20h1\"/>"},
+"colors": {"Plates":"#8a8f8c","Dark":"#3b3f42","Button":"#c08a1e"},
 "S": { "name": "Panel", "o": [
   {"type":"box","p":[0,0.6,0],"s":[0.6,0.6,0.05],"mat":{"a":"#8a8f8c","refl":0.03,"gloss":0.35,"shine":"worn","much":0.9,"k":1.5},"g":1,"gn":"Panel"},
   {"type":"box","p":[-0.14,0.76,-0.06],"s":[0.36,0.34,0.03],"mat":{"a":"#8a8f8c","refl":0.03,"gloss":0.35,"shine":"worn","much":0.9,"k":1.5},"g":1,"gn":"Panel"},

@@ -235,7 +235,7 @@ its parts that do not glow stay as they are.
 ## Ready objects
 
 `{ "add": "House", "p": [2, 0, 5], "size": 2, "ry": 30 }`. Here `p` is the middle of the **underside**, so `y` is 0 on the floor.
-`size` is 1 if you leave it out. They have their own materials.
+`size` is 1 if you leave it out. They have their own materials, and `colors` changes them, see [Colors on ready objects](#colors-on-ready-objects).
 
 - Large: `Column` (4.6 high), `Portal` (4.7), `Room` (8.4 wide, 7 long and 4 high, open towards the camera), `Temple` (4.5), `Stairs` (1.5), `Podium` (0.7), `Obelisk` (4.5)
 - Small, like toys. Use `size` 2 to 5 beside people: `House` (2 high), `Pine` (2.1), `Palm` (2.8), `Cactus` (1.8), `Mushroom` (1.2), `Mountain` (2.7),
@@ -269,6 +269,60 @@ A place that people have left, with moss, rust, wet concrete and plants in front
   { "type": "scat", "p": [0, 0, -1], "s": [8, 1, 5], "scat": { "num": 260, "size": 1.1, "vary": 0.6, "v": 5, "of": [{ "add": "Grass tuft" }] } }
 ] } }
 ```
+
+### Colors on ready objects
+
+`mat` does nothing beside `add`. Use `colors`, with the names of the pieces:
+
+```json
+{ "silisium": 1, "S": { "name": "Autumn", "w": "Meadow", "cam": { "yaw": 12, "pitch": 9, "dist": 9, "t": [0, 1.3, 0] }, "o": [
+  { "add": "House", "p": [-1.5, 0, 1], "size": 1.6, "colors": { "Walls": "#7d2b22", "Roof": "#3a3f46", "Door": "Gold" } },
+  { "add": "Pine", "p": [1.7, 0, 1.5], "size": 1.5, "colors": { "Needles": "#b8641e" } },
+  { "add": "Bush", "p": [1, 0, -1.6], "colors": { "Leaves": "#7a2a2c" } },
+  { "add": "Pipes", "p": [3.4, 0, 0.5], "ry": -20, "colors": { "Pipes": "#2f5a78", "Wheel": { "a": "#e0b030", "gloss": 0.7 } } }
+] } }
+```
+
+- A color changes only the color. Darker spots and the like become a shade of the new one, but what had another color, such as rust or the red stripes of `Lighthouse`, stays.
+- The name of a material, such as `"Gold"` or one of your own, replaces all of the material. An object changes only what is in it, such as `a`, `b` and `gloss`, and can have `use`.
+- People have `who` and `cloth` instead. What is in a `group` or one of your own `parts` has its colors on the shapes inside.
+
+The pieces that have names:
+
+- `Column`: `Stone`
+- `Portal`: `Stone`
+- `Room`: `Walls`, `Ceiling`, `Window`
+- `Temple`: `Stone`
+- `Stairs`: `Stone`
+- `Podium`: `Stone`
+- `Obelisk`: `Stone`, `Top`
+- `Floating shapes`: `Gold`, `Chrome`
+- `House`: `Walls`, `Roof`, `Door`, `Trim`, `Windows`, `Chimney`, `Bushes`, `Stone`, `Knob`
+- `Pine`: `Needles`, `Trunk`
+- `Palm`: `Leaves`, `Trunk`, `Coconuts`, `Sand`
+- `Cactus`: `Cactus`, `Flower`, `Middle`, `Sand`, `Stones`
+- `Mushroom`: `Caps`, `Stems`, `Grass`
+- `Mountain`: `Peaks`, `Grass`, `Trees`
+- `Volcano`: `Mountain`, `Fire`, `Sparks`, `Smoke`, `Stones`
+- `Cloud`: `Cloud`
+- `Campfire`: `Fire`, `Embers`, `Logs`, `Ends`, `Stones`, `Ash`
+- `Lighthouse`: `Tower`, `Roof`, `Lamp`, `Glass`, `Metal`, `Railing`, `Door`, `Windows`, `Knob`, `Stones`
+- `Windmill`: `Walls`, `Roof`, `Sails`, `Wood`, `Base`, `Trim`, `Windows`, `Knob`
+- `Sailboat`: `Hull`, `Sail`, `Front sail`, `Deck`, `Trim`, `Windows`, `Flag`
+- `Crystals`: `Ice`, `Violet`, `Neon`, `Stones`
+- `Waterfall`: `Water`, `Foam`, `Plants`, `Stones`
+- `Bare tree`: `Bare tree`
+- `Bush`: `Twigs`, `Leaves`
+- `Grass tuft`: `Grass`
+- `Flowers`: `Stems`, `Petals`, `Middles`
+- `Rock`: `Rock`
+- `Panel`: `Plates`, `Dark`, `Button`, `Bolts`
+- `Pipes`: `Pipes`, `Wheel`
+- `Vent`: `Frame`, `Inside`, `Slats`
+- `Antenna`: `Lamp`, `Mast`
+- `Ladder`: `Ladder`
+- `Landing leg`: `Leg`, `Piston`
+- `Satellite dish`: `Dish`, `Mount`
 
 ## Things on other things
 
@@ -616,7 +670,7 @@ If you can run the program, this tells what is wrong in a scene, without making 
 silisium-3d --check scene.silisium.json
 ```
 
-- **Wrong, and must be corrected** is names that are not there, models with faces that do not fit, what is over 100 meters, and the like. Then the program ends with code 1, and otherwise with 0.
+- **Wrong, and must be corrected** is names that are not there, models with faces that do not fit, what is over 100 meters, fields that do nothing beside `add` or `group`, and the like. Then the program ends with code 1, and otherwise with 0.
 - **Look at this** is things that float above the floor, are inside something else, are under the floor, or are never in the picture. It can be as it should, such as a lamp
   in the air. Each has its name and the middle of it, so give things a name with `n`. What is in the same `group` is not compared with each other, and what moves is only
   checked for being in the picture.

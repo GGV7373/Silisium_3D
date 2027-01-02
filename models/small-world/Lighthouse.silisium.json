@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 18,
 "button": {"icon":"<path d=\"M10 25l1-14h6l1 14zM9 11h10M11 11V7h6v4M10 7l4-4 4 4M20 8l5-2M20 10l5 2M8 8L3 6M8 10l-5 2M10.500 18h7\"/>"},
+"colors": {"Tower": "#f4efe4", "Roof": "#c8322b", "Lamp": "#ffe27a", "Glass": "#d8f4f4", "Metal": "#2b2f3a", "Railing": "#e8e4da", "Door": "#b9743a", "Windows": "#ffd76a", "Knob": "#ffbd33", "Stones": "#b9adb4"},
 "S": { "name": "Lighthouse", "o": [
   {"type":"sphere","g":1,"gn":"Lighthouse","p":[0,0.11,0],"s":[0.75,0.21,0.6375],"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},
   {"type":"sphere","g":1,"gn":"Lighthouse","p":[-0.55,0.1,-0.2],"s":[0.33,0.2,0.2805],"ry":50,"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},

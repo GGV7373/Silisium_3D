@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 21,
 "button": {"icon":"<path d=\"M14 2l4 6v16h-8V8zM10 14l-5-3-2 5 5 8M18 14l5-4 2 6-5 8M14 2v22\"/>"},
+"colors": {"Ice": "#8fd0ee", "Violet": "#a78bf0", "Neon": "#ff3fc8", "Stones": "#b9adb4"},
 "S": { "name": "Crystals", "o": [
   {"type":"box","g":1,"gn":"Crystals","p":[0.0327,0.6741,0],"s":[0.18,0.625,0.18],"rz":-3,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},
   {"type":"pyr","g":1,"gn":"Crystals","p":[0.0777,1.532,0],"s":[0.18,0.234,0.18],"rz":-3,"mat":{"tex":"clouds","a":"#8fd0ee","b":"#f2fcff","refl":0.18,"glass":0.4,"gloss":1,"bend":1.31}},

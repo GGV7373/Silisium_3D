@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 17,
 "button": {"icon":"<path d=\"M14 3q6 6 5 11t-5 5-5-5q0-3 2-5l2 3q2-4 1-9zM4 21l20 4M24 21L4 25\"/>"},
+"colors": {"Fire": "#ffe257", "Embers": "#3a1a12", "Logs": "#8a5a36", "Ends": "#d9ab6c", "Stones": "#b9adb4", "Ash": "#2c2523"},
 "S": { "name": "Campfire", "o": [
   {"type":"cyl","g":1,"gn":"Campfire","p":[0,0.015,0],"s":[0.625,0.015,0.625],"mat":{"a":"#2c2523","b":"#808080","refl":0.02,"gloss":0.2}},
   {"type":"cyl","g":1,"gn":"Campfire","p":[0.1769,0.3024,0],"s":[0.07,0.41,0.07],"ry":180,"rz":-52,"mat":{"tex":"wood","a":"#8a5a36","b":"#4a2c18","refl":0.02,"gloss":0.15,"bump":"bark"}},

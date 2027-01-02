@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 9,
 "button": {"icon":"<path d=\"M3 13L14 4l11 9zM6 13v11h16V13M12 24v-7h4v7\"/>"},
+"colors": {"Walls": "#f3e6cd", "Roof": "#c4452f", "Door": "#2f6f6a", "Trim": "#fbf6ea", "Windows": "#ffd76a", "Chimney": "#a4492f", "Bushes": "#2f8f4a", "Stone": "#b9adb4", "Knob": "#ffbd33"},
 "S": { "name": "House", "o": [
   {"type":"box","g":1,"gn":"House","p":[0,0.07,0],"s":[0.81,0.07,0.66],"mat":{"tex":"granite","a":"#b9adb4","b":"#4c4450","refl":0.05,"gloss":0.3}},
   {"type":"box","g":1,"gn":"House","p":[0,0.59,0],"s":[0.75,0.45,0.6],"mat":{"a":"#f3e6cd","b":"#808080","refl":0.02,"gloss":0.2}},

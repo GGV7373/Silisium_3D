@@ -1354,6 +1354,19 @@
       const wrong = await open([{ type: "cube" }, { add: "Horse" }, { type: "box", mat: "Cheese" }, { type: "box", mat: { a: "red" } }, null], { w: "Moon" });
       for (const t of ["cube", "Horse", "Cheese", "red", "Moon"]) check(wrong.some((w) => w.includes(`"${t}"`)), "nothing is said about " + t);
       check(S.o.length == 2, "the good shapes are not there");
+      {
+        // ready objects with other colors, and what does nothing beside them
+        const mats = (n) => S.o.filter((o) => o.gn == n).map((o) => o.mat),
+          has = (n, a) => mats(n).filter((m) => m.a == a).length;
+        check(!(await open([{ add: "House", colors: { walls: "#c4452f", Roof: "#2040a0", Door: "Gold" } }, { add: "Bush", p: [3, 0, 0], colors: { Leaves: "#7a2a2c" } }, { add: "Pipes", p: [5, 0, 0], colors: { Pipes: "#2040a0", Wheel: { gloss: 0.9 } } }, { add: "Bush", p: [7, 0, 0] }])).length, "colors are not understood");
+        check(has("House", "#c4452f") == 2 && has("House", "#2040a0") == 2 && has("House", MATS.Gold.a) == 2, "the house has the wrong colors: " + mats("House").map((m) => m.a));
+        const [twigs, leaves, , usual] = mats("Bush");
+        check(twigs.a == "#54412f" && leaves.a == "#7a2a2c" && hex(leaves.b)[0] > hex(leaves.b)[1] * 2 && usual.a == "#5f7a35", "the bush has the wrong colors: " + JSON.stringify([twigs.a, leaves.a, leaves.b, usual.a]));
+        check(mats("Pipes")[0].a == "#2040a0" && mats("Pipes")[0].b == "#7c4526" && mats("Pipes")[1].a == "#a03226" && mats("Pipes")[1].gloss == 0.9, "the rust has another color, or the wheel");
+        const odd = await open([{ add: "Bush", mat: "Gold", s: 2 }, { add: "Bush", colors: { Leafs: "#7a2a2c", Twigs: "#12" } }, { add: "Bush", colors: "#7a2a2c" }, { add: "Man", colors: { Hair: "#7a2a2c" } }, { group: "G", mat: "Gold", of: [{ type: "box", size: 2 }] }]);
+        for (const t of ['"mat" does nothing beside "add": "Bush"', '"s" does nothing', 'no "Leafs"', '"#12" is not', "needs names", '"who"', 'beside "group"', '"size" does nothing']) check(odd.some((w) => w.includes(t)), `nothing is said about ${t}: ${odd}`);
+        check(odd.length == 8, "too much is said about colors: " + odd);
+      }
       await take(new File(['{ "S": { "o": [{ "add": "Horse" }] } }'], "horse.json"));
       check(/missing.*"Horse"/.test($("stat").textContent), "the user is not told what is missing");
       // a model of its own: the place is where 0, 0, 0 is, and faces with points that are not there are told

@@ -25,7 +25,8 @@ function models(dir, f) {
 }
 // A file with `button` is ready-made. One that was saved in the program, or has models or paint of its own, is used as it is
 const saved = ({ S, mesh, paint }) => ({ icon: ICON, saved: { S, mesh, paint } }),
-  object = (more) => (q) => ({ ...more, ...(q.button && !q.mesh ? { ...q.button, o: q.S.o } : { ...saved(q), ...q.button }) });
+  // `colors` has names for the pieces that have none, so a scene file can give them other colors
+  object = (more) => (q) => ({ ...more, ...(q.colors && { colors: q.colors }), ...(q.button && !q.mesh ? { ...q.button, o: q.S.o } : { ...saved(q), ...q.button }) });
 const lines = (a) => `{\n${a.map(([n, q]) => `    ${JSON.stringify(n)}: ${JSON.stringify(q)},\n`).join("")}  }`;
 const make = () => {
   const s = fs.readFileSync(path.join(__dirname, "library.json"), "utf8").replace(/\r\n/g, "\n");

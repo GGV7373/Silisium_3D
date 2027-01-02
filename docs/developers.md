@@ -112,7 +112,7 @@ Each file in `models/` gets its own button, with the file name as its name:
 
 The easy way is to make it in the program. Open a project, select the model and press
 **Save to the project**, or press **Save scene** under **File** for a whole scene. Then put the `.silisium.json` file in the right folder. It can have 3D models
-and paint in it. You can also open the files that are there and change them, but `button` and `order` are not saved again,
+and paint in it. You can also open the files that are there and change them, but `button`, `colors` and `order` are not saved again,
 so copy them over from the old file.
 
 Or write it by hand, like `Street Lamp.silisium.json`:
@@ -135,6 +135,8 @@ Or write it by hand, like `Street Lamp.silisium.json`:
   - `wide: true` gives separate Width and Length sliders, even with round pieces.
   - `air: true` puts the button under Effects, and the object around the camera's target.
   - `say` is a tip that is shown when the object is added.
+- `colors` is beside `button`, and has names for the pieces without `n`, so a scene file can give them other colors: `"colors": { "Walls": "#f3e6cd" }`. The
+  color is the `a` they have now, or a list of several. `data.test.js` tells if a piece has no name, or if [ai.md](ai.md#colors-on-ready-objects) does not have it.
 - A person can also be only `who`, the choices that differ from `WHO` in `people.js`. See `models/people/Girl.json`.
 - The trees, plants and machine parts that are models are made by [data/parts.js](../data/parts.js). Change them there, and run `node data/parts.js` and then `node data/build.js`.
 - The website shows only the ones that are listed in `js/web.js`.

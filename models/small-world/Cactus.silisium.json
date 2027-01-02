@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 12,
 "button": {"icon":"<path d=\"M11 25V6q3-5 6 0v19zM11 18H5v-7h3v4h3M17 15h3v-5h3v8h-6\"/>"},
+"colors": {"Cactus": ["#3f9a55", "#2c7440"], "Flower": "#ff5fa2", "Middle": "#ffd23c", "Sand": "#dcb878", "Stones": "#b9adb4"},
 "S": { "name": "Cactus", "o": [
   {"type":"turn","g":1,"gn":"Cactus","p":[0,0.81,0],"s":[0.21,0.81,0.21],"turn":{"p":[[0.6,-1],[0.95,-0.85],[1,-0.6],[1,0.6],[0.85,0.85],[0.45,0.98],[0,1]],"smooth":true},"mat":{"a":"#2c7440","b":"#808080","refl":0.02,"gloss":0.2}},
   {"type":"sphere","g":1,"gn":"Cactus","p":[0.15,0.76,0],"s":[0.075,0.92,0.075],"mat":{"a":"#3f9a55","b":"#808080","refl":0.02,"gloss":0.2}},

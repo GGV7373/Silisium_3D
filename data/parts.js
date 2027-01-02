@@ -70,7 +70,8 @@ function model(list, tris, n, mat) {
   list.o.push({ type: "mesh", mesh: id, n, p: mid.map(nice), s: d.map(nice), mat });
 }
 const shape = (list, type, p, s, mat, more) => list.o.push({ type, p: p.map(nice), s: s.map(nice), ...more, mat });
-function file(dir, name, order, icon, make, more) {
+// `colors` has names for the pieces without one, by their color
+function file(dir, name, order, icon, make, colors) {
   const list = { o: [], mesh: {} };
   seed = 7;
   make(list);
@@ -80,7 +81,7 @@ function file(dir, name, order, icon, make, more) {
   fs.mkdirSync(to, { recursive: true });
   fs.writeFileSync(
     path.join(to, name + ".silisium.json"),
-    `{ "silisium": 1, "order": ${order},\n"button": ${JSON.stringify({ icon, ...more })},\n"S": { "name": ${JSON.stringify(name)}, "o": [\n${o}\n] }${mesh ? `,\n"mesh": {\n${mesh}\n}` : ""} }\n`,
+    `{ "silisium": 1, "order": ${order},\n"button": ${JSON.stringify({ icon })},${colors ? `\n"colors": ${JSON.stringify(colors)},` : ""}\n"S": { "name": ${JSON.stringify(name)}, "o": [\n${o}\n] }${mesh ? `,\n"mesh": {\n${mesh}\n}` : ""} }\n`,
   );
   console.log(name.padEnd(16), list.o.length, "shapes,", Object.values(list.mesh).reduce((s, q) => s + Buffer.from(q.q, "base64").length / 18, 0), "triangles");
 }
@@ -365,10 +366,10 @@ function dish(list) {
   model(list, [...tilt(t), ...foot], "Mount", RUST);
 }
 const MACHINES = "machines";
-file(MACHINES, "Panel", 1, '<path d="M4 4h20v20H4zM7 7h10v9H7zM7 19h10v2H7zM20 7h1M20 10h1M20 13h1M20 16h1M20 20h1"/>', panel);
+file(MACHINES, "Panel", 1, '<path d="M4 4h20v20H4zM7 7h10v9H7zM7 19h10v2H7zM20 7h1M20 10h1M20 13h1M20 16h1M20 20h1"/>', panel, { Plates: PAINTED.a, Dark: DARK.a, Button: "#c08a1e" });
 file(MACHINES, "Pipes", 2, '<path d="M5 26V11q0-5 5-5h6V2M11 26V15q0-3 3-3h2M3 20h10M16 4h4v10h-4zM20 7h5M20 11h5"/>', pipes);
-file(MACHINES, "Vent", 3, '<path d="M4 5h20v18H4zM7 9h14M7 12h14M7 15h14M7 18h14"/>', vent);
-file(MACHINES, "Antenna", 4, '<path d="M14 2v7M9 26l4-17h2l4 17M12 14h4l-6 7h8M10 21l6-7M8 5h12M10 7h8"/>', antenna);
+file(MACHINES, "Vent", 3, '<path d="M4 5h20v18H4zM7 9h14M7 12h14M7 15h14M7 18h14"/>', vent, { Frame: PAINTED.a, Inside: DARK.a });
+file(MACHINES, "Antenna", 4, '<path d="M14 2v7M9 26l4-17h2l4 17M12 14h4l-6 7h8M10 21l6-7M8 5h12M10 7h8"/>', antenna, { Lamp: "#ff3020" });
 file(MACHINES, "Ladder", 5, '<path d="M9 2v24M19 2v24M9 6h10M9 10h10M9 14h10M9 18h10M9 22h10"/>', ladder);
 file(MACHINES, "Landing leg", 6, '<path d="M8 3h14v3H8zM18 6l-8 15M9 6l5 8M4 24q6-5 12 0z"/>', leg);
 file(MACHINES, "Satellite dish", 7, '<path d="M5 5q-2 12 12 14zM11 12l7-7M17 4l2 2M12 18l-2 7h8l-3-6M7 25h14"/>', dish);

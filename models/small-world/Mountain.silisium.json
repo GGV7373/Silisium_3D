@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 14,
 "button": {"icon":"<path d=\"M2 24L11 6l5 10 3-5 7 13zM8 12l2 2 2-2 2 2\"/>"},
+"colors": {"Peaks": "#f8fbff", "Grass": "#5f8f56", "Trees": "#2f8f4a"},
 "S": { "name": "Mountain", "o": [
   {"type":"sphere","g":1,"gn":"Mountain","p":[0,0,0],"s":[2.3,0.3,1.84],"mat":{"a":"#5f8f56","b":"#808080","refl":0.02,"gloss":0.2}},
   {"type":"sphere","g":1,"gn":"Mountain","p":[-1.1,0,-0.7],"s":[1.1,0.4,0.88],"mat":{"a":"#5f8f56","b":"#808080","refl":0.02,"gloss":0.2}},

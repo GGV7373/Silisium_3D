@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 16,
 "button": {"icon":"<path d=\"M7 21q-5-1-4-5t5-3q1-6 7-6 5 0 6 6 5 0 5 4t-4 4z\"/>"},
+"colors": {"Cloud": "#ffffff"},
 "S": { "name": "Cloud", "o": [
   {"type":"dome","g":1,"gn":"Cloud","p":[0,3.075,0],"s":[0.575,0.475,0.54625],"mat":{"a":"#ffffff","b":"#808080","refl":0.02,"gloss":0.2,"glow":0.35}},
   {"type":"dome","g":1,"gn":"Cloud","p":[-0.62,2.91,0.05],"s":[0.45,0.31,0.4275],"mat":{"a":"#ffffff","b":"#808080","refl":0.02,"gloss":0.2,"glow":0.35}},

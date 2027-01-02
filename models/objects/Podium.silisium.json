@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 6,
 "button": {"icon":"<ellipse cx=\"14\" cy=\"8\" rx=\"6\" ry=\"2\"/><path d=\"M8 8v5M20 8v5M5 13h18v5M5 13v5M2 18h24v6H2z\"/>"},
+"colors": {"Stone": "#eee1dc"},
 "S": { "name": "Podium", "o": [
   {"type":"cyl","g":1,"gn":"Podium","p":[0,0.12,0],"s":[1.6,0.12,1.6],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},
   {"type":"cyl","g":1,"gn":"Podium","p":[0,0.36,0],"s":[1.25,0.12,1.25],"mat":{"tex":"marble","a":"#eee1dc","b":"#6e5a68","refl":0.06,"gloss":0.3}},

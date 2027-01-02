@@ -1,5 +1,6 @@
 { "silisium": 1, "order": 3,
 "button": {"icon":"<path d=\"M4 5h20v18H4zM7 9h14M7 12h14M7 15h14M7 18h14\"/>"},
+"colors": {"Frame":"#8a8f8c","Inside":"#3b3f42"},
 "S": { "name": "Vent", "o": [
   {"type":"box","p":[0,0.45,0.14],"s":[0.6,0.45,0.02],"mat":{"a":"#3b3f42","refl":0.04,"gloss":0.35},"g":1,"gn":"Vent"},
   {"type":"box","p":[0,0.04,0],"s":[0.64,0.04,0.16],"mat":{"a":"#8a8f8c","refl":0.03,"gloss":0.35,"shine":"worn","much":0.9,"k":1.5},"g":1,"gn":"Vent"},

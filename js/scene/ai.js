@@ -349,6 +349,57 @@ async function easy(S, out) {
     makePart(q);
     return q.id ? place([{ type: "part", part: q.id, p: [...q.mid], s: [...OWN[q.id].h], rx: 0, ry: 0, rz: 0 }], o) : [];
   }
+  // The names of the pieces of the ready object n that can have another color. Those without a name of their own are in
+  // `colors` in its file, by the color they have
+  const pieces = (n, a) => [...new Set([...Object.keys(PARTS[n].colors || {}), ...a.map((q) => q.n).filter(Boolean)])];
+  // c, as color `to` is instead of color `from`. What was a shade of it still is, and another color stays as it was
+  function shade(c, from, to) {
+    const [v, f, t] = [c, from, to].map(hex),
+      dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    return dot(v, f) ** 2 < 0.96 * dot(v, v) * dot(f, f) || !dot(f, f) ? c : toHex(t.map((x) => (x * dot(v, f)) / dot(f, f)));
+  }
+  // Gives the pieces a of the ready object n other colors or materials: { "Leaves": "#7a2a2c", "Trunk": "Gold" }
+  function dye(a, n, colors) {
+    const names = pieces(n, a),
+      was = a.map((q) => q.mat),
+      such = `such as { "${names[0]}": "#7a2a2c" }`;
+    if (Object(colors) !== colors || Array.isArray(colors)) return wrong.push(`"colors" of "${n}" needs names, ${such}. It has: ${names.join(", ")}.`);
+    for (const [name, to] of Object.entries(colors)) {
+      const k = names.find((k) => k.toLowerCase() == name.toLowerCase()),
+        all = [PARTS[n].colors?.[k] ?? []].flat();
+      if (!k) wrong.push(`"${n}" has no "${name}" that can have another color. It has: ${names.join(", ")}.`);
+      else if (!(typeof to == "string" || (Object(to) === to && !Array.isArray(to)))) wrong.push(`"${k}" in "colors" of "${n}" needs a color, ${such}, or a material.`);
+      else if (/^#/.test(to) && !hx6(to)) wrong.push(`"${to}" is not a color. Write it as #rrggbb.`);
+      else
+        a.forEach((q, i) => {
+          const m = was[i];
+          if (!(all.length ? all.includes(m.a) : q.n == k)) return;
+          const from = all[0] || m.a;
+          // one with several colors keeps the difference between them
+          if (hx6(to)) q.mat = { ...m, a: m.a == from ? to : shade(m.a, from, to), ...(m.b ? { b: shade(m.b, from, to) } : {}) };
+          else q.mat = material(typeof to == "string" || to.use != null ? using(to, mats, "material") : { ...m, ...copy(to) });
+        });
+    }
+  }
+  // Tells about what is written beside "add" or "group", and is not used there
+  const PLACED = ["n", "p", "size", "rx", "ry", "rz", "on", "move", "again", "fast"];
+  function unused(o) {
+    const own = ownOf(o),
+      n = Object.keys(own ? {} : { ...PARTS, ...people }).find((k) => k.toLowerCase() == String(o.add).toLowerCase()),
+      thing = o.add != null && Object.hasOwn(PARTS, n ?? "");
+    if (o.add != null && !own && !n) return; // that is told already
+    const here = [...PLACED, ...(o.add == null ? ["group", "of"] : thing ? ["add", "act", "colors"] : own ? ["add", "act"] : ["add", "act", "pose", "who", "cloth", "wear"])],
+      beside = o.add == null ? `"group": "${o.group}"` : `"add": "${o.add}"`;
+    for (const k of Object.keys(o)) {
+      if (here.includes(k) || o[k] == null) continue;
+      const instead = k == "s" ? 'Use "size".'
+        : !["mat", "a", "b", "colors"].includes(k) ? ""
+        : thing ? `Use "colors", such as { "${pieces(n, (PARTS[n].saved?.S || PARTS[n]).o)[0]}": "#7a2a2c" }.`
+        : o.add == null || own ? "Give it to the shapes inside."
+        : 'Use "who" for the colors of a person, and "cloth" for what the clothes are made of.';
+      wrong.push(`"${k}" does nothing beside ${beside}. ${instead}`.trim());
+    }
+  }
   function ready(o) {
     const mine = ownOf(o);
     if (mine) return placed(mine, o);
@@ -356,8 +407,10 @@ async function easy(S, out) {
     if (!n) return [];
     g++;
     let a;
-    if (Object.hasOwn(PARTS, n)) a = PARTS[n].saved ? copy(onceMore(n)) : build(n, g);
-    else if (!hasBody()) return [];
+    if (Object.hasOwn(PARTS, n)) {
+      a = PARTS[n].saved ? copy(onceMore(n)) : build(n, g);
+      if (o.colors != null) dye(a, n, o.colors);
+    } else if (!hasBody()) return [];
     else if (people[n].saved) a = readSaved(people[n].saved).o;
     else {
       const who = { ...people[n], ...o.who };
@@ -606,11 +659,13 @@ async function easy(S, out) {
     if (o.again && !Array.isArray(o.move)) wrong.push('"again" repeats the steps in "move", and there are none.');
     if (Array.isArray(o.move) && (o.add != null || o.group != null) && o.move.some((q) => q?.a || q?.b || q?.glow != null))
       wrong.push('Only a shape or a model of its own can change color in "move", and not a group or something ready.');
+    if (o.add != null || o.group != null) unused(o);
     if (o.add != null) return ready(o);
     if (o.group != null) return group(o);
     const own = o.type == "model";
     if (own) o.type = "mesh";
     known(o, "type", TY, "type");
+    for (const k of own ? ["colors"] : ["colors", "size"]) if (o[k] != null) wrong.push(`"${k}" does nothing beside "type": "${o.type}". Use "${k == "size" ? "s" : "mat"}".`);
     if (o.type == null) wrong.push('A shape needs "type" or "add".');
     if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
     if (typeof o.fx == "string") {

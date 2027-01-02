@@ -72,8 +72,19 @@ const shape = (o, n) => {
   has(D.TX, o.mat.tex, `${n}: material`);
   color(o.mat.a, `${n}: material`);
 };
+const AI_GUIDE = fs.readFileSync(path.join(__dirname, "../docs/ai.md"), "utf8");
 for (const [n, P] of Object.entries(D.PARTS)) {
   assert(P.icon, `object ${n}: needs an icon`);
+  // each piece has a name for "colors" in a scene file, and docs/ai.md has all of them
+  {
+    const o = (P.saved?.S || P).o,
+      used = Object.values(P.colors || {}).flat(),
+      line = AI_GUIDE.split("\n").find((l) => l.startsWith(`- \`${n}\`: `)) || "";
+    for (const q of o) assert(q.n || used.includes(q.mat.a), `object ${n}: what has the color ${q.mat.a} needs a name in "colors"`);
+    for (const c of used) assert(o.some((q) => !q.n && q.mat.a == c), `object ${n}: nothing has the color ${c}`);
+    assert.equal(new Set(used).size, used.length, `object ${n}: one color has two names`);
+    for (const k of new Set([...Object.keys(P.colors || {}), ...o.map((q) => q.n).filter(Boolean)])) assert(line.includes(`\`${k}\``), `docs/ai.md does not say that ${n} has ${k}`);
+  }
   if (P.saved) continue;
   for (const o of D.build(n, 1)) {
     shape(o, `object ${n}`);
