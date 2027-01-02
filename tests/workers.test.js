@@ -16,6 +16,8 @@ const src = files
   .map(code)
   .join("\n") + cutOut("files", "const num =", "// Puts the shapes of scene q");
 global.Image = class {}; // pictures are put in by hand below
+// the same number of workers on every computer, also one with two cores
+Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
 const D = new Function(
   src +
     `
