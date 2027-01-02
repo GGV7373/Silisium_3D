@@ -102,7 +102,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Spotlight**: a lamp with a direction, a width and a soft edge. Today lamps shine in every direction (medium)
 - [x] ⭐ **Light through blinds and windows**: a pattern in front of a lamp, so it draws stripes on the wall (medium)
 - [x] ⭐ **Glow in haze**: lamps get a soft cloud of light around them when the air is hazy (medium)
-- [ ] **Flat lamps**: ceiling panels and screens that light softly over a whole surface (medium)
+- [x] **Flat lamps**: ceiling panels and screens that light softly over a whole surface (medium)
 - [x] **Blinking lamps**: on, off, slow pulse or broken tube, in videos (small)
 
 **Skies**

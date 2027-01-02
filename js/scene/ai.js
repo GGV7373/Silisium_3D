@@ -18,6 +18,7 @@
 //   "on": "Table"                      stands on what has that name, and the y of p is how far above it
 //   "framed": [0.6, 0.5], "away": 35   at that place in the picture, so many meters from the camera
 //   "along": [[0, 0, 0], [5, 0, 30]], "wide": 3, "not": "Road"   where the copies in a "scat" stand, and what they stay off
+//   "panel": "bottom"                  a flat lamp that shines softly from all of that side
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
 //   "cam": { "look": "Ship", "fill": 0.6 }   the camera finds the place and distance by itself
@@ -759,7 +760,7 @@ async function easy(S, out) {
   function aim(o, to) {
     const d = v3(to, -200, 200, 0).map((v, i) => v - v3(o.p, -200, 200, 0)[i]);
     if (!Array.isArray(to) || Math.hypot(...d) < 1e-6) return wrong.push('"to" needs a place such as [0, 1, 0], and not the one where the shape is.');
-    Object.assign(o, aimAngles(d, FX[o.fx?.k]?.aim || "bottom"));
+    Object.assign(o, aimAngles(d, FX[o.fx?.k]?.aim || o.panel || "bottom"));
     aims.set(o, to);
   }
   // the shapes that o in a list becomes
@@ -801,6 +802,10 @@ async function easy(S, out) {
     }
     colors(o, ["lc"]);
     if (o.spot?.through != null) o.spot = { ...o.spot, through: find(THROUGH, o.spot.through, "thing for light to go through") };
+    if (o.panel != null) {
+      o.panel = find(SIDES, o.panel, "side for a flat lamp");
+      if (o.spot != null) wrong.push('A lamp cannot have both "panel" and "spot". Only "panel" is used.');
+    }
     if (o.to != null) {
       aim(o, o.to);
       delete o.to;

@@ -658,7 +658,7 @@ Watch out for these:
 - **Old scenes must look the same.** Give a new setting a standard value that means off.
 - **New shape types go last in `TY`.** The preview uses the order of the list: 0 is a
   sphere, 2 a cylinder, 3 a cone and 6 a ring.
-- **`LAMPS` is 8** because each lamp costs one shadow ray per hit.
+- **`LAMPS` is 8** because each lamp costs one shadow ray per hit. A flat lamp costs 8, or 32 where it is half hidden.
 - Comments starting with `shortcut:` or `ponytail:` mark deliberate shortcuts and what to do if they
   become a problem.
 
@@ -716,6 +716,7 @@ layer that new shapes go in.
 | `light`          | Lamp strength, 0 to 16                                               |
 | `unseen`         | `true` for a lamp that shines but is not in finished pictures         |
 | `lc`, `reach`    | Lamp color, if not that of the shape, and how far it shines, 1 to 200 |
+| `panel`          | For a flat lamp: the side that shines, `top`, `front`, `back`, `right`, `left` or `bottom`. It has no `spot` then |
 | `glb`            | The file and pose a model came from. See Poses |
 | `limb`, `who`    | For the pieces of a person, see the top of `people.js` |
 | `at`             | Where it is at some seconds of the animation: `{ "0": { p, rx, ry, rz, twist, curve }, "2.5": … }`. `hue` has its colors in the same way |

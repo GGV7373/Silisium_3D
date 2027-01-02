@@ -1,7 +1,7 @@
 //! What a ray hits, and the light there
 use crate::{
     E, PI, V3, World, along, cl, dot, len, max, min, mix, part, scale,
-    scene::{Bump, Cover, Floor, Shape, Shine, Solids},
+    scene::{Bump, Cover, Floor, Lamp, Shape, Shine, Solids},
     sky::{fbm, noise},
     sub,
     surface::At,
@@ -406,6 +406,35 @@ impl<'a> Tracer<'a> {
         }
         sum / 16.0
     }
+    // How much of flat lamp `lamp` can be seen from o on a surface that faces n, 0 to 1: rays to places all over it, which
+    // differ at every point as in fan()
+    fn screened(&mut self, o: V3, n: V3, lamp: &Lamp) -> f64 {
+        if !self.w.scene.shad {
+            return 1.0;
+        }
+        let turn = fan(o, n).2 / (2.0 * PI);
+        let side = [lamp.r[1], lamp.r[4], lamp.r[7]];
+        let (mut sum, mut all, mut dark) = (0.0, 0.0, 0.0);
+        for i in 0..32 {
+            // the first ones are spread out over all of it. If they agree, so do the others
+            if i == 8 && (sum == 0.0 || dark == 0.0 || self.afar) && all > 0.0 {
+                break;
+            }
+            let [u, v] = [[0.7548776662, turn], [0.5698402910, turn * 7.0]].map(|[k, t]| part(i as f64 * k + t));
+            let to = sub(lamp.place(u * 2.0 - 1.0, v * 2.0 - 1.0), o);
+            let q = dot(to, to);
+            let w = max(dot(n, to), 0.0) * max(dot(side, to), 0.0) / (q * (1.0 + q * lamp.k));
+            if w <= 0.0 {
+                continue;
+            }
+            let away = q.sqrt();
+            let s = self.shade(o, to.map(|v| v / away), away, true);
+            all += w;
+            sum += w * s;
+            dark += w * (1.0 - s);
+        }
+        if all > 0.0 { sum / all } else { 0.0 }
+    }
     // trace(), but the average of n rays spread around direction d, for blurry reflections. Rays
     // that would go into the surface with normal `up` are turned back out
     #[allow(clippy::too_many_arguments)]
@@ -495,6 +524,7 @@ impl<'a> Tracer<'a> {
         let mut sum = [0.0; 3];
         for (j, lamp) in k.lamps.iter().enumerate() {
             let to = sub(lamp.p, o);
+            let flat = lamp.is_flat();
             let b = dot(to, d); // where the ray is nearest to the lamp
             let near = max(dot(to, to) - b * b, 0.0);
             let reach = 399.0 / lamp.k - near; // as where the light ends in trace()
@@ -510,19 +540,20 @@ impl<'a> Tracer<'a> {
             let wide = (1.0 / lamp.k + near).sqrt();
             let (a, z) = (((from - b) / wide).atan(), ((end - b) / wide).atan());
             // much of it between blinds, and otherwise less
-            let n = if lamp.through != 0.0 { 24 } else { 8 };
+            let n = if lamp.through != 0.0 { 24 } else if flat { 16 } else { 8 };
             let turn = part(any + j as f64 * 0.618);
             let size = (z - a) / (n as f64 * lamp.k * wide);
             let mut places = [([0.0; 3], [0.0; 3], 0.0, 0.0); 24];
             for (i, place) in places[..n].iter_mut().enumerate() {
                 let p = along(o, d, b + wide * (a + (z - a) * (i as f64 + turn) / n as f64).tan());
-                let to = sub(lamp.p, p);
+                let (from, part) = lamp.to_air(p);
+                let to = sub(from, p);
                 let q = dot(to, to);
                 let away = max(q.sqrt(), 1e-4);
                 let to = to.map(|v| v / away);
                 let less = 1.0 + q * lamp.k;
                 // a cloud around an ordinary lamp, and a long beam from a spotlight
-                let w = (1.0 - 0.0025 * less) * if lamp.tan > 0.0 { lamp.aimed(to) * 0.5 } else { 1.0 / less };
+                let w = (1.0 - 0.0025 * less) * if lamp.tan > 0.0 { lamp.aimed(to) * 0.5 } else { part / less };
                 *place = (p, to, away, max(w, 0.0));
             }
             let all = places[..n].iter().map(|q| q.3).sum::<f64>();
@@ -794,6 +825,27 @@ impl<'a> Tracer<'a> {
         // light and highlights from lamps
         let (mut lamps, mut shiny) = ([0.0; 3], [0.0; 3]);
         for lamp in &k.lamps {
+            if lamp.is_flat() {
+                let f = lamp.light_at(p, n);
+                let seen = if f > 0.0 { self.screened(out, n, lamp) } else { 0.0 };
+                if seen == 0.0 {
+                    continue;
+                }
+                lamps = along(lamps, lamp.c, f * seen);
+                // the highlight is where the lamp is in a mirror, and weaker when it is spread out
+                let a = sub(lamp.nearest(p, along(d, n, -2.0 * dot(n, d))), p);
+                let q = max(dot(a, a), 1e-8);
+                let a = a.map(|v| v / q.sqrt());
+                let to = sub(a, d);
+                let h = dot(n, to) / max(len(to), 1e-9);
+                if h > 0.0 && dot(n, a) > 0.0 {
+                    let front = max(dot([lamp.r[1], lamp.r[4], lamp.r[7]], a), 0.0);
+                    let wide = 4.0 * lamp.flat[0] * lamp.flat[1] * front / q * sharp / 25.0;
+                    let f = max(1.0 / (1.0 + q * lamp.k) - 0.0025, 0.0) * front / (1.0 + wide);
+                    shiny = along(shiny, lamp.c, h.powf(sharp) * gs * f * seen);
+                }
+                continue;
+            }
             let a = sub(lamp.p, p);
             let q = dot(a, a);
             let away = if q == 0.0 { 1.0 } else { q.sqrt() };

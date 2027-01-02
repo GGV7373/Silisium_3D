@@ -128,12 +128,73 @@ pub struct Lamp {
     pub soft: f64,
     /// what the light goes through: 0 nothing, 1 blinds, 2 a window. Then it is square and not round
     pub through: f64,
+    /// A flat lamp shines down from a whole rectangle around `p`, and this is half its size along x and z. 0 is a point
+    pub flat: [f64; 2],
 }
+/// Three places on a line from 0 to 1 and how much each counts, which give the light of all of it. They are close together
+/// near 0, where there is most light
+const PLACES: [[f64; 2]; 3] = [[0.0127016654, 0.0626133979], [0.25, 0.4444444444], [0.7872983346, 0.4929421576]];
 impl Lamp {
     /// How many numbers read() takes
-    pub const N: usize = 19;
+    pub const N: usize = 21;
     pub fn read(r: &mut Read) -> Lamp {
-        Lamp { p: r.all(), c: r.all(), k: r.n(), r: r.all(), tan: r.n(), soft: r.n(), through: r.n() }
+        Lamp { p: r.all(), c: r.all(), k: r.n(), r: r.all(), tan: r.n(), soft: r.n(), through: r.n(), flat: r.all() }
+    }
+    pub fn is_flat(&self) -> bool {
+        self.flat[0] > 0.0
+    }
+    /// How much light a flat lamp gives at `p` on a surface that faces n, without shadows. Each place on it shines most
+    /// straight ahead, and all of them together as much as a lamp that is a point. flatLamp() in webgl.js is the same
+    pub fn light_at(&self, p: V3, n: V3) -> f64 {
+        let (at, n) = (crate::unturn(&self.r, crate::sub(p, self.p)), crate::unturn(&self.r, n));
+        if at[1] >= 0.0 {
+            return 0.0;
+        }
+        // from the place nearest to p and out to both edges
+        let along = |i: usize| {
+            let (half, x) = (self.flat[i], at[i * 2]);
+            let near = crate::cl(x, -half, half);
+            let part = |k: usize| {
+                let ([t, w], far) = (PLACES[k % 3], if k < 3 { half - near } else { -half - near });
+                [near + far * t - x, w * far.abs() / (2.0 * half)]
+            };
+            [0, 1, 2, 3, 4, 5].map(part)
+        };
+        let (wide, long) = (along(0), along(1));
+        let mut sum = 0.0;
+        for [x, a] in wide {
+            for [z, b] in long {
+                let to = [x, -at[1], z];
+                let q = crate::dot(to, to);
+                sum += a * b * (1.0 / (1.0 + q * self.k) - 0.0025).max(0.0) * crate::dot(n, to).max(0.0) * to[1] / q;
+            }
+        }
+        sum
+    }
+    /// The place on a flat lamp that is at u and v, both from -1 to 1
+    pub fn place(&self, u: f64, v: f64) -> V3 {
+        let q = crate::turn(&self.r, [u * self.flat[0], 0.0, v * self.flat[1]]);
+        [0, 1, 2].map(|i| self.p[i] + q[i])
+    }
+    /// The place on a flat lamp that a ray from p in direction d goes nearest to. Without a direction it is nearest to p
+    pub fn nearest(&self, p: V3, d: V3) -> V3 {
+        let (at, d) = (crate::unturn(&self.r, crate::sub(p, self.p)), crate::unturn(&self.r, d));
+        // as far as to the plane of the lamp, but not much past the lamp
+        let (by, size) = (-crate::dot(at, d), (self.flat[0].powi(2) + self.flat[1].powi(2)).sqrt());
+        let far = if d[1] > 1e-6 { crate::cl(-at[1] / d[1], by - size, by + size) } else { by + size }.max(0.0);
+        let [u, v] = [0, 1].map(|i| crate::cl((at[i * 2] + d[i * 2] * far) / self.flat[i], -1.0, 1.0));
+        self.place(u, v)
+    }
+    /// How much of its light goes to a place in the air or in smoke: the place on the lamp nearest to it, and how much
+    /// that shines this way
+    pub fn to_air(&self, p: V3) -> (V3, f64) {
+        if !self.is_flat() {
+            return (self.p, 1.0);
+        }
+        let from = self.nearest(p, [0.0; 3]);
+        let to = crate::sub(from, p);
+        let y = crate::dot([self.r[1], self.r[4], self.r[7]], to);
+        (from, (y / crate::dot(to, to).sqrt().max(1e-4)).max(0.0))
     }
     /// From where to where a ray in direction d is in the light of a spotlight. `to` goes from the start of it to the lamp.
     /// inside() in webgl.js is the same
@@ -468,7 +529,7 @@ impl Scene {
             w.all([l.p, l.c].as_flattened());
             w.n(l.k);
             w.all(&l.r);
-            w.all(&[l.tan, l.soft, l.through]);
+            w.all(&[l.tan, l.soft, l.through, l.flat[0], l.flat[1]]);
         }
         w.whole(self.lut.len());
         w.all(self.lut.as_flattened());

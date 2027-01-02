@@ -146,7 +146,7 @@ function sceneToRust(K, slot) {
     tree(q.tree);
     solids(q.kit);
   });
-  list(K.lamps, (q) => put(q.p, q.c, q.k, q.r, q.tan, q.soft, q.through));
+  list(K.lamps, (q) => put(q.p, q.c, q.k, q.r, q.tan, q.soft, q.through, ...q.flat));
   flat(K.lut, 3);
   flat(K.mt);
   put(K.P, K.R, K.U, K.pr, K.pc, K.ps, K.bars, K.city, K.pcol, K.ptop, K.sun, K.amb, K.sc, K.cloud, K.m1, K.m2, K.clouds, !!K.stars, !!K.fade, K.hz);
@@ -208,7 +208,7 @@ function sceneFromRust(v, kept, things) {
     tree();
     return { kit: solids(kept[i + 1]) };
   });
-  K.lamps = Array.from({ length: n() }, () => ({ p: a3(), c: a3(), k: n(), r: [...a3(), ...a3(), ...a3()], tan: n(), soft: n(), through: n() }));
+  K.lamps = Array.from({ length: n() }, () => ({ p: a3(), c: a3(), k: n(), r: [...a3(), ...a3(), ...a3()], tan: n(), soft: n(), through: n(), flat: [n(), n()] }));
   K.lut = flat(3);
   K.mt = flat();
   for (const k of ["P", "R", "U"]) K[k] = a3();

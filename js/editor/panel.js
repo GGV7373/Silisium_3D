@@ -149,7 +149,7 @@ function pickShape(F, l, n, f, floor) {
 let aimSide = null; // the last chosen side, or null for one that suits the shape
 function aimUI(F, n) {
   const side = () =>
-      aimSide || FX[n[0].fx?.k]?.aim || (n[0].spot && "bottom") || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top");
+      aimSide || FX[n[0].fx?.k]?.aim || n[0].panel || (n[0].spot && "bottom") || (n[0].type == "mesh" || n[0].type == "box" ? "front" : "top");
   pick(F, "Point with", SIDES, side, (v) => (aimSide = v), true);
   pickShape(F, "Aim at", n, (B, name) => {
     const s = side();
@@ -897,13 +897,33 @@ function lightUI(h, N) {
       for (const o of N) o.lc = v;
     });
 }
+// a lamp that shines from a whole side. The website shows it only for one that does already
+function panelUI(h, N) {
+  const on = N.filter((o) => o.type != "fx");
+  if (!on.length || (!IN_APP && !on.some((o) => o.panel))) return;
+  pick(h, "Flat lamp", { "": "No", ...SIDES }, () => on[0].panel || "", (v) => {
+    for (const o of on) {
+      if (!v) delete o.panel;
+      else {
+        o.panel = v;
+        delete o.spot;
+      }
+    }
+    panel();
+    if (v && !N.some((o) => o.light > 0)) say("Raise Light too, or there is nothing to see.");
+  });
+  if (on[0].panel) h.append(el("p", { textContent: "It shines softly from all of that side. It is best on a flat box." }));
+}
 // a lamp that shines only one way. The website shows it only for one that does already
 function spotUI(h, N) {
   const on = N.filter((o) => o.spot);
   if (!on.length && !IN_APP) return;
   check(h, "Spotlight", () => on.length > 0, (v) => {
     for (const o of N)
-      if (v) Object.assign(o, cleanSpot(50));
+      if (v) {
+        Object.assign(o, cleanSpot(50));
+        delete o.panel;
+      }
       else delete o.spot;
     panel();
     if (v && !N.some((o) => o.light > 0)) say("Raise Light too, or there is nothing to see.");
@@ -1336,6 +1356,7 @@ function panel() {
       const L = sec(T, "Light", "Light from this shape");
       L.open ||= N.some((q) => q.light > 0);
       lightUI(L, N);
+      panelUI(L, N);
       spotUI(L, N);
       blinkUI(L, N);
       if (solid)

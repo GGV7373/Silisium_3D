@@ -277,7 +277,8 @@ function cleanShape(o, i) {
     light: num(o.light, 0, 16, 0),
     ...(hx6(o.lc) ? { lc: o.lc } : {}),
     ...(o.reach ? { reach: num(o.reach, 1, 200, REACH) } : {}),
-    ...cleanSpot(o.spot),
+    // a flat lamp shines from one side, and is no spotlight
+    ...(Object.hasOwn(SIDES, o.panel) ? { panel: o.panel } : cleanSpot(o.spot)),
     ...cleanAt(o.at),
     ...cleanPaint(o.paint),
     ...cleanHue(o.hue),

@@ -72,6 +72,10 @@
     const spot = { ...O("sphere", [0.5, 4, -2], [0.1, 0.1, 0.1], "Neon"), light: 4, lc: "#ffe0a0", reach: 40, spot: { wide: 40, soft: 0.4 }, rx: 30, rz: 8 };
     for (const through of ["blinds", "window"]) cases["light through " + through] = [{ sky: "night" }, [...three(mat()), { ...spot, spot: { wide: 60, soft: 0.2, through } }]];
     cases["spotlight"] = [{ sky: "night" }, [...three(mat()), spot]];
+    const sheet = { ...O("box", [0.5, 3.4, -1.6], [1.2, 0.03, 0.8], "Neon"), light: 3, lc: "#ffe0a0", panel: "bottom", rx: 20, rz: 8 };
+    cases["flat lamp"] = [{ sky: "night" }, [...three(mat({ gloss: 1 })), sheet]];
+    cases["flat lamp from the side"] = [{ sky: "night" }, [...three(mat()), { ...O("box", [-4.5, 1.2, 0], [0.05, 1, 1.5], "Neon"), light: 4, panel: "right" }]];
+    cases["flat lamp in the haze"] = [{ sky: "night", halo: 0.6, floor: "none" }, [sheet]];
     cases["glow around a lamp"] = [{ sky: "night", halo: 0.6 }, [...three(mat()), { ...O("sphere", [0.8, 2.6, -1], [0.2, 0.2, 0.2], mat()), light: 1 }]];
     cases["beam in the haze"] = [{ sky: "night", halo: 0.6 }, [...three(mat()), spot]];
     cases["beam through blinds"] = [{ sky: "night", halo: 0.6, floor: "none" }, [{ ...spot, spot: { wide: 60, soft: 0.2, through: "blinds" } }]];
@@ -1657,6 +1661,14 @@
         check(!(await open([{ type: "box", light: 1, spot: { wide: 40, through: "Blinds" } }])).length && S.o[0].spot.through == "blinds" && S.o[0].spot.soft == 0.1 && comp(S).lamps[0].through == 1, "blinds are not understood");
         check((await open([{ type: "box", light: 1, spot: { wide: 40, through: "cheese" } }])).length == 1 && !S.o[0].spot.through, "a wrong thing for the light to go through is not told");
         check((await open([{ type: "box", light: 1, spot: 30, to: "x" }])).length == 1, "a wrong place to point at is not told");
+        // a flat lamp: its side points at the place, it is kept, and it is no spotlight
+        check(!(await open([{ type: "box", p: [3, 4, 0], s: [0.5, 0.1, 0.5], light: 2, panel: "Front", to: [0, 1, 0] }])).length && clean(JSON.parse(JSON.stringify(S))).o[0].panel == "front", "a flat lamp is not understood");
+        {
+          const [l] = comp(S).lamps;
+          check(about([-l.r[1], -l.r[4], -l.r[7]], [-Math.SQRT1_2, -Math.SQRT1_2, 0], 0.01) && about(l.flat, [0.5, 0.1]), "a flat lamp points another way");
+        }
+        check((await open([{ type: "box", light: 1, panel: "bottom", spot: 30 }])).length == 1 && S.o[0].panel && !S.o[0].spot, "a flat lamp is a spotlight too");
+        check((await open([{ type: "box", light: 1, panel: "under" }])).length == 1 && !S.o[0].panel, "a wrong side is not told");
         const made = (light) => comp({ ...S, o: [{ ...a, light, reach: 100 }], w: W0({ floor: "plain", fa: "#202020", refl: false }) }, true),
           [on, off] = [made(2), made(0)],
           // how much the lamp adds on the floor at x, seen from above

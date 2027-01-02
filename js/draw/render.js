@@ -624,7 +624,7 @@ const unmix = (d) => paintOn("unmix", d, []);
 function addFlare(im, c, power, onlySun) {
   const { width: W, height: H } = im,
     seen = [],
-    lights = (onlySun ? [] : K.lamps.filter((l) => !l.unseen)).map((l) => ({ ...l, far: Math.hypot(...l.p.map((v, i) => v - c.e[i])) })),
+    lights = (onlySun ? [] : K.lamps.filter((l) => !l.unseen && !l.flat[0])).map((l) => ({ ...l, far: Math.hypot(...l.p.map((v, i) => v - c.e[i])) })),
     [sx, sy, sz] = K.sun,
     turn = (Math.atan2(sx, sz) / (2 * PI) + 1) % 1;
   // not behind the mountains or the planet

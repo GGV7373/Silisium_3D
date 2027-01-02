@@ -67,6 +67,7 @@ uniform vec3 lpos[${LAMPS}], lcol[${LAMPS}];
 uniform float lk[${LAMPS}];
 uniform mat3 lrot[${LAMPS}];
 uniform vec3 lcone[${LAMPS}];
+uniform vec2 lflat[${LAMPS}];
 out vec4 O;
 float gg(int a, int b) {
   return texelFetch(uG, ivec2(a & 255, b & 255), 0).r;
@@ -121,11 +122,46 @@ float aimed(int i, vec3 v) {
          smoothstep(0., 1., (.86 - abs(fract(q.y * 1.5 + .5) - .5) * 2.) / e + .5);
   return r;
 }
+// the place on flat lamp i that a ray from o in direction d goes nearest to, all in the rotation of the lamp
+vec3 nearest(int i, vec3 o, vec3 d) {
+  float by = -dot(o, d), far = by + length(lflat[i]);
+  if (d.y > 1e-6)
+    far = clamp(-o.y / d.y, by - length(lflat[i]), far);
+  vec2 q = clamp(o.xz + d.xz * max(far, 0.), -lflat[i], lflat[i]);
+  return vec3(q.x, 0., q.y);
+}
+// how much light flat lamp i gives at p, and the highlight. See light_at() in scene.rs and trace() in trace.rs
+vec2 flatLamp(int i, vec3 p, vec3 n, vec3 d) {
+  vec3 o = lrot[i] * (p - lpos[i]), m = lrot[i] * n;
+  if (o.y >= 0.)
+    return vec2(0);
+  const vec2 P[3] = vec2[3](vec2(.0127016654, .0626133979), vec2(.25, .4444444444), vec2(.7872983346, .4929421576));
+  float s = 0.;
+  vec2 A = lflat[i], c = clamp(o.xz, -A, A);
+  for (int j = 0; j < 36; j++) {
+    int a = j % 6, b = j / 6;
+    vec2 l = vec2(a < 3 ? A.x : -A.x, b < 3 ? A.y : -A.y) - c, u = P[a % 3], w = P[b % 3];
+    vec3 v = vec3(c.x + l.x * u.x - o.x, -o.y, c.y + l.y * w.x - o.z);
+    float q = dot(v, v);
+    s += u.y * w.y * abs(l.x * l.y) / (4. * A.x * A.y) * max(1. / (1. + q * lk[i]) - .0025, 0.) * max(dot(m, v), 0.) * v.y / q;
+  }
+  vec3 e = lrot[i] * d, v = nearest(i, o, reflect(e, m)) - o;
+  float q = max(dot(v, v), 1e-8);
+  v /= sqrt(q);
+  float h = s > 0. && dot(m, v) > 0. ? pow(max(dot(m, normalize(v - e)), 0.), pw) : 0.;
+  return vec2(s, h * max(1. / (1. + q * lk[i]) - .0025, 0.) * v.y / (1. + 4. * lflat[i].x * lflat[i].y * v.y / q * pw / 25.));
+}
 // light from lamps at p, without shadows; h gets the highlights. See trace() in trace.rs
 vec3 lmp(vec3 p, vec3 n, vec3 d, float gs, out vec3 h) {
   vec3 s = vec3(0);
   h = s;
   for (int i = 0; i < lnum; i++) {
+    if (lflat[i].x > 0.) {
+      vec2 q = flatLamp(i, p, n, d);
+      s += lcol[i] * q.x;
+      h += lcol[i] * q.y * gs;
+      continue;
+    }
     vec3 v = lpos[i] - p;
     float q = dot(v, v), a = max(1. / (1. + q * lk[i]) - .0025, 0.);
     v /= max(sqrt(q), 1e-4);
@@ -288,11 +324,17 @@ vec3 hal(vec3 c, vec3 o, vec3 d, float l) {
     if (t0 >= t1)
       continue;
     float w = sqrt(1. / lk[i] + h), a = atan((t0 - b) / w), z = atan((t1 - b) / w), g = 0.;
-    int n = lcone[i].z > 0. ? 24 : 8;
+    int n = lcone[i].z > 0. ? 24 : lflat[i].x > 0. ? 16 : 8;
     for (int j = 0; j < n; j++) {
       vec3 q = lpos[i] - o - d * (b + w * tan(a + (z - a) * (float(j) + .5) / float(n)));
+      float at = 1.;
+      if (lflat[i].x > 0.) {
+        vec3 o = lrot[i] * -q;
+        q = nearest(i, o, vec3(0)) - o;
+        at = max(q.y / max(length(q), 1e-4), 0.);
+      }
       float m = dot(q, q), e = 1. + m * lk[i];
-      g += max(1. - .0025 * e, 0.) * (lcone[i].x > 0. ? .5 * aimed(i, q / max(sqrt(m), 1e-4)) : 1. / e);
+      g += max(1. - .0025 * e, 0.) * (lcone[i].x > 0. ? .5 * aimed(i, q / max(sqrt(m), 1e-4)) : at / e);
     }
     s += lcol[i] * g / float(n) * (z - a) / (lk[i] * w);
   }
@@ -1105,6 +1147,7 @@ void main() {
           // the rows become columns, which turns the other way
           g.uniformMatrix3fv(u["lrot[0]"], false, K.lamps.flatMap((l) => l.r));
           g.uniform3fv(u["lcone[0]"], K.lamps.flatMap((l) => [l.tan, l.soft, l.through]));
+          g.uniform2fv(u["lflat[0]"], K.lamps.flatMap((l) => l.flat));
         }
         g.uniform2f(u.hv, cm.h, cm.v);
         g.uniform1f(u.fr, K.fr);

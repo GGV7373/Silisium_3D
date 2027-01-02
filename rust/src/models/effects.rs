@@ -37,10 +37,11 @@ impl Add {
             let mut l = self.light;
             for lamp in &self.lamps {
                 // fades like in trace(); half, since a cloud catches light from all sides
-                let q: f64 = (0..3).map(|k| (lamp.p[k] - p[k]).powi(2)).sum();
+                let (from, part) = lamp.to_air(p);
+                let q: f64 = (0..3).map(|k| (from[k] - p[k]).powi(2)).sum();
                 let f = (1.0 / (1.0 + q * lamp.k) - 0.0025).max(0.0) * 0.5;
                 let away = if q == 0.0 { 1.0 } else { q.sqrt() };
-                let f = f * lamp.aimed([0, 1, 2].map(|k| (lamp.p[k] - p[k]) / away));
+                let f = f * part * lamp.aimed([0, 1, 2].map(|k| (from[k] - p[k]) / away));
                 for k in 0..3 {
                     l[k] += lamp.c[k] * f;
                 }

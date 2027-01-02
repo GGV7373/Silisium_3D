@@ -236,6 +236,29 @@ In a video, a lamp can have `blink`: `onoff` is on and off once a second, `pulse
 where 1 is normal: `{ "type": "cyl", "p": [0, 3, 0], "s": [0.05, 1, 0.05], "rz": 90, "light": 2, "mat": "Neon", "blink": "broken", "fast": 1.5 }`. A `group` with `blink` blinks as one, and
 its parts that do not glow stay as they are.
 
+### Flat lamps
+
+A lamp with `panel` shines softly from a whole side, as a ceiling panel, a light box or a large screen. The side is `bottom`, `top`, `front`, `back`, `left` or `right`, and things get wide, soft shadows:
+
+```json
+{ "silisium": 1, "S": { "name": "Open office", "w": { "use": "Studio", "floor": "plain", "fa": "#4a5560", "frefl": 0.08 }, "cam": { "yaw": 16, "pitch": 8, "dist": 6.2, "t": [0.2, 1.3, 0.4] }, "o": [
+  { "type": "box", "p": [0, 1.45, 2.6], "s": [3.6, 1.45, 0.1], "mat": { "a": "#c9c3b4", "gloss": 0.1, "refl": 0 } },
+  { "type": "box", "p": [0, 2.95, 0.6], "s": [3.6, 0.05, 2.1], "mat": { "a": "#d8d4c8", "gloss": 0.1, "refl": 0 } },
+  { "type": "box", "p": [-1.5, 2.88, 0.5], "s": [0.6, 0.02, 0.6], "light": 3, "panel": "bottom", "mat": { "a": "#f4f6ff", "glow": 1 } },
+  { "type": "box", "p": [1.5, 2.88, 0.5], "s": [0.6, 0.02, 0.6], "light": 3, "panel": "bottom", "mat": { "a": "#f4f6ff", "glow": 1 } },
+  { "add": "Desk", "p": [-0.7, 0, 0.6] },
+  { "add": "Office chair", "p": [-0.7, 0, 1.6] },
+  { "add": "Phone", "on": "Desk", "p": [-0.5, 0, 0.5] },
+  { "add": "Coffee", "on": "Desk", "p": [-0.1, 0, 0.5] },
+  { "type": "box", "p": [1.9, 1.2, 2.3], "s": [0.75, 0.45, 0.05], "light": 2, "lc": "#60ffa0", "panel": "front", "mat": { "a": "#58f08a", "glow": 1 } },
+  { "add": "Woman", "p": [1.5, 0, 0.9], "ry": 160, "who": { "top": "long", "low": "long", "shoe": "shoes" } }
+] } }
+```
+
+- Use a flat `box`. `light` is as strong as for an ordinary lamp straight ahead, and weaker to the sides. Nothing comes out of the back. A large one spreads its light, so give it a higher `light`, 3 to 8.
+- `to` turns it so that side points at a place. It cannot have `spot` too. `blink`, `reach`, `lc`, `halo` and `unseen` work as for other lamps.
+- It counts as one of the 8 lamps. Its soft shadows take longer to render than those of an ordinary lamp, so one large panel is better than many small ones.
+
 ### Glow in the air
 
 `"halo"` in `w` gives every lamp a soft cloud of light around it, and every spotlight a beam, as in haze, smoke or rain. 0.3 is a little, 0.6 is much, and without it there is none:

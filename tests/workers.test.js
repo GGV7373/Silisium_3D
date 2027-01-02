@@ -1160,6 +1160,26 @@ for (const kind of Object.keys(D.OPT.retro).filter((k) => k != "none"))
   const spot = { light: 6, reach: 40, spot: { wide: 40, soft: 0.2 } };
   assert(adds(1, 0, 2, spot) > 0.05 && Math.abs(adds(1, 0, 7, spot)) < 1e-9 && Math.abs(adds(1, 3, 3, spot)) < 1e-9, "the beam is in the wrong place: " + [adds(1, 0, 2, spot), adds(1, 0, 7, spot), adds(1, 3, 3, spot)]);
 }
+// a flat lamp: nothing comes out of its back, the shadow of a box is softer than that of an ordinary lamp, and dark in the
+// middle. Without a side it is the same as before
+{
+  const see = (panel, x, light = 3, more = []) => {
+      const K = D.comp({ w: D.W0({ sky: "night", stars: false, clouds: 0, floor: "plain", fa: "#808080", refl: false }), o: [{ ...D.O("box", [0, 4, 0], [1, 0.05, 1], "Neon"), light, panel, lc: "#ffffff" }, ...more] }, true),
+        d = [0, -3, 0.01],
+        l = Math.hypot(...d);
+      return D.at(K, [x, 3, 0], d.map((v) => v / l));
+    },
+    box = D.O("box", [0, 1, 0], [0.6, 0.02, 0.6], "Plastic"),
+    lit = (panel, x, more) => see(panel, x, 3, more) - see(panel, x, 0, more),
+    shade = (panel, x) => lit(panel, x, [box]) / lit(panel, x, []);
+  // weaker far out to the side
+  assert(lit("bottom", 2) > 0.05 && lit("bottom", 6) > 0 && lit("bottom", 6) < 0.8 * lit(undefined, 6), "a flat lamp has the wrong strength: " + [lit("bottom", 2), lit("bottom", 6), lit(undefined, 6)]);
+  assert(Math.abs(lit("top", 2)) < 1e-9, "light comes out of the back");
+  // the edge of the shadow, from dark to light
+  const at = [0.5, 0.7, 0.9, 1.1, 1.3].map((x) => [shade("bottom", x), shade(undefined, x)]);
+  const between = (i) => at.filter((q) => q[i] > 0.02 && q[i] < 0.98).length;
+  assert(between(0) >= 2 && between(0) > between(1), "the shadow is not soft: " + at.join(" "));
+}
 // light rays: none behind a wall, some beside it, and off changes nothing
 {
   const look = (rays, x) => D.rgb(D.comp({ w: D.W0({ sky: "night", floor: "none", saz: 90, salt: 3, clouds: 0, stars: false, planet: 0, mount: 0, rays }), o: [D.O("box", [2, 0, 5], [0.1, 9, 2], "Marble")] }), [x, 0, 0], [0, 0, 1])[0];

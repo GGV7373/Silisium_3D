@@ -40,6 +40,8 @@ struct Shining {
     wide: f64,
     soft: f64,
     through: f64,
+    /// the side that a flat lamp shines from, see face()
+    side: f64,
 }
 pub struct Ready {
     /// The sets have no places yet, since whoever asks has those
@@ -228,8 +230,24 @@ fn shining(r: &mut Read, list: usize) -> Vec<Shining> {
             wide: number(r),
             soft: number(r),
             through: number(r),
+            side: number(r),
         })
         .collect()
+}
+/// The side of something with half the size s that a flat lamp shines from: where its middle is, the directions along it and
+/// into it, as x, z and y of the lamp, and half its size. The order is that of SIDES in comp.js, and 0 is none
+fn face(side: f64, s: V3) -> Option<(V3, [V3; 3], [f64; 2])> {
+    let ([x, y, z], [r, u, b]) = (s, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    let not = |v: V3| v.map(|v| -v);
+    Some(match side as u8 {
+        1 => ([0.0, y, 0.0], [r, not(b), not(u)], [x, z]),
+        2 => ([0.0, 0.0, -z], [r, not(u), b], [x, y]),
+        3 => ([0.0, 0.0, z], [r, u, not(b)], [x, y]),
+        4 => ([x, 0.0, 0.0], [u, b, not(r)], [y, z]),
+        5 => ([-x, 0.0, 0.0], [not(u), b, r], [y, z]),
+        6 => ([0.0, -y, 0.0], [r, b, u], [x, z]),
+        _ => return None,
+    })
 }
 /// Any shape or effect with light above 0 shines from its center. `one` has the patterns that do not use color 2
 fn lamp(q: &Shining, one: &[Tex]) -> Lamp {
@@ -242,7 +260,12 @@ fn lamp(q: &Shining, one: &[Tex]) -> Lamp {
         q.a
     });
     let reach = if q.reach == 0.0 { REACH } else { q.reach };
-    Lamp { p: q.p, c: c.map(|v| v * q.light * 4.0), k: (REACH / reach).powi(2), r: q.r, tan: (q.wide * PI / 360.0).tan(), soft: q.soft, through: q.through }
+    let lamp = Lamp { p: q.p, c: c.map(|v| v * q.light * 4.0), k: (REACH / reach).powi(2), r: q.r, tan: (q.wide * PI / 360.0).tan(), soft: q.soft, through: q.through, flat: [0.0; 2] };
+    let Some((mid, ways, flat)) = face(q.side, q.s) else { return lamp };
+    let mid = crate::turn(&q.r, mid);
+    let [x, z, y] = ways.map(|v| crate::turn(&q.r, v));
+    let r = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+    Lamp { p: [0, 1, 2].map(|i| q.p[i] + mid[i]), r, tan: 0.0, flat: flat.map(|v| v.max(1e-4)), ..lamp }
 }
 /// The colors of a sky: from low to high with their heights, the light from it and from the sun, and the clouds and
 /// mountains
@@ -412,6 +435,7 @@ pub fn dust(j: &Value) -> (String, Vec<f64>) {
         v.push(num(l, "k"));
         v.extend((0..9).map(|i| l["r"][i].as_f64().unwrap_or(0.0)));
         v.extend([num(l, "tan"), num(l, "soft"), num(l, "through")]);
+        v.extend((0..2).map(|i| l["flat"][i].as_f64().unwrap_or(0.0)));
     }
     (name, v)
 }
@@ -458,7 +482,7 @@ pub mod tests {
     fn light(fx: bool, unseen: bool, size: V3, light: f64) -> Vec<f64> {
         let mut v = vec![fx as u8 as f64, 1.0, 0.0, 0.0];
         v.extend(size);
-        v.extend([0.0, 0.0, 0.0, light, NO, unseen as u8 as f64, NO, Tex::Marble as u8 as f64, 0xff0000 as f64, 0x00ff80 as f64, NO, NO, NO]);
+        v.extend([0.0, 0.0, 0.0, light, NO, unseen as u8 as f64, NO, Tex::Marble as u8 as f64, 0xff0000 as f64, 0x00ff80 as f64, NO, NO, NO, NO]);
         v
     }
     #[test]
@@ -482,8 +506,48 @@ pub mod tests {
         }
     }
     #[test]
+    fn a_flat_lamp_shines_from_one_side() {
+        // the sides in the order of SIDES, and which way each looks
+        let ways = [[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]];
+        for (i, way) in ways.into_iter().enumerate() {
+            let mut v = light(false, false, [1.0, 2.0, 3.0], 1.0);
+            *v.last_mut().unwrap() = (i + 1) as f64;
+            let lamp = ready(false, &[vec![0.0, 1.0], v, vec![0.0]], &[]).scene.lamps[0].clone();
+            let at = |far: f64| [0, 1, 2].map(|k| lamp.p[k] + way[k] * far);
+            // the light is on the side, and goes out from it and not back
+            assert!((0..3).all(|k| (lamp.p[k] - [1.0, 0.0, 0.0][k] - way[k] * [1.0, 2.0, 3.0][k]).abs() < 1e-9), "side {i} is at {:?}", lamp.p);
+            assert!(lamp.light_at(at(2.0), way.map(|v| -v)) > 0.05 && lamp.light_at(at(-2.0), way) == 0.0, "side {i} shines another way");
+            // its corners are where those of the box are
+            let corner = lamp.place(1.0, 1.0);
+            let far = [0, 1, 2].map(|k| (corner[k] - [1.0, 0.0, 0.0][k]).abs());
+            assert!((0..3).all(|k| (far[k] - [1.0, 2.0, 3.0][k]).abs() < 1e-9), "side {i} has another size: {far:?}");
+            assert!((lamp.to_air(at(1.0)).1 - 1.0).abs() < 1e-9 && lamp.to_air(at(-1.0)).1 == 0.0);
+        }
+        // a tiny one is as strong straight ahead as a lamp that is a point
+        let mut lamp = Lamp { p: [0.0; 3], c: [1.0; 3], k: 1.0, r: rot_of(0.0, 0.0, 0.0), tan: 0.0, soft: 0.0, through: 0.0, flat: [1e-3; 2] };
+        let (p, up) = ([0.0, -2.0, 0.0], [0.0, 1.0, 0.0]);
+        assert!((lamp.light_at(p, up) - (0.2 - 0.0025)).abs() < 1e-4);
+        // the few places give nearly the same as very many, also close to something large
+        let side = [0.0, 0.0, -1.0];
+        for (flat, p, n) in [([0.6, 0.3], [0.5, -0.6, 0.2], up), ([2.0, 1.0], [1.0, -2.0, 2.0], up), ([3.5, 2.2], [1.1, -0.5, 2.3], side), ([3.5, 2.2], [0.2, -1.0, 2.3], side)] {
+            lamp.flat = flat;
+            let many = 400;
+            let at = |i: usize| (i as f64 + 0.5) / many as f64 * 2.0 - 1.0;
+            let mut sum = 0.0;
+            for i in 0..many * many {
+                let to = crate::sub(lamp.place(at(i % many), at(i / many)), p);
+                let q = crate::dot(to, to);
+                sum += (1.0 / (1.0 + q) - 0.0025) * to[1] * crate::dot(n, to).max(0.0) / q / (many * many) as f64;
+            }
+            let here = lamp.light_at(p, n);
+            assert!((here - sum).abs() < 0.1 * sum, "{here} and not {sum}");
+        }
+        // a mirror that looks up sees the nearest corner of it
+        assert_eq!(lamp.nearest([9.0, -1.0, 9.0], up), [3.5, 0.0, 2.2]);
+    }
+    #[test]
     fn a_spotlight_shines_one_way() {
-        let mut lamp = Lamp { p: [0.0; 3], c: [1.0; 3], k: 1.0, r: rot_of(0.0, 0.0, 0.0), tan: 0.0, soft: 0.0, through: 0.0 };
+        let mut lamp = Lamp { p: [0.0; 3], c: [1.0; 3], k: 1.0, r: rot_of(0.0, 0.0, 0.0), tan: 0.0, soft: 0.0, through: 0.0, flat: [0.0; 2] };
         assert_eq!(lamp.aimed([0.0, -1.0, 0.0]), 1.0, "a usual lamp does not shine up");
         assert_eq!(lamp.inside([0.0, 2.0, 0.0], [1.0, 0.0, 0.0]), [-1e9, 1e9]);
         // 90 degrees wide. The direction goes to the lamp
