@@ -136,7 +136,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 **Ready objects**
 
-- [ ] **Office**: desk, chair, phone, screen, desk lamp, newspaper, coffee and blinds (medium)
+- [x] **Office**: desk, chair, phone, screen, desk lamp, newspaper, coffee and blinds (medium)
 - [ ] **Deco**: lobby, elevator door, clock, stepped tower and eagle (medium)
 - [ ] **Cassette futurism**: terminal, tape reels, button panel and vent (medium)
 

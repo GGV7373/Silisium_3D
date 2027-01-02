@@ -265,6 +265,8 @@ its parts that do not glow stay as they are.
   those you place yourself, since each kind is always the same
 - Machine parts, in the right size beside people: `Panel` (1.2 wide and high), `Pipes` (1.4 wide and 2.6 high, with a valve), `Vent` (1.3 wide, 0.9 high), `Antenna` (a mast, 8.4 high), `Ladder` (4.2 high),
   `Landing leg` (1.5 high) and `Satellite dish` (3 high). `Panel`, `Pipes`, `Vent` and `Ladder` look towards the camera, with their back at `z` 0.05 to 0.25, for a wall behind them
+- Office, in the right size beside people: `Desk` (1.8 wide, 0.76 high), `Office chair` (seat 0.46 up, 1.2 high), `Phone`, `Screen` (0.4 high), `Desk lamp` (0.37 high), `Newspaper` and `Coffee` for the desk, and
+  `Blinds` (1.4 wide, 1.6 high, hang them with `y` in `p`). They look towards the camera, and the drawers of `Desk` are behind it, so turn with `"ry": 180` what somebody behind the desk shall see. `Desk lamp` is one of the 8 lamps
 - In the air: `Cloud` (floats 2.5 above `p`), `Floating shapes` (8 wide)
 
 A place that people have left, with moss, rust, wet concrete and plants in front:
@@ -288,6 +290,24 @@ A place that people have left, with moss, rust, wet concrete and plants in front
   { "add": "Bush", "p": [3.7, 0, -1], "size": 1.3 },
   { "add": "Flowers", "p": [0.7, 0, -4.6], "size": 1.2 },
   { "type": "scat", "p": [0, 0, -1], "s": [8, 1, 5], "scat": { "num": 260, "size": 1.1, "vary": 0.6, "v": 5, "of": [{ "add": "Grass tuft" }] } }
+] } }
+```
+
+Somebody who works late, with light through the blinds:
+
+```json
+{ "silisium": 1, "S": { "name": "After hours", "w": { "use": "Studio", "floor": "plain", "fa": "#3a2a22", "frefl": 0.05 }, "cam": { "yaw": -24, "pitch": 11, "dist": 4.2, "t": [0, 0.95, 0.4] }, "o": [
+  { "type": "box", "p": [0, 1.5, 2.2], "s": [3.5, 1.5, 0.05], "mat": { "a": "#8f8674", "gloss": 0.1 } },
+  { "add": "Blinds", "p": [-1.5, 0.95, 2.1] },
+  { "add": "Desk" },
+  { "add": "Office chair", "p": [0.1, 0, 0.95] },
+  { "add": "Man", "p": [0.1, 0, 0.9], "pose": "Sit", "who": { "top": "long", "topC": "#dfe4ea", "low": "long", "lowC": "#23262e", "shoe": "shoes" } },
+  { "add": "Screen", "on": "Desk", "p": [-0.55, 0, 0.1], "ry": 35 },
+  { "add": "Desk lamp", "on": "Desk", "p": [0.6, 0, 0.05], "ry": 10 },
+  { "add": "Phone", "on": "Desk", "p": [0.3, 0, -0.1], "ry": 180 },
+  { "add": "Newspaper", "on": "Desk", "p": [-0.05, 0, -0.15], "ry": 8 },
+  { "add": "Coffee", "on": "Desk", "p": [0.72, 0, -0.25] },
+  { "type": "sphere", "p": [3.5, 2.6, -4], "s": 0.1, "unseen": true, "light": 3, "reach": 30, "lc": "#ffb070", "spot": { "wide": 45, "through": "blinds" }, "to": [0.3, 1.4, 2], "mat": { "a": "#ffb070", "glow": 1 } }
 ] } }
 ```
 
@@ -344,6 +364,14 @@ The pieces that have names:
 - `Ladder`: `Ladder`
 - `Landing leg`: `Leg`, `Piston`
 - `Satellite dish`: `Dish`, `Mount`
+- `Desk`: `Wood`, `Front`, `Edge`, `Feet`, `Leather`, `Handles`
+- `Office chair`: `Leather`, `Base`, `Wheels`
+- `Phone`: `Phone`, `Keys`, `Display`, `Receiver`, `Cord`
+- `Screen`: `Case`, `Stand`, `Glass`, `Letters`, `Light`
+- `Desk lamp`: `Brass`, `Shade`, `Lamp`
+- `Newspaper`: `Paper`, `Ink`, `Photo`, `Town`
+- `Coffee`: `Saucer`, `Cup`, `Coffee`
+- `Blinds`: `Rails`, `Slats`, `Cords`
 
 ## Things on other things
 

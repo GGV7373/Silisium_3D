@@ -1,5 +1,6 @@
 "use strict";
-// Makes the nature in models/small-world and the machine parts in models/machines, which are too much to write by hand.
+// Makes the nature in models/small-world, the machine parts in models/machines and all of models/office, which are too
+// much to write by hand.
 // Everything is in meters, and looks the same every time. Run after a change here, and then data/build.js:
 //   node data/parts.js
 const fs = require("fs"),
@@ -373,3 +374,203 @@ file(MACHINES, "Antenna", 4, '<path d="M14 2v7M9 26l4-17h2l4 17M12 14h4l-6 7h8M1
 file(MACHINES, "Ladder", 5, '<path d="M9 2v24M19 2v24M9 6h10M9 10h10M9 14h10M9 18h10M9 22h10"/>', ladder);
 file(MACHINES, "Landing leg", 6, '<path d="M8 3h14v3H8zM18 6l-8 15M9 6l5 8M4 24q6-5 12 0z"/>', leg);
 file(MACHINES, "Satellite dish", 7, '<path d="M5 5q-2 12 12 14zM11 12l7-7M17 4l2 2M12 18l-2 7h8l-3-6M7 25h14"/>', dish);
+// ---------- office ----------
+const LACQUER = { tex: "wood", a: "#7a2c1a", b: "#3a120b", refl: 0.12, gloss: 1.1, k: 1.2 },
+  BRASS = { a: "#d8b04c", b: "#7a5a1e", refl: 0.45, gloss: 0.9, blur: 0.12 },
+  LEATHER = { tex: "granite", a: "#3a2018", b: "#2d1811", refl: 0.04, gloss: 0.5, k: 5, bump: "bark", rise: 0.08 },
+  CHROME = { a: "#c4cace", refl: 0.55, gloss: 1, blur: 0.1 },
+  BLACK = { a: "#1b1b1e", refl: 0.06, gloss: 0.6 };
+// the points of a rectangle with round corners, half as wide as w and half as high as h, the way the clock goes
+function rounded(w, h, r, n = 4) {
+  const out = [];
+  for (const [i, [x, y]] of [[1, 1], [1, -1], [-1, -1], [-1, 1]].entries())
+    for (let k = 0; k <= n; k++) {
+      const a = ((i + k / n) * Math.PI) / 2;
+      out.push([x * (w - r) + Math.sin(a) * r, y * (h - r) + Math.cos(a) * r]);
+    }
+  return out;
+}
+// rings with as many points each, from the front to the back. The ends are closed from their middles, if `closed`
+function loft(rings, closed = true) {
+  const out = [],
+    n = rings[0].length,
+    mid = (r) => r.reduce((s, p) => add(s, p, 1 / n), [0, 0, 0]);
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) out.push(...quad(rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % n], rings[i][(k + 1) % n]));
+  if (closed) for (const [r, back] of [[rings[0], 0], [rings.at(-1), 1]]) for (let k = 0, m = mid(r); k < n; k++) out.push(back ? [m, r[(k + 1) % n], r[k]] : [m, r[k], r[(k + 1) % n]]);
+  return out;
+}
+// an outline [x, y], the way the clock goes, as thick as from z to back
+const thick = (outline, z, back) => loft([z, back].map((d) => outline.map(([x, y]) => [x, y, d])));
+// an outline [z, y] seen from the right, from x to -x
+const wedge = (outline, x) => loft([x, -x].map((d) => outline.map(([z, y]) => [d, y, z])));
+// Flat rectangles [x, y, wide, high] from the corner down to the left. put gives the place of a point
+const tiles = (a, put) => a.flatMap(([x, y, w, h]) => quad(put(x, y), put(x, y + h), put(x + w, y + h), put(x + w, y)));
+// Letters of 3 x 5 squares. Each digit is a row from the top, with 4, 2 and 1 for the squares from the left
+const FONT = { A: 25755, B: 65656, C: 34443, D: 65556, E: 74647, F: 74644, G: 34553, H: 55755, I: 72227, J: 11152, K: 55655, L: 44447, M: 57755, N: 65555, O: 25552, P: 65644, Q: 25563, R: 65655, S: 34216, T: 72222, U: 55557, V: 55552, W: 55775, X: 55255, Y: 55222, Z: 71247, 0: 75557, 1: 26227, 2: 61247, 3: 61216, 4: 55711, 5: 74616, 6: 34757, 7: 71222, 8: 75757, 9: 75716, ".": "00002", ":": "02020", ">": 42124, "-": "00700", "+": "02720", "/": 11244 };
+// the rectangles of a text from its corner up to the left, where a square is px wide and as high as tall
+function letters(text, x, y, px, tall = px) {
+  const out = [];
+  [...text].forEach((c, i) => [...String(FONT[c] ?? "00000")].forEach((row, j) => {
+    for (const [v, from, many] of { 1: [[1, 2, 1]], 2: [[2, 1, 1]], 3: [[3, 1, 2]], 4: [[4, 0, 1]], 5: [[4, 0, 1], [1, 2, 1]], 6: [[6, 0, 2]], 7: [[7, 0, 3]] }[row] || [])
+      if (v) out.push([x + (i * 4 + from) * px, y - (j + 1) * tall, many * px, tall]);
+  }));
+  return out;
+}
+const onFront = (z) => (x, y) => [x, y, z],
+  onTop = (y) => (x, z) => [x, y, z];
+function desk(list) {
+  const handles = [];
+  shape(list, "box", [0, 0.735, 0], [0.92, 0.025, 0.44], LACQUER);
+  shape(list, "box", [0, 0.7, 0], [0.885, 0.01, 0.405], BRASS);
+  for (const s of [-1, 1]) {
+    shape(list, "box", [s * 0.64, 0.37, 0], [0.23, 0.32, 0.39], LACQUER);
+    shape(list, "box", [s * 0.64, 0.025, 0], [0.215, 0.025, 0.37], BLACK);
+    // drawers on the side of the one who sits there
+    for (const [y, h] of [[0.59, 0.075], [0.42, 0.075], [0.19, 0.135]]) {
+      shape(list, "box", [s * 0.64, y, 0.395], [0.205, h, 0.01], { ...LACQUER, a: "#8f3a22" });
+      handles.push(...pipe([[s * 0.64 - 0.06, y, 0.4], [s * 0.64 - 0.06, y, 0.43], [s * 0.64 + 0.06, y, 0.43], [s * 0.64 + 0.06, y, 0.4]], 0.006, 8));
+    }
+    // a frame on the front
+    for (const [x, y, w, h] of [[0, 0.6, 0.17, 0.004], [0, 0.14, 0.17, 0.004], [-0.17, 0.37, 0.004, 0.234], [0.17, 0.37, 0.004, 0.234]]) handles.push(...block([s * 0.64 + x, y, -0.39], [w, h, 0.005]));
+  }
+  shape(list, "box", [0, 0.43, -0.33], [0.41, 0.26, 0.015], { ...LACQUER, a: "#8f3a22" });
+  shape(list, "box", [0, 0.762, 0.14], [0.36, 0.003, 0.24], { ...LEATHER, a: "#1f3a2c", b: "#12241b" });
+  model(list, handles, "Handles", BRASS);
+}
+function chair(list) {
+  const t = [],
+    wheels = [],
+    soft = (p, s, edge, more) => shape(list, "rbox", p, s, LEATHER, { edge, ...more });
+  for (let i = 0; i < 5; i++) {
+    const a = ((i + 0.5) / 5) * 2 * Math.PI,
+      at = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
+    t.push(...pipe([at(0.02, 0.125), at(0.16, 0.115), at(0.3, 0.08)], [0.03, 0.024, 0.016], 8));
+    for (const s of [-1, 1]) wheels.push(...rod(add(at(0.3, 0.03), [Math.cos(a), 0, -Math.sin(a)], s * 0.008), add(at(0.3, 0.03), [Math.cos(a), 0, -Math.sin(a)], s * 0.026), 0.03, 14));
+  }
+  t.push(...turned([[0, 0.09], [0.045, 0.09], [0.045, 0.15], [0.028, 0.16], [0.028, 0.33], [0, 0.33]], 18), ...block([0, 0.335, 0], [0.14, 0.012, 0.14]));
+  // what holds the back, and the arms
+  t.push(...pipe([[0, 0.34, 0.1], [0, 0.34, 0.28], [0, 0.42, 0.34], [0, 0.72, 0.385]], 0.016, 8));
+  for (const s of [-1, 1]) {
+    t.push(...pipe([[s * 0.2, 0.345, 0.02], [s * 0.32, 0.345, 0.02], [s * 0.325, 0.4, 0.02], [s * 0.325, 0.64, 0.02]], 0.014, 8));
+    soft([s * 0.325, 0.655, 0.03], [0.035, 0.025, 0.17], 0.9);
+  }
+  soft([0, 0.4, 0], [0.28, 0.06, 0.28], 0.75);
+  // the back leans away, and has one roll above the other
+  for (let i = 0; i < 4; i++) soft([0, 0.56 + i * 0.165, 0.275 + i * 0.028], [0.265 - (i > 2 ? 0.02 : 0), 0.092, 0.06], 0.85, { rx: 10 });
+  model(list, t, "Base", CHROME);
+  model(list, wheels, "Wheels", BLACK);
+}
+function phone(list) {
+  const top = (z) => 0.035 + ((z + 0.11) / 0.22) * 0.045,
+    PHONE = { a: "#d9cfb8", refl: 0.03, gloss: 0.6 },
+    // what stands on the sloping top
+    lid = (x, z, w, d, h) => wedge([[z - d, top(z - d) - 0.002], [z - d, top(z - d) + h], [z + d, top(z + d) + h], [z + d, top(z + d) - 0.002]], w).map((q) => q.map((p) => add(p, [x, 0, 0])));
+  model(list, wedge([[-0.11, 0], [-0.11, 0.03], [-0.105, 0.035], [0.105, 0.08], [0.11, 0.075], [0.11, 0]], 0.105), "Phone", PHONE);
+  const keys = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) keys.push(...lid(0.01 + i * 0.03, -0.065 + j * 0.026, 0.011, 0.009, 0.006));
+  for (let i = 0; i < 4; i++) keys.push(...lid(-0.005 + i * 0.027, 0.085, 0.01, 0.007, 0.005));
+  model(list, keys, "Keys", { a: "#f2efe6", refl: 0.03, gloss: 0.5 });
+  model(list, lid(0.04, 0.052, 0.05, 0.012, 0.0015), "Display", { a: "#3d4a34", refl: 0.1, gloss: 1 });
+  // the receiver lies along the left side, with a round end in each of two holes
+  const h = [],
+    at = (z, up) => [-0.063, top(z) + up, z];
+  h.push(...loft([[-0.088, 0.032, 0.012], [-0.06, 0.036, 0.012], [-0.03, 0.045, 0.009], [0, 0.048, 0.009], [0.03, 0.045, 0.009], [0.06, 0.036, 0.012], [0.088, 0.032, 0.012]].map(([z, up, r]) => rounded(0.022, r, r * 0.8).map(([x, y]) => add(at(z, up), [x, y, 0])))));
+  for (const z of [-0.07, 0.07]) h.push(...turned([[0, 0], [0.026, 0], [0.03, 0.01], [0.027, 0.036], [0, 0.038]], 20, at(z, 0)));
+  model(list, h, "Receiver", PHONE);
+  // the cord is a coil that lies on the table
+  const way = (k) => [-0.115 - 0.055 * Math.sin(k * Math.PI), 0.0095, -0.07 + 0.16 * k],
+    cord = Array.from({ length: 26 * 8 + 1 }, (_, i) => {
+      const a = (i / 8) * 2 * Math.PI;
+      return add(way(i / 208), [Math.cos(a) * 0.0065, Math.sin(a) * 0.0065, 0]);
+    });
+  model(list, pipe(cord, 0.0022, 4), "Cord", { ...PHONE, a: "#a89f8a" });
+}
+function screen(list) {
+  const CASE = { a: "#cfc8b4", refl: 0.02, gloss: 0.3 },
+    ring = (w, h, r, z, y = 0.245) => rounded(w, h, r).map(([x, v]) => [x, y + v, z]);
+  model(list, loft([ring(0.155, 0.118, 0.02, -0.15), ring(0.165, 0.128, 0.02, -0.17), ring(0.19, 0.16, 0.014, -0.17), ring(0.195, 0.165, 0.018, -0.165), ring(0.195, 0.165, 0.018, -0.04), ring(0.18, 0.15, 0.03, -0.03), ring(0.12, 0.1, 0.03, 0.17), ring(0.11, 0.09, 0.03, 0.18)], false), "Case", CASE);
+  model(list, [...turned([[0, 0], [0.13, 0], [0.135, 0.008], [0.12, 0.022], [0.07, 0.035], [0.07, 0.085], [0, 0.085]], 28), ...thick(ring(0.11, 0.09, 0.03, 0).map(([x, y]) => [x, y]), 0.175, 0.182)], "Stand", CASE);
+  const bulge = (x, y) => -0.156 + 0.35 * (x * x + (y - 0.245) ** 2);
+  glassAnd(list, bulge, 0.158, 0.121, 0.245, [
+    ...letters("SILISIUM", -0.13, 0.342, 0.0036),
+    ...letters("09:41", 0.06, 0.342, 0.0036),
+    ...[["STEEL", "104.5", "+2.1"], ["GOLD", "388.0", "-0.4"], ["OIL", "21.60", "+1.3"], ["BANKS", "77.25", "+0.8"]].flatMap(([a, b, c], i) => [...letters(a, -0.13, 0.305 - i * 0.021, 0.0026), ...letters(b, -0.06, 0.305 - i * 0.021, 0.0026), ...letters(c, 0.015, 0.305 - i * 0.021, 0.0026)]),
+    // in pieces, since a long one goes into the glass
+    ...Array.from({ length: 13 }, (_, i) => [-0.13 + i * 0.02, 0.316, 0.02, 0.0014]),
+    // a chart that goes up
+    ...[3, 4, 3.4, 5, 6, 5.2, 7, 8.4, 7.6, 9, 10.5, 9.8, 12].map((h, i) => [-0.13 + i * 0.0205, 0.148, 0.013, h * 0.0052]),
+  ], { a: "#ffb02e", glow: 0.9 });
+  model(list, block([0.15, 0.096, -0.172], [0.006, 0.003, 0.002]), "Light", { a: "#58e070", glow: 0.9 });
+}
+// dark glass that bulges, w and h to each side of 0, y, with rectangles that glow on it. f(x, y) is its z
+function glassAnd(list, f, w, h, y, lit, mat) {
+  const n = 10,
+    at = (i, j) => [(i / n * 2 - 1) * w, y + (j / n * 2 - 1) * h],
+    put = (d) => ([a, b]) => [a, b, f(a, b) - d],
+    t = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) t.push(...quad(...[at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)].map(put(0))));
+  model(list, t, "Glass", { a: "#10130f", refl: 0.1, gloss: 1.2 });
+  model(list, tiles(lit, (a, b) => put(0.0012)([a, b])), "Letters", { refl: 0, gloss: 0, ...mat });
+}
+function deskLamp(list) {
+  model(list, [...turned([[0, 0], [0.095, 0], [0.095, 0.012], [0.08, 0.016], [0.08, 0.026], [0.03, 0.034], [0.014, 0.05], [0.011, 0.14], [0.018, 0.15], [0.011, 0.16], [0.009, 0.33], [0, 0.33]], 28), ...rod([-0.125, 0.325, 0], [0.125, 0.325, 0], 0.006, 10), ...[-1, 1].flatMap((s) => ball(1, (d) => add([s * 0.128, 0.325, 0], d, 0.011))), ...pipe([[0.04, 0.3, -0.03], [0.04, 0.2, -0.03]], 0.0015, 4), ...ball(1, (d) => add([0.04, 0.197, -0.03], d, 0.006))], "Brass", BRASS);
+  // a green half pipe, which is thicker than a sheet so no light comes through
+  const arc = (r, x) => Array.from({ length: 15 }, (_, i) => {
+      const a = (i / 14) * Math.PI;
+      return [x, 0.292 + Math.sin(a) * r * 0.8, -Math.cos(a) * r];
+    }),
+    ring = (x, k) => [...arc(0.075 * k, x), ...arc(0.07 * k, x).reverse()];
+  model(list, [...loft([ring(0.12, 1), ring(-0.12, 1)], false), ...[-1, 1].flatMap((s) => { const a = arc(0.075, s * 0.12); return a.slice(1).map((p, i) => [[s * 0.12, 0.292, 0], a[i], p]); })], "Shade", { a: "#0f6a41", refl: 0.14, gloss: 1.2, glow: 0.12 });
+  list.o.push({ type: "cyl", n: "Lamp", p: [0, 0.302, 0], s: [0.014, 0.085, 0.014], rz: 90, light: 1, lc: "#ffd9a0", reach: 4, mat: { a: "#fff0d0", glow: 1 } });
+}
+function newspaper(list) {
+  // folded once, with loose edges
+  const t = [];
+  for (let i = 0; i < 5; i++) t.push(...block([from(-0.002, 0.002), 0.0015 + i * 0.0028, (i % 2 ? 0.0015 : -0.0015) + from(-0.001, 0.001)], [0.148, 0.0011, 0.195]));
+  t.push(...pipe([[-0.148, 0.0071, 0.194], [0.148, 0.0071, 0.194]], 0.0067, 8));
+  model(list, t, "Paper", { a: "#ded8c6", refl: 0, gloss: 0.05 });
+  const ink = [
+    ...letters("SILISIUM TIMES", -0.129, 0.178, 0.0047, 0.006),
+    [-0.135, 0.14, 0.27, 0.0015],
+    [-0.135, 0.129, 0.27, 0.0008],
+    ...letters("MARKETS SOAR", -0.1295, 0.12, 0.0055, 0.0075),
+  ];
+  // lines in columns, with room for a picture
+  for (let c = 0; c < 4; c++) for (let i = 0; i < 27; i++) {
+    const z = 0.07 - i * 0.0093;
+    if ((c == 1 || c == 2) && i < 13) continue;
+    ink.push([-0.135 + c * 0.069, z, i % 7 == 6 ? 0.035 : 0.062 - from(0, 0.004), 0.0032]);
+  }
+  model(list, tiles(ink, onTop(0.0145)), "Ink", { a: "#2b2926", refl: 0, gloss: 0.05 });
+  // a town under a grey sky
+  const photo = [[-0.066, -0.045, 0.131, 0.118]],
+    town = [0.03, 0.05, 0.085, 0.06, 0.1, 0.07, 0.045, 0.078, 0.04].map((h, i) => [-0.066 + i * 0.01456, -0.045, 0.0146, h]);
+  model(list, tiles(photo, onTop(0.0145)), "Photo", { a: "#a29d90", refl: 0, gloss: 0.05 });
+  model(list, tiles(town, onTop(0.0155)), "Town", { a: "#55514a", refl: 0, gloss: 0.05 });
+}
+function coffee(list) {
+  const CHINA = { a: "#f1ede4", refl: 0.06, gloss: 1 };
+  model(list, [...turned([[0, 0], [0.045, 0], [0.05, 0.004], [0.078, 0.014], [0.08, 0.017], [0.076, 0.018], [0.045, 0.009], [0, 0.008]], 36)], "Saucer", CHINA);
+  model(list, [...turned([[0, 0.009], [0.026, 0.009], [0.028, 0.014], [0.038, 0.03], [0.042, 0.055], [0.043, 0.082], [0.041, 0.083], [0.039, 0.08], [0.038, 0.055], [0.034, 0.03], [0, 0.02]], 36), ...pipe(Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * Math.PI; return [0.039 + Math.sin(a) * 0.027, 0.05 + Math.cos(a) * 0.02, 0]; }), 0.0042, 8)], "Cup", CHINA);
+  model(list, turned([[0.0385, 0.072], [0, 0.072]], 36), "Coffee", { a: "#2a1408", refl: 0.1, gloss: 1.2 });
+}
+function blinds(list) {
+  const t = [],
+    cords = [];
+  for (let i = 0; i < 34; i++) t.push(...turnX(block([0, 0.06 + i * 0.0435, 0], [0.7, 0.0012, 0.025]), -28, [0, 0.06 + i * 0.0435, 0]));
+  model(list, t, "Slats", { a: "#d8d0bc", refl: 0.05, gloss: 0.6 });
+  for (const x of [-0.5, 0, 0.5]) for (const z of [-0.026, 0.026]) cords.push(...rod([x, 0.02, z], [x, 1.55, z], 0.0016, 4));
+  cords.push(...rod([0.6, 0.55, -0.045], [0.6, 1.55, -0.045], 0.0016, 4), ...turned([[0, 0], [0.008, 0], [0.004, 0.04], [0, 0.04]], 8, [0.6, 0.52, -0.045]), ...rod([-0.6, 0.7, -0.045], [-0.6, 1.55, -0.045], 0.0045, 6));
+  model(list, cords, "Cords", { a: "#b9b09a", refl: 0.02, gloss: 0.3 });
+  shape(list, "box", [0, 1.57, 0], [0.71, 0.03, 0.035], { a: "#c9c0aa", refl: 0.05, gloss: 0.6 });
+  shape(list, "box", [0, 0.014, 0], [0.7, 0.014, 0.022], { a: "#c9c0aa", refl: 0.05, gloss: 0.6 });
+}
+const OFFICE = "office";
+file(OFFICE, "Desk", 1, '<path d="M2 9h24v3H2zM4 12h7v12H4zM17 12h7v12h-7zM6 16h3M19 16h3M6 20h3M19 20h3M11 19h6"/>', desk, { Wood: LACQUER.a, Front: "#8f3a22", Edge: BRASS.a, Feet: BLACK.a, Leather: "#1f3a2c" });
+file(OFFICE, "Office chair", 2, '<path d="M9 2h10v11H9zM7 14h14v4H7zM9 6h10M9 9h10M14 18v4M7 26l7-4 7 4M14 22v4M5 9v5M23 9v5"/>', chair, { Leather: LEATHER.a });
+file(OFFICE, "Phone", 3, '<path d="M4 9q10-7 20 0v4h-5v-3H9v3H4zM8 14h12l4 10H4zM11 17h1M14 17h1M17 17h1M10 20h1M14 20h1M18 20h1"/>', phone);
+file(OFFICE, "Screen", 4, '<path d="M3 4h22v16H3zM6 7h16v10H6zM8 15v-2M11 15v-4M14 15v-3M17 15v-5M20 15V9M11 20v3h6v-3M8 24h12"/>', screen);
+file(OFFICE, "Desk lamp", 5, '<path d="M4 11q0-7 10-7t10 7zM14 11v12M8 24h12M18 11v4"/>', deskLamp);
+file(OFFICE, "Newspaper", 6, '<path d="M4 4h20v20H4zM7 8h14M7 12h6v5H7zM16 12h5M16 15h5M16 18h5M7 21h14"/>', newspaper);
+file(OFFICE, "Coffee", 7, '<path d="M6 11h13v7q0 5-5 5h-3q-5 0-5-5zM19 13h2q3 0 3 3t-3 3h-2M4 25h18M10 8q-2-2 0-5M15 8q-2-2 0-5"/>', coffee);
+file(OFFICE, "Blinds", 8, '<path d="M3 3h22v3H3zM4 9h20M4 12h20M4 15h20M4 18h20M4 21h20M3 24h22M8 6v18M20 6v18"/>', blinds, { Rails: "#c9c0aa" });
