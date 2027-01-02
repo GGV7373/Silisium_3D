@@ -4,6 +4,7 @@
 //!     silisium-3d [files]                       opens them
 //!     silisium-3d --render scene.json out.png   makes a picture with the settings in the scene, or
 //!                                               a video if the name ends with .webm
+//!     silisium-3d --draft scene.json out.png    the same, but small and quick, to see if it is right
 //!     silisium-3d --sheet scene.json out.png    makes 12 small pictures of its animation in one
 //!     silisium-3d --check scene.json            tells what is wrong in the scene
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -20,7 +21,7 @@ use tauri::{
 };
 use tauri_plugin_opener::OpenerExt;
 
-/// Where the picture goes, and which of --render, --sheet and --check it is. The last one makes no picture
+/// Where the picture goes, and which of --render, --draft, --sheet and --check it is. The last one makes no picture
 struct Output(Option<(PathBuf, String)>);
 
 #[tauri::command]
@@ -95,7 +96,7 @@ fn main() {
             std::process::exit(2);
         }
         out = Some((PathBuf::new(), how.into()));
-    } else if let Some(how @ ("--render" | "--sheet")) = args.first().map(String::as_str) {
+    } else if let Some(how @ ("--render" | "--draft" | "--sheet")) = args.first().map(String::as_str) {
         let sheet = how == "--sheet";
         // a contact sheet is never a video
         let good = args.len() == 3 && !(sheet && args[2].to_lowercase().ends_with(".webm"));

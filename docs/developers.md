@@ -50,7 +50,7 @@ Every push to `main` runs the tests and publishes the site if they pass.
 | File               | What it does                                                          |
 | ------------------ | --------------------------------------------------------------------- |
 | `app/build.rs`     | Copies the page into the program                                      |
-| `app/src/main.rs`  | The window, `--render`, `--sheet` and `--check`, and one window at a time |
+| `app/src/main.rs`  | The window, `--render`, `--draft`, `--sheet` and `--check`, and one window at a time |
 | `app/src/draw.rs`  | Draws strips on all cores, with one copy of each model                |
 | `app/src/files.rs` | Opens and saves files, and remembers the recent ones                  |
 | `js/program.js`    | What the page does with them. `APP` is only there in the program      |
@@ -272,7 +272,7 @@ A new file goes in the folder that fits, and in `demo.html`. The tests find it b
 | --------------- | -------------------------------------------------------------------- |
 | `utils.js`      | Short math names, colors and noise                                   |
 | `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
-| `program.js`    | What only the program does: drawing on all cores, files, `--render`, `--sheet` and `--check` |
+| `program.js`    | What only the program does: drawing on all cores, files, `--render`, `--draft`, `--sheet` and `--check` |
 | `main.js`       | Starts everything                                                    |
 
 **`js/scene/`, what a scene is, and its files**

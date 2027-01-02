@@ -780,6 +780,12 @@ A **Transparent** picture keeps its smooth edges, smoke and glow. Mirrors and gl
 world around them, and shadows on the floor are gone with the floor. Dark corners, color edges, retro filters and videos do not
 use it.
 
+### Draft
+
+Press **Render** and then **Draft** for a small and quick picture, to see if everything is in the right place. It is in
+**Tiny** size, without smooth edges and soft shadows. Your scene and your settings stay as they are. **Make video** has
+it too, and a draft never takes the place of a stopped video that you can go on with.
+
 ### Render just one part
 
 To test one thing, such as a helmet, you do not have to wait for the whole picture.

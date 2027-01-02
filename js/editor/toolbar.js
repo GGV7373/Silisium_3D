@@ -628,6 +628,10 @@ $("go").onclick = () => {
   $("rend").close();
   render(film);
 };
+$("draft").onclick = () => {
+  $("rend").close();
+  render(film, null, false, false, true);
+};
 $("goon").onclick = () => {
   $("rend").close();
   render(film, null, false, true);

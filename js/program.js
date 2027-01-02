@@ -297,10 +297,11 @@ function fileKeeper() {
     },
   };
 }
-// silisium-3d --render and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
+// silisium-3d --render, --draft and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
 async function renderOnly(path, how) {
   if (how == "--check") return checkOnly();
-  const sheet = how == "--sheet";
+  const sheet = how == "--sheet",
+    draft = how == "--draft";
   try {
     await openWaiting();
     if (!PATHS.get(S.id)) throw $("stat").textContent;
@@ -313,7 +314,7 @@ async function renderOnly(path, how) {
     for (let i = 0; i < 200 && ([...IMGS.values()].some((q) => !q.d) || [...PICS.values()].some((q) => !q.px)); i++) await new Promise((r) => setTimeout(r, 50));
     // one that was stopped goes on by itself
     keeper = fileKeeper();
-    await render(film && [], null, sheet, film && !sheet && !!(await keptFrames([])));
+    await render(film && [], null, sheet, film && !sheet && !draft && !!(await keptFrames([])), draft);
     while (busy) await new Promise((r) => setTimeout(r, 50));
     if (!shown) throw $("stat").textContent;
     // crewRender() goes on without the program if that fails, and then nobody would find out

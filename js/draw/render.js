@@ -129,8 +129,10 @@ function sheetOf(w, h, secs) {
 }
 // `film` makes a video of the animation instead of one picture, or of a part of it: [from, to] in seconds. `area` draws only
 // a part: its left, top, right and bottom edge, from 0 to 1. `sheet` makes a contact sheet of the animation and no video.
-// `on` goes on with the video that is kept, see keptFrames()
-async function render(film, area, sheet, on) {
+// `on` goes on with the video that is kept, see keptFrames(). `draft` makes a small and quick one, see DRAFT. It is never
+// kept, so it does not take the place of a long video
+const DRAFT = { sharp: true, scale: 1, aa: 1 }; // instead of what is in OUT
+async function render(film, area, sheet, on, draft) {
   if (busy) return stopRender("Render cancelled.");
   if (allIn(S.o).some((o) => o.limb) && !hasBody()) {
     await loadBody();
@@ -144,8 +146,9 @@ async function render(film, area, sheet, on) {
   fit();
   glc.className = "now off";
   const me = ++job,
-    cost = on ? null : told,
-    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = OUT,
+    cost = on || draft ? null : told,
+    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = draft ? { ...OUT, ...DRAFT } : OUT,
+    scene = draft ? { ...S, w: { ...S.w, soft: 0 } } : S, // soft shadows take long
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sheet ? Math.round(v / 2) : sharp ? v * scale : v)),
     px = sharp || sheet ? 1 : scale,
@@ -170,9 +173,9 @@ async function render(film, area, sheet, on) {
   const setScene = (f) => {
     if (!moving || sceneNow == f) return;
     sceneNow = f;
-    K = comp({ ...S, o: blinksAt(shapesAt(S.o, from + f / fps), from + f / fps) }, true);
+    K = comp({ ...scene, o: blinksAt(shapesAt(S.o, from + f / fps), from + f / fps) }, true);
   };
-  K = comp(S, true);
+  K = comp(scene, true);
   setScene(0);
   // ponytail: not while shapes move, since one that is far away may come close
   if (OUT.far && !moving) K = lighter(K, cs, H);
@@ -200,7 +203,7 @@ async function render(film, area, sheet, on) {
   else if (film) {
     say("Starting the video.");
     try {
-      const print = filmPrint([from, to]);
+      const print = draft ? null : filmPrint([from, to]);
       let old = null;
       if (on) {
         const q = await keeper.about();

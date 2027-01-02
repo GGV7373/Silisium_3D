@@ -60,6 +60,13 @@ try {
   for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) off += Math.abs(px[i * n + c] - right[i * 4 + c]);
   off /= w * h * 3;
   assert(off < 0.1, `the picture is not the one the website draws: ${off}`);
+  // a draft is small, and the same as a picture without smooth edges and soft shadows, whatever the settings are
+  const quick = png(make({ ...S, w: { ...S.w, soft: 0.6 } }, { ...plain, scale: 3, aa: 4 }, "draft.png", "--draft")),
+    rough = D.drawHere({ K: D.comp({ ...S, w: { ...S.w, soft: 0 } }, true), W: 320, H: 240, cs: [D.cam(S.cam, 4 / 3)], MD: +plain.deep, sharp: true, aa: 1 }, 0, 240).data;
+  assert.deepEqual([quick.w, quick.h], [320, 240], "the draft is not small");
+  let apart = 0;
+  for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) apart += Math.abs(quick.px[i * quick.n + c] - rough[i * 4 + c]);
+  assert(apart / (w * h * 3) < 0.1, "the draft is not drawn as a draft");
   // a texture that is drawn in the file is there when the picture is made
   const box = { type: "box", p: [0, 1, 0], s: [1, 1, 1], mat: { glow: 1, px: 512, svg: "<svg viewBox='0 0 2 2'><rect width='2' height='2' fill='#ff0000'/></svg>" } },
     red = png(make({ name: "Red", cam: { yaw: 0, pitch: 0, dist: 4, t: [0, 1, 0] }, o: [box] }, plain, "red.png")),

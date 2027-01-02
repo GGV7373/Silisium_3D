@@ -625,7 +625,8 @@ silisium-3d --check scene.silisium.json
 
 A video that is made with `silisium-3d --render scene.silisium.json video.webm` and stopped goes on where it was when you run the same command again, if the scene is the same. Until it is ready, its pictures are in `video.webm.kept`.
 
-Then make a small picture with `silisium-3d --render scene.silisium.json picture.png`, and look at it.
+Then make a small picture with `silisium-3d --draft scene.silisium.json picture.png`, and look at it. It is quick, since it has no smooth edges and no soft
+shadows, and the scene stays as it is. `--render` instead of `--draft` makes the finished one.
 
 ## Picture settings
 

@@ -90,7 +90,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Store equal models once**: today each `model` in an AI file is stored by itself, also when two are the same (small)
 - [x] ⭐ **Show the cost before a render**: shapes, triangles, memory and about how long it takes, and what costs the most (medium)
 - [x] ⭐ **Continue a stopped video**: save the finished frames, so a crash does not cost the whole night (medium)
-- [ ] ⭐ **Draft render**: one button, and `--draft` in the terminal. Small picture, no edge smoothing and no soft shadows, without changing the scene. Soft shadows took 60 % of the time in a large scene (small)
+- [x] ⭐ **Draft render**: one button, and `--draft` in the terminal. Small picture, no edge smoothing and no soft shadows, without changing the scene. Soft shadows took 60 % of the time in a large scene (small)
 - [ ] **Faster soft shadows**: fewer rays where the shadow is even or far away, also without "Smart" (medium)
 - [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
 - [ ] **Render on the graphics card** (large)

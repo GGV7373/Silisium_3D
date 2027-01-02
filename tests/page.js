@@ -2273,7 +2273,17 @@
     $("back").click();
     askRender();
     check($("sheetb").hidden, "a picture has a contact sheet");
-    $("rend").close();
+    {
+      // a draft is small, and changes neither the scene nor the settings
+      const scale = OUT.scale;
+      OUT.scale = 3;
+      const was = JSON.stringify([OUT, S.w]);
+      $("draft").click();
+      check((await until(() => !busy && $("res")?.naturalWidth, 60000)) && $("res").naturalWidth == wh()[0], "the draft is not small: " + $("stat").textContent);
+      check(JSON.stringify([OUT, S.w]) == was, "a draft changes the scene or the settings");
+      $("back").click();
+      OUT.scale = scale;
+    }
     // a part of it as a video
     askRender(true);
     check(film.join() == "0,2" && /^49 pictures/.test($("rendp").textContent), "the window for videos is wrong: " + $("rendp").textContent);
