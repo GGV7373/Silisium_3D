@@ -16,6 +16,7 @@
 //   "spot": 40, "to": [0, 1, 0]        a spotlight so many degrees wide, and the place it shines at
 //   "row": { "num": 9, "step": [1, 0, 0] }, "ring": { "num": 8, "r": 2 }   many of it
 //   "on": "Table"                      stands on what has that name, and the y of p is how far above it
+//   "framed": [0.6, 0.5], "away": 35   at that place in the picture, so many meters from the camera
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
 //   "cam": { "look": "Ship", "fill": 0.6 }   the camera finds the place and distance by itself
@@ -574,18 +575,43 @@ async function easy(S, out) {
       }),
     );
   }
+  // what o is called in a message
+  const whoIs = (o) => `"${o.n || o.group || o.add || o.type}"`;
+  // Takes "framed" and "away" out of o, one of those in a list, and tells if they cannot be used. `top` is for the list of
+  // the whole scene, since the others have places of their own
+  function framedIn(o, top) {
+    if (!o || typeof o != "object" || (o.framed == null && o.away == null)) return o;
+    const { framed, away, ...more } = o,
+      who = whoIs(o),
+      plain = (t) => (wrong.push(t), more);
+    if (framed == null) return plain(`"away" does nothing without "framed", in ${who}.`);
+    if (!top) return plain(`${who} cannot have "framed", since it is inside something else. Give it to what is in "o" of the scene.`);
+    if (!Array.isArray(framed) || framed.length != 2 || !framed.every((v) => v >= -1 && v <= 2)) return plain(`"framed" in ${who} needs two numbers, such as [0.6, 0.5]. [0, 0] is the top left corner of the picture, and [1, 1] the bottom right.`);
+    if (away != null && !(away > 0 && away <= 400)) return plain(`"away" in ${who} is how many meters it is from the camera, more than 0 and up to 400.`);
+    if (o.row != null || o.ring != null) return plain(`${who} cannot have "framed" beside "row" or "ring". Put it in a "group", and give "framed" to the group.`);
+    if (o.on != null) return plain(`${who} cannot have both "framed" and "on".`);
+    if (o.to != null && o.move != null) return plain(`${who} cannot have "framed" and "to" when it moves. Turn it with "rx" and "ry".`);
+    if (o.p != null) wrong.push(`"p" does nothing beside "framed", in ${who}.`);
+    delete more.p;
+    return { ...more, framed, away };
+  }
   // The shapes in the list a. What has `on` is put on the others in the same list
-  function shapes(a) {
+  function shapes(a, top) {
     const all = a
+      .map((o) => framedIn(o, top))
       .flatMap(copies)
       .filter((o) => o && typeof o == "object")
       .map((o) => {
-        const { on, ...more } = o,
+        const { on, framed, away, ...more } = o,
           stands = typeof on == "string",
-          e = { o, on: stands ? on : null, a: partsOfOne(stands ? more : o) };
+          // it can only point at something when its place is known
+          to = framed && o.add == null && o.group == null ? more.to : null;
+        if (to != null) delete more.to;
+        const e = { o, on: stands ? on : null, framed, away, to, a: partsOfOne(stands || framed ? more : o) };
         for (const n of new Set([o.add, o.group, o.n])) if (typeof n == "string") named.push({ n: n.toLowerCase(), a: e.a, as: n });
         return e;
       });
+    for (const e of all) inPicture(e, all);
     for (const e of all) stand(e, all);
     return all.flatMap((e) => e.a);
   }
@@ -602,13 +628,14 @@ async function easy(S, out) {
       here = new Set(all.filter((q) => q != e).flatMap((q) => q.a)),
       // several can have the same name, and then it is the one below
       under = [...new Set(named.filter((q) => q.n == on.toLowerCase()).flatMap((q) => q.a))].filter((q) => here.has(q) && q.type != "fx" && !isScat(q) && !q.worn && usable(q)),
-      who = `"${o.n || o.group || o.add || o.type}"`;
+      who = whoIs(o);
     e.on = null;
     if (!under.length) return wrong.push(`There is nothing called "${on}" beside ${who} that it can be on. Give one a name with "n", in the same list.`);
     // those below may stand on something too
     e.busy = true;
     for (const q of all.filter((q) => q.a.some((s) => under.includes(s)))) {
       if (q.busy) return wrong.push(`${who} and "${on}" cannot both be on each other.`);
+      inPicture(q, all);
       stand(q, all);
     }
     e.busy = false;
@@ -625,14 +652,64 @@ async function easy(S, out) {
     if (far == null) wrong.push(`${who} is not above "${on}", which goes from x ${no(box[0][0])} to ${no(box[1][0])} and from z ${no(box[0][2])} to ${no(box[1][2])}.`);
     // what is ready has its underside at p, and the lowest point of anything else is where it stands
     const top = box[1][1] + 1 - (far ?? 1),
-      by = [free ? x : 0, o.add != null && !ownOf(o) ? top : top + p[1] - boxOf(e.a)[0][1], free ? z : 0],
-      moved = (q) => q.map((v, i) => v + by[i]);
-    for (const q of e.a) {
+      by = [free ? x : 0, o.add != null && !ownOf(o) ? top : top + p[1] - boxOf(e.a)[0][1], free ? z : 0];
+    shift(e.a, by);
+  }
+  // moves the shapes in a, and all of their movement
+  function shift(a, by) {
+    const moved = (q) => q.map((v, i) => v + by[i]);
+    for (const q of a) {
       const way = ways.get(q);
       if (way) ways.set(q, { ...way, at: (s) => (({ p, R }) => ({ p: moved(p), R }))(way.at(s)) });
       q.p = moved(v3(q.p, -200, 200, 0));
       if (aims.has(q) && !way) aim(q, aims.get(q));
     }
+  }
+  // Puts e, one of those in `all`, where e.framed says in the picture, with its middle e.away meters from the camera
+  let eye, // the camera at second 0, when something needs it
+    aiming = false;
+  function inPicture(e, all) {
+    if (!e.framed || !e.a.length) return;
+    const who = whoIs(e.o);
+    if (aiming) {
+      e.framed = null;
+      return wrong.push(`The camera looks at ${who}, so its place cannot come from the picture. Give it "p" instead of "framed".`);
+    }
+    if (eye === undefined) {
+      aiming = true;
+      eye = firstCam(all);
+      aiming = false;
+      if (!eye) wrong.push('"framed" needs to know where the camera is. Give the scene a "cam".');
+    }
+    const at = e.framed;
+    e.framed = null;
+    if (!at || !eye) return;
+    const c = eyeOf(eye),
+      d = ray(c, at[0] * 2 - 1, 1 - at[1] * 2),
+      place = c.e.map((v, i) => v + d[i] * (e.away ?? eye.dist)),
+      box = boxOf(atSecond(e.a, 0)),
+      // a scatter has no box
+      mid = box.flat().every(Number.isFinite) ? midB(box) : v3(e.a[0].p, -200, 200, 0);
+    if (place.some((v) => Math.abs(v) > 200)) wrong.push(`${who} is more than 200 meters from the middle of the scene. Use a smaller "away".`);
+    shift(e.a, place.map((v, i) => v - mid[i]));
+    if (e.to != null) aim(e.a[0], e.to);
+  }
+  // The camera at second 0, or nothing if the scene has none. What it looks at gets its place first
+  function firstCam(all) {
+    const step = S.way && inTime(S.way, "film")[0],
+      keys = S.film?.cam;
+    if (!step && secsOf(keys).length) return cleanCam(eyesAt(Object.fromEntries(Object.entries(keys).map(([s, c]) => [s, cleanCam(c)])), [0], cleanCam(S.cam))[0]);
+    if (!step && !S.cam) return null;
+    const c = { ...S.cam, ...step };
+    if (step && step.look == null && (step.t || step.dist != null)) delete c.look;
+    if (c.look == null) return cleanCam(c);
+    const names = [c.look].flat().map((n) => String(n).toLowerCase()),
+      there = new Set(named.filter((q) => names.includes(q.n)).flatMap((q) => q.a));
+    for (const q of all.filter((q) => q.a.some((o) => there.has(o)))) {
+      inPicture(q, all);
+      stand(q, all);
+    }
+    return cleanCam(lookAt(c, 0, all.flatMap((q) => q.a)));
   }
   // points at a place, with the side that suits it
   function aim(o, to) {
@@ -722,7 +799,7 @@ async function easy(S, out) {
   // also those that are not used, so their mistakes are told
   for (const q of own.values()) makePart(q);
   delete S.parts;
-  S.o = shapes(S.o);
+  S.o = shapes(S.o, true);
   if (S.o.length > MAX_SHAPES) wrong.push(`The scene has ${S.o.length} shapes, and there is room for ${MAX_SHAPES}. Ready objects are many shapes each. What is used many times can be in "parts", where each copy is one shape. Use "scat" for many copies without order.`);
   moments(S);
   await Promise.all(drawn);
@@ -734,21 +811,28 @@ async function easy(S, out) {
   told.names = S.o.filter(usable).map((o) => calls.get(o));
   return told;
 
+  // what cam() gives for camera c, in a picture as wide as the scene asks for
+  function eyeOf(c) {
+    const [w, h] = cleanOut(out || OUT).size.split("x");
+    return cam(c, w / h);
+  }
+  // the shapes in a where they are at second s. Clothes are where the person is
+  function atSecond(a, s) {
+    return a.filter((o) => !o.worn).map((o) => (({ p, R }) => ({ ...o, p, ...anglesOf(R) }))((ways.get(o) || still({ ...o, p: v3(o.p, -200, 200, 0) })).at(s)));
+  }
   // The camera c with the place and distance where what has the names in c.look fills as much of the picture as c.fill, at
-  // second s
-  function lookAt(c, s) {
+  // second s. `all` is the shapes in the scene
+  function lookAt(c, s, all = S.o) {
     const names = (Array.isArray(c.look) ? c.look : [c.look]).map(String),
       a = names.flatMap((n) => {
-        const q = named.filter((q) => q.n == n.toLowerCase()).flatMap((q) => q.a.filter((o) => S.o.includes(o) && usable(o)));
+        const q = named.filter((q) => q.n == n.toLowerCase()).flatMap((q) => q.a.filter((o) => all.includes(o) && usable(o)));
         if (!q.length) wrong.push(`There is nothing called "${n}" for the camera to look at. Give something a name with "n".`);
         return q;
       }),
-      // clothes are where the person is
-      there = bare([...new Set(a)].filter((o) => !o.worn).map((o) => (({ p, R }) => ({ ...o, p, ...anglesOf(R) }))((ways.get(o) || still({ ...o, p: v3(o.p, -200, 200, 0) })).at(s))));
+      there = bare(atSecond([...new Set(a)], s));
     if (!there.length) return c;
     const points = there.flatMap((o) => (isScat(o) ? worldLines(o) : wpts(o, o.type == "fx" ? LN.box : made(o)?.far || lines(o)))).flat(2),
-      [w, h] = cleanOut(out || OUT).size.split("x"),
-      e = cam({ ...cleanCam(c), t: [0, 0, 0] }, w / h),
+      e = eyeOf({ ...cleanCam(c), t: [0, 0, 0] }),
       [[x, y, z, dist]] = askRust("film_frame", [F64], [points, [...e.R, ...e.U, ...e.f, e.h, e.v]], num(c.fill, 0.05, 1, 0.7));
     return { ...c, t: [x, y, z], dist };
   }

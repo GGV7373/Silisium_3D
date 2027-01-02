@@ -43,6 +43,7 @@ These are instructions for an AI. You make a scene for Silisium 3D, a ray tracer
 - `p` is within 200 meters of the middle of the scene, each way.
 - A shape stands on the floor when the `y` of `p` is the same as the `y` of `s`. To put it on something, add the height of that.
 - `"on": "Table"` finds that height by itself. Then the `y` of `p` is how far above it is, usually 0. See [Things on other things](#things-on-other-things).
+- `"framed": [0.6, 0.5], "away": 35` finds `p` from where it should be in the picture. See [Places in the picture](#places-in-the-picture).
 - `ry` turns it, `rx` tilts it and `rz` rolls it, in degrees.
 
 ## Camera
@@ -345,6 +346,26 @@ Give something a name with `n`, and let others be `on` it. Then the height is ri
 - Both must be in the same list: both in `o`, or both in the `of` of one group. To `on` in `wear`, other rules apply, see [Clothes of your own](#clothes-of-your-own).
 - A `scat` with `on` covers all of it, and needs no `p` and `s`.
 - In a video it has the height from second 0. So put what should follow a moving thing in the same group as that.
+
+## Places in the picture
+
+`"framed": [0.25, 0.3], "away": 30` instead of `p` puts the middle of something at that place in the picture, 30 meters from the camera. `[0, 0]` is the top left corner,
+`[1, 1]` the bottom right and `[0.5, 0.5]` the middle. It is good for what is in the air or far away, and for something near in a corner:
+
+```json
+{ "silisium": 1, "S": { "name": "Balloons over the lake", "w": "Lagoon", "cam": { "yaw": 20, "pitch": 6, "dist": 12, "t": [0, 2, 0] }, "o": [
+  { "add": "Sailboat", "p": [0, 0, 0] },
+  { "type": "sphere", "n": "Red balloon", "framed": [0.2, 0.25], "away": 20, "s": [1.2, 1.5, 1.2], "mat": { "a": "#c03030", "gloss": 0.3 } },
+  { "type": "sphere", "n": "Far balloon", "framed": [0.8, 0.2], "away": 45, "s": [1.2, 1.5, 1.2], "mat": { "a": "#e0b030", "gloss": 0.3 } }
+] } }
+```
+
+- The scene needs a `cam`, and it can use `look`, but not at something with `framed`. In a video it is the place at second 0.
+- Without `away` it is as far away as the `dist` of the camera. A number below 0 or above 1 is outside the picture, which is good for something that is only partly in it.
+- It is worked out once, when the scene is opened, and is an ordinary `p` after that. So it stays where it is if you move the camera in the program.
+- It does not look for the ground. For what should stand on something, use `p` or `on`.
+- Steps in `move` count from that place: `"move": [{ "sec": 3, "p": [0, 2, 0] }]` goes 2 meters up.
+- It is only for what is in `o` of the scene, and not for what is inside a `group`. For a `row` or a `ring`, put it in a `group` and give `framed` to the group.
 
 ## Rows, circles and grids
 

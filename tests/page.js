@@ -1704,6 +1704,52 @@
         check(shapesAt(S.o, 6).filter((o) => o.type != "sphere" || o.limb).every((o) => o.p.every(Number.isFinite) && proj(cam(S.film.cam[6], 4 / 3), o.p)?.every((v) => Math.abs(v) < 0.75)), "the camera does not show both");
         check((await open(things, { cam: { look: "Cow" } })).length == 1, "nothing is said about a name that is not there");
       }
+      // things at a place in the picture
+      {
+        const at = (o, c = S.cam, a = 4 / 3) => {
+            const e = cam(c, a),
+              m = midB(bnds([o].flat()));
+            return [...proj(e, m).slice(0, 2).map((v, i) => (i ? 1 - v : 1 + v) / 2), Math.hypot(...m.map((v, i) => v - e.e[i]))];
+          },
+          view = { yaw: 30, pitch: 10, dist: 12, t: [1, 2, 3] },
+          box = { type: "box", s: [0.3, 0.2, 0.3] },
+          good = (q, to, what) => check(about(q, to, 0.02), `${what} is at ${q} and not ${to}`);
+        check(!(await open([{ ...box, framed: [0.6, 0.5], away: 35 }, { ...box, framed: [0, 0], away: 9 }, { ...box, framed: [0.5, 0.5] }, { add: "Pine", framed: [0.2, 0.7], away: 20 }], { cam: view })).length, "places in the picture are not understood");
+        good(at(S.o[0]), [0.6, 0.5, 35], "a box");
+        good(at(S.o[1]), [0, 0, 9], "a box in the corner");
+        good(S.o[2].p, view.t, "a box in the middle");
+        good(at(S.o.slice(3)), [0.2, 0.7, 20], "a tree");
+        check(S.o.every((o) => !("framed" in o) && !("away" in o)), "framed is saved");
+        // another form of the picture, a camera that looks at something, and something on what is framed
+        await openScene({ S: { o: [{ ...box, framed: [0.9, 0.1], away: 15 }], cam: view }, OUT: { size: "480x640" } }, "test");
+        good(at(S.o[0], S.cam, 3 / 4), [0.9, 0.1, 15], "a box in a high picture");
+        OUT = { ...OUT0 };
+        check(!(await open([{ type: "sphere", on: "Table", s: 0.1 }, { ...box, n: "Table", framed: [0.3, 0.6], away: 10 }, { ...box, n: "Cup", on: "Desk" }, { ...box, n: "Desk", p: [4, 1, 0] }], { cam: { look: "Cup", fill: 0.2, yaw: 10 } })).length, "framed does not work beside look and on");
+        good(at(S.o[1]), [0.3, 0.6, 10], "a table");
+        good(S.o[0].p, S.o[1].p.map((v, i) => v + (i == 1 ? 0.3 : 0)), "a ball on a table");
+        // in a video, and a lamp that points at something
+        check(!(await open([{ ...box, framed: [0.4, 0.4], away: 8, move: [{ sec: 2, p: [0, 2, 0] }] }, { type: "sphere", s: 0.1, light: 1, spot: 30, framed: [0.5, 0.1], away: 6, to: [0, 0, 0] }], { cam: view, film: [{ sec: 0, yaw: -40 }, { sec: 3, yaw: 0 }] })).length, "framed is not understood in a video");
+        good(at(shapesAt(S.o, 0)[0], S.film.cam[0]), [0.4, 0.4, 8], "a box that moves");
+        good(shapesAt(S.o, 2)[0].p, shapesAt(S.o, 0)[0].p.map((v, i) => v + (i == 1 ? 2 : 0)), "a box that has moved");
+        const R = rotOf(S.o[1]), far = Math.hypot(...S.o[1].p);
+        good([-R[1], -R[4], -R[7]], S.o[1].p.map((v) => -v / far), "the light of a framed lamp");
+        // what is wrong
+        for (const [o, more, what] of [
+          [{ ...box, framed: [0.5, 0.5] }, {}, /Give the scene a "cam"/],
+          [{ ...box, n: "Ship", framed: [0.5, 0.5] }, { cam: { look: "Ship" } }, /The camera looks at "Ship"/],
+          [{ ...box, framed: [60, 50] }, { cam: view }, /needs two numbers/],
+          [{ ...box, framed: [0.5, 0.5], away: -2 }, { cam: view }, /"away" in "box"/],
+          [{ ...box, away: 5 }, { cam: view }, /nothing without "framed"/],
+          [{ ...box, framed: [0.5, 0.5], p: [1, 0, 0] }, { cam: view }, /"p" does nothing/],
+          [[{ ...box, n: "Table" }, { ...box, framed: [0.5, 0.5], on: "Table" }], { cam: view }, /both "framed" and "on"/],
+          [{ ...box, framed: [0.5, 0.5], away: 300 }, { cam: view }, /more than 200 meters/],
+          [{ ...box, framed: [0.5, 0.5], row: { num: 2, step: [1, 0, 0] } }, { cam: view }, /beside "row"/],
+          [{ group: "Set", of: [{ ...box, framed: [0.5, 0.5] }] }, { cam: view }, /inside something else/],
+        ]) {
+          const bad = await open([o].flat(), more);
+          check(bad.length == 1 && what.test(bad[0]) && S.o.length, `${what} is not told: ` + bad);
+        }
+      }
       // rows, grids and rings
       {
         check(!(await open([{ type: "box", p: [1, 2, 3], s: 0.1, row: { num: 4, step: [2, 0, 0.5] } }])).length && S.o.length == 4 && about(S.o[0].p, [1, 2, 3]) && about(S.o[3].p, [7, 2, 4.5]), "a row is wrong");
