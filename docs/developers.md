@@ -111,6 +111,7 @@ Each file in `models/` gets its own button, with the file name as its name:
 | `models/small-world` | Small world                   |
 | `models/machines`    | Machines, only in the program |
 | `models/office`      | Office, only in the program   |
+| `models/deco`        | Deco, only in the program     |
 | `models/people`      | People, only in the program   |
 | `models/scenes`      | Ready-made scenes, under File |
 
@@ -142,7 +143,7 @@ Or write it by hand, like `Street Lamp.silisium.json`:
 - `colors` is beside `button`, and has names for the pieces without `n`, so a scene file can give them other colors: `"colors": { "Walls": "#f3e6cd" }`. The
   color is the `a` they have now, or a list of several. `data.test.js` tells if a piece has no name, or if [ai.md](ai.md#colors-on-ready-objects) does not have it.
 - A person can also be only `who`, the choices that differ from `WHO` in `people.js`. See `models/people/Girl.json`.
-- The trees and plants that are models, the machine parts and the office are made by [data/parts.js](../data/parts.js). Change them there, and run `node data/parts.js` and then `node data/build.js`.
+- The trees and plants that are models, the machine parts, the office and the deco things are made by [data/parts.js](../data/parts.js). Change them there, and run `node data/parts.js` and then `node data/build.js`.
 - The website shows only the ones that are listed in `js/web.js`.
 
 The clothes in `examples/clothes/` are cut out of the bodies in `models/people/body.js` by

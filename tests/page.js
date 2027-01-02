@@ -1865,7 +1865,7 @@
         OUT = old;
         fit();
       }
-      // nature, machine parts and the office are made of models, which are stored once however many there are
+      // nature and what has a page of its own is made of models, which are stored once however many there are
       for (const n of ["Bare tree", "Bush", "Grass tuft", "Flowers", "Rock", ...Object.keys(PARTS).filter((n) => PARTS[n].page)]) {
         const bad = await open([{ add: n, p: [3, 0, 1], size: 2 }, { add: n, p: [-3, 0, 0], ry: 40 }]),
           half = S.o.length / 2,

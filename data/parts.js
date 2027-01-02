@@ -1,6 +1,6 @@
 "use strict";
-// Makes the nature in models/small-world, the machine parts in models/machines and all of models/office, which are too
-// much to write by hand.
+// Makes the nature in models/small-world, the machine parts in models/machines and all of models/office and
+// models/deco, which are too much to write by hand.
 // Everything is in meters, and looks the same every time. Run after a change here, and then data/build.js:
 //   node data/parts.js
 const fs = require("fs"),
@@ -574,3 +574,214 @@ file(OFFICE, "Desk lamp", 5, '<path d="M4 11q0-7 10-7t10 7zM14 11v12M8 24h12M18 
 file(OFFICE, "Newspaper", 6, '<path d="M4 4h20v20H4zM7 8h14M7 12h6v5H7zM16 12h5M16 15h5M16 18h5M7 21h14"/>', newspaper);
 file(OFFICE, "Coffee", 7, '<path d="M6 11h13v7q0 5-5 5h-3q-5 0-5-5zM19 13h2q3 0 3 3t-3 3h-2M4 25h18M10 8q-2-2 0-5M15 8q-2-2 0-5"/>', coffee);
 file(OFFICE, "Blinds", 8, '<path d="M3 3h22v3H3zM4 9h20M4 12h20M4 15h20M4 18h20M4 21h20M3 24h22M8 6v18M20 6v18"/>', blinds, { Rails: "#c9c0aa" });
+// ---------- deco ----------
+const STONE = { tex: "marble", a: "#1d1c24", b: "#8f8570", refl: 0.14, gloss: 0.9, k: 0.7 },
+  IVORY = { a: "#d9c9a4", refl: 0.03, gloss: 0.4 },
+  GREEN = { a: "#123f3b", refl: 0.1, gloss: 0.9 },
+  GLOW = { a: "#ffdf9c", glow: 0.9 };
+// rays like those of the sun from x, y, between two angles in degrees, where 0 is straight up. far(i) is how long each is
+function rays(x, y, from, to, n, near, far, z, back, w) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = ((from + ((to - from) * i) / (n - 1)) * Math.PI) / 180,
+      [s, c] = [Math.sin(a), Math.cos(a)],
+      at = (r, side) => [x + s * r + c * side, y + c * r - s * side],
+      r = far(i);
+    out.push(...thick([at(near, -w * 0.3), at(r, -w), at(r + w * 1.5, 0), at(r, w), at(near, w * 0.3)], z, back));
+  }
+  return out;
+}
+const round = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.sin((i / n) * 2 * Math.PI), y + r * Math.cos((i / n) * 2 * Math.PI)]);
+// a flat ring that stands, from the radius r to R
+const hoop = (x, y, r, R, z, back, n = 48) => loft([[r, back], [r, z], [R, z], [R, back]].map(([q, d]) => round(x, y, q, n).map((p) => [...p, d])).reverse(), false);
+function lobby(list) {
+  const gold = [],
+    lamps = [],
+    box = (p, s, mat) => shape(list, "box", p, s, mat);
+  box([0, 0.005, 0], [5, 0.005, 4], STONE);
+  for (const s of [-1, 1]) box([s * 5.1, 2.5, 0], [0.1, 2.5, 4], IVORY);
+  box([0, 2.5, 4.1], [5.2, 2.5, 0.1], IVORY);
+  // dark stone along the floor, and the ceiling in three steps with light behind each
+  for (const s of [-1, 1]) box([s * 4.97, 0.45, 0], [0.03, 0.44, 4], STONE);
+  box([0, 0.45, 3.97], [4.94, 0.44, 0.03], STONE);
+  box([0, 5.1, 0.1], [5.2, 0.1, 4.1], IVORY);
+  for (let i = 0; i < 2; i++) {
+    const [x, y, z] = [4.3 - i * 0.55, 4.55 + i * 0.22, 3.4 - i * 0.55];
+    for (const s of [-1, 1]) box([s * (x + 5) / 2, y + 0.11, 0], [(5 - x) / 2, 0.11, 4], IVORY);
+    box([0, y + 0.11, (z + 4) / 2], [x, 0.11, (4 - z) / 2], IVORY);
+    for (const s of [-1, 1]) lamps.push(...block([s * (x - 0.012), y + 0.19, (z - 4) / 2], [0.012, 0.02, (z + 4) / 2]));
+    lamps.push(...block([0, y + 0.19, z - 0.012], [x - 0.024, 0.02, 0.012]));
+  }
+  // pillars that get thinner in steps, at the back and along the sides
+  const pillar = (x, z, back) => {
+    for (let i = 0; i < 3; i++) {
+      const [w, d, h] = [0.34 - i * 0.09, 0.07 + i * 0.06, 2.27 - (2 - i) * 0.22];
+      box([x - (back ? 0 : Math.sign(x) * d), h, z - (back ? d : 0)], back ? [w, h, d] : [d, h, w], GREEN);
+    }
+    // gold lines up the middle, and a lamp like a fan
+    for (const k of [-0.09, 0, 0.09]) gold.push(...(back ? block([x + k, 2.27, z - 0.385], [0.008, 2.27, 0.006]) : block([x - Math.sign(x) * 0.385, 2.27, z + k], [0.006, 2.27, 0.008])));
+    const put = (t) => t.map((q) => q.map(([a, b, c]) => (back ? [x + a, 2.35 + b, z - 0.39 + c] : [x - Math.sign(x) * (0.39 - c), 2.35 + b, z + a * Math.sign(x)])));
+    lamps.push(...put(rays(0, 0, -60, 60, 5, 0.06, (i) => [0.36, 0.48, 0.56, 0.48, 0.36][i], -0.1, -0.01, 0.055)));
+    gold.push(...put([...thick([[-0.17, 0.08], [0.17, 0.08], [0.1, -0.08], [0, -0.22], [-0.1, -0.08]], -0.13, 0)]));
+  };
+  for (const s of [-1, 1]) {
+    pillar(s * 2, 4, true);
+    pillar(s * 4.5, 4, true);
+    for (const z of [-2.9, 0.4]) pillar(s * 5, z, false);
+  }
+  // gold along the walls, and a sun in the floor
+  for (const y of [0.9, 0.95]) {
+    gold.push(...block([0, y, 3.945], [4.94, 0.008, 0.006]));
+    for (const s of [-1, 1]) gold.push(...block([s * 4.945, y, 0], [0.006, 0.008, 4]));
+  }
+  const floor = [];
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * 2 * Math.PI, r = i % 2 ? 1.75 : 2.5, w = 0.055, at = (q, e) => [Math.sin(a + e) * q, 0.013, Math.cos(a + e) * q];
+    floor.push([at(0.6, 0), at(r * 0.8, -w), at(r, 0)], [at(0.6, 0), at(r, 0), at(r * 0.8, w)]);
+  }
+  for (const [r, R] of [[0.42, 0.5], [2.62, 2.67], [2.74, 2.86]]) for (let i = 0; i < 64; i++) {
+    const at = (q, k) => [Math.sin((k / 32) * Math.PI) * q, 0.013, Math.cos((k / 32) * Math.PI) * q];
+    floor.push(...quad(at(r, i), at(R, i), at(R, i + 1), at(r, i + 1)));
+  }
+  model(list, gold, "Gold", BRASS);
+  model(list, floor, "Sun", { ...BRASS, refl: 0.3 });
+  model(list, lamps, "Lamps", GLOW);
+  // what lights up the room: two unseen lamps under the ceiling
+  for (const s of [-1, 1]) list.o.push({ type: "sphere", n: "Light", p: [s * 2.4, 3.5, -0.4], s: [0.06, 0.06, 0.06], unseen: true, light: 1.7, lc: "#ffdca8", reach: 18, mat: GLOW });
+}
+function elevator(list) {
+  const gold = [];
+  // a frame in steps
+  for (let i = 0; i < 3; i++) {
+    const [x, h, d] = [0.72 + i * 0.16, 2.5 + (2 - i) * 0.14, 0.17 - i * 0.045];
+    for (const s of [-1, 1]) shape(list, "box", [s * (x + 0.08), h / 2, 0.1 - d], [0.08, h / 2, d], STONE);
+    gold.push(...[-1, 1].flatMap((s) => block([s * (x + 0.15), h / 2, 0.1 - 2 * d], [0.01, h / 2, 0.008])));
+  }
+  shape(list, "box", [0, 2.5, -0.07], [0.72, 0.28, 0.17], STONE);
+  shape(list, "box", [0, 1.12, 0.09], [0.72, 1.12, 0.01], BLACK);
+  // two doors, with half a sun on each
+  for (const s of [-1, 1]) {
+    shape(list, "box", [s * 0.361, 1.11, 0.04], [0.357, 1.11, 0.02], GREEN, { n: s < 0 ? "Left door" : "Right door" });
+    const t = rays(0, 0.75, s * 6, s * 174, 15, 0.2, (i) => {
+      // as far as the edge of the door
+      const a = ((6 + (168 * i) / 14) * Math.PI) / 180;
+      return Math.min(0.62 / Math.sin(a), Math.cos(a) > 0 ? 1.34 / Math.cos(a) : 0.62 / -Math.cos(a));
+    }, 0.008, 0.021, 0.014);
+    t.push(...thick(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI; return [s * (0.006 + Math.sin(a) * 0.17), 0.75 + Math.cos(a) * 0.17]; })[s < 0 ? "reverse" : "slice"](), 0.004, 0.021));
+    for (const [x, y, w, h] of [[0.36, 0.035, 0.33, 0.008], [0.36, 2.185, 0.33, 0.008], [0.03, 1.11, 0.006, 1.08], [0.69, 1.11, 0.006, 1.08]]) t.push(...block([s * x, y, 0.016], [w, h, 0.006]));
+    model(list, t, s < 0 ? "Left sun" : "Right sun", BRASS);
+  }
+  // the half clock that shows which floor it is on
+  const face = Array.from({ length: 25 }, (_, i) => { const a = (-90 + i * 7.5) * (Math.PI / 180); return [Math.sin(a) * 0.3, 2.38 + Math.cos(a) * 0.3]; });
+  model(list, thick(face, -0.25, -0.24), "Dial", { a: "#ead9ae", glow: 0.55 });
+  const marks = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (-80 + i * 20) * (Math.PI / 180), at = (r, e) => [Math.sin(a) * r + Math.cos(a) * e, 2.38 + Math.cos(a) * r - Math.sin(a) * e];
+    marks.push(...thick([at(0.22, -0.007), at(0.28, -0.007), at(0.28, 0.007), at(0.22, 0.007)], -0.254, -0.25));
+  }
+  marks.push(...thick([[-0.016, 2.385], [0.118, 2.58], [0.014, 2.368]], -0.262, -0.256));
+  model(list, marks, "Marks", BLACK);
+  gold.push(...loft([[0.3, -0.24], [0.3, -0.265], [0.33, -0.265], [0.33, -0.24]].map(([r, z]) => Array.from({ length: 25 }, (_, i) => { const a = (-90 + i * 7.5) * (Math.PI / 180); return [Math.sin(a) * r, 2.38 + Math.cos(a) * r, z]; }).concat([[0, 2.36, z]])), false));
+  gold.push(...block([0, 2.368, -0.255], [0.36, 0.012, 0.015]), ...thick(round(0, 2.39, 0.022, 20), -0.27, -0.24));
+  // steps on the top
+  for (let i = 0; i < 3; i++) gold.push(...block([0, 2.79 + i * 0.035, -0.06 + i * 0.01], [0.62 - i * 0.2, 0.0175, 0.14 - i * 0.02]));
+  // the button beside it
+  gold.push(...block([1.12, 1.15, 0.0], [0.045, 0.1, 0.012]));
+  model(list, gold, "Gold", BRASS);
+  model(list, [1.19, 1.11].flatMap((y) => thick(round(1.12, y, 0.018, 20), -0.02, -0.01)), "Buttons", { a: "#ffb040", glow: 0.8 });
+}
+function clock(list) {
+  const y = 0.62,
+    at = (deg, r, e = 0) => { const a = (deg * Math.PI) / 180; return [Math.sin(a) * r + Math.cos(a) * e, y + Math.cos(a) * r - Math.sin(a) * e]; },
+    // a hand with a tip, that reaches a little past the middle
+    hand = (deg, r, w, z) => thick([at(deg, -0.05, -w * 0.5), at(deg, r * 0.75, -w), at(deg, r, 0), at(deg, r * 0.75, w), at(deg, -0.05, w * 0.5)], z, z + 0.006);
+  model(list, rays(0, y, 0, 345, 24, 0.27, (i) => (i % 2 ? 0.44 : i % 6 ? 0.52 : 0.59), -0.012, 0.03, 0.02), "Rays", BRASS);
+  model(list, thick(round(0, y, 0.3), -0.02, 0.04), "Face", { ...STONE, a: "#14141a", k: 2 });
+  model(list, [...hoop(0, y, 0.285, 0.33, -0.05, 0.04), ...hoop(0, y, 0.165, 0.172, -0.024, -0.018)], "Ring", BRASS);
+  const marks = [];
+  for (let i = 0; i < 60; i++) {
+    const [r, w] = i % 5 ? [0.262, 0.002] : i % 15 ? [0.215, 0.007] : [0.195, 0.013];
+    marks.push(...thick([at(i * 6, r, -w * 0.6), at(i * 6, 0.275, -w), at(i * 6, 0.275, w), at(i * 6, r, w * 0.6)], -0.024, -0.018));
+  }
+  model(list, marks, "Marks", { a: "#e9cf86", refl: 0.2, gloss: 0.9 });
+  // ten past ten
+  model(list, [...hand(305, 0.16, 0.013, -0.034), ...hand(60, 0.245, 0.01, -0.042), ...thick(round(0, y, 0.022, 20), -0.05, -0.02)], "Hands", { a: "#f4ead0", refl: 0.15, gloss: 0.9 });
+}
+function tower(list) {
+  const trim = [],
+    dark = [],
+    lit = [],
+    // each part: half its width, and from where to where
+    parts = [[1.5, 0, 0.9], [1.25, 0.9, 2.5], [1, 2.5, 4.6], [0.72, 4.6, 6], [0.46, 6, 6.8], [0.26, 6.8, 7.25]];
+  for (const [w, a, b] of parts) {
+    shape(list, "box", [0, (a + b) / 2, 0], [w, (b - a) / 2, w], { a: "#b9a98a", refl: 0.02, gloss: 0.25 });
+    // corners that are cut in, and a gold edge on the top
+    shape(list, "box", [0, (a + b) / 2 - 0.06, 0], [w + 0.05, (b - a) / 2 - 0.06, w * 0.6], { a: "#b9a98a", refl: 0.02, gloss: 0.25 });
+    shape(list, "box", [0, (a + b) / 2 - 0.06, 0], [w * 0.6, (b - a) / 2 - 0.06, w + 0.05], { a: "#b9a98a", refl: 0.02, gloss: 0.25 });
+    const n = Math.max(2, Math.round((w * 1.2) / 0.16)),
+      rows = Math.max(1, Math.floor((b - a - 0.3) / 0.13)),
+      step = (w * 1.2) / n;
+    for (let side = 0; side < 4; side++) {
+      const turn = (t) => t.map((q) => q.map(([x, y, z]) => [[x, y, z], [-z, y, x], [-x, y, -z], [z, y, -x]][side]));
+      for (let i = 0; i <= n; i++) trim.push(...turn(block([-w * 0.6 + i * step, (a + b) / 2 - 0.02, -w - 0.055], [0.016, (b - a) / 2 - 0.02, 0.022])));
+      for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) {
+        const q = [[-w * 0.6 + (i + 0.5) * step - step * 0.27, a + 0.14 + j * 0.13, step * 0.54, 0.085]];
+        (dice() < 0.34 ? lit : dark).push(...turn(tiles(q, onFront(-w - 0.054))));
+      }
+      trim.push(...turn(rays(0, b - 0.13, -50, 50, 5, 0.02, (k) => (w > 0.3 ? [0.1, 0.15, 0.2, 0.15, 0.1][k] : 0.05), -w - 0.085, -w - 0.05, 0.02)));
+    }
+  }
+  // the door
+  for (const [i, c] of [[0, trim], [1, lit]]) c.push(...block([0, 0.19 - i * 0.03, -1.56 - i * 0.015], [0.2 - i * 0.05, 0.19 - i * 0.03, 0.02]));
+  model(list, trim, "Trim", { ...BRASS, a: "#c79f52" });
+  model(list, dark, "Windows", { a: "#1c2530", refl: 0.2, gloss: 1 });
+  model(list, lit, "Lit windows", { a: "#ffd58a", glow: 0.85 });
+  model(list, turned([[0.2, 7.25], [0.2, 7.35], [0.13, 7.38], [0.12, 7.55], [0.06, 7.6], [0.035, 7.9], [0.008, 8.7], [0, 8.7]], 8), "Spire", CHROME);
+}
+function eagle(list) {
+  const t = [],
+    flip = (q) => q.map((tri) => [...tri].reverse().map(([x, y, z]) => [-x, y, z])),
+    both = (q) => t.push(...q, ...flip(q)),
+    // a long feather from p, so many degrees from straight up, with a tip and a ridge
+    feather = ([x, y, z], deg, long, w, d) => {
+      const a = (deg * Math.PI) / 180, at = (r, e, k) => [x + Math.sin(a) * r + Math.cos(a) * e, y + Math.cos(a) * r - Math.sin(a) * e, z + k],
+        edge = [[0, -w * 0.6], [long * 0.8, -w], [long * 0.95, -w * 0.55], [long, 0], [long * 0.95, w * 0.55], [long * 0.8, w], [0, w * 0.6]],
+        front = edge.map(([r, e]) => at(r, e, 0)), back = edge.map(([r, e]) => at(r, e, d * 0.6)), ridge = [at(0, 0, -d), at(long * 0.85, 0, -d)];
+      return [...loft([front, back], false), ...edge.map((_, i) => [at(long * 0.5, 0, d * 0.6), back[(i + 1) % 7], back[i]]),
+        [ridge[0], front[0], front[1]], [ridge[0], front[1], ridge[1]], [ridge[1], front[1], front[2]], [ridge[1], front[2], front[3]], [ridge[1], front[3], front[4]], [ridge[1], front[4], front[5]], [ridge[1], front[5], ridge[0]], [ridge[0], front[5], front[6]], [ridge[0], front[6], front[0]]];
+    };
+  // the wings reach up, in three layers with the longest feathers at the back
+  for (const [n, far, w, z, up, from, to] of [[9, 1, 0.05, 0.07, 0, 12, 100], [7, 0.66, 0.05, 0.035, 0, 16, 96], [5, 0.38, 0.052, 0, 0, 20, 88]])
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1);
+      both(feather([0.13 + 0.2 * (1 - k) * 0.9, 0.98 + 0.1 * (1 - k) - 0.16 * k + up, z], from + (to - from) * k, far * (1 - 0.42 * k ** 1.5), w, 0.022));
+    }
+  // the shoulder, the breast with rows of feathers, and the legs
+  both(pipe([[0.08, 0.92, 0], [0.2, 1.06, -0.02], [0.34, 1.12, 0.01], [0.42, 1.14, 0.03]], [0.1, 0.085, 0.055, 0.02], 12));
+  const body = [[0.5, 0.05, 0.05], [0.58, 0.115, 0.1], [0.7, 0.155, 0.13], [0.84, 0.165, 0.14], [0.98, 0.14, 0.12], [1.08, 0.1, 0.09], [1.16, 0.08, 0.075], [1.22, 0.078, 0.078], [1.28, 0.068, 0.072], [1.32, 0.035, 0.04]];
+  t.push(...loft(body.map(([y, a, c]) => Array.from({ length: 16 }, (_, i) => [Math.sin((i / 8) * Math.PI) * a, y, Math.cos((i / 8) * Math.PI) * c - (y > 1.1 ? 0.03 : 0)])).reverse()));
+  for (let r = 0; r < 6; r++) {
+    const y = 1.04 - r * 0.075, a = r < 1 ? 0.11 : 0.15 - Math.max(0, r - 3) * 0.018;
+    for (let i = 0; i < 7; i++) {
+      const b = ((i - 3 + (r % 2) * 0.5) * 0.36), p = [Math.sin(b) * a, y, -Math.cos(b) * (a * 0.84) - 0.004];
+      if (Math.abs(b) < 1.2) t.push(...feather(p, 180, 0.1, 0.027, 0.012));
+    }
+  }
+  for (let i = 0; i < 7; i++) t.push(...feather([(i - 3) * 0.022, 0.6, 0.04 + Math.abs(i - 3) * 0.008], 180 - (i - 3) * 9, 0.42 - Math.abs(i - 3) * 0.03, 0.04, 0.016));
+  both(pipe([[0.075, 0.66, -0.03], [0.085, 0.5, -0.06], [0.085, 0.36, -0.05]], [0.075, 0.055, 0.028], 10));
+  for (const e of [-0.035, 0, 0.035]) both(pipe([[0.085, 0.36, -0.05], [0.085 + e, 0.35, -0.11], [0.085 + e * 1.3, 0.3, -0.14]], [0.02, 0.016, 0.005], 7));
+  // it looks to the side, with a bent beak
+  t.push(...loft([[0.03, 1.25, 0.05, 0.045], [0.09, 1.245, 0.04, 0.036], [0.135, 1.225, 0.027, 0.024], [0.16, 1.19, 0.015, 0.014], [0.162, 1.155, 0.003, 0.003]].map(([x, y, a, c]) => Array.from({ length: 10 }, (_, i) => [x + (x > 0.13 ? 0.6 : 0) * Math.sin((i / 5) * Math.PI) * a, y + Math.sin((i / 5) * Math.PI) * a, -0.03 + Math.cos((i / 5) * Math.PI) * c]))));
+  t.push(...block([0.045, 1.285, -0.03], [0.05, 0.01, 0.078]));
+  model(list, t, "Eagle", { ...BRASS, a: "#c9a04a" });
+  model(list, [-1, 1].flatMap((s) => ball(1, (d) => add([0.05, 1.262, -0.03 + s * 0.066], d, 0.013))), "Eyes", BLACK);
+  // what it stands on, in steps
+  for (const [i, [w, y, h]] of [[0.34, 0.06, 0.06], [0.26, 0.16, 0.04], [0.19, 0.25, 0.05]].entries()) shape(list, "box", [0, y, 0], [w, h, w * 0.62], { ...STONE, k: 2 + i });
+  model(list, [...block([0, 0.121, 0], [0.3, 0.006, 0.19]), ...block([0, 0.201, 0], [0.225, 0.006, 0.14])], "Gold", BRASS);
+}
+const DECO = "deco";
+file(DECO, "Lobby", 1, '<path d="M2 3h24v22H2zM2 3l5 5h14l5-5M7 8v12h14V8M2 25l5-5M26 25l-5-5M10 8v12M18 8v12M14 25v-2M10 24l2-2M18 24l-2-2"/>', lobby, { Floor: STONE.a, Walls: IVORY.a, Pillars: GREEN.a });
+file(DECO, "Elevator door", 2, '<path d="M4 25V7h3V4h14v3h3v18zM8 25V10h12v15M14 10v15M14 20l-5-7M14 20l5-7M14 20H8M14 20h6M11 8q3-4 6 0"/>', elevator, { Frame: STONE.a, Shaft: BLACK.a });
+file(DECO, "Clock", 3, '<path d="M14 7a7 7 0 1 1 0 14a7 7 0 1 1 0-14M14 14l-3-3M14 14l4-2M14 1v4M14 23v4M1 14h4M23 14h4M5 5l3 3M20 20l3 3M23 5l-3 3M5 23l3-3"/>', clock);
+file(DECO, "Stepped tower", 4, '<path d="M4 26v-7h3v-6h3V8h2V5h4v3h2v5h3v6h3v7zM14 5V1M12 26v-9M16 26v-9M12 14v-3M16 14v-3M8 23v-1M20 23v-1"/>', tower, { Walls: "#b9a98a" });
+file(DECO, "Eagle", 5, '<path d="M14 9q-2 3-1 9l1 4 1-4q1-6-1-9zM12 12Q6 12 2 3q1 10 10 13M16 12q6 0 10-9-1 10-10 13M14 9q-1-4 2-4l2 2M9 25h10M11 22h6"/>', eagle, { Base: STONE.a });

@@ -36,7 +36,7 @@ const make = () => {
 const LIBRARY = ${s.trim()};
 const MODELS = {
   people: ${lines(models("people", (q) => q.who || saved(q)))},
-  objects: ${lines([...models("objects", object({})), ...models("small-world", object({ small: true })), ...models("machines", object({ page: "Machines" })), ...models("office", object({ page: "Office" }))])},
+  objects: ${lines([...models("objects", object({})), ...models("small-world", object({ small: true })), ...models("machines", object({ page: "Machines" })), ...models("office", object({ page: "Office" })), ...models("deco", object({ page: "Deco" }))])},
   scenes: ${lines(models("scenes", (q) => (q.mesh || q.paint ? saved(q) : q.S)))},
 };
 `;

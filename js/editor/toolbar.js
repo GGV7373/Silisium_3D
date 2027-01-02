@@ -389,7 +389,7 @@ const ofKind = (k, b) => ((b.dataset.kind = k), b);
 const SETS = {
   Basic: basic,
   "Small world": [...Object.keys(PARTS).filter((n) => isSmall(n) && onWeb("parts", n)).map(partB), ...moreB("parts", PARTS, "objects")],
-  ...(FULL ? Object.fromEntries(["Office", "Machines"].map((k) => [k, Object.keys(PARTS).filter((n) => PARTS[n].page == k).map(partB)])) : {}),
+  ...(FULL ? Object.fromEntries(["Office", "Deco", "Machines"].map((k) => [k, Object.keys(PARTS).filter((n) => PARTS[n].page == k).map(partB)])) : {}),
   Effects: [
     ...["own", ...Object.keys(FX).filter((k) => k != "own" && k != "hole")].filter((k) => onWeb("fx", k)).map((k) => ofKind(FX[k].kind, fxB(k))),
     ...Object.keys(PARTS).filter((n) => PARTS[n].air && onWeb("parts", n)).map((n) => ofKind("Show", partB(n))),

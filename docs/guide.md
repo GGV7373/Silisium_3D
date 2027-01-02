@@ -46,7 +46,7 @@ To follow the same steps on the screen, press **Help** and **Start the tutorial*
 - **The picture** shows the scene in 3D, with the top, front and side beside it. The buttons
   below it switch between all four views and just one. **Only selected** hides everything else in
   the top, front and side views.
-- **The row under the picture** adds things. Its pages are **Basic**, **Small world** and **Effects**. The app has **Office** and **Machines** too, and it
+- **The row under the picture** adds things. Its pages are **Basic**, **Small world** and **Effects**. The app has **Office**, **Deco** and **Machines** too, and it
   also has **My effects**, **My models** and **Project**. **Search** looks through
   all of them, and in the app you can choose one kind of effects beside it. On a phone, both are under **Effects**.
 - **The panel** has five tabs:

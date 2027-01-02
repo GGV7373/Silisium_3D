@@ -265,8 +265,11 @@ its parts that do not glow stay as they are.
   those you place yourself, since each kind is always the same
 - Machine parts, in the right size beside people: `Panel` (1.2 wide and high), `Pipes` (1.4 wide and 2.6 high, with a valve), `Vent` (1.3 wide, 0.9 high), `Antenna` (a mast, 8.4 high), `Ladder` (4.2 high),
   `Landing leg` (1.5 high) and `Satellite dish` (3 high). `Panel`, `Pipes`, `Vent` and `Ladder` look towards the camera, with their back at `z` 0.05 to 0.25, for a wall behind them
-- Office, in the right size beside people: `Desk` (1.8 wide, 0.76 high), `Office chair` (seat 0.46 up, 1.2 high), `Phone`, `Screen` (0.4 high), `Desk lamp` (0.37 high), `Newspaper` and `Coffee` for the desk, and
+- Office, in the right size beside people: `Desk` (1.8 wide, 0.77 high), `Office chair` (seat 0.46 up, 1.2 high), `Phone`, `Screen` (0.4 high), `Desk lamp` (0.39 high), `Newspaper` and `Coffee` for the desk, and
   `Blinds` (1.4 wide, 1.6 high, hang them with `y` in `p`). They look towards the camera, and the drawers of `Desk` are behind it, so turn with `"ry": 180` what somebody behind the desk shall see. `Desk lamp` is one of the 8 lamps
+- From the 1920s, in the right size beside people: `Lobby` (10 wide, 8 long and 5 high, open towards the camera, with its floor 0.01 up), `Elevator door` (2.4 wide, 2.9 high), `Clock` (1.2 wide, for a wall) and
+  `Eagle` (2.1 high, for a pillar or a door). In `Lobby`, the wall at the back is at `z` 4, so `"p": [0, 0, 3.87]` fits `Elevator door`. It has 2 of the 8 lamps.
+  `Stepped tower` is 8.7 high, as a toy. Use `size` 5 to 10 for a real one
 - In the air: `Cloud` (floats 2.5 above `p`), `Floating shapes` (8 wide)
 
 A place that people have left, with moss, rust, wet concrete and plants in front:
@@ -308,6 +311,18 @@ Somebody who works late, with light through the blinds:
   { "add": "Newspaper", "on": "Desk", "p": [-0.05, 0, -0.15], "ry": 8 },
   { "add": "Coffee", "on": "Desk", "p": [0.72, 0, -0.25] },
   { "type": "sphere", "p": [3.5, 2.6, -4], "s": 0.1, "unseen": true, "light": 3, "reach": 30, "lc": "#ffb070", "spot": { "wide": 45, "through": "blinds" }, "to": [0.3, 1.4, 2], "mat": { "a": "#ffb070", "glow": 1 } }
+] } }
+```
+
+The lobby of a tower from the 1920s:
+
+```json
+{ "silisium": 1, "S": { "name": "The lobby", "w": { "use": "Studio", "floor": "plain", "fa": "#1d1c24" }, "cam": { "yaw": 10, "pitch": 5, "dist": 9, "t": [0.2, 1.9, 0] }, "o": [
+  { "add": "Lobby" },
+  { "add": "Elevator door", "p": [0, 0, 3.87] },
+  { "add": "Clock", "p": [-3.25, 2.1, 3.94] },
+  { "add": "Eagle", "p": [3.25, 0, 3.4], "ry": 10 },
+  { "add": "Woman", "p": [-1.1, 0, 1], "ry": 150, "who": { "low": "gown", "lowC": "#7a1f2c", "shoe": "shoes" } }
 ] } }
 ```
 
@@ -372,6 +387,11 @@ The pieces that have names:
 - `Newspaper`: `Paper`, `Ink`, `Photo`, `Town`
 - `Coffee`: `Saucer`, `Cup`, `Coffee`
 - `Blinds`: `Rails`, `Slats`, `Cords`
+- `Lobby`: `Floor`, `Walls`, `Pillars`, `Gold`, `Sun`, `Lamps`, `Light`
+- `Elevator door`: `Frame`, `Shaft`, `Left door`, `Right door`, `Left sun`, `Right sun`, `Dial`, `Marks`, `Gold`, `Buttons`
+- `Clock`: `Rays`, `Face`, `Ring`, `Marks`, `Hands`
+- `Stepped tower`: `Walls`, `Trim`, `Windows`, `Lit windows`, `Spire`
+- `Eagle`: `Base`, `Eagle`, `Eyes`, `Gold`
 
 ## Things on other things
 
