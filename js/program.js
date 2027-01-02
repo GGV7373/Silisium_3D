@@ -300,26 +300,14 @@ function fileKeeper() {
 // silisium-3d --render, --draft and --sheet: draws the scene, or a contact sheet of its animation, and closes the program
 async function renderOnly(path, how) {
   if (how == "--check") return checkOnly();
-  const sheet = how == "--sheet",
-    draft = how == "--draft";
   try {
     await openWaiting();
     if (!PATHS.get(S.id)) throw $("stat").textContent;
-    const film = sheet || /\.webm$/i.test(path);
-    if (film && !S.film) throw "There is no animation in the scene.";
-    if (/\.jpe?g$/i.test(path)) OUT.type = "image/jpeg";
-    else if (/\.png$/i.test(path)) OUT.type = "image/png";
-    // the pictures in the materials load by themselves. One that is broken is not waited for
-    comp(S, true);
-    for (let i = 0; i < 200 && ([...IMGS.values()].some((q) => !q.d) || [...PICS.values()].some((q) => !q.px)); i++) await new Promise((r) => setTimeout(r, 50));
     // one that was stopped goes on by itself
     keeper = fileKeeper();
-    await render(film && [], null, sheet, film && !sheet && !draft && !!(await keptFrames([])), draft);
-    while (busy) await new Promise((r) => setTimeout(r, 50));
-    if (!shown) throw $("stat").textContent;
+    const b = await renderAs(path, how);
     // crewRender() goes on without the program if that fails, and then nobody would find out
     if (noCrew) throw "The program could not draw, so the page did.";
-    const b = pic instanceof Blob ? pic : await new Promise((r) => pic.toBlob(r, OUT.type, 0.95));
     await call("rendered", new Uint8Array(await b.arrayBuffer()));
   } catch (e) {
     await APP.invoke("rendered", { error: String(e?.message || e) });

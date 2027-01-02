@@ -628,6 +628,17 @@ A video that is made with `silisium-3d --render scene.silisium.json video.webm` 
 Then make a small picture with `silisium-3d --draft scene.silisium.json picture.png`, and look at it. It is quick, since it has no smooth edges and no soft
 shadows, and the scene stays as it is. `--render` instead of `--draft` makes the finished one.
 
+Without the program, this does the same through Firefox or Chrome, without a window. It needs [Node.js](https://nodejs.org) and a copy of
+[the project](https://github.com/GGV7373/Silisium_3D), and is run in its folder:
+
+```
+node tools/render.js --draft scene.silisium.json picture.png
+node tools/render.js --sheet scene.silisium.json sheet.png
+node tools/render.js scene.silisium.json picture.png
+```
+
+It also tells what is wrong in the scene, as `--check` does, but not what floats or what the render costs.
+
 ## Picture settings
 
 Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size` is `640x480`, `640x360` (wide), `640x274` (cinema), `512x512`,

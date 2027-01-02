@@ -81,6 +81,9 @@ flatpak run --filesystem=home io.github.ggv7373.silisium3d --sheet scene.json sh
 flatpak run --filesystem=home io.github.ggv7373.silisium3d --check scene.json               # tells what is wrong in it
 ```
 
+Without the app, `node tools/render.js scene.json picture.png` makes the picture through Firefox or Chrome, without a window or
+a desktop. It can have `--draft` and `--sheet` too, and it needs [Node.js](https://nodejs.org) and a copy of this project.
+
 A short tutorial shows you each step the first time. Press **Help** to start it
 again or to see the keyboard shortcuts.
 

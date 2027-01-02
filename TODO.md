@@ -37,7 +37,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [x] ⭐ **Check a scene from the terminal**: `--check scene.json` lists what is wrong, and also finds things that float, sit inside each other or are outside the picture (medium)
 - [x] ⭐ **Contact sheet of a video**: 12 small pictures in one file, to check the movement without a full render (small)
-- [ ] ⭐ **Render from the terminal through a browser**: a small script that opens the page, renders a scene file and saves the picture, until the program can do it without a desktop (small)
+- [x] ⭐ **Render from the terminal through a browser**: a small script that opens the page, renders a scene file and saves the picture, until the program can do it without a desktop (small)
 - [ ] **Open again when the file changes**: the app shows the new scene by itself when an AI or an editor saves it, and keeps the camera (medium)
 - [x] **`fov` in `docs/ai.md`**: it works already, but the guide does not mention it (small)
 

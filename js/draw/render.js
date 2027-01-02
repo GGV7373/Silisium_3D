@@ -397,6 +397,23 @@ async function render(film, area, sheet, on, draft) {
     );
   }
 }
+// Renders the scene for the terminal, and gives the file that belongs in path: a picture, or a video if it ends with .webm.
+// `how` is --render, --draft or --sheet. Used by program.js and tools/render.js
+async function renderAs(path, how) {
+  const sheet = how == "--sheet",
+    draft = how == "--draft",
+    film = sheet || /\.webm$/i.test(path);
+  if (film && !S.film) throw "There is no animation in the scene.";
+  if (/\.jpe?g$/i.test(path)) OUT.type = "image/jpeg";
+  else if (/\.png$/i.test(path)) OUT.type = "image/png";
+  // the pictures in the materials load by themselves. One that is broken is not waited for
+  comp(S, true);
+  for (let i = 0; i < 200 && ([...IMGS.values()].some((q) => !q.d) || [...PICS.values()].some((q) => !q.px)); i++) await new Promise((r) => setTimeout(r, 50));
+  await render(film && [], null, sheet, film && !sheet && !draft && !!(await keptFrames([])), draft);
+  while (busy) await new Promise((r) => setTimeout(r, 50));
+  if (!shown) throw $("stat").textContent;
+  return pic instanceof Blob ? pic : new Promise((r) => pic.toBlob(r, OUT.type, 0.95));
+}
 // ---------- what a render costs ----------
 // Small pieces of the real picture are drawn here, and the time they take tells how long all of it will take. `pace` is how
 // that compares with a render on all cores. It is corrected after each render, since computers differ

@@ -7,21 +7,24 @@ const fs = require("fs"),
   path = require("path"),
   { spawn, spawnSync } = require("child_process");
 const root = path.join(__dirname, ".."),
-  TESTS = ["data", "glb", "workers", "rope", "docs", "cargo", "browser"],
+  TESTS = ["data", "glb", "workers", "rope", "docs", "cargo", "render", "browser"],
+  ALONE = ["render", "browser"],
   LINES = 40; // of a test that fails
 // The tests that read a JavaScript file by its name, as in code("comp")
-const readBy = (name) => ["data", "glb", "workers", "rope"].filter((t) => fs.readFileSync(path.join(__dirname, t + ".test.js"), "utf8").includes(`"${name}"`));
+const readBy = (name) => ["data", "glb", "workers", "rope", "render"].filter((t) => fs.readFileSync(path.join(__dirname, t + ".test.js"), "utf8").includes(`"${name}"`));
 // The first line that fits a file decides which tests it needs
 const RULES = [
   [/^tests\/(\w+)\.test\.js$/, (m) => [m[1]]],
   [/^tests\/page\.js$/, () => ["browser"]],
   [/^tests\/pictures\.json$/, () => ["workers"]],
+  [/^tests\/png\.js$/, () => ["render"]],
+  [/^tools\//, () => ["render", "browser"]],
   [/^tests\/code\.js$/, () => readBy("utils")],
-  [/^(js\/.*|models\/people)\/(\w+)\.js$|^js\/(\w+)\.js$/, (m) => [...readBy(m[2] || m[3]), "browser"]],
+  [/^(js\/.*|models\/people)\/(\w+)\.js$|^js\/(\w+)\.js$/, (m) => [...readBy(m[2] || m[3]), "render", "browser"]],
   [/^(data|models)\//, () => ["data"]],
   [/^rust\//, () => ["cargo", "workers", "browser"]],
   [/^docs(\/|\.html$)/, () => ["docs"]],
-  [/^demo\.html$/, () => ["docs", "browser"]],
+  [/^demo\.html$/, () => ["docs", "render", "browser"]],
   [/^css\//, () => ["browser"]],
 ];
 function fits(file) {
@@ -68,8 +71,8 @@ const run = (name) =>
     some = TESTS.filter((t) => all || need.has(t));
   if (files.some((f) => f.startsWith("app/"))) console.log("The program is not tested here. Build it, and run: node tests/program.test.js");
   if (!some.length) return console.log("No test fits what is changed. Run all of them with --all");
-  const good = await Promise.all(some.filter((t) => t != "browser").map(run));
-  // by itself, since it gives up if the computer is too busy
-  if (some.includes("browser")) good.push(await run("browser"));
+  const good = await Promise.all(some.filter((t) => !ALONE.includes(t)).map(run));
+  // after the others, since they give up if the computer is too busy
+  for (const t of ALONE) if (some.includes(t)) good.push(await run(t));
   process.exitCode = good.every(Boolean) ? 0 : 1;
 })();

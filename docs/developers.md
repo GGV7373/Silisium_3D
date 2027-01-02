@@ -32,6 +32,7 @@ can also be run by itself, such as `node tests/data.test.js`.
 | `workers.test.js` | Workers draw the same pixels as the page. Also copies, terrain kinds, melted shapes, normal maps, lamps, glass, blurry reflections, bumps, background blur, model textures, aiming, bending, terrain, scatter, shadows, haze, bloom, lens flare, star glints, bullet holes, neon flicker, retro filters the camera flight and motion blur |
 | `rope.test.js`    | Tying ropes, what hangs from them, dragging, undo, files and videos |
 | `browser.test.js` | The preview looks like the ray tracer: every pattern, bump, floor and shape type. Also the buttons, mouse, keyboard, sliders and a render |
+| `render.test.js`  | `tools/render.js` draws the same picture as the page, and tells what is wrong in a scene. Also skipped without a browser |
 | `docs.test.js`    | The website can show every page in `docs/`, and the links in them lead somewhere |
 | `cargo test`      | The Rust code by itself. Also that everybody under 18 wears the suit and has the body of a child |
 
@@ -40,6 +41,9 @@ of its own. It is skipped if there is no browser, or if the browser has no WebGL
 The checks are in `tests/page.js`, which runs inside the page. If you add a pattern, bump, floor or
 shape type, it is compared by itself. For anything else that both renderers draw, add a line to
 `cases` there. Layers, camera flights and opening files are not tested in the browser.
+
+[tools/browser.js](../tools/browser.js) finds and starts the browser. [tools/render.js](../tools/render.js) uses it too, and renders a scene file
+from the terminal without the program, see [Check the scene](ai.md#check-the-scene).
 
 Every push to `main` runs the tests and publishes the site if they pass.
 
