@@ -260,7 +260,7 @@ function modelText(name, N) {
   for (const q of o) {
     for (const k of ["at", "hue", "l", "off"]) delete q[k];
     // what a scatter stands on may not be with it
-    if (isScat(q)) q.scat.on = q.scat.on.filter((i) => o.some((t) => t.id == i));
+    if (isScat(q)) for (const k of ["on", "not"]) if (q.scat[k]) q.scat[k] = q.scat[k].filter((i) => o.some((t) => t.id == i));
   }
   move(o, -(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2);
   return aloneText(name, o);

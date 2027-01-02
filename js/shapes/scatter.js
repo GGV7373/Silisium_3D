@@ -5,12 +5,15 @@
 //   on    the ids of the shapes they stand on, or an empty list for the floor
 //   num, size, vary, lean   what the sliders set
 //   v     the pattern: the same number always gives the same places
+//   along the points of a path they stand along, -1 to 1 across p and s of the scatter, and `wide` how many meters it is
+//   not   the ids of shapes they stay away from, such as a road
 //   mask  where copies may stand, if that is painted, see brush.js
 // spread() works out where the copies stand. The ray tracer and the preview draw the same
 // few shapes again for every copy, so thousands of them take little memory.
 const MAX_COPIES = 4000,
   CN = 13, // numbers per copy in `at`: x, y, z, size and 9 for the rotation
   MAX_KIT = 300, // shapes in what is copied
+  MAX_PATH = 100, // points in a path they stand along
   MASK_N = 48; // squares along each side of the painted mask
 const isScat = (o) => o.type == "scat",
   SCAT = () => ({ num: 40, size: 1, vary: 0.5, v: 1, lean: false, on: [], of: [] }),
@@ -106,16 +109,23 @@ function spread(o, all = S.o) {
     ),
     // copies stay away from those of the scatters before this one
     before = all.slice(0, Math.max(all.indexOf(o), 0)).filter((t) => isScat(t) && !t.off).map((t) => spread(t, all)),
-    key = [JSON.stringify(q), on.length ? "" : [o.p, o.s, o.ry], on.map(shapeKey), others.map(shapeKey), before.map((b) => b.id)].join("|");
+    // and those they may not be over or under
+    keep = q.not ? all.filter((t) => q.not.includes(t.id) && t.type != "fx" && !isScat(t) && !(t.at && Object.keys(t.at).length > 1)) : [],
+    key = [JSON.stringify(q), on.length && !q.along ? "" : [o.p, o.s, o.ry], on.map(shapeKey), others.map(shapeKey), before.map((b) => b.id), keep.map(shapeKey)].join("|");
   let L = SPREAD.get(key);
   if (L) SPREAD.delete(key);
-  else L = placeAll(q, A, on, others, before);
+  else L = placeAll(q, A, on, others, before, keep, pathOf(o));
   SPREAD.set(key, L);
   if (SPREAD.size > 24) SPREAD.delete(SPREAD.keys().next().value);
   return L;
 }
+// the path that the copies of scatter o stand along, in the world
+function pathOf(o) {
+  const R = rotOf({ ry: o.ry, rx: 0, rz: 0 });
+  return (o.scat.along || []).map((p) => turn3(R, p.map((v, k) => v * o.s[k])).map((v, k) => v + o.p[k]));
+}
 // rust/src/models/scatter.rs finds the places
-function placeAll(q, A, on, others, before) {
+function placeAll(q, A, on, others, before, keep, path) {
   const solid = q.of.filter((t) => t.type != "fx"),
     kit = roomsOf(solid.length ? solid : q.of),
     num = Math.min(Math.round(q.num), MAX_COPIES),
@@ -123,14 +133,16 @@ function placeAll(q, A, on, others, before) {
     only = (a) => (a.length ? comp({ w: W0({ floor: "none", mount: 0 }), o: a.filter((t) => !isScat(t)) }) : null),
     ground = only(on),
     rest = only(others),
+    away = only(keep),
     slot = (k) => (k ? sceneOf(k) : -1),
-    v = [q.v, num, q.size, q.vary, q.lean ? 1 : 0, ...A.c, ...A.h, A.ry, A.top, ...kit.flat()],
-    lists = [v, before.flatMap((b) => b.spots.flat()), q.mask ? un64(q.mask) : new Uint8Array(0)],
+    v = [q.v, num, q.size, q.vary, q.lean ? 1 : 0, ...A.c, ...A.h, A.ry, A.top, ...kit.flat(), q.wide || 0],
+    lists = [v, before.flatMap((b) => b.spots.flat()), q.mask ? un64(q.mask) : new Uint8Array(0), path.flat()],
     [at, s, [n], id, bb, nd] = onPage(() => {
       slot(ground);
-      const out = slot(rest);
-      // the first one may have been forgotten to make room for the second
-      return askIn(RS, "scatter", [F64, F64, F64, Int32Array, F64, Int32Array], lists, [slot(ground), out]);
+      slot(rest);
+      const far = slot(away);
+      // the first ones may have been forgotten to make room for the last
+      return askIn(RS, "scatter", [F64, F64, F64, Int32Array, F64, Int32Array], lists, [slot(ground), slot(rest), far]);
     }),
     spots = Array.from({ length: s.length / 3 }, (_, i) => Array.from(s.subarray(i * 3, i * 3 + 3))),
     // nothing stands there: a flat box, so it can still be selected in the list
@@ -199,7 +211,7 @@ const kitFrom = (n, c) =>
 // new ids for the shapes that scatters in `a` stand on and ropes are tied to, where `ids` is a Map from old to new
 function remapOn(a, ids) {
   for (const o of a) {
-    if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i) ?? i);
+    if (isScat(o)) for (const k of ["on", "not"]) if (o.scat[k]) o.scat[k] = o.scat[k].map((i) => ids.get(i) ?? i);
     if (isRope(o)) for (const e of [o.rope.a, o.rope.b]) if (e.on) e.on = ids.get(e.on) ?? e.on;
   }
   remapHung(a);

@@ -1147,11 +1147,12 @@ extern "C" fn comp() -> *const [usize; 2] {
 }
 
 // ---------- the ray tracer ----------
-/// Where the copies of a scatter stand on the shapes in scene `on` and outside those in scene `out`, or -1 if there
-/// are none: see placeAll() in scatter.js
+/// Where the copies of a scatter stand on the shapes in scene `on`, outside those in scene `out` and never over or under
+/// those in scene `keep`, or -1 if there are none: see placeAll() in scatter.js
 #[unsafe(no_mangle)]
-extern "C" fn scatter(on: i32, out: i32) -> *const [usize; 2] {
+extern "C" fn scatter(on: i32, out: i32, keep: i32) -> *const [usize; 2] {
     let s = state();
+    let along = s.store.list::<f64>();
     let mask = s.store.list();
     let before = s.store.list::<f64>();
     let a = s.store.list::<f64>();
@@ -1170,9 +1171,11 @@ extern "C" fn scatter(on: i32, out: i32) -> *const [usize; 2] {
         hi: three(16),
         mask: &mask,
         before: before.as_chunks().0,
+        along: along.as_chunks().0,
+        wide: a[19],
     };
-    let [on, out] = [on, out].map(|i| (i >= 0).then(|| s.store.world(i as usize)));
-    let p = scatter::place(&q, on.as_ref(), out.as_ref());
+    let [on, out, keep] = [on, out, keep].map(|i| (i >= 0).then(|| s.store.world(i as usize)));
+    let p = scatter::place(&q, on.as_ref(), out.as_ref(), keep.as_ref());
     let tree = tree_lists(p.tree.unwrap_or(Tree { id: Vec::new(), bb: Vec::new(), nd: Vec::new() }));
     let first = [p.at.into_flattened().into(), p.spots.into_flattened().into(), vec![p.n].into()];
     s.give(first.into_iter().chain(tree))

@@ -199,7 +199,7 @@ function cleanShapes(a, most) {
     out = n.map(cleanShape);
   // what scatters stand on has new ids now
   for (const o of out) {
-    if (isScat(o)) o.scat.on = o.scat.on.map((i) => ids.get(i)).filter(Boolean);
+    if (isScat(o)) for (const k of ["on", "not"]) if (o.scat[k]) o.scat[k] = o.scat[k].map((i) => ids.get(i)).filter(Boolean);
     if (isRope(o)) for (const k of ["a", "b"]) if (o.rope[k].on && !(o.rope[k].on = ids.get(o.rope[k].on))) o.rope[k] = o.rope[k].load ? { free: true } : {};
   }
   return out;
@@ -212,6 +212,8 @@ const cleanScat = (t) => ({
   lean: t.lean === true,
   on: (Array.isArray(t.on) ? t.on : []).slice(0, MAX_SHAPES),
   of: cleanShapes(partsIn(t), MAX_KIT).map((q) => ({ ...q, id: 0 })),
+  ...(Array.isArray(t.along) && t.along.length > 1 ? { along: t.along.slice(0, MAX_PATH).map((p) => v3(p, -1, 1, 0)), wide: num(t.wide, 0, 200, 2) } : {}),
+  ...(Array.isArray(t.not) && t.not.length ? { not: t.not.slice(0, MAX_SHAPES) } : {}),
   ...(goodText(t.mask, MASK_N ** 2) ? { mask: t.mask } : {}),
 });
 const cleanPart = (of) => cleanShapes(partsIn({ of }), MAX_KIT).map((q) => ({ ...q, id: 0 }));
@@ -501,9 +503,11 @@ function putLogo(f, o) {
   };
   i.src = u;
 }
+let camWritten; // the camera in the file that was opened last, as it was written there
 // Opens the scene in j, or adds it to the one that is there. Gives what was wrong in it, see ai.js
 async function openScene(j, name) {
   if (!Array.isArray(j?.S?.o)) throw Error("That file is not a Silisium scene.");
+  camWritten = JSON.stringify(j.S.cam);
   if (j.S.parts || j.S.o.some((o) => o?.add != null)) await loadBody();
   // before easy(), which makes models that are not in the file
   meshes(j.mesh, j.S, j.paint, j.own);

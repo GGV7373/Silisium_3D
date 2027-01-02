@@ -637,6 +637,9 @@ The app starts with a window where you choose a project. A project is a folder w
   and press **Look for new files** under **File**.
 - If the scene you have open is not saved, you are asked if you want to save it. A scene without a file is saved in the project that opens.
 - **Open a scene file** opens one `.json` file from anywhere, without a project.
+- If another program saves the file of the scene you have open, such as an AI or a text editor, the app opens it again by itself. You see it from
+  the same place, and **Undo** brings back the scene from before. If you have changes that are not saved, nothing happens until you press
+  **Open the changed file** under **File**.
 - To move everything to another computer, copy the folder and choose **Open a folder** there.
 
 **×** only takes a project off the list. The folder stays.

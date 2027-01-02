@@ -760,6 +760,19 @@ const seen = (K, c) => {
       [p, q] = [a, b].map((o) => D.spread(o, [a, b]).spots);
     for (const [x, z, r] of p) for (const [u, w, t] of q) assert(Math.hypot(x - u, z - w) >= (r + t) * 0.9 - 1e-9, "two scatters overlap");
   }
+  // along a path, which follows when the scatter is moved, turned and made larger
+  {
+    const path = { along: [[-1, 0, -1], [1, 0, -1], [1, 0, 1]], wide: 1, num: 30 },
+      put = (more, opt) => D.spread(Object.assign(scatter(rock, [], { ...path, ...opt }), more), []).spots;
+    const a = put({});
+    assert(a.length > 8 && a.every(([x, z]) => (Math.abs(z + 4) <= 0.5 && Math.abs(x) <= 4) || (Math.abs(x - 4) <= 0.5 && Math.abs(z) <= 4)), "the copies are not along the path: " + a);
+    assert(a.some(([, z]) => z > 0) && a.some(([x]) => x < 0), "a part of the path has nothing");
+    assert(put({ p: [20, 0, 0], ry: 90 }).every(([x, z]) => Math.abs(x - 16) <= 0.5 || Math.abs(z + 4) <= 0.5), "the path does not turn with the scatter");
+    // and they stay off a flat road, also with their sides
+    const road = D.O("box", [0, 0.01, 0], [1, 0.01, 9], "Marble"),
+      near = (opt) => run([], [road], { num: 60, ...opt }).filter((q) => Math.abs(q.p[0]) < 1 + q.s[0] * 0.9).length;
+    assert(near() > 3 && near({ not: [road.id] }) == 0, `${near()} and ${near({ not: [road.id] })} copies are on the road`);
+  }
   // they follow terrain that is changed, turned and moved, and stand on the ground there
   const land = { ...D.O("land", [1, 1, 2], [5, 1, 4], "Leaves", 30), land: { k: "hills", v: 2, n: 3, r: 0.5 } },
     w = D.W0({ floor: "none" });

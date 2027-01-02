@@ -701,6 +701,22 @@ another variation, and `of` what is copied, standing at `[0, 0, 0]`. People cann
 ] } }
 ```
 
+**Along a path, and off the road**: `along` has the points of a path instead of `s`, and `wide` is how many meters it is from side to side. `not` is the name of something the copies stay off,
+or a list of names. Both are written beside `scat`, as `on` is:
+
+```json
+{ "silisium": 1, "S": { "name": "Road through the wood", "w": "Meadow", "cam": { "yaw": 0, "pitch": 14, "dist": 16, "t": [1, 0.5, 6] }, "o": [
+  { "type": "box", "n": "Road", "p": [0, 0.02, 10], "s": [1.5, 0.02, 20], "mat": { "a": "#4a4d57", "gloss": 0.2 } },
+  { "type": "scat", "n": "Trees", "p": [0, 0, 14], "s": [14, 1, 14], "not": "Road", "scat": { "num": 120, "size": 1.2, "vary": 0.4, "of": [{ "add": "Pine" }] } },
+  { "type": "scat", "n": "Stones by the road", "along": [[2.1, 0, -6], [2.1, 0, 28]], "wide": 0.6, "scat": { "num": 60, "size": 0.25, "v": 3, "of": [{ "add": "Rock" }] } }
+] } }
+```
+
+- The points are measured from `p`, which is the middle of the scene without it. A path is at most 100 meters, and has up to 100 points.
+- Without `on`, the copies are as high as the path, so it can go up a ramp. With `on`, they stand on what is there.
+- `not` keeps them from being over, under or at the side of it, seen from above. They never stand inside shapes, and two `scat` keep apart, also without `not`.
+- What is in `not` must be in the same list, and cannot move.
+
 ## Check the scene
 
 If you can run the program, this tells what is wrong in a scene, without making a picture:
@@ -720,6 +736,9 @@ A video that is made with `silisium-3d --render scene.silisium.json video.webm` 
 
 Then make a small picture with `silisium-3d --draft scene.silisium.json picture.png`, and look at it. It is quick, since it has no smooth edges and no soft
 shadows, and the scene stays as it is. `--render` instead of `--draft` makes the finished one.
+
+If the user has the scene open in the program, it opens again by itself each time you save the file, seen from where the user left the camera. If you change `cam`, your
+camera is used. So save the whole file each time, under the same name.
 
 Without the program, this does the same through Firefox or Chrome, without a window. It needs [Node.js](https://nodejs.org) and a copy of
 [the project](https://github.com/GGV7373/Silisium_3D), and is run in its folder:

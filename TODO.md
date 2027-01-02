@@ -38,7 +38,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Check a scene from the terminal**: `--check scene.json` lists what is wrong, and also finds things that float, sit inside each other or are outside the picture (medium)
 - [x] ⭐ **Contact sheet of a video**: 12 small pictures in one file, to check the movement without a full render (small)
 - [x] ⭐ **Render from the terminal through a browser**: a small script that opens the page, renders a scene file and saves the picture, until the program can do it without a desktop (small)
-- [ ] **Open again when the file changes**: the app shows the new scene by itself when an AI or an editor saves it, and keeps the camera (medium)
+- [x] **Open again when the file changes**: the app shows the new scene by itself when an AI or an editor saves it, and keeps the camera (medium)
 - [x] **`fov` in `docs/ai.md`**: it works already, but the guide does not mention it (small)
 
 **Easier scene files**
@@ -47,7 +47,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Aim the camera by name**: `"look": "Ship", "fill": 0.6`, instead of guessing `dist` and `t` (medium)
 - [x] ⭐ **Place by the picture**: `"framed": [0.6, 0.5], "away": 35` puts a thing at that place in the picture, so many meters from the camera. `[0, 0]` is the top left corner. It is worked out once, when the scene is opened, and saved as an ordinary `p`. Not `at`, which is where a shape is in an animation, and not `seen`, which looks like the opposite of `unseen` (medium)
 - [x] ⭐ **Colors on ready objects**: `{ "add": "Bush", "colors": { "Leaves": "#7a2a2c" } }`. Today `mat` beside `add` is ignored without a word, so also warn about fields that do nothing (medium)
-- [ ] **Scatter along a path, and keep away**: `"along": [[0, 0, 0], [5, 0, 30]], "wide": 3`, and `"not": "Road"` (medium)
+- [x] **Scatter along a path, and keep away**: `"along": [[0, 0, 0], [5, 0, 30]], "wide": 3`, and `"not": "Road"` (medium)
 - [ ] **Mirror and cuts in the scene file**, for windows, fences and machines (medium)
 - [x] **Own materials by name**: written once and used many times (small)
 

@@ -1707,6 +1707,33 @@
         check(shapesAt(S.o, 6).filter((o) => o.type != "sphere" || o.limb).every((o) => o.p.every(Number.isFinite) && proj(cam(S.film.cam[6], 4 / 3), o.p)?.every((v) => Math.abs(v) < 0.75)), "the camera does not show both");
         check((await open(things, { cam: { look: "Cow" } })).length == 1, "nothing is said about a name that is not there");
       }
+      // copies along a path, and off a road
+      {
+        const of = [{ type: "box", p: [0, 0.1, 0], s: 0.1 }],
+          road = { type: "box", n: "Road", p: [0, 0.02, 0], s: [1, 0.02, 20] },
+          row = { type: "scat", along: [[-5, 0, 0], [5, 0, 10]], wide: 2, scat: { num: 20, of } },
+          off = ([x, z]) => Math.abs(z - x - 5) / Math.SQRT2;
+        check(!(await open([row, road, { ...row, along: [[0, 0, 0], [6, 0, 0]], p: [0, 3, -9], ry: 90, not: ["road"] }, { group: "G", p: [0, 0, 40], size: 2, of: [{ ...row, not: "Post" }, { type: "box", n: "Post", s: 0.2 }] }])).length, "a path is not understood");
+        const [a, , b, c] = S.o;
+        check(spread(a).n == 20 && spread(a).spots.every((p) => off(p) <= 1.01), "copies are not along the path: " + spread(a).spots);
+        check(b.scat.not[0] == S.o[1].id && Math.abs(pathOf(b)[1][2] + 15) < 0.01 && Math.abs(pathOf(b)[1][1] - 3) < 0.01, "a path that is turned goes to " + pathOf(b));
+        check(c.scat.not[0] == S.o[4].id && about(pathOf(c)[0], [-10, 0, 40]) && about(pathOf(c)[1], [10, 0, 60]), "a path in a group goes to " + pathOf(c));
+        const again = clean(copy(S));
+        check(JSON.stringify(again.o.map((o) => o.scat)) == JSON.stringify(S.o.map((o) => o.scat)), "a path is not saved as it was");
+        check(!(await open([{ type: "scat", p: [0, 0, 0], s: [5, 1, 5], not: "Road", scat: { num: 60, of } }, road])).length && spread(S.o[0]).spots.every(([x, , r]) => Math.abs(x) >= 1 + r * 0.9), "copies are on the road");
+        for (const [o, what] of [
+          [{ type: "box", along: [[0, 0, 0], [1, 0, 0]] }, /for a "scat"/],
+          [{ type: "box", not: "Road" }, /for a "scat"/],
+          [{ ...row, along: [[0, 0, 0]] }, /2 to 100 points/],
+          [{ ...row, along: [[0, 0, 0], [150, 0, 0]] }, /it can be 100/],
+          [{ ...row, s: [1, 1, 1] }, /"s" does nothing/],
+          [{ ...row, not: "River" }, /nothing solid called "River"/],
+          [{ ...row, scat: { ...row.scat, not: "Road" } }, /beside "scat"/],
+        ]) {
+          const bad = await open([o, road]);
+          check(bad.length == 1 && what.test(bad[0]), `${what} is not told: ` + bad);
+        }
+      }
       // things at a place in the picture
       {
         const at = (o, c = S.cam, a = 4 / 3) => {
@@ -2477,6 +2504,81 @@
       check(!stuck, "the tutorial does not work on the website: " + stuck);
       f.remove();
       log.push("The website has what it should.");
+    }
+    // ---------- a file that another program changes ----------
+    {
+      const f = el("iframe", { src: "/program", width: 1100, height: 900 });
+      document.body.append(f);
+      check(await until(() => {
+        try {
+          return f.contentWindow.eval("!!S && S.name == 'One' && !!PATHS.get(S.id) && KEPT.has(S.id)");
+        } catch {}
+      }), "the program does not open its file");
+      for (const t of await f.contentWindow.eval(`(async () => {
+          const bad = [], check = (ok, t) => ok || bad.push("a changed file: " + t),
+            file = (o, cam = { yaw: 10, pitch: 5, dist: 9, t: [0, 1, 0] }) => { FILE.text = typeof o == "string" ? o : JSON.stringify({ S: { name: "Two", cam, o } }); FILE.stamp++; },
+            look = async (n = 2) => { for (let i = 0; i < n; i++) await lookAtFile(); },
+            box = { type: "box", p: [0, 1, 0] }, said = () => $("stat").textContent;
+          await until(() => $("recenth"));
+          const { id } = S;
+          await look();
+          check(S.id == id, "it is opened again though nobody has changed it");
+          // the user has turned the camera, and it stays there
+          Object.assign(S.cam, { yaw: 77, dist: 20 }); touch(); commit();
+          file([box, { ...box, p: [3, 1, 0] }]);
+          await look(1);
+          check(S.o.length == 1, "it is opened before it is finished");
+          await look(1);
+          check(S.o.length == 2 && /opened again/.test(said()), "it is not opened: " + said());
+          check(S.cam.yaw == 77 && S.cam.dist == 20, "the camera is moved to " + JSON.stringify(S.cam));
+          check(!unsaved() && PATHS.get(S.id) == "/scenes/a.json", "the scene is not that of the file");
+          // another camera in the file is used
+          file([box, box, box], { yaw: -40, pitch: 5, dist: 12, t: [0, 1, 0] });
+          await look();
+          check(S.o.length == 3 && S.cam.yaw == -40 && S.cam.dist == 12, "the new camera is not used");
+          step(un, re);
+          check(S.o.length == 2, "undo does not bring back the scene from before");
+          await look(3);
+          check(S.o.length == 2, "undo is undone by the file");
+          step(re, un);
+          check(S.o.length == 3, "redo does not bring back the scene of the file");
+          // changes that are not saved stay, until the button is pressed
+          S.o[0].p = [5, 5, 5]; commit();
+          file([box]);
+          await look(3);
+          check(S.o.length == 3 && !$("again").hidden && /not saved/.test(said()), "changes are thrown away: " + said());
+          $("again").click();
+          await until(() => S.o.length == 1);
+          check(S.o.length == 1 && $("again").hidden, "the button does not open the file");
+          // or it is saved, which is no change from outside
+          S.o[0].p = [1, 1, 1]; commit();
+          await saveScene();
+          const mine = S.id;
+          await look(3);
+          check(FILE.saved == 1 && S.id == mine && $("again").hidden, "it is opened again after it is saved");
+          // half a file changes nothing, and is told once
+          file('{ "S": {');
+          await look();
+          check(S.id == mine && S.o.length == 1 && /not a Silisium scene/.test(said()), "half a file: " + said());
+          say("x");
+          await look(3);
+          check(said() == "x", "half a file is told again");
+          file([{ ...box, mat: "Cheese" }, box]);
+          await look();
+          check(S.o.length == 2 && /Cheese/.test(said()), "what is wrong in it is not told: " + said());
+          // not in the middle of something
+          file([box]);
+          showTime(true);
+          await look(3);
+          check(S.o.length == 2, "it is opened while the timeline is open");
+          showTime(false);
+          await look(3);
+          check(S.o.length == 1, "it is not opened after the timeline is closed");
+          return bad;
+          async function until(f) { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 30)); }
+        })()`).catch((e) => ["a changed file: " + e.message])) check(false, t);
+      f.remove();
+      for (const k of ["silisium-at", "silisium-kept"]) localStorage.removeItem(k);
     }
     // ---------- the program: one button for each thing ----------
     {

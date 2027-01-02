@@ -17,6 +17,7 @@
 //   "row": { "num": 9, "step": [1, 0, 0] }, "ring": { "num": 8, "r": 2 }   many of it
 //   "on": "Table"                      stands on what has that name, and the y of p is how far above it
 //   "framed": [0.6, 0.5], "away": 35   at that place in the picture, so many meters from the camera
+//   "along": [[0, 0, 0], [5, 0, 30]], "wide": 3, "not": "Road"   where the copies in a "scat" stand, and what they stay off
 //   "blink": "broken"                  a lamp that goes on and off, see BLINKS in film.js, and "fast": 2
 //   "again": true                      the steps in "move" start over until the video ends
 //   "cam": { "look": "Ship", "fill": 0.6 }   the camera finds the place and distance by itself
@@ -383,7 +384,7 @@ async function easy(S, out) {
     }
   }
   // Tells about what is written beside "add" or "group", and is not used there
-  const PLACED = ["n", "p", "size", "rx", "ry", "rz", "on", "move", "again", "fast"];
+  const PLACED = ["n", "p", "size", "rx", "ry", "rz", "on", "move", "again", "fast", "not"];
   function unused(o) {
     const own = ownOf(o),
       n = Object.keys(own ? {} : { ...PARTS, ...people }).find((k) => k.toLowerCase() == String(o.add).toLowerCase()),
@@ -613,6 +614,7 @@ async function easy(S, out) {
       });
     for (const e of all) inPicture(e, all);
     for (const e of all) stand(e, all);
+    for (const e of all) keepOff(e, all);
     return all.flatMap((e) => e.a);
   }
   // as in the finished scene, but without colors, which could have pictures that must load
@@ -654,6 +656,36 @@ async function easy(S, out) {
     const top = box[1][1] + 1 - (far ?? 1),
       by = [free ? x : 0, o.add != null && !ownOf(o) ? top : top + p[1] - boxOf(e.a)[0][1], free ? z : 0];
     shift(e.a, by);
+  }
+  // The copies of scatter e stay away from what has the names in "not"
+  function keepOff(e, all) {
+    const { not } = e.o;
+    if (not == null || !e.a.length) return;
+    if (!isScat(e.a[0])) return wrong.push(`"not" in ${whoIs(e.o)} does nothing. It is for a "scat", and keeps its copies off something.`);
+    const here = new Set(all.filter((q) => q != e).flatMap((q) => q.a)),
+      ids = [];
+    for (const n of [not].flat().map(String)) {
+      const a = named.filter((q) => q.n == n.toLowerCase()).flatMap((q) => q.a).filter((q) => here.has(q) && q.type != "fx" && !isScat(q) && !q.worn && usable(q));
+      if (!a.length) wrong.push(`There is nothing solid called "${n}" beside ${whoIs(e.o)} that its copies can stay off. Give something a name with "n", in the same list.`);
+      if (a.some((q) => ways.has(q))) wrong.push(`"${n}" moves, so copies cannot stay off it.`);
+      for (const q of a) ids.push((q.id ??= "on " + ++stood));
+    }
+    e.a[0].scat = { ...e.a[0].scat, not: [...new Set(ids)] };
+  }
+  // The path in o.along, which is measured from p, becomes the area around it with the path across that
+  function alongIn(o) {
+    const { along, wide, ...more } = o,
+      good = Array.isArray(along) && along.length > 1 && along.length <= MAX_PATH && along.every((p) => p?.length == 3 && p.every(Number.isFinite));
+    if (o.type != "scat") return wrong.push(`"${along != null ? "along" : "wide"}" in ${whoIs(o)} does nothing. It is for a "scat".`), more;
+    if (!good) return wrong.push(`"along" needs 2 to ${MAX_PATH} points, such as [[0, 0, 0], [5, 0, 30]], and "wide" is how wide the path is.`), more;
+    if (wide != null && !(wide >= 0 && wide <= 200)) wrong.push('"wide" is how many meters the path is from side to side, 0 to 200.');
+    if (o.s != null) wrong.push('"s" does nothing beside "along". Use "wide".');
+    const w = num(wide, 0, 200, 2),
+      ends = [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...along.map((p) => p[k])))),
+      mid = ends[0].map((v, k) => (v + ends[1][k]) / 2),
+      s = ends[0].map((v, k) => (ends[1][k] - v) / 2 + (k == 1 ? 0.1 : Math.max(w / 2, 0.1)));
+    const c = turn3(rotOf({ ry: num(o.ry, -360, 360, 0), rx: 0, rz: 0 }), mid);
+    return { ...more, p: v3(o.p, -200, 200, 0).map((v, k) => v + c[k]), s, scat: { ...o.scat, along: along.map((p) => p.map((v, k) => (v - mid[k]) / s[k])), wide: w } };
   }
   // moves the shapes in a, and all of their movement
   function shift(a, by) {
@@ -744,6 +776,8 @@ async function easy(S, out) {
     known(o, "type", TY, "type");
     for (const k of own ? ["colors"] : ["colors", "size"]) if (o[k] != null) wrong.push(`"${k}" does nothing beside "type": "${o.type}". Use "${k == "size" ? "s" : "mat"}".`);
     if (o.type == null) wrong.push('A shape needs "type" or "add".');
+    if (o.along != null || o.wide != null) o = alongIn(o);
+    if ([o.scat?.not].flat().some((n) => typeof n == "string" && !/^on \d+$/.test(n))) wrong.push('Write "not" beside "scat", and not inside it.');
     if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
     if (typeof o.fx == "string") {
       const k = find(FX, o.fx, "effect");

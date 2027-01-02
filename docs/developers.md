@@ -56,11 +56,14 @@ Every push to `main` runs the tests and publishes the site if they pass.
 | `app/build.rs`     | Copies the page into the program                                      |
 | `app/src/main.rs`  | The window, `--render`, `--draft`, `--sheet` and `--check`, and one window at a time |
 | `app/src/draw.rs`  | Draws strips on all cores, with one copy of each model                |
-| `app/src/files.rs` | Opens and saves files, and remembers the recent ones                  |
+| `app/src/files.rs` | Opens and saves files, remembers the recent ones, and sees when one is changed |
 | `js/program.js`    | What the page does with them. `APP` is only there in the program      |
 
 `appCrew()` gives `crewRender()` stand-ins for workers. The scene is written by the same `sceneToRust()`, but `tape()`
 puts it in one list of bytes, which `play()` in `draw.rs` reads. A new step must be added in both.
+
+`lookAtFile()` asks once a second if another program has changed the file of the scene, and `openAgain()` opens it. Every new
+way to save a scene must call `savedIn()`, or the program thinks that somebody else did it.
 
 After building it, `node tests/program.test.js` makes a picture and a video with it, and compares the picture with the
 website's. It needs a desktop, or `xvfb-run`.
@@ -701,7 +704,7 @@ layer that new shapes go in.
 | `ry`, `rx`, `rz` | Turn, tilt and roll in degrees                                       |
 | `twist`, `curve` | Twist and bend in degrees, up to 1080 and 360 either way             |
 | `land`           | For terrain: `v` (variation), `n` (hills, 0.5 to 12), `k` (a key in `LANDS`), `r` (roughness, 0 to 1) and `h` (what is painted, in base64) |
-| `scat`           | For scatter: `num`, `size`, `vary` (0 to 1), `v` (pattern), `lean`, `on` (the `id` of each shape they stand on, or empty for the floor), `of` (the shapes to copy, with 0, 0, 0 in the middle of their underside) and `mask` (painted, in base64). On the floor, `p` and `s` are the area |
+| `scat`           | For scatter: `num`, `size`, `vary` (0 to 1), `v` (pattern), `lean`, `on` (the `id` of each shape they stand on, or empty for the floor), `of` (the shapes to copy, with 0, 0, 0 in the middle of their underside) and `mask` (painted, in base64). On the floor, `p` and `s` are the area. `along` has the points of a path they stand along, where -1 to 1 goes across `p` and `s`, and `wide` its width in meters. `not` has the `id` of each shape they stay off |
 | `part`           | For parts: the name of one in the `own` list beside `S`, where each has `n` (what it is called), `of` (its shapes, with 0, 0, 0 in the middle) and `h` (half its size). `s` is `h` times how large this copy is |
 | `rope`           | For ropes: see the top of `rope.js`. `a` and `b` are the ends, such as `{ "on": 3, "at": [0, 1, 0] }` for the top of the shape with `id` 3. Without `line` it finds out how to hang |
 | `hung`           | What hangs from a rope: `b` is a number that is the same for all its shapes, and `w` its weight in kg |

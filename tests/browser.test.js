@@ -21,6 +21,26 @@ const close = open({
     "/web": (d) => d,
     // the buttons of the program
     "/app": (d) => d.replace("<head>", "<head><script>window.AS_APP = true;</script>"),
+    // the program itself, with a stand-in for its Rust code that has one file. See "a file that another program changes" in page.js
+    "/program": (d) =>
+      d.replace(
+        "<head>",
+        `<head><script>
+          window.FILE = { text: "", stamp: 1, saved: 0 };
+          const answers = {
+            rendering: () => null, version: () => "9.9.9", can_update: () => false, recent: () => ["/scenes/a.json"], projects: () => [], project_home: () => "/",
+            waiting: () => ["/scenes/a.json"],
+            read: () => new TextEncoder().encode(FILE.text).buffer,
+            stamp: () => String(FILE.stamp),
+            save: (b) => { FILE.text = new TextDecoder().decode(b); FILE.stamp++; FILE.saved++; },
+          };
+          window.__TAURI__ = { core: { invoke: async (name, a) => answers[name](a) } };
+          const web = window.fetch;
+          window.fetch = (u, ...a) => (/^https:/.test(u) ? Promise.reject(Error("not in a test")) : web(u, ...a));
+          window.setInterval = ((old) => (f, ms) => (f.name == "lookAtFile" ? 0 : old(f, ms)))(window.setInterval);
+          FILE.text = JSON.stringify({ S: { name: "One", cam: { yaw: 10, pitch: 5, dist: 9, t: [0, 1, 0] }, o: [{ type: "box", p: [0, 1, 0] }] } });
+        </script>`,
+      ),
   },
   posted(url, b) {
     const { ok, text } = JSON.parse(b);

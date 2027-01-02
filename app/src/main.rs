@@ -138,7 +138,7 @@ fn main() {
         .manage(Output(out))
         .invoke_handler(tauri::generate_handler![
             draw::begin, draw::frame, draw::strip, draw::stop,
-            files::save_as, files::save, files::choose, files::read, files::recent, files::waiting,
+            files::save_as, files::save, files::choose, files::read, files::stamp, files::recent, files::waiting,
             projects::projects, projects::project_home, projects::pick_folder, projects::new_project,
             projects::open_project, projects::forget_project, projects::project_file, projects::show_project,
             update::can_update, update::update,

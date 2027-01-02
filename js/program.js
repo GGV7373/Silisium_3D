@@ -120,6 +120,65 @@ function appCrew(n) {
 // ---------- files ----------
 const PATHS = new Map(), // where each opened scene is saved, by S.id
   baseOf = (p) => p.split(/[\\/]/).pop();
+// ---------- a scene file that another program changes ----------
+// An AI or an editor can save the file of the scene that is open. Then it is opened again by itself
+const STAMPS = new Map(), // what each file was when it was read or saved here, see stamp_of() in files.rs
+  fileStamp = (path) => APP.invoke("stamp", { path }).catch(() => null);
+let looking = false,
+  lastStamp = null, // what the file was the last time, since it may still be on its way
+  toldOf = null; // the change that the user knows about
+// after the scene is saved in the file
+async function savedIn(path) {
+  camWritten = JSON.stringify(S.cam);
+  STAMPS.set(path, await fileStamp(path));
+}
+async function lookAtFile() {
+  const path = PATHS.get(S.id);
+  if (!path) $("again").hidden = true;
+  if (looking || !path || busy || shown || dr || timeOn || studio || placing || document.querySelector("dialog[open]")) return;
+  looking = true;
+  try {
+    const now = await fileStamp(path),
+      { id } = S,
+      was = STAMPS.get(path);
+    if (!now || PATHS.get(id) != path || busy || dr) return;
+    if (!was) STAMPS.set(path, now);
+    if (!was || now == was) return void ($("again").hidden = true);
+    if (now != lastStamp) return void (lastStamp = now);
+    // what the user has done is not thrown away
+    if (unsaved()) {
+      $("again").hidden = false;
+      if (toldOf != now) say(baseOf(path) + " was changed by another program, and you have changes that are not saved. To use the file instead, press Open the changed file in the File tab.");
+      toldOf = now;
+      return;
+    }
+    await openAgain(path, now);
+  } finally {
+    looking = false;
+  }
+}
+// Opens the file of the scene again. You see it from the same place, unless the camera in the file is another one
+async function openAgain(path, now) {
+  const { cam, id } = S,
+    was = camWritten,
+    add = $("addto").checked;
+  // one that cannot be read is told about once
+  STAMPS.set(path, now);
+  $("again").hidden = true;
+  $("addto").checked = false;
+  try {
+    await openPath(path);
+  } finally {
+    $("addto").checked = add;
+  }
+  if (S.id == id) return;
+  if (camWritten == was) {
+    for (const k of ORBIT) S.cam[k] = cam[k];
+    settle();
+  }
+  // it says so itself if something is wrong in the file
+  if (!/ But /.test($("stat").textContent)) say(baseOf(path) + " was changed by another program, so it is opened again. Undo brings back the scene from before.");
+}
 // Asks where to put a file, and gives the path, or null
 async function saveAs(name, data) {
   try {
@@ -143,6 +202,7 @@ async function saveScene(asNew) {
       await call("save", new TextEncoder().encode(text), { path: encodeURIComponent(path) });
       keptNow();
       store();
+      await savedIn(path);
       return say("Saved " + baseOf(path) + "." + large);
     } catch (e) {
       return say("The scene was not saved. " + e);
@@ -159,6 +219,7 @@ async function saveScene(asNew) {
   if (!p) return;
   PATHS.set(id, p);
   if (S.id == id) keptNow();
+  await savedIn(p);
   store();
   projectUI();
   if (large) say("Saved " + baseOf(p) + "." + large);
@@ -201,7 +262,9 @@ async function saveWeb() {
 // `near` has the files that may belong to an OBJ model
 async function openPath(path, near = []) {
   try {
-    const file = async (p) => new File([await APP.invoke("read", { path: p })], baseOf(p)),
+    // from before it is read, so a change after that is seen
+    const now = await fileStamp(path),
+      file = async (p) => new File([await APP.invoke("read", { path: p })], baseOf(p)),
       f = await file(path),
       more = /\.obj$/i.test(path) ? await Promise.all(near.filter((p) => /\.(mtl|png|jpe?g|webp|bmp)$/i.test(p)).map(file)) : [],
       { id } = S,
@@ -217,6 +280,7 @@ async function openPath(path, near = []) {
     // models are added to the scene that is there
     if (S.id != id) {
       PATHS.set(S.id, path);
+      STAMPS.set(path, now);
       keptNow();
       store();
       projectUI();
@@ -373,6 +437,10 @@ async function startProgram() {
   $("saveas").onclick = () => saveScene(true);
   $("saveweb").onclick = saveWeb;
   $("savejson").onclick = () => saveScene();
+  $("again").onclick = async () => {
+    const path = PATHS.get(S.id);
+    if (path && !busy) openAgain(path, await fileStamp(path));
+  };
   $("open").onclick = (e) => {
     e.preventDefault();
     chooseScene();
@@ -390,4 +458,5 @@ async function startProgram() {
   const files = await openWaiting();
   showRecent();
   if (!files) showProjects();
+  setInterval(lookAtFile, 1000);
 }

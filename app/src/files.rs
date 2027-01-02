@@ -138,6 +138,17 @@ pub async fn read(path: PathBuf, app: AppHandle, files: State<'_, Files>) -> Ans
     }
     Ok(Response::new(b))
 }
+/// When a file was written and how large it is, so the page can see that another program has changed it
+fn stamp_of(p: &Path) -> io::Result<String> {
+    let m = fs::metadata(p)?;
+    let at = m.modified()?.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    Ok(format!("{} {}", at.as_nanos(), m.len()))
+}
+#[tauri::command]
+pub async fn stamp(path: PathBuf, files: State<'_, Files>) -> Answer<String> {
+    files.check(&path)?;
+    stamp_of(&path).map_err(|e| e.to_string())
+}
 #[tauri::command]
 pub fn recent(app: AppHandle, files: State<'_, Files>) -> Vec<String> {
     let a = recent_paths(&app);
@@ -155,9 +166,13 @@ pub fn waiting(files: State<'_, Files>) -> Vec<String> {
 fn saves_over_a_file() {
     let p = std::env::temp_dir().join(format!("silisium-{}.json", std::process::id()));
     put(&p, b"one").unwrap();
-    put(&p, b"two").unwrap();
-    assert_eq!(fs::read(&p).unwrap(), b"two");
+    let was = stamp_of(&p).unwrap();
+    assert_eq!(stamp_of(&p).unwrap(), was);
+    put(&p, b"three").unwrap();
+    assert_eq!(fs::read(&p).unwrap(), b"three");
+    assert_ne!(stamp_of(&p).unwrap(), was);
     fs::remove_file(&p).unwrap();
+    assert!(stamp_of(&p).is_err());
     let f = Files::default();
     assert!(f.check(&p).is_err());
     f.allow(&p);
