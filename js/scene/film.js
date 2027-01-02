@@ -152,6 +152,10 @@ const blinksAt = (n, s) =>
       dim = (m) => ({ ...m, glow: (m.glow || 0) * on });
     return { ...o, light: o.light * on, mat: dim(o.mat), ...(o.mats ? { mats: o.mats.map(dim) } : {}) };
   });
+// does something other than the camera change in a video?
+const filmMoves = () => S.o.some((o) => moves(o) || o.act || hasHue(o) || o.blink || isRope(o)) || allIn(S.o).some(rolls),
+  // what there is to draw after s seconds
+  sceneAfter = (q, s) => ({ ...q, now: s, o: blinksAt(shapesAt(S.o, s), s) });
 // Shows the flight in the 3D view. Any click or key stops it, see input.js.
 let stopFlight = () => {};
 function playFlight(from = 0, f = S.film) {
@@ -177,6 +181,7 @@ function playFlight(from = 0, f = S.film) {
     flying = false;
     S.cam = old;
     S.o = shapes;
+    clock = 0;
     showWhen(when);
     touch();
     say0();
@@ -187,6 +192,7 @@ function playFlight(from = 0, f = S.film) {
     if (i >= a.length) return stopFlight();
     S.cam = a[i];
     S.o = blinksAt(shapesAt(shapes, i / n, f.long), i / n);
+    clock = i / n;
     showWhen(i / n);
     touch();
     id = requestAnimationFrame(go);

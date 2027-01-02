@@ -1,7 +1,7 @@
 //! What a ray hits, and the light there
 use crate::{
     E, PI, V3, World, along, cl, dot, len, max, min, mix, part, scale,
-    scene::{Bump, Cover, Floor, Lamp, Shape, Shine, Solids},
+    scene::{Bump, Cone, Cover, Floor, Lamp, Obj, Shape, Shine, Solids, Spot},
     sky::{fbm, noise},
     sub,
     surface::At,
@@ -137,6 +137,65 @@ fn flat(sides: &[V3], o: V3, d: V3) -> (f64, V3) {
         (b, ib)
     }
 }
+// What a ray hits of shape q before `far`: 1 more than the number of the triangle, or 1 if it has none, and 0 for nothing.
+// With `only`, a model is just that triangle
+#[inline(always)]
+fn covers(w: &World, stk: &mut [usize; 128], q: &Obj, o: V3, d: V3, far: f64, only: Option<usize>) -> usize {
+    let a = unturn(&q.r, sub(o, q.p));
+    let a = [a[0] / q.s[0], a[1] / q.s[1], a[2] / q.s[2]];
+    let e = unturn(&q.r, d);
+    let e = [e[0] / q.s[0], e[1] / q.s[1], e[2] / q.s[2]];
+    if q.shape != Shape::Mesh {
+        return (loc(q.shape, a, e).0 < far) as usize;
+    }
+    let m = &w.meshes[q.mesh];
+    match only {
+        Some(i) => m.meets(i, a, e, far) as usize,
+        None => m.hit(stk, a, e, far, true).map_or(0, |h| h.tri / 9 + 1),
+    }
+}
+// What some shadow rays can hit, if it is only a few of the shapes that stand by themselves
+#[derive(Default)]
+struct Maybe {
+    id: [usize; 8],
+    n: usize,
+    glass: usize,
+    /// there is more than this
+    many: bool,
+}
+impl Maybe {
+    // Adds shape i, and tells if there is no room for more. Light through three or more pieces of glass could get another last
+    // digit in another order
+    fn full(&mut self, i: usize, q: &Obj) -> bool {
+        self.glass += (q.m.glass != 0.0) as usize;
+        self.many = self.n == self.id.len() || self.glass > 2;
+        if !self.many {
+            self.id[self.n] = i;
+            self.n += 1;
+        }
+        self.many
+    }
+}
+// Can any of the rays in c hit shape q? It may say yes when none of them do, but never no when one does
+fn reaches(q: &Obj, c: &Cone) -> bool {
+    if c.misses(q.p, q.br) {
+        return false;
+    }
+    // what stands on a shape and looks away from it is not in its shadow
+    let a = unturn(&q.r, sub(c.o, q.p));
+    let a = [a[0] / q.s[0], a[1] / q.s[1], a[2] / q.s[2]];
+    let leaves = |n: V3, over: f64| c.leaves(turn(&q.r, [n[0] / q.s[0], n[1] / q.s[1], n[2] / q.s[2]]), over);
+    let past = |sides: &[V3]| sides.iter().any(|n| leaves(*n, dot(*n, a) - 1.0));
+    !match q.shape {
+        Shape::Sphere => leaves(a, dot(a, a) - 1.0),
+        Shape::Box => past(&BOX),
+        Shape::Pyr => past(&PYR),
+        Shape::Octa => past(&OCTA),
+        Shape::Cyl => past(&BOX[2..4]) || leaves([a[0], 0.0, a[2]], a[0] * a[0] + a[2] * a[2] - 1.0),
+        Shape::Cone => past(&BOX[3..4]),
+        Shape::Torus | Shape::Mesh => false,
+    }
+}
 // Does a ray miss the ball with squared radius br around p, or meet something nearer first?
 fn past(o: V3, d: V3, br: f64, far: f64) -> bool {
     let b = dot(o, d);
@@ -164,16 +223,23 @@ pub struct Tracer<'a> {
     pub deep: usize,
     /// from here on, shadows and blurry reflections get fewer rays
     pub far_off: f64,
+    /// From here on, and in mirrors, soft shadows get fewer rays, and everywhere where they are almost even. 0 is off
+    pub quick: f64,
     /// the color, how solid it is, and the glow of the surface
     pub c: V3,
     pub al: f64,
     pub gw: f64,
     // the last ray from the camera hit something beyond far_off
     afar: bool,
+    // what is drawn now gets few shadow rays, see `quick`
+    few: bool,
     near: Vec<usize>,
     near_c: Vec<usize>,
     stack: [usize; 64],
     stk: [usize; 128],
+    maybe: Maybe,
+    // the shape that hid all light from a shadow ray, and the number of the triangle
+    before: Option<(usize, usize)>,
 }
 impl<'a> Tracer<'a> {
     pub fn new(w: &'a World<'a>, deep: usize) -> Self {
@@ -181,14 +247,18 @@ impl<'a> Tracer<'a> {
             w,
             deep,
             far_off: 1e9,
+            quick: 0.0,
             c: [0.0; 3],
             al: 1.0,
             gw: 0.0,
             afar: false,
+            few: false,
             near: Vec::new(),
             near_c: Vec::new(),
             stack: [0; 64],
             stk: [0; 128],
+            maybe: Maybe::default(),
+            before: None,
         }
     }
     /// How much the last ray should shine in the bloom, from 0 to 1
@@ -331,17 +401,12 @@ impl<'a> Tracer<'a> {
             if past(p, d, q.br, far) || (lamp && q.lit) {
                 continue;
             }
-            let a = unturn(&q.r, p);
-            let a = [a[0] / q.s[0], a[1] / q.s[1], a[2] / q.s[2]];
-            let e = unturn(&q.r, d);
-            let e = [e[0] / q.s[0], e[1] / q.s[1], e[2] / q.s[2]];
-            let hit = if q.shape == Shape::Mesh {
-                self.w.meshes[q.mesh].hit(&mut self.stk, a, e, far, true).is_some()
-            } else {
-                loc(q.shape, a, e).0 < far
-            };
-            if hit {
+            let hit = covers(self.w, &mut self.stk, q, o, d, far, None);
+            if hit > 0 {
                 light *= q.m.glass * 0.8;
+                if q.m.glass == 0.0 && std::ptr::eq(k, &self.w.scene.solids) {
+                    self.before = Some((i, hit - 1));
+                }
                 if light < 0.02 {
                     light = 0.0;
                     break;
@@ -377,6 +442,60 @@ impl<'a> Tracer<'a> {
         }
         light
     }
+    // Finds what the rays in c can hit, and gives false if there is nothing. Then they all get through, and none of them has to
+    // be tried. If there is not much, it is kept in `maybe`, and only that has to be looked at
+    fn blocked(&mut self, c: &Cone, lamp: bool) -> bool {
+        let k = &self.w.scene;
+        let mut maybe = Maybe::default();
+        k.solids.tree.any(&mut self.stack, c, |i| {
+            let q = &k.solids.o[i];
+            !(lamp && q.lit) && reaches(q, c) && maybe.full(i, q)
+        });
+        maybe.many |= !maybe.many
+            && k.sets.iter().any(|set| {
+                let (at, kit) = (&set.at, &set.kit);
+                set.tree.any(&mut self.stack, c, |i| {
+                    let Spot { p, f, r } = &at[i];
+                    let c = Cone { o: unturn(r, sub(c.o, *p)).map(|v| v / f), d: unturn(r, c.d), size: c.size, far: c.far / f };
+                    kit.tree.any(&mut [0; 64], &c, |i| !(lamp && kit.o[i].lit) && reaches(&kit.o[i], &c))
+                })
+            });
+        self.maybe = maybe;
+        self.maybe.many || self.maybe.n > 0
+    }
+    // shade(), when blocked() has found what can be in the way
+    fn shade_by(&mut self, o: V3, d: V3, far: f64, lamp: bool) -> f64 {
+        let w = self.w;
+        let all = &w.scene.solids.o;
+        // what was in the way of the last ray often is in the way of this one too
+        if let Some((i, only)) = self.before {
+            let q = &all[i];
+            if !(lamp && q.lit) && !past(sub(o, q.p), d, q.br, far) && covers(w, &mut self.stk, q, o, d, far, Some(only)) > 0 {
+                return 0.0;
+            }
+        }
+        if self.maybe.many {
+            return self.shade(o, d, far, lamp);
+        }
+        let mut light = 1.0;
+        for &i in &self.maybe.id[..self.maybe.n] {
+            let q = &all[i];
+            if past(sub(o, q.p), d, q.br, far) {
+                continue;
+            }
+            let hit = covers(w, &mut self.stk, q, o, d, far, None);
+            if hit > 0 {
+                light *= q.m.glass * 0.8;
+                if q.m.glass == 0.0 {
+                    self.before = Some((i, hit - 1));
+                }
+                if light < 0.02 {
+                    return 0.0;
+                }
+            }
+        }
+        light
+    }
     // shade(), but with soft edges: several rays toward a round light instead of one
     fn shadow(&mut self, o: V3, d: V3, far: f64, lamp: bool, size: f64) -> f64 {
         let k = &self.w.scene;
@@ -384,19 +503,26 @@ impl<'a> Tracer<'a> {
             return self.shade(o, d, far, lamp);
         }
         let size = size * k.soft;
+        if !self.blocked(&Cone { o, d, size, far }, lamp) {
+            return 1.0;
+        }
         let (u, v, turn) = fan(o, d);
         let (mut sum, mut first, mut same) = (0.0, 0.0, true);
         for i in 0..16 {
             // ponytail: if 4 spread out rays agree, the other 12 are skipped, so the
             // shadow of something very thin can get lost
-            if i == 4 && (same || self.afar) {
+            if i == 4 && (same || self.afar || self.few) {
                 return sum / 4.0;
+            }
+            // at most one of them differs, so this is almost all light or almost all shadow
+            if i == 8 && self.quick != 0.0 && !(1.5..=6.5).contains(&sum) {
+                return sum / 8.0;
             }
             let j = ((i * 7 + 15) % 16) as f64;
             let r = ((j + 0.5) / 16.0).sqrt() * size;
             let p = spread(d, u, v, j * 2.39996 + turn, r);
             let n = len(p);
-            let s = self.shade(o, p.map(|v| v / n), far * n, lamp);
+            let s = self.shade_by(o, p.map(|v| v / n), far * n, lamp);
             if i == 0 {
                 first = s;
             } else if s != first {
@@ -414,10 +540,22 @@ impl<'a> Tracer<'a> {
         }
         let turn = fan(o, n).2 / (2.0 * PI);
         let side = [lamp.r[1], lamp.r[4], lamp.r[7]];
+        // all of the lamp is in a ball around its middle
+        let to = sub(lamp.p, o);
+        let (away, wide) = (len(to), (lamp.flat[0].powi(2) + lamp.flat[1].powi(2)).sqrt() * 1.001);
+        // closer than this, the rays go too far apart for blocked()
+        self.maybe.many = away <= wide * 1.5;
+        let open = !self.maybe.many && {
+            let size = wide / (away * away - wide * wide).sqrt();
+            !self.blocked(&Cone { o, d: scale(to, 1.0 / away), size, far: away + wide }, true)
+        };
         let (mut sum, mut all, mut dark) = (0.0, 0.0, 0.0);
         for i in 0..32 {
             // the first ones are spread out over all of it. If they agree, so do the others
-            if i == 8 && (sum == 0.0 || dark == 0.0 || self.afar) && all > 0.0 {
+            if i == 8 && (sum == 0.0 || dark == 0.0 || self.afar || self.few) && all > 0.0 {
+                break;
+            }
+            if i == 16 && self.quick != 0.0 && !(0.1..=0.9).contains(&(sum / max(all, 1e-9))) {
                 break;
             }
             let [u, v] = [[0.7548776662, turn], [0.5698402910, turn * 7.0]].map(|[k, t]| part(i as f64 * k + t));
@@ -428,7 +566,7 @@ impl<'a> Tracer<'a> {
                 continue;
             }
             let away = q.sqrt();
-            let s = self.shade(o, to.map(|v| v / away), away, true);
+            let s = if open { 1.0 } else { self.shade_by(o, to.map(|v| v / away), away, true) };
             all += w;
             sum += w * s;
             dark += w * (1.0 - s);
@@ -704,6 +842,7 @@ impl<'a> Tracer<'a> {
         if dep == 0 {
             self.afar = far > self.far_off;
         }
+        self.few = self.quick != 0.0 && (dep > 0 || far > self.quick);
         // the camera sees neither sky nor floor, but mirrors and glass do
         let bare = k.bare && dep == 0;
         if matches!(what, What::Sky) || (bare && matches!(what, What::Floor)) {
@@ -970,4 +1109,60 @@ fn fan(o: V3, d: V3) -> (V3, V3, f64) {
 fn spread(d: V3, u: V3, v: V3, a: f64, r: f64) -> V3 {
     let (x, y) = (a.cos() * r, a.sin() * r);
     [0, 1, 2].map(|i| d[i] + u[i] * x + v[i] * y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // blocked() may be too careful, but must find everything that one of the rays can hit
+    #[test]
+    fn no_shadow_is_forgotten() {
+        let mut seed = 0;
+        let mut dice = |a: f64, b: f64| {
+            seed += 0x6d2b79f5_u32 as u64;
+            a + (b - a) * crate::random(seed as u32)
+        };
+        let kinds = [Shape::Sphere, Shape::Box, Shape::Cyl, Shape::Cone, Shape::Pyr, Shape::Octa, Shape::Torus];
+        let (mut free, mut hits) = (0, 0);
+        for i in 0..30_000 {
+            let shape = kinds[i % kinds.len()];
+            let s: V3 = std::array::from_fn(|_| dice(0.1, 2.0));
+            let r = crate::rot_of(dice(0.0, 360.0), dice(-90.0, 90.0), dice(0.0, 360.0));
+            let p: V3 = std::array::from_fn(|_| dice(-3.0, 3.0));
+            let way = |v: V3| scale(v, 1.0 / len(v));
+            let d = way(std::array::from_fn(|_| dice(-1.0, 1.0)));
+            // every other one starts on the shape itself, as most shadow rays do
+            let mut o: V3 = std::array::from_fn(|_| dice(-4.0, 4.0));
+            let on = |v: V3| {
+                let v = unturn(&r, v);
+                [v[0] / s[0], v[1] / s[1], v[2] / s[2]]
+            };
+            if i % 2 == 0 {
+                let to = way(sub(p, o));
+                let (t, n) = loc(shape, on(sub(o, p)), on(to));
+                if t > 1e8 {
+                    continue;
+                }
+                o = along(along(o, to, t), way(turn(&r, [n[0] / s[0], n[1] / s[1], n[2] / s[2]])), 1e-3);
+            }
+            let br = if shape == Shape::Sphere { max(max(s[0], s[1]), s[2]).powi(2) } else { dot(s, s) * 1.01 };
+            let c = Cone { o, d, size: dice(0.001, 0.5), far: if i % 3 == 0 { 1e8 } else { dice(0.5, 6.0) } };
+            let q = Obj { shape, mesh: usize::MAX, p, br, s, r, lit: false, clear: false, m: crate::scene::Read::new(&[0.0; 80]).mat() };
+            let around = crate::prepare::Around::turned(p, s, &r);
+            let tree: crate::scene::Tree = crate::prepare::tree(&[around]).into();
+            let some = tree.any(&mut [0; 64], &c, |_| reaches(&q, &c));
+            free += !some as usize;
+            let (u, v, _) = fan(o, d);
+            for j in 0..40 {
+                let ray = spread(d, u, v, j as f64 * 2.4, c.size * (j as f64 / 39.0).sqrt());
+                let n = len(ray);
+                let ray = scale(ray, 1.0 / n);
+                let hit = !past(sub(o, p), ray, br, c.far * n) && loc(shape, on(sub(o, p)), on(ray)).0 < c.far * n;
+                hits += hit as usize;
+                assert!(some || !hit, "{shape:?} {i} {j}");
+            }
+        }
+        assert!(free > 5000 && hits > 5000, "{free} {hits}");
+    }
 }

@@ -575,9 +575,10 @@ as `crate::trace`. A new file goes in the list in `lib.rs`.
 | `land.rs`    | The kinds of terrain                                                       |
 | `melt.rs`    | The surface of shapes that melt together, for `melt.js`                    |
 | `text.rs`    | Finds the edges of drawn letters and makes a model of them                 |
+| `screen.rs`  | Letters, charts and the ticker for screens, as a picture that `surface.rs` puts on a shape |
 | `scatter.rs` | Where the copies of a scatter stand                                        |
 | `paint.rs`   | Packs the cells of paint, and mixes two paintings in a video, for `paint.js` |
-| `detail.rs`  | Simpler models, and baking and packing normal maps                         |
+| `detail.rs`  | Simpler models, which of them is enough for a picture or a whole video, and baking and packing normal maps                         |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
 | `drawn.rs`   | Models from outlines: a thickness, a pipe, a hull and a truss, for `ai.js` |
 | `rope.rs`    | The physics of ropes and what hangs from them, and how a rope looks        |
@@ -660,6 +661,9 @@ Watch out for these:
 - **New shape types go last in `TY`.** The preview uses the order of the list: 0 is a
   sphere, 2 a cylinder, 3 a cone and 6 a ring.
 - **`LAMPS` is 8** because each lamp costs one shadow ray per hit. A flat lamp costs 8, or 32 where it is half hidden.
+- **Soft shadows look for a way around first.** `reaches()` in `trace.rs` puts a cone around all the rays to a lamp. If nothing is in it, or one shape
+  covers all of it, no rays are sent. This never changes a pixel. `shade` in `OUT` does: it sends fewer rays, see `quick`.
+- **The time of a moving screen is `S.now`.** `sceneAfter()` in `film.js` sets it for each picture, and `clock` is the time in the 3D view.
 - Comments starting with `shortcut:` or `ponytail:` mark deliberate shortcuts and what to do if they
   become a problem.
 
@@ -721,7 +725,7 @@ layer that new shapes go in.
 | `glb`            | The file and pose a model came from. See Poses |
 | `limb`, `who`    | For the pieces of a person, see the top of `people.js` |
 | `at`             | Where it is at some seconds of the animation: `{ "0": { p, rx, ry, rz, twist, curve }, "2.5": … }`. `hue` has its colors in the same way |
-| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `oil` (colors of a thin film, 0 to 1), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`), `rise` (its height, 0 to 1), `shine` (a key in `SHINES`, if it is not the same everywhere) `much` (of that, 0 to 1), `cover` (a key in `COVERS`, what lies on top) and `lay` (how much of it, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address. `logo` is a picture on top: `src`, `on` (`front`, `back`, `right`, `left`, `top` or `bottom`), `size` (0.05 to 3, where 1 fills the shortest way across), `x` and `y` (-1 to 1) and `turn` |
+| `mat`            | `tex`, `a`, `b`, `refl`, `glass`, `gloss`, `k` (density), `glow`, `flick` (how much of the glow is dark, 0 to 1), `oil` (colors of a thin film, 0 to 1), `words` and `run` (what is on a screen, and how fast it moves, -50 to 50), `bend` (1 to 3) `blur` (of reflections, 0 to 1), `bump` (a key in `BUMPS`), `rise` (its height, 0 to 1), `shine` (a key in `SHINES`, if it is not the same everywhere) `much` (of that, 0 to 1), `cover` (a key in `COVERS`, what lies on top) and `lay` (how much of it, 0 to 1). An image has `tex: "image"` and `src` with a `data:image/` address. `logo` is a picture on top: `src`, `on` (`front`, `back`, `right`, `left`, `top` or `bottom`), `size` (0.05 to 3, where 1 fills the shortest way across), `x` and `y` (-1 to 1) and `turn` |
 | `g`, `gn`        | Group number and name. Shapes with the same number belong together   |
 | `l`, `off`       | The id of its layer, and `true` if it is hidden while editing        |
 | `clear`          | `true` if haze does not touch it                                     |

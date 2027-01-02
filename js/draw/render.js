@@ -147,7 +147,7 @@ async function render(film, area, sheet, on, draft) {
   glc.className = "now off";
   const me = ++job,
     cost = on || draft ? null : told,
-    { sharp, scale, aa, smart, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = draft ? { ...OUT, ...DRAFT } : OUT,
+    { sharp, scale, aa, smart, shade, deep, cols, dither, bloom, flare, glint, look, tint, tinted, corners, edges, retro } = draft ? { ...OUT, ...DRAFT } : OUT,
     scene = draft ? { ...S, w: { ...S.w, soft: 0 } } : S, // soft shadows take long
     bare = !film && OUT.back == "clear",
     [W, H] = wh().map((v) => (sheet ? Math.round(v / 2) : sharp ? v * scale : v)),
@@ -167,18 +167,25 @@ async function render(film, area, sheet, on, draft) {
     t0 = performance.now();
   // twice as far away as what the camera looks at
   if (smart) for (const c of cs) c.smart = c.focus * 2;
+  if (shade) for (const c of cs) c.quick = c.focus * 2;
   // the scene of frame f, if shapes move
-  const moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o) || o.blink || isRope(o));
-  let sceneNow = -1;
+  const moving = film && filmMoves();
+  let sceneNow = -1,
+    simpler = (K) => K; // see lighterFilm()
   const setScene = (f) => {
     if (!moving || sceneNow == f) return;
     sceneNow = f;
-    K = comp({ ...scene, o: blinksAt(shapesAt(S.o, from + f / fps), from + f / fps) }, true);
+    K = comp(sceneAfter(scene, from + f / fps), true);
+    K = simpler(K);
   };
   K = comp(scene, true);
   setScene(0);
-  // ponytail: not while shapes move, since one that is far away may come close
   if (OUT.far && !moving) K = lighter(K, cs, H);
+  // What moves may come close, so it stays as it is. Only the program does this
+  else if (OUT.far && IN_APP) {
+    simpler = lighterFilm(K, cs, H, new Set(S.o.filter((o) => moves(o) || o.act || isRope(o)).map((o) => o.id)));
+    K = simpler(K);
+  }
   K.bare = z.bare = bare;
   z.width = w * px;
   z.height = h * px;
@@ -430,13 +437,13 @@ const pace = () => {
 // is null if it should not. `names` is what each shape is called, see troubles()
 async function costOf(film, go = () => true, names = []) {
   if (allIn(S.o).some((o) => o.limb) && !hasBody()) await loadBody();
-  const { sharp, scale, aa, deep, fps, smart } = OUT,
+  const { sharp, scale, aa, deep, fps, smart, shade } = OUT,
     [W, H] = wh().map((v) => (sharp ? v * scale : v)),
     a = W / H,
     cs = film ? filmShots(S.film, fps, OUT.move, a, film[0] ?? 0, film[1] ?? filmLong(), S.cam) : [cam(S.cam, a)],
     // a video is tried at three moments
     at = film ? [1, 3, 5].map((k) => Math.floor((cs.length * k) / 6)) : [0],
-    moving = film && S.o.some((o) => moves(o) || o.act || hasHue(o) || o.blink || isRope(o)),
+    moving = film && filmMoves(),
     named = (id) => {
       const o = S.o.find((o) => o.id == id);
       return o ? names[S.o.indexOf(o)] || (o.g && o.gn) || o.n || nameOf(o) : "something";
@@ -463,7 +470,7 @@ async function costOf(film, go = () => true, names = []) {
         s = (film?.[0] ?? 0) + f / fps;
       // the first time it also makes what is kept for later
       if (!K) comp(S, true);
-      if (!K || moving) K = comp(moving ? { ...S, o: blinksAt(shapesAt(S.o, s), s) } : S, true);
+      if (!K || moving) K = comp(moving ? sceneAfter(S, s) : S, true);
       made += performance.now() - t;
       was = f;
     }
@@ -475,6 +482,7 @@ async function costOf(film, go = () => true, names = []) {
       y = Math.round(cl(v * H - PIECE / 2, 0, H - PIECE)),
       c = { ...cs[f], xs: [x, x + PIECE] };
     if (smart) c.smart = c.focus * 2;
+    if (shade) c.quick = c.focus * 2;
     const slot = onPage(() => sceneOf(K)), // moving it there does not count
       t = performance.now();
     drawHere({ K, W, H, cs: [c], MD: deep, sharp, aa }, y, y + PIECE);

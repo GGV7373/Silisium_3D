@@ -361,6 +361,7 @@ impl World<'_> {
                 }
                 0.0
             }
+            Tex::Text | Tex::Chart | Tex::Ticker => m.img.map_or(0.0, |i| self.screen(at, &self.pics[i])),
             Tex::Image => {
                 if let Some(pic) = m.img.map(|i| &self.pics[i]) {
                     return self.image(at, pic);
@@ -370,9 +371,10 @@ impl World<'_> {
         };
         mix(m.a, m.b, t)
     }
-    fn image(&self, at: &At, pic: &Pic) -> V3 {
+    // the place in a picture that fills each side, or goes around what is round
+    fn spot(&self, at: &At) -> (f64, f64) {
         let [lx, ly, lz] = at.l;
-        let (u, v) = if at.ball() {
+        if at.ball() {
             ((-lx).atan2(lz) / PI + 0.5, cl(ly / or1(len(at.l)), -1.0, 1.0).acos() / PI)
         } else if at.side() {
             (-lx.atan2(-lz) / PI + 0.5, 0.5 - ly / 2.0)
@@ -382,7 +384,47 @@ impl World<'_> {
                 0 => ((if at.q[0] > 0.0 { lz } else { -lz }) / 2.0 + 0.5, 0.5 - ly / 2.0),
                 _ => ((if at.q[2] > 0.0 { -lx } else { lx }) / 2.0 + 0.5, 0.5 - ly / 2.0),
             }
+        }
+    }
+    // How much of color 2 a screen has there: see models/screen.rs
+    fn screen(&self, at: &At, pic: &Pic) -> f64 {
+        let ((u, v), s, m) = (self.spot(at), at.s, &at.o.m);
+        let n = pic.w as f64;
+        let [x, y] = [u, v].map(|v| part((v - 0.5) * m.k + 0.5) * n);
+        let (x, y) = match m.tex {
+            Tex::Text => {
+                // with a dark edge around it
+                let [x, y] = [x, y].map(|v| v * 1.08 - n * 0.04);
+                if !(0.0..n).contains(&x) || !(0.0..n).contains(&y) {
+                    return 0.0;
+                }
+                (x, (y + m.run) % n)
+            }
+            Tex::Chart => ((x + m.run) % n, y),
+            _ => {
+                // one line of letters, as wide as they should be, with a little room above and below
+                let y = y / n * 10.0 - 1.5;
+                if !(0.0..8.0).contains(&y) {
+                    return 0.0;
+                }
+                let wide = if at.ball() || at.side() {
+                    PI * (s[0] + s[2]) / 2.0 / s[1]
+                } else {
+                    match axis(at.q) {
+                        1 => s[0] / s[2],
+                        0 => s[2] / s[1],
+                        _ => s[0] / s[1],
+                    }
+                };
+                let x = part(((u - 0.5) * m.k * wide * 10.0 + m.run) / (n * n / 8.0)) * (n * n / 8.0);
+                (x % n, (x / n).floor() * 8.0 + y)
+            }
         };
+        let side = |v: f64| (v as usize).min(pic.w - 1);
+        pic.d[(side(y) * pic.w + side(x)) * 4] as f64 / 255.0
+    }
+    fn image(&self, at: &At, pic: &Pic) -> V3 {
+        let (u, v) = self.spot(at);
         let put = |v: f64, n: usize| (part((v - 0.5) * at.o.m.k + 0.5) * n as f64) as usize % n;
         let i = (put(v, pic.h) * pic.w + put(u, pic.w)) * 4;
         [0, 1, 2].map(|c| pic.d[i + c] as f64 / 255.0)

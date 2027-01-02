@@ -1043,7 +1043,9 @@ function viewsUI(D) {
 // `a` has the materials to change, and shows the first one. `own` is true if a selected
 // model has a texture of its own
 function materialUI(T, a, own) {
-  const { own: name, ...opt } = TX,
+  const { own: name, ...every } = TX,
+    // the website only has the screens that came with a scene
+    opt = Object.fromEntries(Object.entries(every).filter(([k]) => FULL || !SCREENS.includes(k) || a.some((M) => M.tex == k))),
     [M] = a,
     all = (k) => (v) => {
       for (const q of a) q[k] = v;
@@ -1056,6 +1058,7 @@ function materialUI(T, a, own) {
     }
   });
   const ground = M.tex == "ground";
+  if (SCREENS.includes(M.tex)) screenUI(T, a);
   if (M.tex == "image" && !M.src) T.append(el("p", { textContent: "Choose an image below to fill the shape." }));
   color(T, ground ? "Low ground" : "Color", () => M.a, all("a"));
   if (!ONE_COLOR.includes(M.tex)) color(T, ground ? "Slopes and rock" : "Color 2", () => M.b, all("b"));
@@ -1082,6 +1085,24 @@ function materialUI(T, a, own) {
   prop(D, "Oil and soap colors", a, "oil", [0, 1, 0.05], [0, 1]);
   prop(D, "Neon flicker", a, "flick", [0, 1, 0.05], [0, 1]);
   logoUI(T, a);
+}
+// what is on a screen, and how fast it moves
+function screenUI(T, a) {
+  const [M] = a,
+    n = el("textarea", { id: "screenw", rows: 3, maxLength: MAX_WORDS, value: M.words || "" });
+  n.onchange = () => {
+    for (const q of a)
+      if (n.value.trim()) q.words = n.value;
+      else delete q.words;
+    change();
+    commit();
+  };
+  field(T, M.tex == "chart" ? "Words that choose the curve" : "Text on the screen", n);
+  slider(T, M.tex == "text" ? "Lines a second" : "Movement", -20, 20, 0.5, () => M.run || 0, (v) => {
+    for (const q of a) q.run = cl(v, -50, 50);
+    if (v) filmNow(); // it only moves in an animation
+  });
+  T.append(el("p", { textContent: "It moves when you press Play under Animate, and in videos." }));
 }
 // the logo on the materials a
 function logoUI(T, a) {
@@ -1446,6 +1467,7 @@ function panel() {
   outUI(Z, "File type", "type");
   const D = sec(Y, "Quality", "More render settings");
   some(D, "Speed", "smart");
+  some(D, "Soft shadows", "shade");
   some(D, "Models far away", "far");
   outUI(D, "Smooth edges", "aa");
   some(D, "Reflections", "deep");

@@ -9,7 +9,7 @@ let RS = null, // what rust/src/wasm.rs offers, or null
 // Rust gets the places in these lists instead of the names. scene.rs has the same order
 const RUST_LISTS = {
   shape: ["sphere", "box", "cyl", "cone", "pyr", "octa", "torus", "mesh"],
-  tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own", "fans", "burst", "steps", "lines"],
+  tex: ["plain", "marble", "wood", "check", "stripes", "fade", "brick", "tiles", "rust", "carbon", "circuit", "weave", "denim", "knit", "granite", "clouds", "water", "fire", "lava", "image", "ground", "own", "fans", "burst", "steps", "lines", "text", "chart", "ticker"],
   bump: ["", "scratches", "bark", "scales", "folds"],
   shine: ["", "wet", "prints", "worn", "inlay"],
   cover: ["", "snow", "dust", "moss"],
@@ -131,7 +131,7 @@ function sceneToRust(K, slot) {
         put(m.much);
         kind("cover", m.cover);
         put(m.lay);
-        put(m.img ? pic(m.img, Math.sqrt(m.img.length / 4)) : -1);
+        put(m.img ? pic(m.img, Math.sqrt(m.img.length / 4)) : -1, m.run || 0);
         if (g) put(pic(g.px.d, LS), g.n, g.u, g.v);
         else put(-1);
         const q = m.paint;
@@ -184,7 +184,7 @@ function sceneFromRust(v, kept, things) {
       const m = {
           tex: M.tex, bump: n() ? M.bump : "", a: a3(), b: a3(), c: a3(),
           refl: n(), glass: n(), gloss: n(), k: n(), glow: n(), flick: n(), bend: n(), blur: n(), rise: n(), rock: n(), snow: n(), oil: n(), shine: n() ? M.shine : "", much: n(), cover: n() ? M.cover : "", lay: n(),
-          img: thing(), logo: null, paint: null,
+          img: thing(), run: n(), logo: null, paint: null,
         },
         px = thing();
       if (px) m.logo = { px, n: a3(), u: a4(), v: a4() };
@@ -236,7 +236,7 @@ function workNumbers(J, y0, y1) {
     [x0, x1] = c.xs || [0, W];
   return Float64Array.from([
     ...camNumbers(c),
-    ...[c.smart || 0, c.n || 0, W, H, x0, x1, y0 - f * H, y1 - f * H, MD, sharp ? 1 : 0, aa],
+    ...[c.smart || 0, c.n || 0, W, H, x0, x1, y0 - f * H, y1 - f * H, MD, sharp ? 1 : 0, aa, c.quick || 0],
     ...(c.to ? camNumbers(c.to) : []),
   ]);
 }

@@ -52,6 +52,8 @@ pub struct Job {
     pub to: Option<Cam>,
     /// from here on fewer rays will do, or 0
     pub smart: f64,
+    /// from here on soft shadows get fewer rays, see Tracer, or 0
+    pub quick: f64,
     /// rays for a lens, or 0 for the usual number
     pub n: usize,
     pub w: usize,
@@ -248,6 +250,7 @@ fn places(aa: usize) -> Vec<[f64; 2]> {
 /// are left empty when `stop` turns true
 pub fn draw(w: &World, job: &Job, stop: &AtomicBool) -> Picture {
     let mut t = Tracer::new(w, job.deep);
+    t.quick = job.quick;
     if job.smart != 0.0 {
         t.far_off = job.smart;
     }

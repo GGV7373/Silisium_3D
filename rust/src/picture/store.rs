@@ -184,7 +184,8 @@ impl Job {
             deep: n(24),
             sharp: v[25] != 0.0,
             aa: n(26),
-            to: (v.len() > 27).then(|| cam(27)),
+            quick: v[27],
+            to: (v.len() > 28).then(|| cam(28)),
         }
     }
 }

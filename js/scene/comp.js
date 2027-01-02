@@ -18,6 +18,23 @@ function image(src, n = TS, key = src) {
   e.src = src;
   return null;
 }
+// ---------- screens ----------
+// Patterns with letters or a chart, drawn by rust/src/models/screen.rs. `words` is what is on it, and `run` how many letters, or
+// lines of text, it moves in a second
+const SCREENS = ["text", "chart", "ticker"],
+  MAX_WORDS = 1000,
+  SCREEN = new Map();
+let clock = 0; // the second that an animation shows now in the 3D view
+function screenOf({ tex, words = "" }) {
+  const key = tex + words,
+    d = SCREEN.get(key) || askRust("screen", [Uint8Array], [words], placeIn("tex", tex))[0];
+  SCREEN.delete(key); // the last used goes last
+  SCREEN.set(key, d);
+  if (SCREEN.size > 60) SCREEN.delete(SCREEN.keys().next().value);
+  return d;
+}
+// does something in shape o have a screen that moves?
+const rolls = (o) => [o.mat, ...(o.mats || [])].some((m) => m?.run && SCREENS.includes(m.tex));
 // the sides of a shape that can have a logo, see logo() in comp.rs
 const LOGO_SIDES = ["front", "back", "right", "left", "top", "bottom"];
 // turn * tilt * roll
@@ -151,7 +168,7 @@ function tell(v, o, things) {
   v.push(p[0], p[1], p[2], s[0], s[1], s[2], o.ry, o.rx, o.rz, o.light, o.unseen ? 1 : 0, o.clear ? 1 : 0);
   v.push(placeIn("tex", m.tex), placeIn("bump", m.bump), colorNo(m.a), colorNo(m.b), colorNo(m.c));
   v.push(m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow, m.oil, placeIn("shine", m.shine), m.much ?? 0.7, placeIn("cover", m.cover), m.lay ?? 0.6);
-  v.push(at(m.tex == "image" && m.src && (m.px ? image(m.src, m.px, m.px + m.src) : image(m.src))));
+  v.push(at(SCREENS.includes(m.tex) ? screenOf(m) : m.tex == "image" && m.src && (m.px ? image(m.src, m.px, m.px + m.src) : image(m.src))), m.run || 0);
   if (d) v.push(at({ d, w: LS, h: LS }), LOGO_SIDES.indexOf(logo.on), logo.size, logo.x, logo.y, logo.turn);
   else v.push(-1);
   if (paint) v.push(at(paint), ...paint.n, ...paint.c, ...paint.h);
@@ -210,7 +227,7 @@ function comp(S, final) {
     v.push(a.length);
     both(i + 1);
   });
-  const told = { w, sky: OWN_SKY.includes(w.sky) ? null : SKIES[w.sky] || SKIES.sunset, final: !!final, bend: BEND, one: ONE_COLOR },
+  const told = { w, sky: OWN_SKY.includes(w.sky) ? null : SKIES[w.sky] || SKIES.sunset, final: !!final, now: S.now ?? clock, bend: BEND, one: ONE_COLOR },
     [k, from, [lr, lg, lb, ...hidden], fx] = askRust("comp", [F64, Int32Array, F64, F64], [JSON.stringify(told), v, spots]);
   // the shapes that Rust kept, one list for the scene and one for each scatter
   let i = 0;

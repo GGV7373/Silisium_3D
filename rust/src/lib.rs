@@ -43,6 +43,7 @@ mod models {
     pub mod paint;
     pub mod rope;
     pub mod scatter;
+    pub mod screen;
     pub mod shapes;
     pub mod text;
     pub mod tied;

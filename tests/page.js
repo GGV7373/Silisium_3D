@@ -58,6 +58,8 @@
       mat = (q) => ({ ...MATS.Plastic, ...flat, a: "#e0b040", b: "#204080", ...q }),
       cases = {};
     for (const tex in TX) if (tex != "image" && tex != "own") cases["pattern " + tex] = [{}, three(mat({ tex }))];
+    // large letters, since those of a full screen are smaller than a pixel here
+    cases["pattern text"] = [{}, three(mat({ tex: "text", words: "READY.\n> LOAD MARS\nFUEL 82%" }))];
     for (const bump in BUMPS) cases["bump " + bump] = [{}, three(mat({ bump }))];
     for (const floor in FL) cases["floor " + floor] = [{ floor }, three(mat())];
     for (const type in TY)

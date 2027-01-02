@@ -248,6 +248,8 @@ async function easy(S, out) {
     known(m, "shine", SHINES, "shine");
     known(m, "cover", COVERS, "cover");
     colors(m, ["a", "b", "c"]);
+    if ((m.words != null || m.run != null) && !SCREENS.includes(m.tex)) wrong.push(`"words" and "run" in a material only work with "tex" ${SCREENS.map((k) => `"${k}"`).join(", ")}, or a ready screen such as "Ticker".`);
+    else if (m.words != null && (typeof m.words != "string" || m.words.length > MAX_WORDS)) wrong.push(`"words" on a screen must be a text of up to ${MAX_WORDS} letters.`);
     if (m.svg != null) {
       m.tex = "image";
       if (m.px != null && m.px != TS && !FINER_PX.includes(m.px)) wrong.push(`"px" can be ${[TS, ...FINER_PX].join(", ")}, and not ${JSON.stringify(m.px)}.`);
@@ -893,7 +895,7 @@ async function easy(S, out) {
     const had = S.film,
       moving = S.o.filter((o) => ways.has(o) || hues.has(o));
     if (ways.size && [...ways.keys()].some((o) => !S.o.includes(o))) wrong.push('What is inside "parts", copied with "scat" or melted together cannot move.');
-    if (!had && !S.way && !moving.length && !(S.long > 0) && !blinking.length && !S.o.some((o) => o.act)) return;
+    if (!had && !S.way && !moving.length && !(S.long > 0) && !blinking.length && !S.o.some((o) => o.act) && !allIn(S.o).some(rolls)) return;
     const keys = had?.cam && typeof had.cam == "object" ? had.cam : {};
     if (S.way?.length) {
       let was = { ...S.cam };

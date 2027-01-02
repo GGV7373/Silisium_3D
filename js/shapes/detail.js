@@ -10,9 +10,6 @@ function rough(P, N, uv, g) {
 }
 // steps along each side, so the boxes are about as long as they are wide
 const stepsOf = (dim, g) => dim.map((d) => cl(Math.round((g * d) / Math.max(...dim)), 2, 1000));
-// How many steps model M needs in shape o, so that no corner moves more than `most` pixels when
-// it is `far` away. `k` is how many pixels a shape gets that is as wide as it is far away.
-const stepsAt = (o, far, k, most) => 2 ** Math.ceil(Math.log2(Math.max((2 * Math.max(...o.s) * k) / Math.max(far, 0.05) / most, 8)));
 const FAR_TRI = 2500, // models with fewer triangles than this stay as they are
   LESS = new WeakMap(); // for each model, the simpler ones by number of steps
 // Model M with g steps, or M itself if that hardly makes it any smaller. The preview needs no
@@ -37,34 +34,63 @@ function lessOf(M, g, tree) {
 }
 // The scene K with simpler models where the cameras cs are far away. No corner moves more than
 // a third of a pixel, so it cannot be seen, but it takes less memory in every worker. For the
-// quick preview, `most` can be larger and there is no need for a tree.
-function lighter(K, cs, H, most = 0.33, tree = true) {
+// quick preview, `most` can be larger and there is no need for a tree. Those in `not`, a set of ids, stay as they are.
+function lighter(K, cs, H, most = 0.33, tree = true, not = new Set()) {
   const eyes = cs.flatMap((c) => (c.to ? [c, c.to] : [c])),
     k = H / 2 / Math.min(...eyes.map((c) => c.v)),
-    near = (p, r) => Math.min(...eyes.map(({ e }) => Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))) - r,
+    at = new F64(eyes.flatMap(({ e }) => e)),
     // shortcut: a painted body stays as it is, since a simpler one does not know where the paint was. If many
     // painted people get slow, let rough() keep `rest` too
-    to = (o, far, f = 1) => (o.mesh && o.mesh.n >= FAR_TRI && !(o.m.paint && o.mesh.rest) ? { ...o, mesh: lessOf(o.mesh, stepsAt(o, far, k * f, most), tree) } : o);
+    large = (o) => o.mesh && o.mesh.n >= FAR_TRI && !(o.m.paint && o.mesh.rest) && !not.has(o.id),
+    size = (o) => Math.max(...o.s),
+    // the shapes in `a` with simpler models, where f(those that are large) gives how many steps each needs
+    less = (a, f) => {
+      const big = a.filter(large);
+      if (!big.length) return a;
+      const steps = new Map(f(big).map((g, i) => [big[i], g]));
+      return a.map((o) => (steps.has(o) ? { ...o, mesh: lessOf(o.mesh, steps.get(o), tree) } : o));
+    };
   return {
     ...K,
-    o: K.o.map((o) => to(o, near(o.p, Math.sqrt(o.br)))),
+    o: less(K.o, (a) => [...askRust("far_steps", [F64], [at, a.flatMap((o) => [...o.p, Math.sqrt(o.br), size(o)])], k, most)[0]]),
     sets: K.sets.map((Q) => {
-      if (!Q.kit.o.some((o) => o.mesh && o.mesh.n >= FAR_TRI)) return Q;
-      // the copy that needs the most detail decides
-      let best = 1e9,
-        f = 1;
-      const r = Math.max(...Q.kit.o.map((o) => Math.hypot(...o.p) + Math.sqrt(o.br)));
-      for (let i = 0; i < Q.at.length; i += CN) {
-        const s = Q.at[i + 3],
-          far = Math.max(near(Q.at.subarray(i, i + 3), r * s), 0.05);
-        if (far / s < best / f) {
-          best = far;
-          f = s;
-        }
-      }
-      return { ...Q, kit: { ...Q.kit, o: Q.kit.o.map((o) => to(o, best, f)) } };
+      if (not.has(Q.id)) return Q;
+      const r = Math.max(...Q.kit.o.map((o) => Math.hypot(...o.p) + Math.sqrt(o.br))),
+        o = less(Q.kit.o, (a) => [...askRust("far_copies", [F64], [at, F64.from(Q.at), a.map(size)], r, k, most)[0]]);
+      return o == Q.kit.o ? Q : { ...Q, kit: { ...Q.kit, o } };
     }),
   };
+}
+// The same for a video where shapes move. K is its first frame, and `not` has the ids of those that are known to move. Gives
+// a function that puts the simpler models in the scene of any frame, for what stands where it did in the first one. The
+// cameras are those of the whole video, so a model does not change on the way
+function lighterFilm(K, cs, H, not) {
+  const L = lighter(K, cs, H, 0.33, true, not),
+    equal = (a, b) => a == b || (a.length == b.length && a.every((v, i) => v == b[i])),
+    // what o in the first frame has become, by the id, which the surfaces of one model share
+    now = (from, to) => {
+      const by = new Map();
+      from.forEach((o, i) => {
+        if (to[i].mesh == o.mesh) return;
+        if (!by.has(o.id)) by.set(o.id, []);
+        by.get(o.id).push([o, to[i].mesh]);
+      });
+      return (a) =>
+        a.map((o) => {
+          const q = by.get(o.id)?.find(([q]) => q.mesh == o.mesh && q.br == o.br && equal(q.p, o.p) && equal(q.s, o.s));
+          return q ? { ...o, mesh: q[1] } : o;
+        });
+    },
+    one = now(K.o, L.o),
+    sets = new Map(K.sets.map((Q, i) => [Q.id, L.sets[i] != Q && { at: Q.at, to: now(Q.kit.o, L.sets[i].kit.o) }]));
+  return (K) => ({
+    ...K,
+    o: one(K.o),
+    sets: K.sets.map((Q) => {
+      const q = sets.get(Q.id);
+      return q && equal(q.at, Q.at) ? { ...Q, kit: { ...Q.kit, o: q.to(Q.kit.o) } } : Q;
+    }),
+  });
 }
 // ---------- normal maps ----------
 // A picture of which way the surface faced in a finer model. Light and reflections follow it, so

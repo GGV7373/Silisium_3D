@@ -1,8 +1,27 @@
 //! Simpler models for far away, and the pictures that keep the details of a finer model: normal maps. See
 //! js/shapes/detail.js
-use crate::{NormalMap, Numbers, cl, len};
+use crate::{NormalMap, Numbers, V3, cl, len};
 use std::collections::HashSet;
 
+/// How many steps a model needs along its longest side, so that no corner moves more than `most` pixels when it is `far` away.
+/// `size` is half the length of that side, and `k` how many pixels a shape gets that is as wide as it is far away
+fn steps(size: f64, far: f64, k: f64, most: f64) -> f64 {
+    (2.0 * size * k / far.max(0.05) / most).max(8.0).log2().ceil().exp2()
+}
+fn nearest(eyes: &[V3], p: V3) -> f64 {
+    eyes.iter().map(|e| len(crate::sub(p, *e))).fold(f64::INFINITY, f64::min)
+}
+/// steps() for each shape, seen from the nearest of the cameras: its place, the radius of the ball around it and its size
+pub fn far_steps(eyes: &[V3], shapes: &[[f64; 5]], k: f64, most: f64) -> Vec<f64> {
+    shapes.iter().map(|&[x, y, z, r, size]| steps(size, nearest(eyes, [x, y, z]) - r, k, most)).collect()
+}
+/// The same for shapes that are copied, where the copy that needs the most detail decides. `r` is how far they reach from the
+/// middle of a copy, and the copies are as in scatter.js
+pub fn far_copies(eyes: &[V3], at: &[[f64; 13]], sizes: &[f64], r: f64, k: f64, most: f64) -> Vec<f64> {
+    // how large one looks, where 1 is as wide as it is far away
+    let look = at.iter().map(|c| c[3] / (nearest(eyes, [c[0], c[1], c[2]]) - r * c[3]).max(0.05)).fold(0.0, f64::max);
+    sizes.iter().map(|size| steps(*size, 1.0 / look, k, most)).collect()
+}
 /// Moves all corners in the same small box to one place, and drops the triangles that disappear. The boxes divide each
 /// side in `g` steps. Every corner keeps its own direction and place in the picture, so the light and the texture stay
 /// as they were. `p` and `n` have 3 numbers for each corner, and `uv` 2 if there is any.
@@ -140,6 +159,22 @@ pub fn flip(m: &NormalMap, n: usize) -> Vec<i8> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_nearest_camera_decides() {
+        let (near, far) = ([0.0, 0.0, 0.0], [0.0, 0.0, 900.0]);
+        let shape = [[0.0, 0.0, 1000.0, 1.0, 1.0]];
+        let of = |eyes: &[V3]| far_steps(eyes, &shape, 480.0, 0.33)[0];
+        assert!(of(&[near]) < of(&[far]) && of(&[near, far]) == of(&[far]));
+        // inside it, everything is needed
+        assert!(of(&[[0.0, 0.0, 999.5]]) > 1e4);
+        // a large copy far away can need more than a small one that is nearer
+        let copy = |z, f| [0.0, 0.0, z, f, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        let many = |at: &[[f64; 13]]| far_copies(&[near], at, &[1.0], 1.0, 480.0, 0.33)[0];
+        assert_eq!(many(&[copy(500.0, 1.0), copy(1000.0, 8.0)]), many(&[copy(1000.0, 8.0)]));
+        assert!(many(&[copy(500.0, 1.0)]) < many(&[copy(1000.0, 8.0)]));
+        // one copy is as the shape itself
+        assert_eq!(many(&[copy(1000.0, 1.0)]), of(&[near]));
+    }
     #[test]
     fn a_packed_map_comes_back() {
         let px: Vec<i8> = (0..200).flat_map(|i| {

@@ -89,6 +89,8 @@ const cleanMat = (M) => ({
   rise: num(M.rise, 0, 1, 0.5),
   ...(M.tex == "ground" ? { c: hx6(M.c, "#f4f8ff"), rock: num(M.rock, 0, 1, 0.5), snow: num(M.snow, 0, 1, 0.8) } : {}),
   ...(/^data:image\//.test(M.src) ? { src: M.src } : {}),
+  ...(SCREENS.includes(M.tex) && typeof M.words == "string" && M.words.trim() ? { words: M.words.slice(0, MAX_WORDS) } : {}),
+  ...(SCREENS.includes(M.tex) && num(M.run, -50, 50, 0) ? { run: num(M.run, -50, 50, 0) } : {}),
   ...(FINER_PX.includes(M.px) ? { px: M.px } : {}),
   ...cleanLogo(M.logo),
 });

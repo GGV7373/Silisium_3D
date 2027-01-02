@@ -124,7 +124,9 @@ fn logo(q: &mut Read, s: V3, h: V3) -> Option<Logo> {
         v: row(&|i| -s[i] * (r[i] * e + t[i] * c), 0.5 + x * e + y * c),
     })
 }
-fn mat(r: &mut Read, bend: f64) -> Mat {
+/// How much materials bend light when they do not say it, and how many seconds of the animation have gone
+type Usual = (f64, f64);
+fn mat(r: &mut Read, (bend, now): Usual) -> Mat {
     let (tex, bump) = (Tex::read(r), Bump::read(r));
     let [a, b] = [0; 2].map(|_| color(r).unwrap_or_default());
     // the color of snow
@@ -153,12 +155,13 @@ fn mat(r: &mut Read, bend: f64) -> Mat {
         cover: Cover::read(r),
         lay: number(r),
         img: r.maybe(),
+        run: crate::screen::moved(tex, number(r) * now),
         logo: None,
         paint: None,
     }
 }
 /// The next shape, and if it is invisible
-fn shape(r: &mut Read, bend: f64) -> (Obj, bool) {
+fn shape(r: &mut Read, usual: Usual) -> (Obj, bool) {
     let kind = Shape::read(r);
     let mesh = r.maybe();
     // a model that is made from the settings of a shape, such as a tube or something bent
@@ -167,7 +170,7 @@ fn shape(r: &mut Read, bend: f64) -> (Obj, bool) {
     let (p, s) = (r.all(), r.all());
     let turned = rotation(r);
     let (light, unseen, clear) = (number(r), r.yes(), r.yes());
-    let mut m = mat(r, bend);
+    let mut m = mat(r, usual);
     m.logo = logo(r, s, if mesh.is_none() { s } else { [0, 1, 2].map(|k| s[k] * dim[k]) });
     m.paint = r.maybe().map(|pic| Paint { pic, n: r.all(), c: r.all(), h: r.all() });
     // a lamp looks lit itself
@@ -195,9 +198,9 @@ fn shape(r: &mut Read, bend: f64) -> (Obj, bool) {
     (o, unseen)
 }
 /// The shapes that rays can hit, and their numbers among those that are given. Lamps can be invisible in a finished picture
-fn solids(r: &mut Read, finished: bool, bend: f64) -> (Solids, Vec<i32>) {
+fn solids(r: &mut Read, finished: bool, usual: Usual) -> (Solids, Vec<i32>) {
     let (from, o): (Vec<i32>, Vec<Obj>) = (0..r.whole() as i32)
-        .map(|i| (i, shape(r, bend)))
+        .map(|i| (i, shape(r, usual)))
         .filter(|(_, (o, unseen))| !(finished && *unseen && o.lit))
         .map(|(i, (o, _))| (i, o))
         .unzip();
@@ -320,15 +323,15 @@ pub type Hills = Option<(f64, Vec<f64>)>;
 /// for each: how many numbers in `at` belong to it, 13 for each copy, and the shapes and lamps in what is copied. Every
 /// list has its length first
 pub fn comp(j: &Value, v: &[f64], at: &[f64], g: &[f32], hills: &mut Hills) -> Ready {
-    let (w, finished, bend) = (&j["w"], yes(j, "final"), num(j, "bend"));
+    let (w, finished, usual) = (&j["w"], yes(j, "final"), (num(j, "bend"), num(j, "now")));
     let r = &mut Read::new(v);
-    let (first, from) = solids(r, finished, bend);
+    let (first, from) = solids(r, finished, usual);
     let mut from = vec![from];
     let mut more = shining(r, 0);
     let (mut sets, mut at) = (Vec::new(), at);
     for n in 0..r.whole() {
         let mine = at.split_off(..r.whole().min(at.len())).unwrap_or_default();
-        let (kit, of) = solids(r, finished, bend);
+        let (kit, of) = solids(r, finished, usual);
         from.push(of);
         sets.push(Set { at: Vec::new(), tree: prepare::tree(&[]).into(), kit });
         let lit = shining(r, n + 1);
@@ -467,7 +470,7 @@ pub mod tests {
         }
         v
     }
-    const PLAIN: [f64; 2] = [-1.0, -1.0]; // no logo and no paint
+    const PLAIN: [f64; 3] = [NO, -1.0, -1.0]; // nothing that moves, no logo and no paint
     /// A scene with shapes that stand straight, from their middle and half their size
     pub fn plain(shapes: &[(Shape, V3, V3)]) -> Scene {
         let mut v = vec![vec![shapes.len() as f64]];
@@ -596,7 +599,7 @@ pub mod tests {
     fn what_is_written_can_be_read() {
         // model 4, made from a shape, 1 wide and 2 in radius, with scales that rise
         let dressed = thing(Shape::Mesh, 0.0, &[(1, 4.0), (2, 1.0), (3, 1.0), (4, 1.0), (5, 1.0), (6, 2.0), (20, Bump::Scales as u8 as f64), (32, 0.5)]);
-        let logo = vec![1.0, 3.0, 1.0, 0.0, 0.0, 30.0];
+        let logo = vec![NO, 1.0, 3.0, 1.0, 0.0, 0.0, 30.0]; // after what moves
         let paint = vec![2.0, 2.0, 3.0, 4.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
         let many = (0..30).flat_map(|i| [thing(Shape::Cyl, i as f64, &[]), PLAIN.to_vec()]).collect::<Vec<_>>().concat();
         let lamps = light(false, false, [1.0; 3], 1.0).repeat(30);

@@ -17,7 +17,7 @@ use crate::{
     people::{Body, People, Stand, Who},
     post, prepare::Tree, sculpt,
     save::{Part, Save},
-    scatter,
+    scatter, scene::{Read, Tex}, screen,
     shapes::{self, Asked, Shape},
     text, tied::{self, How, Knots}, tools,
     tris::{self, Pixels, Tris},
@@ -747,6 +747,19 @@ extern "C" fn letters(w: usize, h: usize, deep: f64, cut: f64) -> *const [usize;
     let f = s.store.list();
     s.give([text::letters(&f, w, h, deep, cut).into_flattened().into()])
 }
+/// How simple models can be far away, see lighter() in detail.js
+#[unsafe(no_mangle)]
+extern "C" fn far_steps(k: f64, most: f64) -> *const [usize; 2] {
+    let s = state();
+    let (shapes, eyes) = (s.store.list::<f64>(), s.store.list::<f64>());
+    s.give([detail::far_steps(eyes.as_chunks().0, shapes.as_chunks().0, k, most).into()])
+}
+#[unsafe(no_mangle)]
+extern "C" fn far_copies(r: f64, k: f64, most: f64) -> *const [usize; 2] {
+    let s = state();
+    let [sizes, at, eyes] = [0; 3].map(|_| s.store.list::<f64>());
+    s.give([detail::far_copies(eyes.as_chunks().0, at.as_chunks().0, &sizes, r, k, most).into()])
+}
 /// A model with fewer corners, see rough() in detail.js
 #[unsafe(no_mangle)]
 extern "C" fn rough(x: f64, y: f64, z: f64) -> *const [usize; 2] {
@@ -754,6 +767,13 @@ extern "C" fn rough(x: f64, y: f64, z: f64) -> *const [usize; 2] {
     let [uv, n, p] = [0, 1, 2].map(|_| s.store.list());
     let (p, n, uv) = detail::rough(&p, &n, &uv, [x, y, z]);
     s.give([p.into(), n.into(), uv.into()])
+}
+/// The picture of a screen, see screen.rs. `tex` is the number of the pattern
+#[unsafe(no_mangle)]
+extern "C" fn screen(tex: f64) -> *const [usize; 2] {
+    let s = state();
+    let words = s.store.text();
+    s.give([screen::picture(Tex::read(&mut Read::new(&[tex])), &words).into()])
 }
 /// Work on the normal map in the last room, see detail.js. These numbers are cols, q, W and R of it
 #[unsafe(no_mangle)]

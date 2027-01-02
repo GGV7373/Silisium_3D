@@ -91,8 +91,8 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Show the cost before a render**: shapes, triangles, memory and about how long it takes, and what costs the most (medium)
 - [x] ⭐ **Continue a stopped video**: save the finished frames, so a crash does not cost the whole night (medium)
 - [x] ⭐ **Draft render**: one button, and `--draft` in the terminal. Small picture, no edge smoothing and no soft shadows, without changing the scene. Soft shadows took 60 % of the time in a large scene (small)
-- [ ] **Faster soft shadows**: fewer rays where the shadow is even or far away, also without "Smart" (medium)
-- [ ] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
+- [x] **Faster soft shadows**: fewer rays where the shadow is even or far away, also without "Smart" (medium)
+- [x] **Simpler far-away models in videos too**: today it is off when shapes move, but what stands still could use it (medium)
 - [ ] **Render on the graphics card** (large)
 
 ## Looks and atmosphere
@@ -116,7 +116,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Shine that differs over a surface**: wet spots, fingerprints, worn edges and polished inlays (medium)
 - [x] **Deco patterns**: fans, sunbursts, steps and thin gold lines (small)
 - [x] **Lacquered wood, brass, smoked glass, leather and carpet** as materials (small)
-- [ ] **Screens**: green or amber text, charts and a ticker that moves (medium)
+- [x] **Screens**: green or amber text, charts and a ticker that moves (medium)
 - [x] **Oil and soap colors** that change with the angle (small)
 
 **Effects**

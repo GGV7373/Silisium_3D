@@ -61,6 +61,7 @@ let S,
     aa: 2, // edge smoothing
     far: 1, // simpler models where nobody can see it, see lighter()
     smart: 0, // fewer rays where the picture is even, blurry or far away
+    shade: 0, // fewer rays for soft shadows that are even or far away, see `quick` in trace.rs
     deep: 5, // how many times light bounces between mirrors and glass
     cols: 256, // 0 = all colors
     dither: 1,
@@ -95,6 +96,7 @@ const OPT = {
   aa: { 1: "Off", 2: "Standard", 4: "Extra smooth", 8: "Smoothest, slow" },
   far: { 1: "Simpler, not visible", 0: "Full detail" },
   smart: { 0: "Full detail", 1: "Smart, faster" },
+  shade: { 0: "Full detail", 1: "Faster" },
   deep: { 0: "Off, fastest", 1: "One", 2: "Two", 5: "Standard", 8: "Extra deep" },
   cols: { 256: "256, like in 1990", 64: "64", 32: "32", 16: "16", 8: "8", 4: "4", 0: "All" },
   dither: { 1: "On", 0: "Off" },

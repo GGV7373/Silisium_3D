@@ -1,5 +1,5 @@
 //! Models with triangles, see mesh.js and detail.js
-use crate::{E, V3, along, cl, dot, len, scale, scene::Pic, through};
+use crate::{E, V3, along, cl, dot, len, people::cross, scale, scene::Pic, through};
 
 /// A model, see meshOf() in mesh.js
 #[derive(Clone)]
@@ -111,6 +111,23 @@ impl Mesh<'_> {
             }
         }
         (best.tri != usize::MAX).then_some(best)
+    }
+    /// Does a ray hit triangle `id` before `far`? hit() has the same written out, since it is slower with a call to this
+    pub fn meets(&self, id: usize, o: V3, d: V3, far: f64) -> bool {
+        let z = 32767.0 / self.k;
+        let (o, d, flat) = (o.map(|v| v * z), d.map(|v| v * z), 1e-14 * z * z * z);
+        let p = self.i[id * 9..id * 9 + 9].as_chunks::<3>().0;
+        let [a, e, f] = [p[0], p[1], p[2]].map(|q| q.map(f64::from));
+        let (e, f) = (crate::sub(e, a), crate::sub(f, a));
+        let p = cross(d, f);
+        let det = dot(e, p);
+        if det > -flat && det < flat {
+            return false;
+        }
+        let (q, s) = (1.0 / det, crate::sub(o, a));
+        let r = cross(s, e);
+        let (u, v, t) = (dot(s, p) * q, dot(d, r) * q, dot(f, r) * q);
+        u >= 0.0 && v >= 0.0 && u + v <= 1.0 && t > E && t < far && !self.clear(id, u, v)
     }
     // is triangle `id` see-through there, in its picture?
     fn clear(&self, id: usize, u: f64, v: f64) -> bool {

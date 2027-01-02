@@ -40,7 +40,7 @@ type Text = Option<String>;
 parts! {
     Material {
         tex: Text, a: Text, b: Text, refl: Num, glass: Num, gloss: Num, k: Num, glow: Num,
-        bend: Num, blur: Num, bump: Text, rise: Num, oil: Num, shine: Text, much: Num, cover: Text, lay: Num,
+        bend: Num, blur: Num, bump: Text, rise: Num, oil: Num, shine: Text, much: Num, cover: Text, lay: Num, words: Text, run: Num,
     }
     Outline { n: String, h: f64, p: Vec<[f64; 2]> }
     Sky {

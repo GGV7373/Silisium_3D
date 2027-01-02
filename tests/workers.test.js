@@ -26,7 +26,7 @@ const rgb = (k, o, d) => onPage(() => {
   const at = RS.look(sceneOf(k), 5, ...o, ...d);
   return Array.from(new Float64Array(RS.memory.buffer, at, 3));
 });
-return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, addTint, addCorners, addEdges, cleanOut, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, OWN, newPart, partShapes, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
+return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothPeople, SHOES, person, PEOPLE, POSES, relOf, bodyOf, piecesOf, HAIR, TOPS, LOWS, FACES, dropScenes: () => (scenes = new WeakMap()), oldModels: () => (sent = 1e9), sent: () => sent, crewRender, drawHere, noCrew: () => noCrew, nmBake, DEMO, WASM_OF, IMGS, CLOTH, LOGO_SIDES, K: () => K, set: (k) => (K = k), filmShots, flight, newFilm, clean, webm, FPS, BUMPS, TX, FL, FX, MATS, TY, O, W0, CAM, FLOOR0, fxObj, addMesh, MESH, usedMesh, load, comp, cam, G, forWorker, workerCode, addFlare, addGlints, holeAt, addBloom, addRetro, addLook, addTint, addCorners, addEdges, cleanOut, quant, OUT, OPT, objC: (o) => comp({ w: W0(), o: [o] }).o[0], aimAt, spinBy, anglesOf, made, shapesAt, stance, pack, slimMesh, copyBytes, crewSize, COPY_ROOM, cutShape, cornersOf, facesOf, wearFaces, readFaces, simplify, fewer, letterTris, BUILT, OUTLINES, TURN, outline, fitTurn, mirrored, arranged, flipMesh, spread, copyAt, LANDS, landY, landHeights, groundMat, melted, wearTris, unmelt, lighter, lighterFilm, lessOf, nmPack, nmUnpack, nmFlip, b64, MASK_N, FINE_N, H_STEP, SCAT, shapesIn, rgb, hit: (k, o, d) => { K = k; return findHit(...o, ...d) ? { t: hT, n: [hx, hy, hz], i: hI, id: hI < 0 ? null : hO.id, copy: hI >= 0 && !!hO.copy, l: hI < 0 ? null : [lx, lz] } : null; }, SIDES, BEND, OWN, newPart, partShapes, at: (k, o, d) => rgb(k, o, d).reduce((a, b) => a + b) };`,
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
@@ -274,6 +274,25 @@ for (const aa of [1, 4]) {
       assert.deepEqual(some.slice(((y - 12) * W + 9) * 4, ((y - 12) * W + 31) * 4), whole.slice((y * W + 9) * 4, (y * W + 31) * 4), `smart part, line ${y}`);
   }
 }
+// fewer rays for soft shadows: nearly the same picture, and the same in the workers. Without soft shadows nothing changes
+for (const soft of [0, 0.8]) {
+  const ball = (x, z) => D.O("sphere", [x, 1, z], [0.6, 0.6, 0.6], "Plastic"),
+    K = D.comp({ w: D.W0({ soft }), o: [ball(0, 0), ball(1, 9), ball(3, 25), { ...D.O("sphere", [-2, 3, -2], [0.1, 0.1, 0.1], "Neon"), light: 3 }] }),
+    view = D.cam(D.CAM({ pitch: 15 }), W / H),
+    job = { G: D.G, K: D.forWorker(K), MD: 2, W, H, sharp: true, aa: 2 },
+    [full, less] = [0, view.focus].map((quick) => D.drawHere({ ...job, K, cs: [{ ...view, quick }] }, 0, H).data),
+    off = full.reduce((s, v, i) => s + Math.abs(v - less[i]), 0) / full.length;
+  assert(soft ? off > 0 && off < 0.5 : off == 0, `fewer shadow rays are ${off} away from the full picture`);
+  let got;
+  const send = worker((m) => (got = m.d));
+  // a camera that moves too, since its numbers come after
+  const cs = [{ ...view, quick: view.focus, to: { ...view, e: [view.e[0] + 0.1, view.e[1], view.e[2]] } }];
+  send(structuredClone({ ...job, cs }));
+  send({ y0: 0, y1: H });
+  assert.deepEqual(got, D.drawHere({ ...job, K, cs }, 0, H).data, "fewer shadow rays in a worker");
+}
+assert.equal(D.cleanOut({}).shade, 0);
+assert.equal(D.cleanOut({ shade: 1 }).shade, 1);
 // the frames of a video are the same as single pictures, each with its own camera
 {
   const K = D.comp({ w: D.W0(), o: o.slice(0, 3) }),
@@ -933,6 +952,30 @@ for (const k in D.LANDS) {
     assert(n > 80 && off < n * 0.13, `${type} looks wrong when it melts: ${off} of ${n}`);
   }
 }
+// screens: something is on them, they move with the time when they should, and the same in copies and after saving
+{
+  const shot = (mat, now) => {
+      const box = { ...D.O("box", [0, 1, 0], [1, 1, 0.1], "Green screen"), id: 1 };
+      Object.assign(box.mat, mat);
+      const K = D.comp({ w: D.W0({ floor: "none" }), o: [box], now }, true);
+      return D.drawHere({ K, W: 64, H: 64, cs: [D.cam(D.CAM({ yaw: 0, pitch: 0, dist: 3, t: [0, 1, 0] }), 1)], MD: 1, aa: 1 }, 0, 64).data;
+    },
+    same = (a, b) => a.every((v, i) => v == b[i]);
+  for (const tex of ["text", "chart", "ticker"]) {
+    const words = "GOLD 82 MARS 14",
+      still = shot({ tex, words, run: 0 }, 0);
+    assert(!same(still, shot({ tex: "plain" }, 0)), `nothing is on a screen with ${tex}`);
+    assert(!same(still, shot({ tex, words: "SOMETHING ELSE", run: 0 }, 0)), `${tex} does not care about the words`);
+    assert(same(still, shot({ tex, words, run: 0 }, 2)), `${tex} moves when it should stand still`);
+    assert(same(still, shot({ tex, words, run: 3 }, 0)), `${tex} has moved before it starts`);
+    assert(!same(still, shot({ tex, words, run: 3 }, 1)), `${tex} does not move`);
+  }
+  const keep = (mat) => D.clean({ w: {}, cam: {}, o: [{ type: "box", p: [0, 1, 0], s: [1, 1, 1], mat }] }).o[0].mat,
+    kept = keep({ tex: "ticker", words: "x".repeat(2000), run: 900 });
+  assert.deepEqual([kept.words.length, kept.run], [1000, 50]);
+  const old = keep({ tex: "wood", words: "no", run: 3 });
+  assert(!("words" in old) && !("run" in old), "wood has become a screen");
+}
 // a normal map gives a simple model the light of the fine one, also after saving and mirroring
 {
   const N = 60,
@@ -999,6 +1042,25 @@ for (const k in D.LANDS) {
       [p, q] = [K, L].map((k) => D.hit(k, from, [0, 0, 1]));
     assert(!p == !q && (!p || Math.abs(p.t - q.t) < 0.12), "the simpler model is somewhere else");
   }
+  // in a video where shapes move, only what stands still gets it, in every frame
+  const put = (o, p) => ({ ...o, p }),
+    still = put(fine, [0, 0, 0]),
+    goes = { ...put(fine, [5, 0, 0]), id: 9001 },
+    // one that is not known to move, such as something on a rope
+    hangs = { ...put(fine, [-5, 0, 0]), id: 9002 },
+    kit = { ...D.O("scat", [60, 0, 0], [9, 1, 9], "Plastic"), id: 9003, scat: { ...D.SCAT(), of: [put(fine, [0, 1, 0])], num: 5 } },
+    frame = (x) => D.comp({ w, o: [still, put(goes, [5 + x, 0, 0]), put(hangs, [-5 - x, 0, 0]), kit] }),
+    cs = [cam(900), cam(880)],
+    first = frame(0),
+    simpler = D.lighterFilm(first, cs, 480, new Set([goes.id])),
+    [A, B] = [first, frame(1)].map(simpler),
+    full = D.MESH[id];
+  assert(A.o[0].mesh.n < full.n / 2 && A.o[0].mesh == B.o[0].mesh, "what stands still is not simpler in all frames");
+  assert(A.o[1].mesh == full && B.o[1].mesh == full, "what moves is simpler");
+  assert(A.o[2].mesh != full && B.o[2].mesh == full, "something is simpler where nobody looked");
+  assert(A.sets[0].kit.o[0].mesh.n < full.n / 2 && A.sets[0].kit.o[0].mesh == B.sets[0].kit.o[0].mesh, "copies are not simpler");
+  assert.equal(D.lighterFilm(first, [cam(900), cam(4)], 480, new Set())(first).o[0].mesh, full, "a camera that comes close is forgotten");
+  assert(B.o.every((o, i) => o.p[0] == frame(1).o[i].p[0]), "something is moved");
 }
 // every look changes the colors, and not how solid they are
 for (const kind of Object.keys(D.OPT.look).filter((k) => k != "none")) {

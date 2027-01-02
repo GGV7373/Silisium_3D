@@ -372,6 +372,10 @@ browser only.
 cloth**, **Denim** or **Knitted** for other colors. **Density** makes the threads finer, and the
 **Soft folds** under **Bump** are the wrinkles.
 
+**Screens, in the app.** The materials **Green screen**, **Amber screen**, **Green chart**, **Amber chart** and **Ticker** turn a flat box into an old screen. Write what is on it
+under **Texture**, in **Text on the screen**. Short texts get large letters, and with no text it finds something itself. **Movement**, or **Lines a second** for text, sets how fast it
+goes by. It moves when you press **Play** under **Animate**, and in videos.
+
 ### Logos and marks
 
 Select a shape and press **Choose logo** under **Texture**. The picture goes on top of the surface and
@@ -796,6 +800,8 @@ file. **File type** is beside
 | Retro filter | Scan lines like an old screen, film grain, or a worn VHS tape            |
 | File type    | PNG keeps every pixel exact. JPEG gives smaller files                    |
 | Speed        | **Smart** uses fewer rays where the picture is even or blurry, and on soft shadows and blurry reflections far away. Very small details can get lost |
+| Soft shadows | **Faster** uses fewer rays for soft shadows far away and in mirrors, also without **Smart**. Shadows can get a little grainy there. Only in the app |
+| Models far away | **Simpler, not visible** draws large models with fewer triangles where nobody can see it. In the app this also helps videos where something moves: what stands still gets simpler |
 | Smooth edges | Extra rays along the edges. **Off** is fastest, **Smoothest** is slow     |
 | Reflections  | How many times light bounces. **Off** leaves out mirrors and glass. Raise it for glass and mirrors facing each other |
 | Dithering    | Mixes dots of nearby colors to hide bands when colors are limited        |

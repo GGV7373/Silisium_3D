@@ -1,6 +1,6 @@
 //! The scene as comp() in comp.rs makes it. Scene::write() gives it to JavaScript as one long list of numbers, for the
 //! preview. sceneToRust() in rust.js writes the same list, and Scene::read() reads it.
-use crate::{V3, through};
+use crate::{V3, dot, len, through};
 
 /// A picture with red, green, blue and how solid it is for each pixel
 #[derive(Clone, Copy)]
@@ -30,7 +30,7 @@ macro_rules! kinds {
 }
 kinds!(Shape: Sphere, Box, Cyl, Cone, Pyr, Octa, Torus, Mesh);
 kinds!(Tex: Plain, Marble, Wood, Check, Stripes, Fade, Brick, Tiles, Rust, Carbon, Circuit, Weave, Denim,
-    Knit, Granite, Clouds, Water, Fire, Lava, Image, Ground, Own, Fans, Burst, Steps, Lines);
+    Knit, Granite, Clouds, Water, Fire, Lava, Image, Ground, Own, Fans, Burst, Steps, Lines, Text, Chart, Ticker);
 kinds!(Bump: None, Scratches, Bark, Scales, Folds);
 kinds!(Shine: None, Wet, Prints, Worn, Inlay);
 kinds!(Cover: None, Snow, Dust, Moss);
@@ -78,6 +78,8 @@ pub struct Mat {
     pub cover: Cover,
     pub lay: f64,
     pub img: Option<usize>,
+    /// how many pixels the picture of a screen has moved, see screen.rs
+    pub run: f64,
     pub logo: Option<Logo>,
     pub paint: Option<Paint>,
 }
@@ -345,7 +347,7 @@ impl<'a> Read<'a> {
         let v = self.n();
         (v >= 0.0).then_some(v as usize)
     }
-    fn mat(&mut self) -> Mat {
+    pub fn mat(&mut self) -> Mat {
         Mat {
             tex: Tex::read(self),
             bump: Bump::read(self),
@@ -369,6 +371,7 @@ impl<'a> Read<'a> {
             cover: Cover::read(self),
             lay: self.n(),
             img: self.maybe(),
+            run: self.n(),
             logo: self.maybe().map(|pic| Logo { pic, n: self.all(), u: self.all(), v: self.all() }),
             paint: self.maybe().map(|pic| Paint { pic, n: self.all(), c: self.all(), h: self.all() }),
         }
@@ -467,6 +470,7 @@ impl Write {
         self.all([m.a, m.b, m.c].as_flattened());
         self.all(&[m.refl, m.glass, m.gloss, m.k, m.glow, m.flick, m.bend, m.blur, m.rise, m.rock, m.snow, m.oil, m.shine as u8 as f64, m.much, m.cover as u8 as f64, m.lay]);
         self.n(m.img.map_or(-1.0, |i| i as f64));
+        self.n(m.run);
         match &m.logo {
             Some(l) => {
                 self.whole(l.pic);
@@ -552,7 +556,76 @@ impl Scene {
         std::mem::take(&mut w.0)
     }
 }
+/// Shadow rays toward something round: they start at `o`, and go at most `size` to the side for each step along `d`, which
+/// is 1 long. Those longer than `far` do not count
+pub struct Cone {
+    pub o: V3,
+    pub d: V3,
+    pub size: f64,
+    pub far: f64,
+}
+impl Cone {
+    // the ball around what rays do not reach is a little larger, since numbers are rounded
+    const MORE: f64 = 1.0 + 1e-6;
+    /// Do all the rays miss the ball around p with squared radius br?
+    pub fn misses(&self, p: V3, br: f64) -> bool {
+        let c = crate::sub(p, self.o);
+        let (q, t) = (dot(c, c), dot(c, self.d));
+        let r = br.sqrt() * Self::MORE + 1e-9;
+        if q <= r * r {
+            return false;
+        }
+        let side = (q - t * t).max(0.0).sqrt();
+        let long = (1.0 + self.size * self.size).sqrt();
+        t + side * self.size < 0.0 || side - t * self.size > r * long || q.sqrt() - r > self.far * long
+    }
+    // the same for a box
+    fn misses_box(&self, b: &[f64; 6]) -> bool {
+        let far = [0, 1, 2].map(|k| (b[k] - self.o[k]).abs().max((b[k + 3] - self.o[k]).abs()));
+        // no ray is further to the side than this when it leaves the box
+        let more = dot(far, far).sqrt() * self.size * Self::MORE + 1e-9;
+        let (mut from, mut to) = (0.0f64, self.far * (1.0 + self.size));
+        for k in 0..3 {
+            let (lo, hi) = (b[k] - more - self.o[k], b[k + 3] + more - self.o[k]);
+            if self.d[k].abs() < 1e-9 {
+                if lo > 0.0 || hi < 0.0 {
+                    return true;
+                }
+                continue;
+            }
+            let (p, q) = (lo / self.d[k], hi / self.d[k]);
+            from = from.max(p.min(q));
+            to = to.min(p.max(q));
+        }
+        from > to
+    }
+    /// Do all the rays go away from a flat side, where n is the way it faces and `over` is above 0 for what is in front of it?
+    pub fn leaves(&self, n: V3, over: f64) -> bool {
+        over > 0.0 && dot(n, self.d) > len(n) * (self.size * Self::MORE + 1e-9)
+    }
+}
 impl Tree {
+    /// Is there something that `near` says yes to, among the ids in boxes that the rays can meet?
+    pub fn any(&self, stack: &mut [usize; 64], c: &Cone, mut near: impl FnMut(usize) -> bool) -> bool {
+        let mut sp = 1;
+        stack[0] = 0;
+        while sp > 0 {
+            sp -= 1;
+            let k = stack[sp];
+            if c.misses_box(&self.bb[k]) {
+                continue;
+            }
+            let [two, from, n] = self.nd[k];
+            if n < 0 {
+                stack[sp] = two as usize;
+                stack[sp + 1] = k + 1;
+                sp += 2;
+            } else if self.id[from as usize..(from + n) as usize].iter().any(|i| near(*i)) {
+                return true;
+            }
+        }
+        false
+    }
     /// meets(): fills `near` with the ids whose boxes a ray meets before `far`, the nearest first
     pub fn meets(&self, stack: &mut [usize; 64], o: V3, d: V3, far: f64, near: &mut Vec<usize>) {
         near.clear();

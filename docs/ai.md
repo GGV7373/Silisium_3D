@@ -141,13 +141,14 @@ Every shape can also have `twist` and `curve`, which twist and bend it in degree
 `mat` is a name: `Chrome`, `Gold`, `Copper`, `Brushed steel`, `Glass`, `Crystal`, `Marble`, `Black marble`, `Wood`, `Granite`, `Plastic`,
 `Checker`, `Stripes`, `Clouds`, `Water`, `Fire`, `Lava`, `Ice`, `Neon`, `Bark`, `Scales`, `Brick`, `Tiles`, `Rusty metal`, `Carbon`,
 `Circuit board`, `Cotton`, `Denim`, `Knitted wool`, `Silk`, `Leaves`, `Lacquered wood`, `Brass`,
-`Smoked glass`, `Leather`, `Carpet`, `Oil` or `Soap bubble`. To change some of it, use `{ "use": "Neon", "a": "#30ff80" }`, or `{ "use": "Carpet", "a": "#2f5a48", "b": "#16302a" }` for a green carpet. For your
+`Smoked glass`, `Leather`, `Carpet`, `Oil` or `Soap bubble`, and for screens `Green screen`, `Amber screen`, `Green chart`, `Amber chart` and `Ticker`. To change some of it, use `{ "use": "Neon", "a": "#30ff80" }`, or `{ "use": "Carpet", "a": "#2f5a48", "b": "#16302a" }` for a green carpet. For your
 own, leave out `use`:
 
 | Field           | Meaning                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------- |
 | `a`, `b`        | The color, and the second color of a pattern. Always `#rrggbb`                          |
-| `tex`           | The pattern: `plain`, `marble`, `wood`, `check`, `stripes`, `fade`, `brick`, `tiles`, `rust`, `carbon`, `circuit`, `weave`, `denim`, `knit`, `granite`, `clouds`, `water`, `fire` or `lava`, and `fans`, `burst` (rays of the sun), `steps` or `lines` (thin diamonds) as in the 1920s |
+| `tex`           | The pattern: `plain`, `marble`, `wood`, `check`, `stripes`, `fade`, `brick`, `tiles`, `rust`, `carbon`, `circuit`, `weave`, `denim`, `knit`, `granite`, `clouds`, `water`, `fire` or `lava`, and `fans`, `burst` (rays of the sun), `steps` or `lines` (thin diamonds) as in the 1920s, and `text`, `chart` or `ticker` for a screen |
+| `words`, `run`  | For a screen: what is on it, and how fast it moves, -50 to 50. See Screens              |
 | `k`             | How small the pattern is, 0.05 to 20, where 1 is normal                                 |
 | `refl`          | Reflection, 0 to 1. A mirror is 0.9                                                     |
 | `gloss`         | Shine, 0 to 2                                                                           |
@@ -184,6 +185,24 @@ wide, so use `k` 2 or 4 on small things, and sizes that fit a whole number of th
 
 `cover` can also stand beside `add`, `group` or `type`, and then it lies on all of it: `{ "add": "Column", "cover": "moss", "lay": 0.7 }`. With 0.3 there is only a little on what is flat,
 and with 1 it goes down on steep sides too. Nothing lies on walls that stand straight up. `k` makes the spots smaller. For something forsaken, take `"shine": "wet"` or `"worn"` in the same `mat`.
+
+### Screens
+
+`Green screen` and `Amber screen` show text, `Green chart` and `Amber chart` a curve over columns, and `Ticker` one line of words that goes by. Put them on a flat `box`, and they fill
+each side of it.
+
+```json
+{ "silisium": 1, "S": { "name": "Control room", "w": "Studio", "cam": { "yaw": 0, "pitch": 5, "dist": 8, "t": [0, 1.8, 0] }, "o": [
+  { "type": "box", "p": [-1.3, 2.4, 0], "s": [1.1, 0.9, 0.1], "mat": { "use": "Green screen", "words": "READY.\n> LOAD MARS\nFUEL 82%", "run": 0 } },
+  { "type": "box", "p": [1.3, 2.4, 0], "s": [1.1, 0.9, 0.1], "mat": { "use": "Amber chart", "words": "gold", "run": 2 } },
+  { "type": "box", "p": [0, 0.9, 0], "s": [2.4, 0.3, 0.1], "mat": { "use": "Ticker", "words": "GOLD 82.10 ▲0.40   STEEL 14.25 ▼1.10" } }
+] } }
+```
+
+- `words` is at most 1,000 letters, and `\n` starts a new line. Short texts get large letters. All letters are capitals, and there are only those of English and the Nordic languages, numbers, `€`, `▲` and `▼`.
+  Without `words` there is a list of what a computer does, or shares that do not exist. On a chart they only choose another curve.
+- `run` is how many letters it moves in a second, and for text how many lines. 8 is normal for a ticker, and 0 stands still. It moves in an animation and in videos.
+- `a` is the color behind and `b` the color of the letters. `k` makes it smaller, and repeats it. Anything else on a screen, such as a picture, is drawn as an SVG, see Draw a texture.
 
 ### Materials with a name
 
@@ -861,6 +880,7 @@ Beside `S` you can have `OUT`: `"OUT": { "size": "640x360", "bloom": 1 }`. `size
 - `corners` makes the corners dark, and `edges` lets red and blue come apart towards them, as in an old lens. Both are 0, 1 or 2: `"OUT": { "corners": 1, "edges": 1 }`.
 - `retro` is `none`, `scan` (the lines of an old screen), `grain` (film grain) or `vhs` (a worn video tape).
 - `flare` is circles from the sun and lamps that are in the picture: 0, 1 or 2, and 3 or 4 for the same from the sun only.
+- `shade` is how exact soft shadows are: 0 is all of it, and 1 is faster, with fewer rays where the shadow is far away or seen in a mirror.
 - In a video, `fps` is 12, 24, 30 or 60 pictures a second, and `move` blurs what moves: 0, 50 or 100.
 
 ## How to do it
@@ -936,7 +956,7 @@ only on the first and the last. For something soft, such as a fish, a stone or a
   that 256 can be divided by, does that by itself. Then choose how small it is with `k`.
 - **A poster, book, label or sign**: draw all of it on a flat `box`, and write text with `text-anchor='middle'` and a font size of 30 or more, since the picture is small. For smaller text, add `"px": 1024`. The picture is square, so on a tall
   box it is pulled taller. Draw things lower to make up for it.
-- **A screen or a neon sign**: give the material `glow` 1, so that it shines in the dark.
+- **A screen or a neon sign**: for text, charts and a ticker, see Screens. For anything else, give the material `glow` 1, so that it shines in the dark.
 - **Something worn**: draw the clean surface first, and then many small spots and lines on top with `opacity` 0.1 to 0.4.
 - Look in the list of materials first. Wood, brick, marble, rust and cloth are there already, and look better from close by than a drawing.
 

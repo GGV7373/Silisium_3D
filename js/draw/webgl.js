@@ -369,7 +369,7 @@ uniform mat3 M;
 uniform float rise;
 uniform int bk, sk, cvr;
 uniform float mch, lay;
-uniform float refl, blr, gla, glo, k, glw, flk, own, bnd, oil;
+uniform float refl, blr, gla, glo, k, glw, flk, own, bnd, oil, run;
 uniform int tx, ty, mode;
 // see across() in surface.rs
 vec2 acr(vec3 q) {
@@ -396,6 +396,45 @@ float thr(vec3 q) {
     return (((i + j) & 3) != 0 ? .22 * (1. - rnd(u.x)) : .6 * rnd(u.y)) + .15 * gg(i, j >> 2);
   bool o = ((i + j) & 1) == 1;
   return 1. - rnd(o ? u.y : u.x) * (.7 + .3 * rnd(o ? u.x : u.y)) * (.8 + .2 * gg(o ? j : i, o ? 1 : 0));
+}
+// the place in a picture, see spot() in surface.rs
+vec2 spot() {
+  vec3 a = abs(Ln);
+  if (ty == 0 || ty == 6) {
+    float l = length(L);
+    return vec2(atan(-L.x, L.z) / 3.14159265 + .5, acos(clamp(L.y / l, -1., 1.)) / 3.14159265);
+  } else if ((ty == 2 || ty == 3) && a.y < .9)
+    return vec2(-atan(L.x, -L.z) / 3.14159265 + .5, .5 - L.y / 2.);
+  else if (a.y > a.x && a.y > a.z)
+    return vec2(L.x / 2. + .5, .5 - L.z / 2.);
+  else if (a.x > a.z)
+    return vec2((Ln.x > 0. ? L.z : -L.z) / 2. + .5, .5 - L.y / 2.);
+  else
+    return vec2((Ln.z > 0. ? -L.x : L.x) / 2. + .5, .5 - L.y / 2.);
+}
+// how much of color 2 a screen has, see screen() in surface.rs
+float scr() {
+  vec2 u = spot(), p = fract((u - .5) * k + .5) * 256.;
+  if (tx == 26) {
+    // with a dark edge around it
+    p = p * 1.08 - 10.24;
+    if (min(p.x, p.y) < 0. || max(p.x, p.y) >= 256.)
+      return 0.;
+    p.y = mod(p.y + run, 256.);
+  } else if (tx == 27)
+    p.x = mod(p.x + run, 256.);
+  else {
+    float y = p.y / 25.6 - 1.5;
+    if (y < 0. || y >= 8.)
+      return 0.;
+    vec3 a = abs(Ln);
+    float w = ty == 0 || ty == 6 || ((ty == 2 || ty == 3) && a.y < .9)
+                  ? 3.14159265 * (SZ.x + SZ.z) / 2. / SZ.y
+                  : a.y > a.x && a.y > a.z ? SZ.x / SZ.z : a.x > a.z ? SZ.z / SZ.y : SZ.x / SZ.y,
+          x = mod((u.x - .5) * k * w * 10. + run, 8192.);
+    p = vec2(mod(x, 256.), floor(x / 256.) * 8. + y);
+  }
+  return texelFetch(uI, min(ivec2(p), 255), 0).r;
 }
 vec3 tex() {
   if (tx == 11) {
@@ -434,22 +473,11 @@ vec3 tex() {
               0., 1.);
   else if (tx == 6)
     t = clamp((fbm(q.x * 2. + q.z + 9., q.y * 2.4 + q.z * .6 + 4., 5) - .4) * 4., 0., 1.);
-  else if (tx == 7) {
-    vec2 u;
-    vec3 a = abs(Ln);
-    if (ty == 0 || ty == 6) {
-      float l = length(L);
-      u = vec2(atan(-L.x, L.z) / 3.14159265 + .5, acos(clamp(L.y / l, -1., 1.)) / 3.14159265);
-    } else if ((ty == 2 || ty == 3) && a.y < .9)
-      u = vec2(-atan(L.x, -L.z) / 3.14159265 + .5, .5 - L.y / 2.);
-    else if (a.y > a.x && a.y > a.z)
-      u = vec2(L.x / 2. + .5, .5 - L.z / 2.);
-    else if (a.x > a.z)
-      u = vec2((Ln.x > 0. ? L.z : -L.z) / 2. + .5, .5 - L.y / 2.);
-    else
-      u = vec2((Ln.z > 0. ? -L.x : L.x) / 2. + .5, .5 - L.y / 2.);
-    return textureLod(uI, (u - .5) * k + .5, 0.).rgb;
-  } else if (tx == 8) {
+  else if (tx == 7)
+    return textureLod(uI, (spot() - .5) * k + .5, 0.).rgb;
+  else if (tx == 26 || tx == 27 || tx == 28)
+    t = scr();
+  else if (tx == 8) {
     t = clamp(1. - abs(ns(q.x * 4. + q.z * 2. + 9., q.y * 5. + 7.) +
                        ns(q.x * 7. - q.z * 3. + 40., q.y * 3. + q.z * 6. + 30.) - 1.) *
                        4.,
@@ -522,7 +550,7 @@ vec3 tex() {
     vec2 f = abs(fract(acr(q)) - .5);
     float m = f.x + f.y;
     t = (m > .475 && m < .525) || abs(m - .41) < .016 || (f.x < .016 && m < .41) ? 1. : 0.;
-  } else if (tx > 18)
+  } else if (tx > 18 && tx < 22)
     t = thr(q);
   return mix(ca, cb, t);
 }
@@ -1235,7 +1263,8 @@ void main() {
           g.uniform1f(u.lay, M.lay);
           g.uniform1f(u.bnd, M.bend);
           g.uniform1f(u.own, o.clear ? 0 : 1);
-          const im = M.tex == "image",
+          g.uniform1f(u.run, M.run || 0);
+          const im = M.tex == "image" || SCREENS.includes(M.tex),
             px = M.tex == "own" && o.mesh?.pic?.px;
           g.uniform1i(
             u.tx,
@@ -1269,6 +1298,9 @@ void main() {
                     burst: 23,
                     steps: 24,
                     lines: 25,
+                    text: 26,
+                    chart: 27,
+                    ticker: 28,
                   }[M.tex],
           );
           g.uniform1i(u.ty, TT.indexOf(o.type));
