@@ -785,3 +785,151 @@ file(DECO, "Elevator door", 2, '<path d="M4 25V7h3V4h14v3h3v18zM8 25V10h12v15M14
 file(DECO, "Clock", 3, '<path d="M14 7a7 7 0 1 1 0 14a7 7 0 1 1 0-14M14 14l-3-3M14 14l4-2M14 1v4M14 23v4M1 14h4M23 14h4M5 5l3 3M20 20l3 3M23 5l-3 3M5 23l3-3"/>', clock);
 file(DECO, "Stepped tower", 4, '<path d="M4 26v-7h3v-6h3V8h2V5h4v3h2v5h3v6h3v7zM14 5V1M12 26v-9M16 26v-9M12 14v-3M16 14v-3M8 23v-1M20 23v-1"/>', tower, { Walls: "#b9a98a" });
 file(DECO, "Eagle", 5, '<path d="M14 9q-2 3-1 9l1 4 1-4q1-6-1-9zM12 12Q6 12 2 3q1 10 10 13M16 12q6 0 10-9-1 10-10 13M14 9q-1-4 2-4l2 2M9 25h10M11 22h6"/>', eagle, { Base: STONE.a });
+// ---------- machines as in films from around 1980 ----------
+const BEIGE = { a: "#c9bd9f", refl: 0.02, gloss: 0.3, shine: "worn", much: 0.35, k: 2 },
+  BROWN = { a: "#4a3d33", refl: 0.03, gloss: 0.35 },
+  ORANGE = { a: "#d9641e", refl: 0.03, gloss: 0.5 },
+  GREY = { a: "#8d8a80", refl: 0.02, gloss: 0.3 };
+// a key or a button on the front that is smaller outside. x, y is its middle, and w and h half its size
+const key = (x, y, w, h, z, out) => loft([[0.78, z - out], [1, z - out * 0.5], [1, z]].map(([k, d]) => rounded(w * k, h * k, Math.min(w, h) * 0.3, 2).map(([a, b]) => [x + a, y + b, d])));
+// a plate on the front with round corners and a soft edge
+const plate = (x, y, w, h, r, z, back, soft = 0.012) => loft([[soft, z], [0, z + soft], [0, back]].map(([k, d]) => rounded(w - k, h - k, r).map(([a, b]) => [x + a, y + b, d])));
+// a flat one with sharp edges
+const sheet = (x, y, w, h, r, z, back) => thick(rounded(w, h, r).map(([a, b]) => [x + a, y + b]), z, back);
+function terminal(list) {
+  // a desk in one piece: seen from the right, with the glass on top and the keys on a slope
+  model(list, [...wedge([[-0.2, 0], [-0.2, 0.6], [-0.42, 0.68], [-0.42, 0.72], [-0.08, 0.84], [0.3, 0.84], [0.3, 0]], 0.42)], "Desk", BEIGE);
+  const y = 1.12,
+    at = (w, h, r, z, dy = 0) => rounded(w, h, r).map(([a, b]) => [a, y + dy + b, z]);
+  model(list, loft([at(0.215, 0.165, 0.04, -0.07), at(0.235, 0.185, 0.04, -0.11), at(0.33, 0.265, 0.04, -0.11), at(0.35, 0.285, 0.06, -0.09), at(0.35, 0.285, 0.06, 0.06), at(0.25, 0.2, 0.05, 0.3, -0.04), at(0.24, 0.19, 0.05, 0.31, -0.04)], false), "Hood", BEIGE);
+  model(list, loft([at(0.24, 0.19, 0.05, 0.305, -0.04), at(0.235, 0.185, 0.05, 0.315, -0.04)]), "Back", BROWN);
+  const line = (text, x, row, px = 0.0042) => letters(text, x, 1.255 - row * 0.0335, px, px * 1.15);
+  glassAnd(list, (a, b) => -0.088 + 0.25 * (a * a + (b - y) ** 2), 0.222, 0.172, y, [
+    ...line("MAIN SYSTEM 7", -0.185, 0),
+    ...Array.from({ length: 18 }, (_, i) => [-0.185 + i * 0.0205, 1.2235, 0.0205, 0.002]),
+    ...line("> OXYGEN", -0.185, 2), ...line("98.2", 0.1, 2),
+    ...line("> REACTOR", -0.185, 3), ...line("71.5", 0.1, 3),
+    ...line("> HULL", -0.185, 4), ...line("OK", 0.1, 4),
+    ...line("> CREW", -0.185, 5), ...line("6 / 7", 0.1, 5),
+    ...line("READY", -0.185, 7.4),
+    [-0.095, 0.98, 0.0165, 0.025],
+  ], { a: "#58f08a", glow: 0.9 });
+  // the slope goes from z -0.42, y 0.72 to z -0.08, y 0.84
+  const [s, c] = [0.12, 0.34].map((v) => v / Math.hypot(0.12, 0.34)),
+    lie = (t) => t.map((q) => q.map(([a, b, d]) => [a, 0.72 + b * s - d * c, -0.42 + b * c + d * s])),
+    keys = [],
+    special = [];
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) {
+    const mine = (i == 11 && r) || (!i && r == 3);
+    (mine ? special : keys).push(...lie(key(-0.285 + i * 0.036 + (r % 2) * 0.008, 0.13 + r * 0.038, 0.0155, 0.0155, 0, 0.016)));
+  }
+  keys.push(...lie(key(-0.09, 0.09, 0.11, 0.0155, 0, 0.016)));
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) (r == 3 && i == 2 ? special : keys).push(...lie(key(0.215 + i * 0.038, 0.13 + r * 0.038, 0.0155, 0.0155, 0, 0.016)));
+  model(list, lie([...sheet(-0.085, 0.168, 0.235, 0.105, 0.015, -0.003, 0.002), ...sheet(0.253, 0.187, 0.065, 0.085, 0.015, -0.003, 0.002)]), "Dark", BROWN);
+  model(list, keys, "Keys", { a: "#e4dcc4", refl: 0.02, gloss: 0.4 });
+  model(list, special, "Special keys", ORANGE);
+  // on the front: a slot for tapes, a stripe and holes for air
+  const dark = sheet(0.16, 0.4, 0.16, 0.055, 0.012, -0.205, -0.19);
+  for (let i = 0; i < 9; i++) dark.push(...block([-0.2, 0.16 + i * 0.026, -0.2], [0.15, 0.006, 0.004]));
+  model(list, dark, "Slots", BLACK);
+  model(list, [...block([0, 0.52, -0.2], [0.42, 0.012, 0.003]), ...block([0, 0.49, -0.2], [0.42, 0.005, 0.003])], "Stripe", ORANGE);
+  const light = (i) => turned([[0, 0], [0.008, 0], [0.006, 0.006], [0, 0.007]], 12).map((q) => q.map(([a, b, d]) => [0.25 + i * 0.03 + a, 0.9 + d, -0.111 - b]));
+  model(list, [0, 1].flatMap(light), "Lights", { a: "#ff5a30", glow: 0.9 });
+}
+function tapes(list) {
+  // a cabinet as high as a grown-up, with two reels on the front
+  model(list, plate(0, 0.95, 0.4, 0.9, 0.04, -0.3, 0.3, 0.02), "Cabinet", BEIGE);
+  shape(list, "box", [0, 0.03, 0.02], [0.36, 0.03, 0.26], BLACK);
+  model(list, sheet(0, 1.27, 0.35, 0.5, 0.03, -0.306, -0.29), "Panel", { ...GREY, a: "#857a68" });
+  const wheels = [],
+    tape = [],
+    hubs = [],
+    places = [[-0.02, 1.53], [-0.02, 1.07]];
+  for (const [n, [x, y]] of places.entries()) {
+    // a wheel with three large holes: a rim, three arms and a middle
+    wheels.push(...hoop(x, y, 0.185, 0.21, -0.37, -0.362), ...hoop(x, y, 0.05, 0.075, -0.37, -0.362));
+    for (let i = 0; i < 3; i++) {
+      const a = ((i * 120 + 20 + n * 47) * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)], at = (r, e) => [x + s * r + c * e, y + c * r - s * e];
+      wheels.push(...thick([at(0.07, -0.03), at(0.19, -0.05), at(0.19, 0.05), at(0.07, 0.03)], -0.37, -0.362));
+    }
+    wheels.push(...thick(round(x, y, 0.21), -0.32, -0.312));
+    // one has more tape than the other
+    tape.push(...thick(round(x, y, n ? 0.115 : 0.165), -0.36, -0.322));
+    hubs.push(...thick(round(x, y, 0.05, 30), -0.385, -0.35), ...[0, 120, 240].flatMap((g) => block([x + Math.sin((g * Math.PI) / 180) * 0.028, y + Math.cos((g * Math.PI) / 180) * 0.028, -0.387], [0.006, 0.006, 0.004])));
+  }
+  // the tape goes over rollers on the right, past the head
+  const way = [[0.143, 1.555], [0.27, 1.5], [0.285, 1.3], [0.27, 1.1], [0.09, 1.04]];
+  for (let i = 0; i + 1 < way.length; i++) {
+    const [[x, y], [X, Y]] = [way[i], way[i + 1]], l = Math.hypot(X - x, Y - y), e = [(-(Y - y) / l) * 0.0012, ((X - x) / l) * 0.0012];
+    tape.push(...loft([-0.355, -0.325].map((z) => [[x + e[0], y + e[1], z], [X + e[0], Y + e[1], z], [X - e[0], Y - e[1], z], [x - e[0], y - e[1], z]])));
+  }
+  const steel = way.slice(1, 4).flatMap(([x, y]) => thick(round(x - 0.012, y, 0.013, 18), -0.365, -0.3));
+  steel.push(...block([0.255, 1.3, -0.33], [0.02, 0.045, 0.03]));
+  model(list, wheels, "Reels", { a: "#c9ccca", refl: 0.25, gloss: 0.9, blur: 0.3 });
+  model(list, tape, "Tape", { a: "#2a1712", refl: 0.1, gloss: 0.9 });
+  model(list, hubs, "Hubs", ORANGE);
+  model(list, steel, "Rollers", CHROME);
+  // buttons and lights below, and a door with holes for air
+  model(list, [0, 1, 2, 3].flatMap((i) => key(-0.3 + i * 0.065, 0.69, 0.026, 0.02, -0.298, 0.016)), "Buttons", { a: "#e4dcc4", refl: 0.02, gloss: 0.4 });
+  model(list, [0, 1, 2, 3, 4, 5].flatMap((i) => key(0.1 + i * 0.04, 0.69, 0.012, 0.012, -0.298, 0.006)), "Lights", { a: "#ffb040", glow: 0.9 });
+  model(list, [...block([0, 0.625, -0.3], [0.35, 0.01, 0.004]), ...block([0, 1.805, -0.3], [0.35, 0.01, 0.004])], "Stripe", ORANGE);
+  model(list, Array.from({ length: 11 }, (_, i) => block([0, 0.2 + i * 0.034, -0.3], [0.3, 0.008, 0.004])).flat(), "Slots", BLACK);
+}
+function buttons(list) {
+  model(list, plate(0, 0.4, 0.6, 0.4, 0.04, -0.04, 0.05, 0.015), "Plate", BEIGE);
+  const groups = { Dark: [], Buttons: [], "Red buttons": [], "Lit buttons": [], Knobs: [], Lines: [], Needles: [], Dials: [] };
+  // large buttons in a field to the left, where some are lit
+  groups.Dark.push(...sheet(-0.26, 0.47, 0.28, 0.265, 0.02, -0.046, -0.03));
+  for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) {
+    const d = dice();
+    groups[d < 0.25 ? "Lit buttons" : d < 0.38 ? "Red buttons" : "Buttons"].push(...key(-0.48 + i * 0.088, 0.66 - r * 0.095, 0.036, 0.036, -0.045, 0.025));
+  }
+  // two dials with needles
+  for (const [n, x] of [0.16, 0.42].entries()) {
+    groups.Dark.push(...hoop(x, 0.6, 0.095, 0.112, -0.06, -0.03, 36));
+    groups.Dials.push(...thick(round(x, 0.6, 0.096, 36), -0.048, -0.038));
+    for (let i = 0; i < 11; i++) {
+      const a = ((-120 + i * 24) * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)], w = i % 5 ? 0.0015 : 0.003, r = i % 5 ? 0.072 : 0.064;
+      groups.Lines.push(...thick([[x + s * r - c * w, 0.6 + c * r + s * w], [x + s * 0.085 - c * w, 0.6 + c * 0.085 + s * w], [x + s * 0.085 + c * w, 0.6 + c * 0.085 - s * w], [x + s * r + c * w, 0.6 + c * r - s * w]], -0.0505, -0.048));
+    }
+    const a = ((n ? 62 : -48) * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)];
+    groups.Needles.push(...thick([[x - s * 0.02 - c * 0.005, 0.6 - c * 0.02 + s * 0.005], [x + s * 0.078, 0.6 + c * 0.078], [x - s * 0.02 + c * 0.005, 0.6 - c * 0.02 - s * 0.005]], -0.054, -0.0515));
+  }
+  // knobs to turn, each with a line, and switches below them
+  for (let i = 0; i < 4; i++) {
+    const x = 0.1 + i * 0.127, a = ((-70 + i * 55) * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)];
+    groups.Knobs.push(...loft([[0.026, -0.085], [0.029, -0.08], [0.032, -0.05], [0.04, -0.045], [0.04, -0.038]].map(([r, z]) => round(x, 0.38, r, 24).map((p) => [...p, z]))));
+    groups.Needles.push(...thick([[x + s * 0.006 - c * 0.003, 0.38 + c * 0.006 + s * 0.003], [x + s * 0.025 - c * 0.003, 0.38 + c * 0.025 + s * 0.003], [x + s * 0.025 + c * 0.003, 0.38 + c * 0.025 - s * 0.003], [x + s * 0.006 + c * 0.003, 0.38 + c * 0.006 - s * 0.003]], -0.0875, -0.084));
+    groups.Dark.push(...sheet(x, 0.22, 0.032, 0.05, 0.008, -0.046, -0.03));
+    groups.Knobs.push(...turnX(block([x, 0.22, -0.065], [0.009, 0.009, 0.025]), i % 3 ? 28 : -28, [x, 0.22, -0.045]));
+  }
+  // names under them, and a stripe
+  for (const [text, x, y] of [["PRESSURE", 0.16, 0.475], ["DRIVE", 0.42, 0.475], ["A", 0.1, 0.31], ["B", 0.227, 0.31], ["C", 0.354, 0.31], ["D", 0.481, 0.31], ["AIR LOCK", -0.26, 0.17]]) groups.Lines.push(...tiles(letters(text, x - (text.length * 4 - 1) * 0.0021, y, 0.0042), onFront(-0.0415)));
+  model(list, [...block([0, 0.1, -0.04], [0.56, 0.01, 0.003]), ...block([0, 0.075, -0.04], [0.56, 0.005, 0.003])], "Stripe", ORANGE);
+  const mats = { Dark: BROWN, Buttons: { a: "#e4dcc4", refl: 0.02, gloss: 0.4 }, "Red buttons": { a: "#b5301f", refl: 0.03, gloss: 0.5 }, "Lit buttons": { a: "#ffb545", glow: 0.85 }, Knobs: BLACK, Lines: BROWN, Needles: ORANGE, Dials: { a: "#f0e6c6", glow: 0.35 } };
+  for (const [n, t] of Object.entries(groups)) model(list, t, n, mats[n]);
+}
+function airVent(list) {
+  // a frame with very round corners, and slots that lean. The hole is behind them
+  const ring = (w, h, r, z) => rounded(w, h, r, 8).map(([x, y]) => [x, 0.4 + y, z]);
+  model(list, loft([ring(0.46, 0.26, 0.1, 0.08), ring(0.46, 0.26, 0.1, -0.05), ring(0.49, 0.29, 0.12, -0.08), ring(0.57, 0.37, 0.17, -0.08), ring(0.6, 0.4, 0.2, -0.05), ring(0.6, 0.4, 0.2, 0.1)], false), "Frame", BEIGE);
+  model(list, thick(rounded(0.47, 0.27, 0.1, 8).map(([x, y]) => [x, 0.4 + y]), 0.07, 0.08), "Inside", BLACK);
+  // each slat is as wide as the hole is there
+  const t = [];
+  for (let i = 0; i < 8; i++) {
+    const y = 0.19 + i * 0.06, d = Math.max(0, Math.abs(y - 0.4) - 0.16), w = 0.36 + Math.sqrt(0.01 - d * d);
+    t.push(...turnX(block([0, y, 0], [w, 0.007, 0.05]), 35, [0, y, 0]));
+  }
+  for (const x of [-0.16, 0.16]) t.push(...block([x, 0.4, 0.02], [0.008, 0.255, 0.012]));
+  model(list, t, "Slats", GREY);
+  const bolts = [];
+  for (const x of [-0.49, 0.49]) for (const y of [0.11, 0.69]) bolts.push(...bolt(x, y, -0.079, 0.016));
+  model(list, bolts, "Bolts", METAL);
+  // a small sign
+  model(list, plate(0, 0.737, 0.09, 0.017, 0.006, -0.084, -0.07, 0.002), "Sign", ORANGE);
+  model(list, tiles(letters("AIR 04", -0.046, 0.7467, 0.004), onFront(-0.0855)), "Letters", BLACK);
+}
+file(MACHINES, "Terminal", 8, '<path d="M6 3h16v12H6zM9 6h10v6H9zM7 15h14l3 5H4zM6 20v6h16v-6M9 17h10M11 8h3M11 10h5"/>', terminal);
+file(MACHINES, "Tape reels", 9, '<path d="M5 2h18v24H5zM13 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8M13 13a4 4 0 1 1 0 8a4 4 0 1 1 0-8M13 7v2M13 16v2M17 8l3 2v5l-3 2M8 23h12"/>', tapes, { Foot: BLACK.a });
+file(MACHINES, "Button panel", 10, '<path d="M2 5h24v18H2zM5 8h3v3H5zM10 8h3v3h-3zM5 13h3v3H5zM10 13h3v3h-3zM5 18h8M19 8a3 3 0 1 1 0 6a3 3 0 1 1 0-6M19 11l2-2M17 17v3M20 17v3M23 17v3"/>', buttons);
+file(MACHINES, "Air vent", 11, '<path d="M7 5h14q5 0 5 5v8q0 5-5 5H7q-5 0-5-5v-8q0-5 5-5zM7 10h14M6 13h16M6 16h16M7 19h14"/>', airVent);

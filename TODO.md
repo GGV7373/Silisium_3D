@@ -138,7 +138,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 
 - [x] **Office**: desk, chair, phone, screen, desk lamp, newspaper, coffee and blinds (medium)
 - [x] **Deco**: lobby, elevator door, clock, stepped tower and eagle (medium)
-- [ ] **Cassette futurism**: terminal, tape reels, button panel and vent (medium)
+- [x] **Cassette futurism**: terminal, tape reels, button panel and vent (medium)
 
 ## Mabye later, if there is time
 - [ ] **Make use of folders and projects** in the app, for organizing models, textures, animations and scenes that you make you self (medium)

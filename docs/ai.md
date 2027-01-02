@@ -265,6 +265,8 @@ its parts that do not glow stay as they are.
   those you place yourself, since each kind is always the same
 - Machine parts, in the right size beside people: `Panel` (1.2 wide and high), `Pipes` (1.4 wide and 2.6 high, with a valve), `Vent` (1.3 wide, 0.9 high), `Antenna` (a mast, 8.4 high), `Ladder` (4.2 high),
   `Landing leg` (1.5 high) and `Satellite dish` (3 high). `Panel`, `Pipes`, `Vent` and `Ladder` look towards the camera, with their back at `z` 0.05 to 0.25, for a wall behind them
+- Machines as in films from around 1980, beige with orange, in the right size beside people: `Terminal` (1.4 high, with keys and green letters), `Tape reels` (a cabinet, 1.9 high), `Button panel` (1.2 wide, 0.8 high)
+  and `Air vent` (1.2 wide, 0.8 high). The last two are for a wall, with their back at `z` 0.05 and 0.1. All of them look towards the camera
 - Office, in the right size beside people: `Desk` (1.8 wide, 0.77 high), `Office chair` (seat 0.46 up, 1.2 high), `Phone`, `Screen` (0.4 high), `Desk lamp` (0.39 high), `Newspaper` and `Coffee` for the desk, and
   `Blinds` (1.4 wide, 1.6 high, hang them with `y` in `p`). They look towards the camera, and the drawers of `Desk` are behind it, so turn with `"ry": 180` what somebody behind the desk shall see. `Desk lamp` is one of the 8 lamps
 - From the 1920s, in the right size beside people: `Lobby` (10 wide, 8 long and 5 high, open towards the camera, with its floor 0.01 up), `Elevator door` (2.4 wide, 2.9 high), `Clock` (1.2 wide, for a wall) and
@@ -323,6 +325,21 @@ The lobby of a tower from the 1920s:
   { "add": "Clock", "p": [-3.25, 2.1, 3.94] },
   { "add": "Eagle", "p": [3.25, 0, 3.4], "ry": 10 },
   { "add": "Woman", "p": [-1.1, 0, 1], "ry": 150, "who": { "low": "gown", "lowC": "#7a1f2c", "shoe": "shoes" } }
+] } }
+```
+
+A control room on an old spaceship:
+
+```json
+{ "silisium": 1, "S": { "name": "Control room", "w": { "use": "Studio", "floor": "plain", "fa": "#5a544a" }, "cam": { "yaw": -14, "pitch": 8, "dist": 4.6, "t": [0, 1.1, 0.4] }, "o": [
+  { "type": "box", "p": [0, 1.4, 1.2], "s": [3.2, 1.4, 0.1], "mat": { "a": "#b5aa90", "gloss": 0.2, "shine": "worn", "much": 0.4 } },
+  { "add": "Terminal", "p": [0, 0, 0.5] },
+  { "add": "Tape reels", "p": [-1.35, 0, 0.8] },
+  { "add": "Tape reels", "p": [-2.25, 0, 0.8] },
+  { "add": "Button panel", "p": [1.35, 1, 1.05] },
+  { "add": "Air vent", "p": [1.35, 0.1, 1] },
+  { "add": "Woman", "p": [0.78, 0, 0], "ry": 205, "who": { "top": "long", "topC": "#c8b58a", "low": "long", "lowC": "#5b5340", "shoe": "shoes" } },
+  { "type": "sphere", "p": [0.5, 2.7, -1], "s": 0.1, "unseen": true, "light": 1.2, "lc": "#ffd9a8", "reach": 10, "mat": { "a": "#ffd9a8", "glow": 1 } }
 ] } }
 ```
 
@@ -392,6 +409,10 @@ The pieces that have names:
 - `Clock`: `Rays`, `Face`, `Ring`, `Marks`, `Hands`
 - `Stepped tower`: `Walls`, `Trim`, `Windows`, `Lit windows`, `Spire`
 - `Eagle`: `Base`, `Eagle`, `Eyes`, `Gold`
+- `Terminal`: `Desk`, `Hood`, `Back`, `Glass`, `Letters`, `Dark`, `Keys`, `Special keys`, `Slots`, `Stripe`, `Lights`
+- `Tape reels`: `Foot`, `Cabinet`, `Panel`, `Reels`, `Tape`, `Hubs`, `Rollers`, `Buttons`, `Lights`, `Stripe`, `Slots`
+- `Button panel`: `Plate`, `Dark`, `Buttons`, `Red buttons`, `Lit buttons`, `Knobs`, `Lines`, `Needles`, `Dials`, `Stripe`
+- `Air vent`: `Frame`, `Inside`, `Slats`, `Bolts`, `Sign`, `Letters`
 
 ## Things on other things
 
