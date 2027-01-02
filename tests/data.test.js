@@ -5,12 +5,12 @@ const fs = require("fs"),
   path = require("path"),
   assert = require("assert");
 assert.equal(
-  fs.readFileSync(path.join(__dirname, "../js/library.js"), "utf8").replace(/\r\n/g, "\n"),
+  fs.readFileSync(path.join(__dirname, "../js/made/library.js"), "utf8").replace(/\r\n/g, "\n"),
   require("../data/build.js")(),
-  "js/library.js is old. Run: node data/build.js",
+  "js/made/library.js is old. Run: node data/build.js",
 );
 const src = ["utils", "wasm", "rust", "library", "effects", "scenes"]
-  .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
+  .map(require("./code.js"))
   .join("\n");
 const D = new Function(
   src + "\nreturn { SKIES, FL, W0, WORLDS, TX, TY, MATS, BUMPS, PARTS, build, DEMO, OUT, OPT, cleanOut, MOVES, DOTS, FX, KINDS, fxObj, askDust, bundles, PN };",

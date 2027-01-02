@@ -12,7 +12,7 @@ const root = path.join(__dirname, ".."),
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "silisium-"));
 const D = new Function(
   ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", , "workers", "film"]
-    .map((f) => fs.readFileSync(path.join(root, f == "body" ? "models/people" : "js", f + ".js"), "utf8"))
+    .map(require("./code.js"))
     .join("\n") + "\nreturn { DEMO, CAM, OUT0, comp, cam, drawHere };",
 )();
 // the pixels of a PNG file with 8 bits for each color

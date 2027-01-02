@@ -83,7 +83,7 @@ and Rust read. Objects, people and scenes are files in [models/](../models). A p
 node data/build.js
 ```
 
-That makes `js/library.js`, which belongs in the commit. The test fails if you forget it.
+That makes `js/made/library.js`, which belongs in the commit. The test fails if you forget it.
 
 ### A material
 
@@ -174,7 +174,7 @@ foot and top of the mountains.
 
 ### A kind of terrain
 
-It is in two files: the name and colors in `LANDS` in [js/land.js](../js/land.js), and the shape in
+It is in two files: the name and colors in `LANDS` in [js/shapes/land.js](../js/shapes/land.js), and the shape in
 [rust/src/land.rs](../rust/src/land.rs). The fields are explained above both lists. This would be terrain with steps:
 
 1. Add an entry to `LANDS`:
@@ -207,7 +207,7 @@ It is in two files: the name and colors in `LANDS` in [js/land.js](../js/land.js
 
 You can make many effects without code, see [Make your own effect](guide.md#make-your-own-effect).
 To add one for everyone, or one that needs its own shape, use code. It is in two files: the name, icon and colors in `FX`
-in [js/effects.js](../js/effects.js), and the particles in [rust/src/effects.rs](../rust/src/effects.rs). This is one of
+in [js/shapes/effects.js](../js/shapes/effects.js), and the particles in [rust/src/effects.rs](../rust/src/effects.rs). This is one of
 the simplest there:
 
 1. An entry in `FX`:
@@ -256,63 +256,98 @@ A new choice under **Movement** for own effects is a name in `MOVES` in `effects
 
 ### A tutorial step
 
-In `TOUR` in [js/tutorial.js](../js/tutorial.js). The fields are explained above the list.
+In `TOUR` in [js/editor/tutorial.js](../js/editor/tutorial.js). The fields are explained above the list.
 
 ## How it works
 
 ### The files
 
-`demo.html` loads these in order as classic scripts, because browsers block modules on
+`demo.html` loads the files in `js/` in order as classic scripts, because browsers block modules on
 pages opened from a folder.
+
+The files are sorted in folders. Their names are all different, so the rest of this guide uses only the name.
+A new file goes in the folder that fits, and in `demo.html`. The tests find it by themselves.
+
+**`js/`, where it starts**
 
 | File            | What it does                                                         |
 | --------------- | -------------------------------------------------------------------- |
 | `utils.js`      | Short math names, colors and noise                                   |
-| `library.js`    | Patterns, shape types, materials and worlds, and all of `models/`. Made by `data/build.js` |
-| `effects.js`    | The names, icons and colors of the particle effects. `effects.rs` makes the particles |
+| `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
+| `program.js`    | What only the program does: drawing on all cores, files, `--render`, `--sheet` and `--check` |
+| `main.js`       | Starts everything                                                    |
+
+**`js/scene/`, what a scene is, and its files**
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
 | `scenes.js`     | Gives the lists in the library their names, builds the objects and scenes from `models/`, and has the scene `S` and the image settings `OUT` |
+| `comp.js`       | `comp()` prepares the scene for drawing: it gathers the pictures and models, and `comp.rs` does the rest. Also aiming and the camera |
+| `files.js`      | Opening, saving and checking files                                   |
+| `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
+| `ai.js`         | `easy()`, which understands the short names, models, drawings, movements, poses and clothes an AI writes in a scene file. Poses in words are `WORDED` in `moves.js`. `written.rs` makes the models |
+| `film.js`       | Animations: asking `film.rs` where everything is at a second, playing it, making the video file, and `newFilm()` for older scenes |
+| `history.js`    | Undo, saving in the browser and the selection                        |
+
+**`js/shapes/`, what it is made of**
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
+| `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
 | `mesh.js`       | Models, and reading OBJ and STL files with `tris.rs` |
 | `glb.js`        | Reading GLB files with `glb.rs`, and their pictures. Saving GLB and OBJ files with `save.rs` |
 | `pose.js`       | The window that asks which pose to import                            |
-| `comp.js`       | `comp()` prepares the scene for drawing: it gathers the pictures and models, and `comp.rs` does the rest. Also aiming and the camera |
 | `land.js`       | Terrain: the names and colors of the kinds, and painting on top of them. `land.rs` makes the shape |
 | `melt.js`       | Shapes that flow over in each other                                  |
-| `build.js`      | Shapes made from settings, bent or twisted, through `shapes.rs`. Also mirroring and rows |
-| `scatter.js`    | Many copies as one object, and parts that are stored once. `scatter.rs` finds where they stand |
-| `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
-| `edit.js`       | Selecting and moving points, edges and faces of one shape            |
 | `cut.js`        | Cutting shapes with each other, faces with shared points, and models with fewer triangles |
 | `detail.js`     | Simpler models far away, and normal maps, through `detail.rs` |
-| `webgl.js`      | The quick preview on the graphics card                               |
-| `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
-| `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
-| `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
-| `workers.js`    | Spreads the final render over the processor cores                    |
-| `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
-| `web.js`        | What the website has. The program has everything. Move something to the website by adding its name here |
-| `project.js`    | Only for the program: projects, which are folders. `app/src/projects.rs` reads and writes them |
-| `ai.js`         | `easy()`, which understands the short names, models, drawings, movements, poses and clothes an AI writes in a scene file. Poses in words are `WORDED` in `moves.js`. `written.rs` makes the models |
-| `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
+| `text.js`       | 3D text: draws the letters, and `text.rs` makes a model of them |
+| `scatter.js`    | Many copies as one object, and parts that are stored once. `scatter.rs` finds where they stand |
 | `paint.js`      | Paint: a grid of colors around each shape, `o.paint`, and colors that change on the way, `o.hue`. Bodies and clothes look it up where they were at rest, `mesh.rest` |
+| `effects.js`    | The names, icons and colors of the particle effects. `effects.rs` makes the particles |
+| `rope.js`       | Ropes and strings: the buttons and the panel, and gathering the shapes for `tied.rs`. They are made in the program only, and shown on the website too |
+
+**`js/people/`, people and clothes**
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
 | `people.js`     | Who a person is, `who`. `people.rs` gives the body from `body.js` for that age and size, `bodyOf()` makes the pieces, and `limb` joins them |
 | `figure.js`     | Draws people, through `figure.rs`. Start at `smoothPeople()` |
 | `moves.js`      | Poses, and movements such as walking. `ACTS` has the ready ones, and `shapesAt()` in `film.js` uses them |
 | `rig.js`        | Changing people in the program: `pull()` moves a joint, and `personUI()` has the buttons |
-| `studio.js`     | The People tab: one person of the scene alone. The views use `eye()` and `sight()` for the camera and world, so the scene keeps its own |
-| `timeline.js`   | The timeline: a row of keys for the camera and for each thing that moves. Only the program has the button for it |
-| `program.js`    | What only the program does: drawing on all cores, files, `--render`, `--sheet` and `--check` |
+| `clothes.js`    | Models that are worn, and their buttons. `clothes.rs` finds the place, size and arm angle, and ties them to the closest points of a body |
+| `models/people/body.js` | The bodies of people, made by `data/people.js` from MakeHuman (CC0). What the suit covers is left out. Grown-ups in underwear show the suit as skin, moved in to the body |
+
+**`js/draw/`, making the picture**
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
+| `rust.js`       | Starts the Rust code, moves scenes to it, and draws and finds shapes on the page |
+| `webgl.js`      | The quick preview on the graphics card                               |
+| `workers.js`    | Spreads the final render over the processor cores                    |
 | `render.js`     | The Render button, and what is done to the finished picture through `post.rs`: bloom, lens flare, star glints, looks, retro filters, colors |
-| `film.js`       | Animations: asking `film.rs` where everything is at a second, playing it, making the video file, and `newFilm()` for older scenes |
-| `rope.js`       | Ropes and strings: the buttons and the panel, and gathering the shapes for `tied.rs`. They are made in the program only, and shown on the website too |
-| `history.js`    | Undo, saving in the browser and the selection                        |
+
+**`js/editor/`, buttons, mouse and keyboard**
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
 | `panel.js`      | The tabs and the image settings                                      |
-| `brush.js`      | Painting terrain, and where copies stand                             |
-| `layers.js`     | The list of layers and shapes, hiding and locking                    |
 | `toolbar.js`    | The buttons under the picture                                        |
-| `files.js`      | Opening, saving and checking files                                   |
+| `viewport.js`   | Views, wireframes, arrows, rings and preview timing                  |
+| `layers.js`     | The list of layers and shapes, hiding and locking                    |
+| `timeline.js`   | The timeline: a row of keys for the camera and for each thing that moves. Only the program has the button for it |
 | `input.js`      | Mouse, touch and keyboard                                            |
+| `edit.js`       | Selecting and moving points, edges and faces of one shape            |
+| `brush.js`      | Painting terrain, and where copies stand                             |
+| `studio.js`     | The People tab: one person of the scene alone. The views use `eye()` and `sight()` for the camera and world, so the scene keeps its own |
 | `tutorial.js`   | The tutorial                                                         |
-| `main.js`       | Starts everything                                                    |
+
+**`js/made/`, made by a script. Do not change or read them**
+
+| File            | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
+| `library.js`    | Patterns, shape types, materials and worlds, and all of `models/`. Made by `data/build.js` |
+| `wasm.js`       | The Rust code as WebAssembly. Made by `rust/build.js`                |
 
 All files share one scope. Two top-level `const`s with the same name stop the page from
 working, so search before you name something.
@@ -482,7 +517,7 @@ The ray tracer is in `rust/src/`, for the workers and the page. `rust.js` connec
 What comes next is in [the plan](rust.md).
 
 Other calculations go through `askRust()`, which has a copy of the Rust code to itself. It gives lists of numbers to a
-function in `wasm.rs`, and gets lists back. `js/cut.js` with `cut.rs` is a short example to copy. People and opened files
+function in `wasm.rs`, and gets lists back. `js/shapes/cut.js` with `cut.rs` is a short example to copy. People and opened files
 keep a copy of their own, since the body and the file stay in it.
 
 | File         | What it does                                                               |
@@ -547,7 +582,7 @@ rustup target add wasm32-unknown-unknown
 node rust/build.js
 ```
 
-That makes `js/wasm.js`, which belongs in the commit. Then nobody else needs Rust, and the page still
+That makes `js/made/wasm.js`, which belongs in the commit. Then nobody else needs Rust, and the page still
 opens from a folder. The test fails if you forget it.
 
 ## Change the engine
@@ -588,7 +623,7 @@ Ideas for what to build are in [TODO.md](../TODO.md).
 
 A saved scene is a JSON file, so you can write or generate one yourself. `clean()` fills
 in everything you leave out. The short names that an AI can use, such as `"w": "Meadow"`, are in [the instructions for it](ai.md), and
-`easy()` in `js/ai.js` makes ordinary shapes of them. If you add a material, object, effect or anything else with a name, add it
+`easy()` in `js/scene/ai.js` makes ordinary shapes of them. If you add a material, object, effect or anything else with a name, add it
 there too. `browser.test.js` finds what is missing. This is a complete file:
 
 ```json

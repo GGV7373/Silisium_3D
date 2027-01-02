@@ -5,8 +5,8 @@ dependencies, and a ray tracer in Rust that is compiled to WebAssembly.
 
 ## Do not read these files
 They are huge or generated. Leave them out of searches and diffs.
-- `js/wasm.js`: made by `node rust/build.js`
-- `js/library.js`: made by `node data/build.js`
+- `js/made/wasm.js`: made by `node rust/build.js`
+- `js/made/library.js`: made by `node data/build.js`
 - `models/people/body.js`: made by `data/people.js`
 - `tests/pictures.json`: made by `node tests/workers.test.js --keep`
 
@@ -20,23 +20,35 @@ Find the heading with `grep -n "^#"`, and read only that part.
 - `tests/page.js`: what the browser test checks
 
 ## Where things are
-- `js/ai.js`: the short names in scene files, `easy()`
-- `js/comp.js` and `rust/src/comp.rs`: make a scene ready to draw
-- `js/rust.js` and `rust/src/scene.rs`: move a scene to Rust
+`js/` is sorted in folders, and no two files have the same name. Order in `demo.html` matters.
+- `js/`: where it starts: `main.js`, `utils.js`, `web.js`, and `program.js` for the app
+- `js/scene/`: what a scene is, opening and saving, animation, undo
+- `js/shapes/`: models, terrain, text, cutting, paint, effects, ropes
+- `js/people/`: people, movements and clothes
+- `js/draw/`: the preview, the workers and the Render button
+- `js/editor/`: panel, toolbar, mouse, keyboard, timeline
+- `js/made/`: made by a script
+
+Start here:
+- `js/scene/ai.js`: the short names in scene files, `easy()`
+- `js/scene/comp.js` and `rust/src/comp.rs`: make a scene ready to draw
+- `js/draw/rust.js` and `rust/src/scene.rs`: move a scene to Rust
 - `rust/src/trace.rs`, `surface.rs`, `sky.rs`: the final picture
-- `js/webgl.js`: the quick preview
-- `js/files.js`: `clean()`, when a scene is opened
-- `js/panel.js`: buttons and sliders
+- `js/draw/webgl.js`: the quick preview
+- `js/scene/files.js`: `clean()`, when a scene is opened
+- `js/editor/panel.js`: buttons and sliders
 - `data/library.json`: materials, worlds and skies
 - `data/parts.js`: plants and machine parts
 - `models/`: ready objects, people and scenes
 
 ## Rules
-- What changes in `rust/src/` must usually also change in `js/webgl.js`.
+- What changes in `rust/src/` must usually also change in `js/draw/webgl.js`.
 - A new setting must be in `clean()`, or it is lost when the page is reloaded.
 - Old scenes must look the same. A new setting has a default that means off.
 - All JS files share one scope. Search before you name something at the top level.
 - Add new names and settings for scene files to `docs/ai.md`.
+- A new JS file goes in the folder that fits, in `demo.html`, and in the table in `docs/developers.md`.
+- Comments in `rust/src/` may say `js/rust.js` without the folder. Look for the name.
 - Commit the generated files together with the change that made them.
 
 ## After a change
@@ -46,7 +58,7 @@ Find the heading with `grep -n "^#"`, and read only that part.
 | `data/parts.js` | `node data/parts.js`, then the line above |
 | `rust/src/` | `node rust/build.js`, `cargo test --manifest-path rust/Cargo.toml`, `node tests/workers.test.js` |
 | How something looks, on purpose | `node tests/workers.test.js --keep` |
-| Buttons, preview, `js/ai.js` | `node tests/browser.test.js` |
+| Buttons, preview, `js/scene/ai.js` | `node tests/browser.test.js` |
 | GLB or OBJ | `node tests/glb.test.js` |
 | Ropes | `node tests/rope.test.js` |
 | `docs/` | `node tests/docs.test.js` |

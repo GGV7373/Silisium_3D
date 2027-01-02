@@ -1,8 +1,8 @@
 "use strict";
-// Turns the Rust code into js/wasm.js, which the page and the workers use. Run with:
+// Turns the Rust code into js/made/wasm.js, which the page and the workers use. Run with:
 //   node rust/build.js
 // It needs Rust from https://rustup.rs and: rustup target add wasm32-unknown-unknown
-// js/wasm.js is in the project, so nobody else needs Rust, and the page still opens from a folder.
+// js/made/wasm.js is in the project, so nobody else needs Rust, and the page still opens from a folder.
 const fs = require("fs"),
   os = require("os"),
   path = require("path"),
@@ -23,8 +23,8 @@ if (require.main === module) {
   execFileSync("cargo", ["build", "--release", "--target", kind, "--target-dir", target], { cwd: __dirname, stdio: "inherit" });
   const b = fs.readFileSync(path.join(target, kind, "release/silisium.wasm"));
   fs.writeFileSync(
-    path.join(__dirname, "../js/wasm.js"),
+    path.join(__dirname, "../js/made/wasm.js"),
     `"use strict";\n// Made from rust/ by rust/build.js. Do not change it by hand.\nconst WASM_OF = "${stamp()}",\n  WASM = "${b.toString("base64")}";\n`,
   );
-  console.log(`js/wasm.js is made: ${(b.length / 1024).toFixed(0)} kB of WebAssembly.`);
+  console.log(`js/made/wasm.js is made: ${(b.length / 1024).toFixed(0)} kB of WebAssembly.`);
 }

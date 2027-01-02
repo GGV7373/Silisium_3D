@@ -1,5 +1,5 @@
 "use strict";
-// Turns data/library.json and the folder models/ into js/library.js, since a page opened from a folder cannot read a
+// Turns data/library.json and the folder models/ into js/made/library.js, since a page opened from a folder cannot read a
 // JSON file. Run after every change there:
 //   node data/build.js
 const fs = require("fs"),
@@ -42,6 +42,6 @@ const MODELS = {
 };
 module.exports = make;
 if (require.main === module) {
-  fs.writeFileSync(path.join(__dirname, "../js/library.js"), make());
-  console.log("js/library.js is made.");
+  fs.writeFileSync(path.join(__dirname, "../js/made/library.js"), make());
+  console.log("js/made/library.js is made.");
 }

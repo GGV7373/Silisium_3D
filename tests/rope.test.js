@@ -1,11 +1,9 @@
 "use strict";
 // Checks ropes and what hangs from them: tying, settling, dragging, undo, files and videos. The physics itself is tested
 // in rust/src/rope.rs. Run with: node tests/rope.test.js
-const fs = require("fs"),
-  path = require("path"),
-  assert = require("assert");
+const assert = require("assert");
 global.Image = class {};
-const read = (f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"),
+const read = require("./code.js"),
   cut = (f, a, b) => {
     const t = read(f);
     assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);

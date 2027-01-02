@@ -3,16 +3,17 @@
 // pixels as the page itself. Run with: node tests/workers.test.js
 const fs = require("fs"),
   path = require("path"),
-  assert = require("assert");
+  assert = require("assert"),
+  code = require("./code.js");
 const files = ["utils", "wasm", "rust", "library", "effects", "scenes", "mesh", "paint", "comp", "land", "melt", "build", "scatter", "text", "body", "people", "figure", "moves", "rig", "clothes", "cut", "detail", "workers", "program", "render", "film", "rope", "history"];
 // a part of a file, when the rest of it needs the page
 function cutOut(f, a, b) {
-  const t = fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8");
+  const t = code(f);
   assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);
   return t.slice(t.indexOf(a), t.indexOf(b));
 }
 const src = files
-  .map((f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"))
+  .map(code)
   .join("\n") + cutOut("files", "const num =", "// Puts the shapes of scene q");
 global.Image = class {}; // pictures are put in by hand below
 const D = new Function(
@@ -27,7 +28,7 @@ return { guessPlace, isUnder, standOf, byPiece, mul3, rotOf, ACTS, BODY, smoothP
 )();
 // a stand-in for a worker: runs the code in a scope of its own
 const worker = (post) => new Function("post", "let onmessage; const postMessage = post;\n" + D.workerCode() + "\nreturn (d) => onmessage({ data: d });")(post);
-assert.equal(D.WASM_OF, require("../rust/build.js")(), "js/wasm.js is old. Run: node rust/build.js");
+assert.equal(D.WASM_OF, require("../rust/build.js")(), "js/made/wasm.js is old. Run: node rust/build.js");
 // Small versions of pictures from before, so a change in the ray tracer that nobody meant is found.
 // After one that was meant, look at the pictures and run: node tests/workers.test.js --keep
 const KEPT = path.join(__dirname, "pictures.json"),
@@ -1690,7 +1691,7 @@ for (const sharp of [true, false]) {
 // undo, opening files and dragging; these parts of the page are cut out, since the rest
 // of their files needs a browser
 {
-  const read = (f) => fs.readFileSync(path.join(__dirname, f == "body" ? "../models/people" : "../js", f + ".js"), "utf8"),
+  const read = code,
     cut = (f, a, b) => {
       const t = read(f);
       assert(t.includes(a) && t.includes(b), `${f}.js: "${a}" or "${b}" is gone`);

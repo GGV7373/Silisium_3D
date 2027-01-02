@@ -15,6 +15,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 [the plan](docs/rust.md), and the numbers are in the [speed test](docs/speed-test.md).
 
 - [ ] **What `comp()` is told by JavaScript, in Rust too**: open a scene file, load pictures, and ask for bent shapes, terrain, people and scatter. See step 7 in [the plan](docs/rust.md#the-steps) (large)
+- [ ] **Folders in `rust/src/`**, as in `js/`: picture, shapes, people and files. Also correct the paths to `js/` in the comments. `stamp()` in `rust/build.js` must then read folders too, and `js/made/wasm.js` must be made again (medium)
 
 ## The program
 

@@ -1,11 +1,9 @@
 "use strict";
 // Checks the GLB import with a small model made here: two colors, one part
 // moved and mirrored by its node. Run with: node tests/glb.test.js
-const fs = require("fs"),
-  path = require("path"),
-  assert = require("assert");
+const assert = require("assert");
 const src = ["utils", "wasm", "rust", "library", "scenes", "mesh", "comp", "glb", "pose"]
-  .map((f) => fs.readFileSync(path.join(__dirname, "../js", f + ".js"), "utf8"))
+  .map(require("./code.js"))
   .join("\n");
 const { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, glbCorners, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures } = new Function(
   src + "\nconst newG = () => 1; return { glbAnims, glbPose, readGLB, glbTriangles, glbGroups, glbCorners, openGLB, addMesh, MESH, readOBJ, readMTL, partsOf, newPose, rotOf, pictures: (f) => (pixelsOf = f) };",
