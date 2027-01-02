@@ -1892,6 +1892,14 @@
         check(about(S.o[0].p, [5, 1, 0]) && about(S.o[0].s, [1, 1, 1.5]) && MESH[S.o[0].mesh].faces && S.o[0].mesh == S.o[1].mesh, "a flat drawing is wrong: " + [S.o[0].p, S.o[0].s]);
         check(about(S.o[2].p, [0.95, 1.05, 0], 0.03) && about(S.o[2].s, [1.05, 1.05, 0.1], 0.03), "a pipe is wrong: " + [S.o[2].p, S.o[2].s]);
         const bad = [{ flat: [[0, 0], [1, 1]] }, { flat: gable, deep: -1 }, { flat: "x" }, { pipe: [[0, 0, 0]] }, { pipe: [[0, 0, 0], [0, 0, 0]] }, { pipe: [[0, 0, 0], [1, 0, 0]], r: [0.1] }, { hull: [ring(0)] }, { hull: [ring(0), ring(1).slice(1)] }, { hull: [ring(0), [[0, 0, 1]], ring(2)] }];
+        // a truss is one shape, as tall and wide as it says, and can be seen through
+        check(!(await open([model({ truss: [[0, 0, 0], [0, 20, 0]], wide: 1.2, p: [3, 0, 0] }), model({ truss: [[-4, 3, 0], [4, 3, 0]], wide: [1, 0.4], sides: 3, r: 0.05, num: 5 })])).length && S.o.length == 2, "a truss is not understood");
+        check(about(S.o[0].p, [3, 10, 0]) && about(S.o[0].s, [0.6, 10, 0.6], 0.01) && Math.abs(S.o[1].s[0] - 4) < 0.01, "a truss is wrong: " + [S.o[0].p, S.o[0].s, S.o[1].s]);
+        K = comp(S);
+        const through = Array.from({ length: 400 }, (_, i) => findHit(2.45 + (i % 20) * 0.058, 8 + i * 0.01, -9, 0, 0, 1)).filter(Boolean).length / 400;
+        check(through > 0.1 && through < 0.8, "the bars of a truss are not there, or there is nothing between them: " + through);
+        const line = [[0, 0, 0], [0, 2, 0]];
+        bad.push({ truss: line.slice(1) }, { truss: [line[0], line[0]] }, { truss: "x" }, { truss: line, wide: 0 }, { truss: line, wide: [1, 1, 1] }, { truss: line, r: 1 }, { truss: line, sides: 5 }, { truss: line, num: 0.5 });
         for (const q of bad) check((await open([model(q)])).some((t) => t.includes('"Thing"')) && !S.o.length, "a wrong outline is not told: " + JSON.stringify(q));
       }
       // lamps that blink, alone and as a group

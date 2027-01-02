@@ -1,10 +1,11 @@
-//! Models from outlines, so nobody has to write a list of faces: a flat drawing with a thickness, a pipe along a path, and
-//! a hull between several outlines. See js/scene/ai.js. All of them are rings of points with a skin between them, and
-//! written.rs makes the model from that.
+//! Models from outlines, so nobody has to write a list of faces: a flat drawing with a thickness, a pipe along a path,
+//! a hull between several outlines, and a truss between two points. See js/scene/ai.js. All of them are rings of points
+//! with a skin between them, and written.rs makes the model from that.
 use crate::{PI, V3, along, cut::cross, dot, len, scale, sub};
 
-/// Corners around a pipe
+/// Corners around a pipe, and around a bar in a truss, which has many of them
 const SIDES: usize = 12;
+const BAR_SIDES: usize = 6;
 
 /// The points, and the corners as written() wants them
 pub type Skin = (Vec<f64>, Vec<i32>);
@@ -81,11 +82,70 @@ pub fn hull(outlines: &[Vec<V3>]) -> Skin {
     }
     skin(&rings, false)
 }
+fn to(a: V3) -> V3 {
+    scale(a, 1.0 / len(a))
+}
+/// A direction across a, which has the length 1
+fn across(a: V3) -> V3 {
+    to(cross(if a[1].abs() < 0.9 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] }, a))
+}
+/// A truss from a to b: a long bar in each of its 3 or 4 corners, and rings and slanted bars that split it in `num` parts.
+/// `wide` is how wide it is in each end, and `r` the radius of the long bars. The others are thinner
+pub fn truss([a, b]: [V3; 2], wide: [f64; 2], r: f64, sides: usize, num: usize) -> Skin {
+    let long = len(sub(b, a));
+    let way = to(sub(b, a));
+    let u = across(way);
+    let v = cross(way, u);
+    // one that lies has a flat top with 4 corners, and a corner on top with 3
+    let first = if sides == 4 { 0.25 } else { 0.5 } * PI;
+    // corner k, t of the way along the truss. The outside of the bars is at `wide`
+    let corner = |k: usize, t: f64| {
+        let side = (wide[0] + (wide[1] - wide[0]) * t - 2.0 * r).max(r);
+        let (s, c) = (first + (k % sides) as f64 / sides as f64 * 2.0 * PI).sin_cos();
+        let out = side / 2.0 / (PI / sides as f64).sin();
+        along(along(along(a, way, t * long), u, c * out), v, s * out)
+    };
+    let thin = r * 0.7;
+    // the first and the last ring are inside the ends of the long bars
+    let in_end = (thin / long).min(0.25 / num as f64);
+    let ring = |i: usize| (i as f64 / num as f64).clamp(in_end, 1.0 - in_end);
+    let (mut points, mut faces) = (Vec::new(), Vec::new());
+    let mut bar = |a: V3, b: V3, r: f64| {
+        let way = to(sub(b, a));
+        let u = across(way);
+        let v = cross(way, u);
+        let end = |p: V3| -> Vec<V3> {
+            let turn = |k: usize| ((k as f64 + 0.5) / BAR_SIDES as f64 * 2.0 * PI).sin_cos();
+            (0..BAR_SIDES).map(turn).map(|(s, c)| along(along(p, u, c * r), v, s * r)).collect()
+        };
+        let (p, f) = skin(&[end(a), end(b)], false);
+        let from = (points.len() / 3) as i32;
+        points.extend(p);
+        let mut rest = &f[..];
+        while let Some((n, more)) = rest.split_first() {
+            let (own, more) = more.split_at(*n as usize);
+            faces.push(*n);
+            faces.extend(own.iter().map(|i| i + from));
+            rest = more;
+        }
+    };
+    for k in 0..sides {
+        bar(corner(k, 0.0), corner(k, 1.0), r);
+        for i in 0..=num {
+            bar(corner(k, ring(i)), corner(k + 1, ring(i)), thin);
+            if i < num {
+                // every other one leans the other way
+                let (from, to) = if i % 2 == 0 { (k, k + 1) } else { (k + 1, k) };
+                bar(corner(from, ring(i)), corner(to, ring(i + 1)), thin);
+            }
+        }
+    }
+    (points, faces)
+}
 /// A pipe through points, each with its radius
 pub fn pipe(path: &[[f64; 4]], joined: bool) -> Skin {
     let n = path.len();
     let at = |i: usize| [path[i][0], path[i][1], path[i][2]];
-    let to = |a: V3| scale(a, 1.0 / len(a));
     let parts = if joined { n } else { n - 1 };
     let ways: Vec<V3> = (0..parts).map(|i| to(sub(at((i + 1) % n), at(i)))).collect();
     // the way of the part before a point and the one after it
@@ -93,8 +153,7 @@ pub fn pipe(path: &[[f64; 4]], joined: bool) -> Skin {
     let after = |i: usize| ways[i.min(parts - 1)];
     // two directions across the pipe, which turn along with it and never twist
     let a = before(0);
-    let side = if a[1].abs() < 0.9 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
-    let mut u = to(cross(side, a));
+    let mut u = across(a);
     let rings = (0..n)
         .map(|i| {
             let (a, b) = (before(i), after(i));
@@ -158,6 +217,25 @@ mod tests {
         assert!(inside(&pipe(&knot, true)) > 0.2);
         // one that gets thinner
         assert!(inside(&pipe(&[[0., 0., 0., 0.1], [0., 1., 0., 0.05]], false)) < area * 0.6);
+    }
+    #[test]
+    fn a_truss_is_as_large_as_it_says() {
+        for (sides, num) in [(3, 1), (4, 7)] {
+            for (a, b) in [([0., 0., 0.], [0., 20., 0.]), ([1., 2., 3.], [21., 2., 3.]), ([0., 5., 0.], [3., -4., 9.])] {
+                let t = truss([a, b], [1.2, 1.2], 0.05, sides, num);
+                // the bars cross each other, so what is inside is counted more than once. It is closed if it is over 0
+                assert!(inside(&t) > 0.0);
+                let long = len(sub(b, a));
+                let way = scale(sub(b, a), 1.0 / long);
+                let (lo, hi) = t.0.as_chunks::<3>().0.iter().map(|p| dot(sub(*p, a), way)).fold((9.0, 0.0), |(l, h): (f64, f64), v| (l.min(v), h.max(v)));
+                assert!(lo.abs() < 1e-9 && (hi - long).abs() < 1e-9, "{sides} {num}: from {lo} to {hi}, and not {long}");
+            }
+        }
+        // a mast is narrower at the top, and one that ends in a tip has no bars without a length
+        let size = |t: &Skin, y: f64| t.0.as_chunks::<3>().0.iter().filter(|p| (p[1] - y).abs() < 0.01).map(|p| p[0] * 2.0).fold(0.0, f64::max);
+        let mast = truss([[0.; 3], [0., 9., 0.]], [1.0, 0.4], 0.03, 4, 9);
+        assert!((size(&mast, 0.0) - 1.0).abs() < 0.02 && (size(&mast, 9.0) - 0.4).abs() < 0.02, "{} {}", size(&mast, 0.0), size(&mast, 9.0));
+        assert!(truss([[0.; 3], [0., 9., 0.]], [1.0, 1e-9], 0.03, 3, 9).0.iter().all(|v| v.is_finite()));
     }
     #[test]
     fn a_hull_is_not_twisted() {

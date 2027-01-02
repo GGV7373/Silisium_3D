@@ -8,7 +8,7 @@
 //   { "type": "fx", "fx": "smoke" }    an effect with its usual size and colors
 //   { "add": "Pine", "p": … }          a ready object or person, with p in the middle of its underside
 //   { "type": "model", "points": …, "faces": … }   a model of its own, see written.rs
-//   { "type": "model", "flat": … }     or from an outline, also as "pipe" or "hull", see drawn.rs
+//   { "type": "model", "flat": … }     or from an outline, also as "pipe", "hull" or "truss", see drawn.rs
 //   { "group": "Car", "of": [ … ] }    shapes that belong together
 //   "mat": { "svg": "<svg …" }         a picture that is drawn with SVG, and the same in a logo
 //   "move": [{ "sec": 2, "p": … }]     where it is at some seconds, and "act": "walk" for people
@@ -164,20 +164,20 @@ async function easy(S, out) {
   }
   // a model from points and faces. Its place is where the point 0, 0, 0 is
   function model(o) {
-    const { points, faces, flat, deep, pipe, r, joined, hull, round, size, move, ...more } = o,
+    const { points, faces, flat, deep, pipe, r, joined, hull, truss, wide, sides, num: parts, round, size, move, ...more } = o,
       n = o.n || "Model",
       // with outlines there are no faces to write
-      own = flat != null || pipe != null || hull != null,
+      own = flat != null || pipe != null || hull != null || truss != null,
       made = own && outlined(n, o);
     if (own && !made) return [];
     const P = (Array.isArray(points) ? points : []).flatMap((p) => [0, 1, 2].map((i) => (Number.isFinite(p?.[i]) ? p[i] : NaN))),
       F = (Array.isArray(faces) ? faces : []).filter(Array.isArray);
-    if (!own && (!P.length || !F.length)) return wrong.push(`The model "${n}" needs "points" and "faces", or an outline in "flat", "pipe" or "hull".`), [];
+    if (!own && (!P.length || !F.length)) return wrong.push(`The model "${n}" needs "points" and "faces", or an outline in "flat", "pipe", "hull" or "truss".`), [];
     const { id, mid, half } = shared(n, ...(made || [P, F.flatMap((f) => [f.length, ...f.map((i) => (Number.isInteger(i) ? i : -1))])]), Math.round(num(round, 0, 4, 0)));
     return id ? place([{ ...more, type: "mesh", mesh: id, n, p: [...mid], s: [...half], rx: 0, ry: 0, rz: 0 }], o) : [];
   }
   // The points and corners of a model from outlines, or nothing if they cannot be used
-  function outlined(n, { flat, deep = 0.1, pipe, r = 0.1, joined, hull }) {
+  function outlined(n, { flat, deep = 0.1, pipe, r, joined, hull, truss, wide = 1, sides = 4, num: parts }) {
     const good = (a, most) => Array.isArray(a) && a.length <= most,
       place = (p, k) => Array.isArray(p) && p.length >= k && p.slice(0, k).every(Number.isFinite),
       near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-6,
@@ -191,10 +191,22 @@ async function easy(S, out) {
       return a.length < 3 ? no('needs 3 or more different points in "flat".') : ask(a.flat(), [], 0, deep);
     }
     if (pipe != null) {
-      const wide = (i) => (Array.isArray(r) ? r[i] : r);
+      const wide = (i) => (Array.isArray(r) ? r[i] : (r ?? 0.1));
       if (!good(pipe, MAX_OUTLINE) || !pipe.every((p, i) => place(p, 3) && wide(i) > 0)) return no(`needs "pipe" as a list of up to ${MAX_OUTLINE} points, [x, y, z], and "r" over 0, or one "r" for each point.`);
       const a = apart(pipe.map(([x, y, z], i) => [x, y, z, wide(i)]), joined === true);
       return a.length < (joined === true ? 3 : 2) ? no('needs 2 or more different points in "pipe", and 3 with "joined".') : ask(a.flat(), [], 1, +(joined === true));
+    }
+    if (truss != null) {
+      const ends = [wide].flat(),
+        [a, b = a] = ends;
+      if (!good(truss, 2) || truss.length != 2 || !truss.every((p) => place(p, 3)) || near(...truss)) return no('needs "truss" as two different points, [x, y, z].');
+      if (ends.length > 2 || !(a > 0 && b > 0)) return no('needs "wide" over 0, or a list with one for each end.');
+      if (r != null && !(r > 0 && r <= Math.max(a, b) / 4)) return no('needs "r" over 0, and not more than a quarter of "wide".');
+      if (sides != 3 && sides != 4) return no('can have 3 or 4 "sides".');
+      if (parts != null && !(Number.isInteger(parts) && parts > 0 && parts <= MAX_TRUSS)) return no(`needs "num" as a whole number from 1 to ${MAX_TRUSS}.`);
+      // without `num` the parts are about as long as they are wide
+      const many = parts ?? cl(Math.round(Math.hypot(...truss[0].slice(0, 3).map((v, i) => v - truss[1][i])) / ((a + b) / 2)), 1, MAX_TRUSS);
+      return ask([...truss.flatMap((p) => p.slice(0, 3)), a, b, r ?? Math.max(a, b) * 0.04], [sides], 3, many);
     }
     if (!good(hull, MAX_OUTLINE) || hull.length < 2 || !hull.every((a) => good(a, MAX_OUTLINE) && a.every((p) => place(p, 3)))) return no('needs "hull" as a list of 2 or more outlines, and each is a list of points, [x, y, z].');
     const many = hull.map((a) => a.length),
@@ -776,7 +788,7 @@ async function easy(S, out) {
     known(o, "type", TY, "type");
     for (const k of own ? ["colors"] : ["colors", "size"]) if (o[k] != null) wrong.push(`"${k}" does nothing beside "type": "${o.type}". Use "${k == "size" ? "s" : "mat"}".`);
     if (o.type == null) wrong.push('A shape needs "type" or "add".');
-    if (o.along != null || o.wide != null) o = alongIn(o);
+    if (o.along != null || (o.wide != null && !(own && o.truss != null))) o = alongIn(o);
     if ([o.scat?.not].flat().some((n) => typeof n == "string" && !/^on \d+$/.test(n))) wrong.push('Write "not" beside "scat", and not inside it.');
     if (Number.isFinite(o.s)) o.s = [o.s, o.s, o.s];
     if (typeof o.fx == "string") {
@@ -996,6 +1008,8 @@ function troubles(names = []) {
 }
 // points in one outline of a model, and outlines in a hull
 const MAX_OUTLINE = 200;
+// parts in a truss
+const MAX_TRUSS = 200;
 // steps that are closer than this, in seconds, are the same one
 const SAME_TIME = 0.1;
 // and a step that bounces or the like is split in parts as long as this, but not in more than MOST_PARTS

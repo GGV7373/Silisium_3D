@@ -482,6 +482,7 @@ Many things need no list of faces. A `model` can have one of these instead of `p
 | `flat` | A flat drawing that faces the camera, as a list of `[x, y]` around its edge. `deep` is how thick it is, 0.1 without it. For signs, walls with a gable, arrows, fins and gears |
 | `pipe` | A pipe through the points `[x, y, z]`. `r` is its radius, or a list with one for each point. `"joined": true` joins the end to the start. For handrails, cables, frames and horns |
 | `hull` | A skin over several outlines, each a list of `[x, y, z]`, such as the ribs of a ship. All have as many points. The first and the last can be a single point, a tip. For boats, cars, planes and bottles |
+| `truss` | A lattice of thin bars between two points, `[[x, y, z], [x, y, z]]`. `wide` is how wide it is, 1 without it, or a list with one for each end, for a mast that gets narrower. For cranes, masts, towers, bridges and roofs of halls |
 
 ```json
 { "silisium": 1, "S": { "name": "By the harbor", "w": "Lagoon", "cam": { "look": ["Boat", "House"], "fill": 0.9, "yaw": 25, "pitch": 12 }, "o": [
@@ -496,6 +497,9 @@ Many things need no list of faces. A `model` can have one of these instead of `p
 ] } }
 ```
 
+- A `truss` has 4 long bars, or 3 with `"sides": 3`. `r` is their radius, 4 % of `wide` without it, and the bars between them are a little thinner. `num` is how many parts it is split in, 1 to 200. Without it
+  they are about as long as they are wide. All of it is one shape, such as a mast that is 20 meters tall:
+  `{ "type": "model", "n": "Mast", "mat": "Brushed steel", "truss": [[0, 0, 0], [0, 20, 0]], "wide": [1.2, 0.5] }`.
 - They have `p`, `size`, the angles, `mat` and `round` as other models. `round` 1 or 2 makes a hull soft, and a pipe with few points bend softly. It also gets a little thinner.
 - Write an outline in order around the edge, and do not let it cross itself. Which way around does not matter, or where it starts. It closes by itself.
 - An outline has no holes. For a wall with a window, use several boxes around the hole, or put a dark window in front.

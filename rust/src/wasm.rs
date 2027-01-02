@@ -550,7 +550,7 @@ extern "C" fn face_bridge(kind: usize, mirror: i32) -> *const [usize; 2] {
     s.give([q.pack(textured).into(), new.into()])
 }
 /// The points and faces of a model from outlines. `kind` is 0 for a flat drawing that is as thick as `x`, 1 for a pipe
-/// that ends where it starts if `x` is 1, and 2 for a hull. See drawn.rs
+/// that ends where it starts if `x` is 1, 2 for a hull, and 3 for a truss in `x` parts. See drawn.rs
 #[unsafe(no_mangle)]
 extern "C" fn face_drawn(kind: usize, x: f64) -> *const [usize; 2] {
     let s = state();
@@ -559,6 +559,7 @@ extern "C" fn face_drawn(kind: usize, x: f64) -> *const [usize; 2] {
     let (points, corners) = match kind {
         0 => drawn::flat(v.as_chunks().0, x),
         1 => drawn::pipe(v.as_chunks().0, x == 1.0),
+        3 => drawn::truss([[v[0], v[1], v[2]], [v[3], v[4], v[5]]], [v[6], v[7]], v[8], many[0] as usize, x as usize),
         _ => {
             let mut rest = v.as_chunks::<3>().0;
             let take = |n: &i32| {

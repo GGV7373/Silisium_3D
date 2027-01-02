@@ -80,7 +80,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 - [x] ⭐ **Rows, circles and grids**: `"row": { "num": 20, "step": [2, 0, 0] }`, for windows, columns, bolts and ribs (medium)
 - [x] ⭐ **Models from outlines**: a flat drawing with a thickness, a pipe along a path, and a hull between several outlines. No lists of faces (medium)
 - [x] ⭐ **Warn when a large model is squeezed**: a shape or model over 100 meters long is cut down to 100 without a word, since `s` stops at 50. Say it when the scene is opened and in `--check`, or allow larger ones (small)
-- [ ] **Lattice**: a truss between two points, and a mast, as one shape. `"truss": [[0, 0, 0], [0, 20, 0]], "wide": 1.2` (medium)
+- [x] **Lattice**: a truss between two points, and a mast, as one shape. `"truss": [[0, 0, 0], [0, 20, 0]], "wide": 1.2` (medium)
 - [ ] **Build in several files**: a ship can use `engine.silisium.json`, so one part can be changed without writing all of it again (medium)
 - [ ] **Surface details**: fill a surface with small panels, pipes and vents, with a number for another variation (medium)
 - [ ] **Fasten parts to each other**: `"to": "Hull", "side": "top"` (medium)

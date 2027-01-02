@@ -576,7 +576,7 @@ as `crate::trace`. A new file goes in the list in `lib.rs`.
 | `paint.rs`   | Packs the cells of paint, and mixes two paintings in a video, for `paint.js` |
 | `detail.rs`  | Simpler models, and baking and packing normal maps                         |
 | `cut.rs`     | Cuts shapes with each other, and makes models with fewer triangles, for `cut.js` |
-| `drawn.rs`   | Models from outlines: a thickness, a pipe and a hull, for `ai.js`          |
+| `drawn.rs`   | Models from outlines: a thickness, a pipe, a hull and a truss, for `ai.js` |
 | `rope.rs`    | The physics of ropes and what hangs from them, and how a rope looks        |
 | `tied.rs`    | The ends of ropes, the stamp, and where all is after the physics           |
 
