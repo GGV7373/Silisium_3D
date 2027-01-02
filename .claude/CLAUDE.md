@@ -73,7 +73,7 @@ Start here:
 | Ropes | `node tests/rope.test.js` |
 | `docs/` | `node tests/docs.test.js` |
 
-Run only what fits while you work, with `2>&1 | tail -n 40`. Run all of them once before the last push.
+`node tests/run.js` runs the tests that fit what is changed. Run `node tests/run.js --all` once before the last push.
 
 ## How to work
 - Do one job from `TODO.md` at a time. Check it off in the same commit.

@@ -24,7 +24,7 @@ Strict types, fewer mistakes and more speed. What goes where and in which order 
 ## Tests
 
 - [x] ⭐ **`workers.test.js` with two cores**: the check of workers that fail stops with `false == true` when the computer has only two. Let the test choose the number itself (small)
-- [ ] ⭐ **One command for the tests**: `node tests/run.js` runs only what fits the changed files, and `--all` runs all. One line for each that passes, and the error for one that fails (small)
+- [x] ⭐ **One command for the tests**: `node tests/run.js` runs only what fits the changed files, and `--all` runs all. One line for each that passes, and the error for one that fails (small)
 
 ## Add for the app only
 

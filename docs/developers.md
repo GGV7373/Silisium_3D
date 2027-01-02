@@ -16,16 +16,14 @@ Open `demo.html` in a browser, edit a file in `js/` and reload.
 Most tests only need [Node.js](https://nodejs.org). GitHub uses version 24.
 
 ```
-node tests/data.test.js
-node tests/glb.test.js
-node tests/workers.test.js
-node tests/rope.test.js
-node tests/browser.test.js
-node tests/docs.test.js
-cargo test --manifest-path rust/Cargo.toml
+node tests/run.js
+node tests/run.js --all
 ```
 
-The last one needs [Rust](https://rustup.rs).
+The first runs only the tests that fit the files you have changed since the last push. The second runs all of them. Each
+can also be run by itself, such as `node tests/data.test.js`.
+
+`cargo test` needs [Rust](https://rustup.rs). By itself it is `cargo test --manifest-path rust/Cargo.toml`.
 
 | Test              | What it checks                                                            |
 | ----------------- | ------------------------------------------------------------------------- |
